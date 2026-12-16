@@ -1,4 +1,4 @@
-# Outpost 07 • Playtest 0.4
+# Outpost 07 • Playtest 0.5
 
 Open `dist/index.html` in a desktop browser with WebGL 2. The bundled game works offline and needs no server. Choose **Start raid** or use **Debug** to inspect the models first.
 
@@ -44,7 +44,7 @@ Select **Debug** from the main menu. Preview changes are isolated from raid stat
 - **Character** lets you toggle a helmet, vest and backpack, switch weapons and freeze any of nine animations.
 - **Weapons** lets you inspect each model and its compatible attachments. Use **Preview sound** to compare variants. **Damage**, **Helmet break** and **Elimination** audition the other effects.
 - Drag to rotate, scroll to zoom, right-drag to move vertically. **Reset view** restores the camera. The counters cover the whole preview scene, including the display platform.
-- The fully equipped character preview with the standard rifle measured 16,482 triangles and 27 draw calls in the test browser. These are geometry counters, not a frame-rate benchmark.
+- The fully equipped character preview with the standard rifle measured 16,974 triangles and 27 draw calls in the test browser. These are geometry counters, not a frame-rate benchmark.
 
 ## Development
 

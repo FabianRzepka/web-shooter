@@ -1,6 +1,10 @@
+import { moveItem } from "./profile.js";
 import { mixer } from "./sound.js";
 import {
   newStance,
+  gaitAdvance,
+  spreadRadius,
+  sampleDisk,
   updateStance,
   impulseState,
   impulse,
@@ -104,6 +108,7 @@ let stance = newStance(),
 let jump = jumpState(),
   turnX = 0,
   turnY = 0,
+  travelSpeed = 0,
   strafe = 0,
   running = 0;
 let p,
@@ -190,7 +195,7 @@ function reset() {
   stance = newStance();
   fx = impulseState();
   shotQueued = 0;
-  strafe = running = 0;
+  travelSpeed = strafe = running = 0;
   pos.set(start.x, 0, start.z);
   velocity.set(0, 0, 0);
   yaw = vy = walk = reload = cool = ads = hit = red = feedback = 0;
@@ -317,12 +322,45 @@ function cameraStep() {
     .copy(focus)
     .addScaledVector(back, Math.max(0.09, distance - 0.04));
   camera.position.y = Math.max(0.24, camera.position.y);
-  actor.body.visible = distance > 0.98;
+  actor.body.visible = distance > 0.98 && !(p.index === 2 && ads > 0.69);
   const zoom = weapon(p.index, p.mods).zoom;
   camera.fov = (56 + running * 3.1 + fx.kick * 3.2) / (1 + ads * (zoom - 1));
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   world.sky.position.copy(camera.position);
+}
+const focusPoint = new V(),
+  aimDirection = new V(),
+  targetBox = new T.Box3();
+function traceView(vec) {
+  const a = camera.position;
+  let dist = wallDistance(
+      a,
+      vec,
+      vec.y < -0.001 ? Math.min(110, (a.y - 0.015) / -vec.y) : 110,
+    ),
+    bot = null;
+  for (const b of bots) {
+    if (b.hp <= 0) continue;
+    const q = b.root.position;
+    targetBox.min.set(q.x - 0.42, q.y, q.z - 0.36);
+    targetBox.max.set(q.x + 0.42, q.y + 1.86, q.z + 0.36);
+    if (ray.intersectBox(targetBox, point) && a.distanceTo(point) < dist) {
+      dist = a.distanceTo(point);
+      bot = b;
+    }
+  }
+  return { dist, bot };
+}
+function radius(gun) {
+  return spreadRadius(
+    gun,
+    fx,
+    velocity.length(),
+    ads,
+    stance.crouch,
+    !jump.grounded,
+  );
 }
 function hud() {
   const dist = Math.hypot(exit.x - pos.x, exit.z - pos.z);
@@ -344,11 +382,22 @@ function hud() {
   waypoint.style.top = (Math.abs(az) > 0.75 ? 38 : 27) + "%";
   $("distance").textContent =
     (az < -0.8 ? "‹ " : "") + Math.ceil(dist) + " m" + (az > 0.8 ? " ›" : "");
+  const scoped = p.index === 2 && ads > 0.69;
+  $("lens").hidden = !scoped;
+  $("reticle").hidden = scoped;
+  $("waypoint").hidden ||= scoped;
+  $("hud").classList.toggle("scoped", scoped);
   $("reticle").className =
     ads > 0.7 ? (p.index === 2 ? "scope" : p.mods[p.index].optic) || "" : "";
   $("reticle").style.setProperty(
     "--gap",
-    8 + fx.bloom - ads * 4 + velocity.length() * 0.54 - stance.crouch + "px",
+    Math.max(
+      3,
+      (radius(weapon(p.index, p.mods)) * innerHeight) /
+        (2 *
+          Math.tan((camera.fov * pi) / 360) *
+          parseFloat(document.documentElement.style.getPropertyValue("--s"))),
+    ) + "px",
   );
   $("stance").hidden = !stance.low;
   $("stance").textContent = stance.low ? "CROUCHED" : "";
@@ -395,7 +444,15 @@ function animate(ms) {
   }
   if (mode === "play") {
     time += dt;
-    const speed = Math.min(1, velocity.length() / 6);
+    cameraStep();
+    const speed = Math.min(1, travelSpeed / 4.15);
+    camera.getWorldDirection(aimDirection);
+    focusPoint
+      .copy(camera.position)
+      .addScaledVector(
+        aimDirection,
+        Math.max(4.5 - ads * 1.6, traceView(aimDirection).dist),
+      );
     actor.animate(
       time,
       walk,
@@ -415,6 +472,8 @@ function animate(ms) {
       stance.shoulder,
       0,
       Math.sin((Math.PI * fx.swap) / 0.29),
+      0,
+      focusPoint,
     );
     for (const b of bots) {
       const v = b.root.position;
@@ -465,7 +524,6 @@ function animate(ms) {
         (0.52 + fx.flash * 9),
     );
     flash.material.opacity = Math.min(1, fx.flash * 30);
-    cameraStep();
     hud();
     renderer.render(scene, camera);
   }
@@ -556,6 +614,7 @@ function attack() {
   if (p.index === 2) recharge();
   shotQueued = 0;
   cameraStep();
+  const cone = radius(gun);
   impulse(fx, gun.kick, ads, stance.crouch);
   playShot(p.index, gun.noise, stance.side * 0.065);
   for (const b of bots)
@@ -577,28 +636,12 @@ function attack() {
     return;
   }
   for (let n = 0; n < gun.bursts; n++) {
-    const d =
-      gun.spread * (1 - 0.56 * ads) * (1 + (0.38 * velocity.length()) / 7);
-    const vec = new V((Math.random() - 0.5) * d, (Math.random() - 0.5) * d, -1)
+    const [sx, sy] = sampleDisk(cone);
+    const vec = new V(sx, sy, -1)
       .normalize()
       .applyQuaternion(camera.quaternion);
     const a = camera.position;
-    const groundDistance =
-      vec.y < -0.001 ? Math.min(110, (a.y - 0.015) / -vec.y) : 110;
-    let dist = wallDistance(a, vec, groundDistance),
-      bot = null;
-    for (const b of bots) {
-      if (b.hp <= 0) continue;
-      const q = b.root.position;
-      const box = new T.Box3(
-        new V(q.x - 0.475, q.y, q.z - 0.398),
-        new V(q.x + 0.475, q.y + 1.91, q.z + 0.398),
-      );
-      if (ray.intersectBox(box, point) && a.distanceTo(point) < dist) {
-        dist = a.distanceTo(point);
-        bot = b;
-      }
-    }
+    let { dist, bot } = traceView(vec);
     const at = vec.multiplyScalar(dist).add(a);
     const path = at.clone().sub(origin),
       len = path.length();
@@ -782,8 +825,8 @@ function step(dt) {
     : aim
       ? 2.77
       : sprint
-        ? 8.23
-        : 5.19;
+        ? 7.72
+        : 4.82;
   const target = new V(
     Math.cos(yaw) * dx + Math.sin(yaw) * dz,
     0,
@@ -791,9 +834,14 @@ function step(dt) {
   )
     .normalize()
     .multiplyScalar(speed);
-  velocity.lerp(target, 1 - Math.exp(-16 * dt));
+  velocity.lerp(target, 1 - Math.exp(-(jump.grounded ? 15 : 3.8) * dt));
   running = T.MathUtils.damp(running, sprint && (dz || dx) ? 1 : 0, 11, dt);
-  strafe = T.MathUtils.damp(strafe, dx, 12, dt);
+  strafe = T.MathUtils.damp(
+    strafe,
+    dx / Math.max(1, Math.hypot(dx, dz)),
+    10,
+    dt,
+  );
   const oldY = pos.y;
   let floor = 0;
   for (const w of world.walls)
@@ -803,12 +851,16 @@ function step(dt) {
       Math.abs(pos.z - w.z) < w.d / 2 + 0.24
     )
       floor = Math.max(floor, w.h);
-  const nextHeight = vertical(jump, pos.y, vy, dt, floor);
+  const nextHeight = vertical(jump, pos.y, vy, dt, floor, sprint);
   pos.y = nextHeight.y;
   vy = nextHeight.v;
+  const oldX = pos.x,
+    oldZ = pos.z;
   move(pos, velocity.x * dt, velocity.z * dt, 0.328);
   const oldWalk = walk;
-  walk += dt * velocity.length() * (1.97 + stance.crouch * 0.57);
+  const travel = Math.hypot(pos.x - oldX, pos.z - oldZ);
+  travelSpeed = travel / dt;
+  if (jump.grounded) walk += gaitAdvance(travel, running, stance.crouch);
   if (!vy && Math.floor(walk / pi) !== Math.floor(oldWalk / pi))
     soundEffect("step", stance.low ? 0.051 : 0.134, Math.cos(walk) * 0.16);
   cool = Math.max(0, cool - dt);
@@ -1085,7 +1137,10 @@ function inventoryAction(a, i, slot) {
         arms[p.index].name +
         " • Switch weapon or right-click to move",
     );
-  if (a === "gun") changeGun(i);
+  if (a === "drag") {
+    if (!moveItem(p, loot?.loot, i, slot))
+      return notify("Choose a free slot or open a container");
+  } else if (a === "gun") changeGun(i);
   else if (a === "med" || a === "armor") consume(a);
   else if (a === "remove") {
     if (!loadout(p, slot)[slot]) return notify("Drag an item here");

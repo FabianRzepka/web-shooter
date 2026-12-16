@@ -231,10 +231,10 @@ export function createWorld(scene) {
     0,
   );
   sky.castShadow = false;
-  scene.fog = new T.FogExp2(0xafcdec, 0.013);
-  const hemi = new T.HemisphereLight(0xe5edff, 0xe5ccbb, 1.72);
+  scene.fog = new T.FogExp2(0xb6d1de, 0.0114);
+  const hemi = new T.HemisphereLight(0xe0edff, 0xebcba4, 1.59);
   scene.add(hemi);
-  const sun = new T.DirectionalLight(0xffebcc, 2.27);
+  const sun = new T.DirectionalLight(0xffedcd, 2.41);
   sun.position.set(-38, 53, 22);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {

@@ -1,3 +1,4 @@
+import { footCycle } from "./movement.js";
 import * as T from "three";
 import { V, box, ball, cyl, group, rod, bake, pi, blob } from "./art.js";
 import { contour, rifle } from "./models.js";
@@ -9,8 +10,8 @@ const charcoal = 0x202832,
   trim = 0xd49d51;
 const sides = [-1, 1];
 function headModel(parent, isBot) {
-  const head = group(parent, 0, 0.673, -0.044);
-  head.scale.set(0.76, 0.82, 0.77);
+  const head = group(parent, 0, 0.681, -0.034);
+  head.scale.set(0.79, 0.66, 0.79);
   const face = group(head);
   // Cloth hood, folded seam, split tinted lenses and a recessed nose bridge.
   contour(
@@ -82,6 +83,17 @@ function headModel(parent, isBot) {
         0.009,
       ).rotation.z = sign * 0.31;
   }
+  box(face, 0x171b1f, 0, 0.076, -0.182, 0.041, 0.029, 0.019, 0.005);
+  for (const s of sides) {
+    box(face, 0x556162, s * 0.123, 0.065, -0.095, 0.019, 0.033, 0.026, 0.004);
+    rod(
+      face,
+      0x43494b,
+      [s * 0.077, -0.047, -0.147],
+      [s * 0.124, 0.016, -0.105],
+      0.004,
+    );
+  }
   bake(face);
   const cut = group(head);
   contour(
@@ -106,6 +118,29 @@ function headModel(parent, isBot) {
     ],
     14,
   );
+  // Double stitched hem and a cloth tab on the folded rim.
+  contour(
+    cut,
+    0x434b4c,
+    [
+      [0.161, 0.157, 0.18],
+      [0.17, 0.155, 0.179],
+    ],
+    16,
+  );
+  box(
+    cut,
+    0x151c24,
+    0.079,
+    0.139,
+    -0.143,
+    0.053,
+    0.041,
+    0.018,
+    0.004,
+  ).rotation.y = -0.52;
+  box(cut, 0xccab6e, 0.085, 0.141, -0.153, 0.027, 0.009, 0.009).rotation.y =
+    -0.52;
   bake(cut);
   const helmet = group(head);
   contour(
@@ -428,7 +463,7 @@ export function hero(world, isBot = false) {
     pelvis = group(body),
     chest = group(body);
   const shadow = blob(world, 0, 0, 1.35, 0.95, 0.6);
-  body.scale.set(0.84, 1, 0.87);
+  body.scale.set(0.785, 1, 0.843);
   contour(pelvis, pants, [
     [-0.128, 0.179, 0.124, 0.019],
     [-0.046, 0.224, 0.158, 0.014],
@@ -499,6 +534,46 @@ export function hero(world, isBot = false) {
       0.012,
       0.008,
     ).rotation.z = -s * 0.48;
+  for (const s of sides) {
+    rod(
+      chest,
+      0x504331,
+      [0.184 * s, 0.215, -0.089],
+      [0.183 * s, 0.374, -0.117],
+      0.007,
+    );
+    box(
+      chest,
+      0x625338,
+      0.13 * s,
+      0.37,
+      -0.142,
+      0.132,
+      0.096,
+      0.022,
+      0.008,
+    ).rotation.y = -0.3 * s;
+    box(
+      chest,
+      0x938265,
+      0.13 * s,
+      0.412,
+      -0.153,
+      0.128,
+      0.018,
+      0.021,
+      0.004,
+    ).rotation.y = -0.3 * s;
+    rod(
+      chest,
+      0x645542,
+      [s * 0.191, 0.445, 0.11],
+      [s * 0.079, 0.418, 0.167],
+      0.007,
+    );
+  }
+  box(chest, 0x4a4030, 0, 0.282, -0.156, 0.016, 0.392, 0.012);
+  box(chest, 0xb7a58d, 0, 0.448, -0.166, 0.021, 0.041, 0.015);
   bake(chest);
   const { head, cut, helmet } = headModel(chest, isBot);
   const { vest, pack } = apparel(chest);
@@ -528,6 +603,9 @@ export function hero(world, isBot = false) {
     gripped = !!mods.grip;
     tip.position.set(0, 0.02, guns[p.index].end - (mods.muzzle ? 0.19 : 0.005));
   }
+  const targetLocal = new V(),
+    aimQ = new T.Quaternion(),
+    axis = new V(0, 0, -1);
   function animate(
     t,
     stride,
@@ -548,26 +626,29 @@ export function hero(world, isBot = false) {
     rest = 0,
     swap = 0,
     stagger = 0,
+    aimPoint = null,
   ) {
     airBlend = T.MathUtils.damp(airBlend, air ? 1 : 0, 17, dt);
     travel = T.MathUtils.damp(travel, speed, 14, dt);
     const weight = travel * (1 - airBlend);
-    const phase = backward ? -stride : stride;
+    const phase = stride;
     const breath = Math.sin(t * 2.7),
-      twist = Math.sin(phase) * weight;
-    const bounce = Math.cos(phase * 2) * weight;
+      twist = Math.cos(phase - 0.4) * weight;
+    const bounce = -Math.sin(phase * 2) * weight;
     const low = crouch * (1 - airBlend);
     const handed = side >= 0 ? 1 : -1;
     const cross = 1 - Math.abs(side);
     const height =
-      0.899 +
-      0.022 * bounce -
+      0.896 -
+      0.046 * weight +
+      (0.019 + 0.022 * sprint) * bounce -
       0.091 * landing -
       0.062 * airBlend -
-      0.35 * low -
+      0.322 * low -
       0.011 * rest;
     chest.position.z = pelvis.position.z = 0.086 * low;
-    chest.position.x = pelvis.position.x = 0.015 * twist;
+    pelvis.position.x = -0.028 * Math.sin(phase + 0.19) * weight;
+    chest.position.x = pelvis.position.x * 0.66;
     chest.position.y = height;
     chest.position.z += recoil * 0.128;
     const action = load + swap * 0.82;
@@ -575,12 +656,15 @@ export function hero(world, isBot = false) {
       -0.054 - 0.17 * sprint - 0.09 * landing + 0.012 * breath - 0.28 * low;
 
     pelvis.position.y = height;
-    pelvis.rotation.y = 0.095 * twist - 0.63 * strafe;
-    pelvis.rotation.z = 0.034 * twist;
+    pelvis.rotation.y =
+      (0.12 + 0.07 * sprint) * twist * (backward ? -1 : 1) -
+      0.56 * strafe * (backward ? -1 : 1);
+    pelvis.rotation.z = -0.035 * Math.sin(phase) * weight;
     chest.rotation.set(
       lean + recoil * 0.28 + stagger * 0.12,
-      side * (-0.36 + 0.161 * ads + 0.25 * rest) - 0.093 * twist,
-      -0.112 * strafe - 0.028 * twist + stagger * 0.12 + 0.049 * action,
+      side * (-0.36 + 0.161 * ads + 0.25 * rest) -
+        (0.07 + 0.064 * sprint) * twist * (backward ? -1 : 1),
+      -0.059 * strafe - 0.028 * twist + stagger * 0.12 + 0.049 * action,
       "YXZ",
     );
     head.rotation.set(
@@ -591,18 +675,19 @@ export function hero(world, isBot = false) {
     legs.forEach(({ hip, knee, foot }, i) => {
       const s = sides[i],
         wave = phase + i * pi;
-      const lift = Math.max(0, Math.cos(wave)) * weight;
+      const step = footCycle(wave, sprint);
+      const swing = step.reach * weight * (0.309 + 0.08 * sprint - 0.094 * low);
       const forward =
-        (0.321 - 0.093 * low) * Math.sin(wave) * weight +
-        s * (0.064 + 0.134 * low + 0.079 * rest) * (1 - weight) +
-        0.062 * low +
-        airBlend * (i ? 0.19 : -0.21);
+        (backward ? -1 : 1) * swing * (1 - 0.45 * Math.abs(strafe)) +
+        s * (0.067 + 0.143 * low + 0.079 * rest) * (1 - weight) +
+        0.07 * low +
+        airBlend * (i ? 0.229 : -0.173);
       const h =
         height -
         0.094 -
-        (0.21 - 0.1 * low) * lift -
-        0.091 * lift * sprint -
-        airBlend * (i ? 0.201 : 0.08);
+        step.lift * weight * (1 - 0.25 * low) -
+        airBlend * (i ? 0.192 : 0.064) +
+        s * 0.116 * pelvis.rotation.z;
       const r = Math.min(0.827, Math.hypot(h, forward));
       const flex = Math.acos(
         T.MathUtils.clamp(
@@ -615,13 +700,12 @@ export function hero(world, isBot = false) {
         Math.atan2(forward, h) +
         Math.atan2(0.4 * Math.sin(flex), 0.428 + 0.4 * Math.cos(flex));
       hip.rotation.z =
-        s * (0.067 + 0.102 * low + 0.068 * rest) +
-        strafe * 0.31 * Math.sin(wave) * weight;
+        s * (0.067 + 0.102 * low + 0.068 * rest) + strafe * swing * 0.82;
       knee.rotation.x = -flex;
       foot.rotation.x =
         flex -
         hip.rotation.x -
-        0.4 * lift -
+        step.toe * weight * (backward ? -0.45 : 1) -
         airBlend * (0.3 + 0.16 * T.MathUtils.clamp(vy / 7, -1, 1));
       foot.rotation.z = -hip.rotation.z - pelvis.rotation.z;
 
@@ -632,8 +716,8 @@ export function hero(world, isBot = false) {
       0.368 +
         0.086 * ads -
         0.086 * sprint +
-        0.013 * bounce +
-        0.009 * breath -
+        0.009 * bounce +
+        0.005 * breath -
         0.089 * cross -
         0.11 * swap -
         0.029 * rest,
@@ -659,6 +743,25 @@ export function hero(world, isBot = false) {
       side * (0.052 + 0.25 * sprint + 0.81 * load + 0.18 * swap),
       "YXZ",
     );
+    if (aimPoint) {
+      // Convert the camera target to joint space, including nonuniform body scale.
+      chest.worldToLocal(targetLocal.copy(aimPoint)).sub(hold.position);
+      aimQ.setFromUnitVectors(axis, targetLocal.normalize());
+      const tilt = (0.043 * sprint + 0.013) * twist * (1 - ads);
+      hold.quaternion.copy(aimQ);
+      hold.rotateX(
+        recoil * 0.67 +
+          tilt -
+          0.36 * action -
+          0.34 * sprint -
+          0.14 * cross -
+          0.11 * airBlend * (1 - ads),
+      );
+      hold.rotateY(
+        side * (0.29 * sprint + 0.12 * action) + 0.025 * twist * sprint,
+      );
+      hold.rotateZ(side * (0.035 + 0.27 * sprint + 0.78 * load + 0.22 * swap));
+    }
     arms.forEach((limb, i) => {
       const dominant = sides[i] === handed;
       hand.set(

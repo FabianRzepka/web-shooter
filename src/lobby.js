@@ -121,7 +121,7 @@ export function lobby(renderer, previewSound, previewEffect) {
         [0.249, 0.116, 0.374][i] + (kit.mods[i].muzzle ? 0.095 : 0);
       g.update(kit.mods[i]);
     });
-    operator.body.scale.x = -0.84;
+    operator.body.scale.x = -0.785;
     operator.root.visible =
       operator.shadow.visible =
       platform.visible =
@@ -338,7 +338,7 @@ export function lobby(renderer, previewSound, previewEffect) {
     operator.root.position.y = -0.91 + jump * 0.4;
     operator.animate(
       clock,
-      clock * (motion === 2 ? 14 : motion === 4 ? 5 : 9),
+      clock * (motion === 2 ? 12.6 : motion === 4 ? 7.2 : 8.6),
       moving ? (motion === 2 ? 1 : 0.72) : 0,
       jump > 0.03,
       kick,

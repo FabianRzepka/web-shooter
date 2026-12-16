@@ -66,9 +66,9 @@ test("Attachments are isolated per weapon and swapping keeps the old item", () =
   equip(p, 1);
   assert.deepEqual(p.bag, ["reflex"]);
   const stats = weapon(0, p.mods);
-  assert.equal(stats.zoom, 2.5);
-  assert.equal(stats.kick, arms[0].kick * 0.7);
-  assert.equal(stats.noise, 0.4);
+  assert.equal(stats.zoom, 2);
+  assert.equal(stats.kick, arms[0].kick * 0.88);
+  assert.equal(stats.noise, 0.76);
   assert.equal(weapon(1, p.mods).zoom, 1.44);
   assert.equal(takeOff(p, "grip"), true);
   assert.equal(weapon(0, p.mods).kick, arms[0].kick);

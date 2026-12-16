@@ -1469,3 +1469,69 @@ body:not(.lobby) #lobby,
 .slot:nth-child(4) b {
   color: #fff;
 }
+#lens {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(82vmin / var(--s));
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 5px solid #060b10;
+  background: radial-gradient(
+    circle,
+    transparent 51%,
+    #0d21331a 61%,
+    #040c17b0 71%
+  );
+  box-shadow:
+    0 0 0 3px #344351,
+    0 0 0 11px #10181f,
+    0 0 0 13px #34414a,
+    0 0 0 130vmax #03070bf2;
+  pointer-events: none;
+}
+#lens svg {
+  width: 100%;
+  height: 100%;
+}
+.scoped #hints,
+.scoped #compass,
+.scoped aside {
+  visibility: hidden;
+}
+.scoped #action {
+  top: 84%;
+}
+.scoped #feedback {
+  top: 40%;
+}
+#reticle.scope i,
+#reticle.reflex i {
+  display: block;
+  width: 6px;
+  left: 3px;
+  top: 2px;
+  height: 2px;
+  opacity: 0.8;
+}
+.plusStat {
+  color: #63f2ba;
+}
+.minusStat {
+  color: #ff997e;
+}
+.measure.delta b {
+  color: #f2f8ff;
+}
+.workshop [draggable="true"] {
+  cursor: grab;
+}
+.dragging .over {
+  outline: 2px solid #ffd449;
+  outline-offset: -3px;
+  background-color: #2b485d;
+}
+.dragging .lootList {
+  border: 1px dashed #ffc84980;
+}
