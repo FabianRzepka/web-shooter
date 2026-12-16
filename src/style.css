@@ -680,3 +680,316 @@ button.tile:hover {
     width: 250px;
   }
 }
+#reticle.reflex,
+#reticle.scope {
+  background: #ff4d37;
+  width: 6px;
+  height: 6px;
+  outline: 1px solid #fff9;
+}
+#reticle.reflex i,
+#reticle.scope i {
+  display: none;
+}
+#reticle.scope:after {
+  content: "";
+  position: absolute;
+  inset: -59px;
+  border: 2px solid #101720bd;
+  border-radius: 50%;
+  box-shadow: 0 0 0 100vmax #08121f44;
+}
+#modal.wide {
+  width: min(1190px, 96vw);
+  padding: 20px;
+  max-height: 96vh;
+  overflow: auto;
+  background: linear-gradient(125deg, #162838f7, #0b1725fb);
+  border: 1px solid #d5ecff45;
+}
+.wide header,
+.wide h3,
+.quick,
+.measure,
+.lootList button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wide header {
+  margin: 0 3px 15px;
+}
+.wide header strong {
+  color: var(--gold);
+  background: #ffce3214;
+  padding: 8px 13px;
+  border-radius: 6px;
+}
+.wide header button {
+  margin-left: auto;
+  background: #33475a;
+}
+.workshop {
+  display: grid;
+  grid-template-columns: 1fr 1.49fr 1fr;
+  gap: 12px;
+}
+.workshop section {
+  border: 1px solid #c0dcfd23;
+  border-radius: 10px;
+  padding: 13px;
+  background: #1a2e40;
+  min-width: 0;
+}
+#modal .workshop h3 {
+  text-transform: uppercase;
+  margin: 0 0 10px;
+  font-size: 21px;
+}
+.workshop h3 small,
+.tabs small {
+  margin-left: auto;
+  color: #b1ccdf;
+  font: 700 14px/1 barlow;
+}
+.workshop .tabs {
+  align-items: center;
+  margin: 0 0 6px;
+}
+.workshop .tabs button {
+  background: #0d2131;
+  padding: 8px 15px;
+}
+.workshop .tabs .selected {
+  background: var(--gold);
+}
+.display {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(closest-side, #49607766, transparent),
+    linear-gradient(90deg, transparent 97%, #accbff09 97%),
+    linear-gradient(0deg, transparent 97%, #accbff09 97%);
+  background-size:
+    auto,
+    25px 25px,
+    25px 25px;
+}
+.display canvas {
+  cursor: grab;
+  transform: scaleY(-1);
+  touch-action: none;
+  max-width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 6px #030e1666);
+}
+.display canvas:active {
+  cursor: grabbing;
+}
+#profile {
+  height: clamp(100px, 20vh, 174px);
+}
+#operator {
+  height: clamp(140px, 28vh, 245px);
+}
+.sockets,
+.bagGrid,
+.quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.socket,
+.pocket,
+.empty {
+  background: #0f2030;
+  border-radius: 6px;
+  position: relative;
+  color: white;
+  line-height: 1.13;
+}
+.socket,
+.pocket {
+  padding: 7px 3px;
+  font-size: 13px;
+  gap: 4px;
+  flex-direction: column;
+  border: 1px solid #61839b66;
+  box-shadow: inset 0 -2px var(--c, #637589);
+}
+.socket {
+  min-height: 77px;
+}
+.socket i,
+.pocket i {
+  color: var(--c, #d8e6ed);
+  width: 29px;
+  height: 29px;
+  flex: none;
+}
+.socket small,
+.pocket small {
+  font-size: 12px;
+  color: var(--c, #abc2d7);
+}
+.empty {
+  border: 1px dashed #91aec669;
+  color: #92a9ba;
+  box-shadow: none;
+  background: #132638;
+}
+.empty i {
+  color: #8ba3b9;
+}
+.socket.match,
+.socket:not(.empty):hover,
+.pocket:hover {
+  background: #304657;
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.quick {
+  grid-template-columns: 1fr 1fr;
+}
+.quick button {
+  padding: 9px;
+  white-space: nowrap;
+}
+.quick i {
+  color: #64cfff;
+}
+.quick i:first-child svg {
+  color: white;
+}
+.quick button:nth-child(2) svg {
+  color: #66d7ff;
+}
+#metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 24px;
+  margin-top: 16px;
+}
+.measure {
+  gap: 7px;
+  font-size: 14px;
+  color: #c3d6e5;
+  flex-wrap: wrap;
+}
+.measure em {
+  height: 5px;
+  width: 100%;
+  background: #0d1d2c;
+  order: 3;
+}
+.measure u {
+  display: block;
+  height: 100%;
+  background: #8aaec8;
+}
+.measure b {
+  margin-left: auto;
+  color: white;
+}
+.measure.delta b {
+  color: #5dffcf;
+}
+.measure.delta u {
+  background: #5dffcf;
+}
+.cargo {
+  display: flex;
+  flex-direction: column;
+  grid-row: span 2;
+}
+.lootList {
+  display: grid;
+  gap: 6px;
+  max-height: clamp(345px, 59vh, 535px);
+  overflow: auto;
+  align-content: start;
+  flex: 1;
+}
+.lootList button {
+  min-height: 50px;
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: 7px 10px;
+  gap: 10px;
+  font-size: 14px;
+  box-shadow: inset 3px 0 var(--c, #637589);
+}
+.lootList small {
+  margin-left: auto;
+}
+.collect {
+  margin-top: 10px;
+  background: var(--gold);
+  color: #132332;
+}
+.pockets {
+  grid-column: span 2;
+}
+.bagGrid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.bagGrid .pocket {
+  min-height: 63px;
+  font-size: 12px;
+}
+.bagGrid .pocket i {
+  width: 24px;
+  height: 24px;
+}
+.advice {
+  font-size: 14px;
+  color: #b5cadc;
+  line-height: 1.3;
+  text-align: center;
+  padding: 13px 0 0;
+}
+@media (min-width: 1051px) and (max-height: 760px) {
+  #modal.wide {
+    zoom: 0.88;
+  }
+}
+@media (max-width: 1050px) and (min-width: 751px) {
+  #modal.wide {
+    zoom: 0.73;
+    width: 128vw;
+    max-height: 128vh;
+  }
+}
+@media (max-width: 750px) {
+  .workshop {
+    grid-template-columns: 1fr;
+  }
+  .cargo,
+  .pockets {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .bagGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wide header {
+    flex-wrap: wrap;
+  }
+}
+
+.menu-links {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+}
+#download {
+  pointer-events: auto;
+  color: #ffdd5f;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}

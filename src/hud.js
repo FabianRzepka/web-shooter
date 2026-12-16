@@ -1,5 +1,5 @@
 import { buildings, roads } from "./world.js";
-import { exit, arms, items } from "./rules.js";
+import { exit, arms, items, capacity } from "./rules.js";
 export const $ = (id) => document.getElementById(id);
 const shapes = {
   badge:
@@ -21,13 +21,23 @@ const shapes = {
   ammo: '<path d="M4 27V10L7 4 10 10V27ZM13 27V7L16 1 19 7V27ZM22 27V10L25 4 28 10V27ZM4 28H28V31H4Z"/>',
   med: '<rect x="1" y="8" width="30" height="21" rx="4" fill="#ff5750"/><path d="M9 9V4H23V9H20V7H12V9ZM13 11H19V15H23V21H19V25H13V21H9V15H13Z"/>',
   pack: '<path fill-rule="evenodd" d="M9 6V3Q9 1 11 1H21Q23 1 23 3V6Q29 7 29 14V27Q29 31 25 31H7Q3 31 3 27V14Q3 7 9 6ZM12 6H20V4H12ZM7 18V28H9V21H23V28H25V18ZM10 11V14H22V11Z"/>',
-  gun0: '<path d="M2 16L13 13H25V10H37V8H30V4H48V8H41V10H60L65 14H72V17H65L64 20H50L52 27L45 29L41 20H34L29 29L23 28L26 19H17L4 25Z"/>',
+  gun0: '<path d="M1 12L15 10H23V8H25V10H50V8H53V10H57V13H66V12H72V16H57V18H39L42 25L36 27L32 18H27L23 25H18L21 17H13L4 22H1Z"/>',
+  helmet:
+    '<path fill-rule="evenodd" d="M2 19Q2 3 16 3T30 19H22L19 28H7L5 21H2ZM6 15V17H26V15ZM9 20L11 25H16L17 20Z"/>',
+  vest: '<path fill-rule="evenodd" d="M6 2H12Q16 10 20 2H26L25 10L29 14L27 30H5L3 14L7 10ZM10 11V14H22V11ZM8 19V26H11V19ZM14 19V26H18V19ZM21 19V26H24V19Z"/>',
+  optic:
+    '<path fill-rule="evenodd" d="M5 23V12Q5 3 16 3T27 12V23ZM9 20H23V12Q23 7 16 7T9 12ZM3 25H29V30H3Z"/><circle cx="16" cy="14" r="2"/>',
+  scope:
+    '<path d="M1 9H8V11H14V8H19V11H23L30 7V22L23 18H19V23H23V26H10V23H14V18H8V20H1Z"/>',
+  silencer:
+    '<g transform="rotate(-32 16 16)"><path d="M1 11H5V21H1ZM7 10H25V22H7ZM26 10H30V22H26Z"/></g>',
+  grip: '<path d="M6 3H26V8H6ZM9 10H23L21 15V25H23V29H9V25H11V15Z"/>',
+  angle:
+    '<path fill-rule="evenodd" d="M1 6H31V12L25 24H16L5 14H1ZM13 13L19 20H22L25 13Z"/>',
   gun1: '<path d="M2 23L19 12H38V10H64V12H71V18H59V22H40V19H28L30 27H24L19 19 4 30Z"/>',
   chip: '<path fill-rule="evenodd" d="M4 4H28V28H4ZM9 9V23H23V9ZM12 12H20V20H12Z"/>',
   gem: '<path d="M2 12L9 4H23L30 12 16 30ZM9 14L16 25 23 14Z" fill-rule="evenodd"/>',
   coin: '<circle cx="16" cy="16" r="12" stroke="currentColor" fill="none" stroke-width="4"/><path d="M16 7L23 16 16 25 9 16Z"/>',
-  prism: '<path fill-rule="evenodd" d="M16 1L31 29H1ZM16 10L8 25H24Z"/>',
-  flux: '<path d="M17 1H26L19 12H27L8 31 13 19H4Z"/>',
 };
 export function icon(name) {
   return (
@@ -67,7 +77,7 @@ export function gear(p) {
   $("count").textContent = p.ammo[p.index];
   $("stock").textContent = "/ " + p.reserve[p.index];
   $("gunName").textContent = arms[p.index].name;
-  const key = [p.index, p.med, p.bag.length].join();
+  const key = [p.index, p.med, p.bag.length, capacity(p)].join();
   if ($("slots").dataset.key === key) return;
   $("slots").dataset.key = key;
   $("slots").innerHTML = ["gun0", "gun1", "med", "pack"]
@@ -80,7 +90,9 @@ export function gear(p) {
         "</span>" +
         icon(name) +
         (i >= 2
-          ? "<b>" + (i === 2 ? p.med : p.bag.length + "/8") + "</b>"
+          ? "<b>" +
+            (i === 2 ? p.med : p.bag.length + "/" + capacity(p)) +
+            "</b>"
           : "") +
         "</div>",
     )
@@ -195,23 +207,4 @@ export function mapDraw(trees) {
             : "LĄDOWISKO";
     if ($("place").textContent !== region) $("place").textContent = region;
   };
-}
-export function tile(id, act, i, desc) {
-  const data = items[id];
-  if (!data) return '<div class="tile"></div>';
-  return (
-    '<button class="tile ' +
-    data.grade +
-    '" data-act="' +
-    act +
-    '" data-i="' +
-    i +
-    '"><i>' +
-    icon(data.icon) +
-    "</i>" +
-    data.name +
-    "<small>" +
-    (desc || data.effect || (data.value ? data.value + " kr" : "Zabierz")) +
-    "</small></button>"
-  );
 }

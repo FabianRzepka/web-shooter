@@ -2,7 +2,7 @@ export const exit = { x: 7, z: -36, r: 3.6 };
 export const start = { x: -1, z: 32 };
 export const arms = [
   {
-    name: "Iskra",
+    name: "Iskra M-4",
     kind: "Automat",
     capacity: 30,
     delay: 0.116,
@@ -32,27 +32,86 @@ export const items = {
   armor: { name: "Ogniwo tarczy", icon: "shield", grade: "blue" },
   energy: { name: "Ładunki Iskry", icon: "ammo", grade: "grey" },
   pulse: { name: "Ładunki Pulsu", icon: "ammo", grade: "grey" },
-  prism: {
-    name: "Pryzmat",
-    icon: "prism",
-    grade: "violet",
-    slot: "focus",
-    bonus: { spread: 0.65 },
-    effect: "Rozrzut −35%",
+  helmet: {
+    name: "Hełm K-2",
+    icon: "helmet",
+    grade: "blue",
+    slot: "helmet",
+    effect: "Ochrona +10%",
   },
-  flux: {
-    name: "Moduł strumienia",
-    icon: "flux",
+  vest: {
+    name: "Kamizelka",
+    icon: "vest",
+    grade: "green",
+    slot: "vest",
+    effect: "Ochrona +20%",
+  },
+  pack: {
+    name: "Plecak polowy",
+    icon: "pack",
     grade: "gold",
-    slot: "flow",
-    bonus: { load: 0.8 },
-    effect: "Czas ładowania −20%",
+    slot: "pack",
+    effect: "+6 miejsc",
+  },
+  reflex: {
+    name: "Kolimator",
+    icon: "optic",
+    grade: "green",
+    slot: "optic",
+    effect: "Zoom ×1,8",
+    bonus: { zoom: 1.8 },
+  },
+  scope: {
+    name: "Optyka ×2,5",
+    icon: "scope",
+    grade: "violet",
+    slot: "optic",
+    effect: "Zoom ×2,5",
+    bonus: { zoom: 2.5 },
+  },
+  silencer: {
+    name: "Tłumik Echo",
+    icon: "silencer",
+    grade: "blue",
+    slot: "muzzle",
+    effect: "Hałas −60%",
+    bonus: { noise: 0.4 },
+  },
+  grip: {
+    name: "Chwyt pionowy",
+    icon: "grip",
+    grade: "gold",
+    slot: "grip",
+    effect: "Odrzut −30%",
+    bonus: { kick: 0.7 },
+  },
+  angle: {
+    name: "Chwyt kątowy",
+    icon: "angle",
+    grade: "blue",
+    slot: "grip",
+    effect: "Rozrzut −25%",
+    bonus: { spread: 0.75 },
   },
 };
+export const clothing = ["helmet", "vest", "pack"];
+export const mounts = ["optic", "grip", "muzzle"];
+export const slotNames = {
+  helmet: "Hełm",
+  vest: "Kamizelka",
+  pack: "Plecak",
+  optic: "Celownik",
+  grip: "Chwyt",
+  muzzle: "Tłumik",
+};
 export function weapon(i, mods) {
-  const stats = { ...arms[i] };
-  for (const id of Object.values(mods[i]))
-    for (const [k, v] of Object.entries(items[id].bonus)) stats[k] *= v;
+  const stats = { ...arms[i], noise: 1, zoom: 1.44 };
+  for (const id of Object.values(mods[i])) {
+    for (const [k, v] of Object.entries(items[id].bonus)) {
+      if (k === "zoom") stats.zoom = v;
+      else stats[k] *= v;
+    }
+  }
   return stats;
 }
 export function fresh() {
@@ -64,6 +123,7 @@ export function fresh() {
     med: 2,
     armor: 0,
     bag: [],
+    worn: {},
     mods: [{}, {}],
     index: 0,
     kills: 0,
@@ -71,7 +131,7 @@ export function fresh() {
     escape: 0,
   };
 }
-export const capacity = 8;
+export const capacity = (p) => (p.worn.pack ? 12 : 6);
 export function transfer(p, loot, i) {
   const id = loot[i],
     item = items[id];
@@ -79,25 +139,43 @@ export function transfer(p, loot, i) {
   if (id === "energy") p.reserve[0] += 30;
   else if (id === "pulse") p.reserve[1] += 8;
   else if (id === "med" || id === "armor") p[id]++;
-  else if (p.bag.length < capacity) p.bag.push(id);
+  else if (p.bag.length < capacity(p)) p.bag.push(id);
   else return false;
   loot.splice(i, 1);
   return true;
 }
-export function equip(p, i) {
-  const id = p.bag[i],
+export function loadout(p, slot) {
+  return clothing.includes(slot) ? p.worn : p.mods[p.index];
+}
+export function equip(p, i, source = p.bag) {
+  const id = source[i],
     slot = items[id]?.slot;
   if (!slot) return false;
-  const m = p.mods[p.index],
-    old = m[slot];
-  m[slot] = id;
-  p.bag.splice(i, 1, ...(old ? [old] : []));
+  const set = loadout(p, slot),
+    previous = set[slot];
+  set[slot] = id;
+  source.splice(i, 1, ...(previous ? [previous] : []));
   return true;
+}
+export function takeOff(p, slot, destination = p.bag) {
+  const set = loadout(p, slot);
+  if (!set[slot]) return false;
+  const limit = slot === "pack" ? 6 : capacity(p);
+  if (p.bag.length + Number(destination === p.bag) > limit) return false;
+  destination.push(set[slot]);
+  delete set[slot];
+  return true;
+}
+export function protection(p) {
+  return (p.worn.helmet ? 10 : 0) + (p.worn.vest ? 20 : 0);
 }
 export function hurt(p, h) {
   const shield = Math.min(h, p.shield);
   p.shield -= shield;
-  p.hp = Math.max(0, p.hp - h + shield);
+  p.hp = Math.max(
+    0,
+    p.hp - Math.round((h - shield) * (1 - protection(p) / 100)),
+  );
 }
 export function tick(p, dt, distance) {
   p.time = Math.max(0, p.time - dt);

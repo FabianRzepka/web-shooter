@@ -12,6 +12,7 @@ export function mat(color) {
 export const flat = (color) => new T.MeshBasicMaterial({ color });
 export function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group();
+  g.userData.simple = parent.userData.simple;
   g.position.set(x, y, z);
   parent.add(g);
   return g;
@@ -26,6 +27,7 @@ export function mesh(p, geo, c, x, y, z) {
 const cube = new T.BoxGeometry(),
   stone = [new T.DodecahedronGeometry(1), new T.IcosahedronGeometry(1, 1)];
 export function box(p, c, x, y, z, w, h, d, r = 0) {
+  if (p.userData.simple) r = 0;
   const m = mesh(
     p,
     r ? new RoundedBoxGeometry(w, h, d, 1, r) : cube,
@@ -61,6 +63,7 @@ export function rod(p, c, a, b, r, r2 = r, n = 8) {
   m.quaternion.setFromUnitVectors(new V(0, 1, 0), dir.normalize());
   return m;
 }
+const smooth = new T.MeshLambertMaterial({ vertexColors: true });
 const colored = new T.MeshLambertMaterial({
   vertexColors: true,
   flatShading: true,
@@ -124,7 +127,7 @@ export function bake(root, cell = 0) {
     geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
     geometry.setAttribute("normal", new T.BufferAttribute(normals, 3));
     geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
-    mesh(root, geometry, colored, 0, 0, 0);
+    mesh(root, geometry, cell ? colored : smooth, 0, 0, 0);
   }
 }
 export function shadeTexture() {

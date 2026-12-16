@@ -1,3 +1,4 @@
+import { jumpState, vertical, edgeTurn, queueJump } from "./movement.js";
 import * as T from "three";
 import { V, flat, ball, glow, pi } from "./art.js";
 import { hero, enemy } from "./hero.js";
@@ -16,9 +17,15 @@ import {
   use,
   value,
   capacity,
+  takeOff,
+  loadout,
 } from "./rules.js";
-import { $, gear, resizeHud, mapDraw, tile, icon } from "./hud.js";
+import { $, gear, resizeHud, mapDraw, icon } from "./hud.js";
 
+import { inventory, bindInventory } from "./inventory.js";
+import { studio } from "./inspect.js";
+let preview;
+$("download").hidden = !location.hostname.endsWith(".chatgpt.site");
 const canvas = $("game");
 const gl = canvas.getContext("webgl2", { alpha: false, antialias: true });
 if (!gl) {
@@ -53,6 +60,11 @@ for (const m of [actor, ...bots])
   m.root.traverse((o) => (o.castShadow = false));
 const keys = new Set(),
   clamp = T.MathUtils.clamp;
+let jump = jumpState(),
+  turnX = 0,
+  turnY = 0,
+  strafe = 0,
+  running = 0;
 let p,
   mode = "menu",
   yaw = 0,
@@ -119,6 +131,8 @@ window.onresize = resize;
 resize();
 function reset() {
   p = fresh();
+  jump = jumpState();
+  strafe = running = 0;
   pos.set(start.x, 0, start.z);
   velocity.set(0, 0, 0);
   yaw = vy = walk = reload = cool = kick = ads = hit = red = feedback = 0;
@@ -137,15 +151,35 @@ function reset() {
     const roll = (a) => a[Math.floor(Math.random() * a.length)];
     c.loot =
       i === 0
-        ? ["prism", "energy", "med", "gear"]
+        ? [
+            "pack",
+            "helmet",
+            "vest",
+            "reflex",
+            "grip",
+            "silencer",
+            "energy",
+            "gear",
+          ]
         : [
             roll(
               c.locker
-                ? ["armor", "med", "pulse"]
-                : ["energy", "flux", "prism", "armor"],
+                ? ["armor", "helmet", "vest", "pack", "med", "pulse"]
+                : [
+                    "energy",
+                    "scope",
+                    "silencer",
+                    "reflex",
+                    "grip",
+                    "angle",
+                    "armor",
+                  ],
             ),
             roll(["gear", "coin", "core"]),
             roll(["coin", "energy", "pulse", "med"]),
+            i === 1
+              ? "scope"
+              : roll(["helmet", "pack", "vest", "angle", "grip", "scope"]),
           ];
   }
   near = loot = null;
@@ -157,7 +191,7 @@ function reset() {
     s.life = 0;
     s.mesh.visible = false;
   }
-  actor.guns.forEach((g, i) => (g.visible = !i));
+  actor.dress(p);
   $("feedback").textContent = $("action").textContent = "";
   gear(p);
 }
@@ -203,7 +237,7 @@ function move(v, dx, dz, r) {
 function cameraStep() {
   front.set(Math.sin(yaw), 0, -Math.cos(yaw));
   right.set(-front.z, 0, front.x);
-  actor.root.rotation.y = -yaw - 0.295 * (1 - ads);
+  actor.root.rotation.y = -yaw;
   const focus = pos.clone();
   focus.y += 1.54;
   camera.rotation.set(pitch + kick * 0.35, -yaw, 0, "YXZ");
@@ -222,7 +256,8 @@ function cameraStep() {
     .addScaledVector(back, Math.max(0.09, distance - 0.04));
   camera.position.y = Math.max(0.24, camera.position.y);
   actor.body.visible = distance > 0.98;
-  camera.fov = 56 - ads * 17;
+  const zoom = weapon(p.index, p.mods).zoom;
+  camera.fov = 56 / (1 + ads * (zoom - 1));
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   world.sky.position.copy(camera.position);
@@ -247,6 +282,7 @@ function hud() {
   waypoint.style.top = (Math.abs(az) > 0.75 ? 38 : 27) + "%";
   $("distance").textContent =
     (az < -0.8 ? "‹ " : "") + Math.ceil(dist) + " m" + (az > 0.8 ? " ›" : "");
+  $("reticle").className = ads > 0.7 ? p.mods[p.index].optic || "" : "";
   $("reticle").style.setProperty("--gap", 9 + kick * 59 - ads * 5 + "px");
   $("hit").style.opacity = hit > 0 ? 1 : 0;
   $("red").style.opacity = red;
@@ -292,18 +328,37 @@ function animate(ms) {
       time,
       walk,
       speed,
-      vy !== 0,
+      !jump.grounded,
       kick,
       Math.sin((pi * reload) / weapon(p.index, p.mods).load),
       pitch,
+      ads,
+      running,
+      strafe,
+      jump.landing,
+      vy,
+      dt,
+      keys.has("KeyS"),
     );
     for (const b of bots) {
       const v = b.root.position;
       b.shadow.position.set(v.x, 0.017, v.z);
-      b.body.position.y = 0.019 * Math.sin(time * 3 + b.i);
-      b.legs.forEach(
-        (leg, i) => (leg.rotation.x = (i ? 1 : -1) * 0.49 * Math.sin(b.phase)),
-      );
+      if (b.hp > 0 && v.distanceToSquared(pos) < 55 * 55)
+        b.animate(
+          time + b.i,
+          b.phase,
+          mode === "menu" ? 0 : b.alert ? 0.49 : 0.28,
+          false,
+          0,
+          0,
+          0,
+          b.alert ? 0.6 : 0,
+          0,
+          0,
+          0,
+          0,
+          dt,
+        );
     }
     actor.shadow.position.set(pos.x, 0.016, pos.z);
     for (const c of world.containers) {
@@ -385,7 +440,7 @@ function changeGun(i) {
   reload = 0;
   cool = 0.21;
   trigger = false;
-  actor.guns.forEach((g, j) => (g.visible = i === j));
+  actor.dress(p);
   beep(377);
   gear(p);
 }
@@ -409,8 +464,14 @@ function attack() {
   p.ammo[p.index]--;
   cool = gun.delay;
   kick = Math.min(0.24, kick + gun.kick * 4);
-  beep(p.index ? 169 : 285, 0.152, 0.108, "sawtooth", 44);
-  beep(109, 0.207, 0.19, "triangle", 29);
+  beep(p.index ? 169 : 285, 0.152, 0.108 * gun.noise, "sawtooth", 44);
+  for (const b of bots)
+    if (
+      b.hp > 0 &&
+      b.root.position.distanceToSquared(pos) < (32 * gun.noise) ** 2
+    )
+      b.alert = true;
+  beep(109, 0.207, 0.19 * gun.noise, "triangle", 29);
   let total = 0,
     kill = false;
   const origin = actor.tip.getWorldPosition(new V());
@@ -535,6 +596,11 @@ function botStep(b, dt) {
 }
 function step(dt) {
   if (mode !== "play") return;
+  if (fallback) {
+    const rate = dt * sensitivity * (1 - ads * 0.47);
+    yaw += turnX * rate * 2.85;
+    pitch = clamp(pitch - turnY * rate * 1.95, -1.05, 0.894);
+  }
   if (keys.has("ArrowLeft")) yaw -= dt * 1.8;
   if (keys.has("ArrowRight")) yaw += dt * 1.8;
   if (keys.has("ArrowUp")) pitch = clamp(pitch + dt, -1.05, 0.894);
@@ -553,9 +619,9 @@ function step(dt) {
     .normalize()
     .multiplyScalar(speed);
   velocity.lerp(target, 1 - Math.exp(-16 * dt));
+  running = T.MathUtils.damp(running, sprint && (dz || dx) ? 1 : 0, 11, dt);
+  strafe = T.MathUtils.damp(strafe, dx, 12, dt);
   const oldY = pos.y;
-  vy -= dt * 18;
-  pos.y += vy * dt;
   let floor = 0;
   for (const w of world.walls)
     if (
@@ -564,10 +630,9 @@ function step(dt) {
       Math.abs(pos.z - w.z) < w.d / 2 + 0.24
     )
       floor = Math.max(floor, w.h);
-  if (pos.y <= floor) {
-    pos.y = floor;
-    vy = 0;
-  }
+  const nextHeight = vertical(jump, pos.y, vy, dt, floor);
+  pos.y = nextHeight.y;
+  vy = nextHeight.v;
   move(pos, velocity.x * dt, velocity.z * dt, 0.328);
   const oldWalk = walk;
   walk += dt * velocity.length() * 1.97;
@@ -632,7 +697,10 @@ function notify(text) {
   noticeTimer = setTimeout(() => ($("notice").textContent = ""), 2400);
 }
 function state(next) {
+  if (mode === "bag" && next !== "bag") modal.replaceChildren();
   mode = next;
+  turnX = turnY = jump.pending = 0;
+  fallback = false;
   keys.clear();
   trigger = aim = false;
   $("startbar").hidden = next !== "menu";
@@ -650,25 +718,37 @@ async function play() {
   audio?.resume();
   state("play");
   beep(540, 0.075);
+  document.activeElement?.blur();
+  lockCursor();
+}
+let lockTimer;
+function lockCursor() {
+  clearTimeout(lockTimer);
   if (document.pointerLockElement === canvas) return;
   try {
-    if (!canvas.requestPointerLock) throw Error();
-    await canvas.requestPointerLock();
+    if (!canvas.requestPointerLock) return freeMouse();
+    lockTimer = setTimeout(() => {
+      if (!document.pointerLockElement) freeMouse();
+    }, 420);
+    canvas.requestPointerLock()?.catch(freeMouse);
   } catch {
     freeMouse();
   }
 }
 function freeMouse() {
-  if (mode !== "play" || fallback) return;
+  if (mode !== "play" || fallback || document.pointerLockElement === canvas)
+    return;
   fallback = true;
   notify(
-    "Kursor wolny. Obracaj kamerę myszą lub strzałkami. Kliknij, aby ponowić blokadę.",
+    "Swobodny kursor • Przytrzymaj mysz przy krawędzi, aby obracać kamerę. Kliknij, aby ponowić blokadę.",
   );
 }
 document.onpointerlockerror = freeMouse;
 document.onpointerlockchange = () => {
   if (document.pointerLockElement === canvas) {
+    clearTimeout(lockTimer);
     fallback = false;
+    turnX = turnY = 0;
     if (mode !== "play") document.exitPointerLock();
   } else if (mode === "play" && !fallback) pause();
 };
@@ -753,17 +833,17 @@ function guide() {
     "Sterowanie",
     "<p>Zbierz łup i dotrzyj do zielonego punktu. Utrzymaj pozycję przez 4 sekundy, aby zakończyć rajd.</p>" +
       [
-        ["Ruch · sprint · skok", "WASD · Shift · Spacja"],
+        ["Ruch · sprint · skok", "WASD · Shift · Spacja / Q"],
         ["Kamera", "Mysz lub strzałki"],
         ["Strzał · celowanie", "LPM · PPM"],
         ["Zmiana broni · przeładowanie", "1 / 2 · R"],
-        ["Przeszukaj · plecak", "E · Tab"],
+        ["Przeszukaj · ekwipunek", "E · Tab"],
         ["Apteczka · tarcza", "3 · 4"],
         ["Pauza · powrót", "Esc"],
       ]
         .map(([a, b]) => row(a, "<kbd>" + b + "</kbd>"))
         .join("") +
-      '<p class="note">W plecaku kliknij moduł, aby przypisać go do wybranej broni. Gra zatrzymuje się na czas przeszukiwania.</p>',
+      '<p class="note">Kliknij przedmiot lub przeciągnij go na pasujące pole. Ponowne kliknięcie zdejmuje sprzęt. Gra zatrzymuje się na czas przeszukiwania.</p>',
     btn("back", "Wróć", true),
   );
 }
@@ -777,73 +857,50 @@ function bag(c) {
   renderBag();
 }
 function renderBag() {
-  const bagGrid = Array.from({ length: capacity }, (_, i) =>
-    tile(
-      p.bag[i],
-      "bagItem",
-      i,
-      items[p.bag[i]]?.slot ? "Zainstaluj" : undefined,
-    ),
-  ).join("");
-  const mods = Object.values(p.mods[p.index]);
-  const summary =
-    row("Apteczki × " + p.med, btn("med", "Użyj [3]")) +
-    row("Ogniwa × " + p.armor, btn("armor", "Użyj [4]")) +
-    row("Rezerwa • Iskra / Puls", p.reserve.join(" / "));
-  const left =
-    "<section><h3>Plecak • " +
-    p.bag.length +
-    " / " +
-    capacity +
-    "  ·  " +
-    value(p) +
-    ' kr</h3><div class="grid">' +
-    bagGrid +
-    "</div>" +
-    summary +
-    "</section>";
-  const right =
-    "<section>" +
-    (loot
-      ? "<h3>" +
-        (loot.locker ? "Szafka" : "Skrzynia zaopatrzenia") +
-        "</h3>" +
-        (loot.loot.length
-          ? '<div class="grid">' +
-            loot.loot.map((id, i) => tile(id, "take", i)).join("") +
-            "</div>"
-          : "<p>Pojemnik jest pusty.</p>")
-      : "") +
-    '<h3>Moduły</h3><div class="tabs">' +
-    arms
-      .map(
-        (a, i) =>
-          '<button class="' +
-          (i === p.index ? "selected" : "") +
-          '" data-act="gun" data-i="' +
-          i +
-          '">' +
-          (i + 1) +
-          " • " +
-          a.name +
-          "</button>",
-      )
-      .join("") +
-    "</div>" +
-    (mods.length
-      ? '<div class="grid">' +
-        mods.map((id, i) => tile(id, "remove", i)).join("") +
-        "</div>"
-      : '<p class="note">Brak zainstalowanych modułów.</p>') +
-    '<p class="note">Kliknij łup, aby go zabrać. Kliknij moduł w plecaku, aby go zainstalować. Kliknij zainstalowany moduł, aby go zdjąć. Kosztowności możesz odłożyć do otwartego pojemnika.</p></section>';
-  ui(
-    "Ekwipunek",
-    '<div class="cols">' + left + right + "</div>",
-    btn("play", "Wróć do gry", true) +
-      (loot && loot.loot.length ? btn("all", "Zabierz wszystko") : ""),
-  );
+  const offset = modal.querySelector(".lootList")?.scrollTop || 0;
+  modal.innerHTML = inventory(p, loot);
+  if (modal.querySelector(".lootList"))
+    modal.querySelector(".lootList").scrollTop = offset;
+  actor.dress(p);
   gear(p);
+  preview ??= studio(renderer);
+  preview(p);
 }
+function inventoryAction(a, i, slot) {
+  if (mode !== "bag") return;
+  if (a === "gun") changeGun(i);
+  else if (a === "med" || a === "armor") consume(a);
+  else if (a === "remove") {
+    if (!loadout(p, slot)[slot])
+      return notify("Przeciągnij przedmiot na to pole");
+    if (!takeOff(p, slot) && !(loot && takeOff(p, slot, loot.loot)))
+      return notify(
+        slot === "pack"
+          ? "Najpierw zwolnij miejsce w kieszeniach"
+          : "Brak miejsca w ekwipunku",
+      );
+  } else if (a === "bagItem" && items[p.bag[i]]?.slot) equip(p, i);
+  else if (a === "deposit" || a === "bagItem") {
+    if (!loot) return notify("Otwórz pojemnik, aby odłożyć przedmiot");
+    loot.loot.push(...p.bag.splice(i, 1));
+  } else if (loot) {
+    const list = loot.loot;
+    if (a === "all") {
+      for (let j = 0; j < list.length;) {
+        const slot = items[list[j]].slot;
+        if (slot && !loadout(p, slot)[slot]) equip(p, j, list);
+        else j++;
+      }
+      for (let j = 0; j < list.length;) if (!transfer(p, list, j)) j++;
+      if (list.length) notify("Brak miejsca na pozostałe przedmioty");
+    } else if (a === "take" && items[list[i]].slot) equip(p, i, list);
+    else if (!transfer(p, list, i)) return notify("Brak miejsca w ekwipunku");
+  }
+  if (loot) loot.fx.visible = !!loot.loot.length;
+  beep(724, 0.061, 0.04, "triangle", 355);
+  renderBag();
+}
+bindInventory(modal, () => ({ p }), inventoryAction, notify);
 function consume(id) {
   if (use(p, id)) {
     beep(542, 0.16, 0.069, "sine", 900);
@@ -925,33 +982,7 @@ modal.onclick = (e) => {
     menuOrigin = "pause";
     return a === "guide" ? guide() : settings();
   }
-  if (a === "take" || a === "all") {
-    if (a === "take") {
-      if (!transfer(p, loot.loot, i)) notify("Plecak pełny");
-    } else
-      for (let j = 0; j < loot.loot.length;)
-        if (!transfer(p, loot.loot, j)) {
-          j++;
-          notify("Plecak pełny");
-        }
-    beep(731);
-  } else if (a === "gun") changeGun(i);
-  else if (a === "med" || a === "armor") consume(a);
-  else if (a === "bagItem") {
-    if (!equip(p, i)) {
-      if (loot) loot.loot.push(...p.bag.splice(i, 1));
-      else notify("Otwórz pojemnik, aby odłożyć przedmiot.");
-    }
-  } else if (a === "remove") {
-    const m = p.mods[p.index],
-      slot = Object.keys(m)[i];
-    if (p.bag.length < capacity) {
-      p.bag.push(m[slot]);
-      delete m[slot];
-    } else notify("Plecak pełny");
-  }
-  if (loot) loot.fx.visible = !!loot.loot.length;
-  renderBag();
+  inventoryAction(a, i, b.dataset.slot);
 };
 window.onkeydown = (e) => {
   const k = e.code;
@@ -984,7 +1015,7 @@ window.onkeydown = (e) => {
   }
   if (mode !== "play") return;
   keys.add(k);
-  if (k === "Space" && vy === 0) vy = 7.13;
+  if (k === "Space" || k === "KeyQ") queueJump(jump);
   if (k === "Tab") bag(null);
   if (k === "KeyE" && near) bag(near);
   if (k === "KeyR") recharge();
@@ -999,13 +1030,18 @@ window.onblur = () => {
 window.onmousemove = (e) => {
   if (mode !== "play" || (!fallback && document.pointerLockElement !== canvas))
     return;
-  const factor = 0.00235 * sensitivity * (1 - ads * 0.42);
+  if (fallback) {
+    turnX = edgeTurn(e.clientX, innerWidth);
+    turnY = edgeTurn(e.clientY, innerHeight);
+  }
+  const factor =
+    (0.00235 * sensitivity) / (1 + ads * (weapon(p.index, p.mods).zoom - 1));
   yaw += clamp(e.movementX, -260, 260) * factor;
   pitch = clamp(pitch - clamp(e.movementY, -220, 220) * factor, -1.05, 0.894);
 };
 canvas.onmousedown = (e) => {
   if (mode !== "play") return;
-  if (fallback) canvas.requestPointerLock?.()?.catch(freeMouse);
+  if (fallback) lockCursor();
   if (e.button === 0) {
     trigger = true;
     attack();
@@ -1036,6 +1072,9 @@ if (__DEV__)
         pitch,
         frame,
         bots,
+        actor,
+        jump,
+        fallback,
         draws: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
       };

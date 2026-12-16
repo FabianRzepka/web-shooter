@@ -15,8 +15,8 @@ import {
 import { exit } from "./rules.js";
 export const limit = 42;
 export const buildings = [
-  [-11, 16, 12, 10, 0xc04b31, "01"],
-  [13, 10, 12, 12, 0x3f7279, "02"],
+  [-11, 16, 12, 10, 0xab5341, "01"],
+  [13, 10, 12, 12, 0x4b6972, "02"],
   [-14, -13, 15, 12, 0x68765b, "03"],
   [20, -21, 14, 10, 0xb65a35, "04"],
   [-26, 33, 12, 8, 0x5c7584, "05"],
@@ -79,10 +79,10 @@ function terrain() {
   const c = can.getContext("2d", { willReadFrequently: true });
   c.translate(1536, 1536);
   c.scale(24, 24);
-  c.fillStyle = "#76b940";
+  c.fillStyle = "#778e44";
   c.fillRect(-64, -64, 128, 128);
   for (let i = 0; i < 6200; i++) {
-    c.fillStyle = ["#aaca4d44", "#5ca4443a", "#d7d54b44", "#5da84e3a"][i % 4];
+    c.fillStyle = ["#a7b35944", "#5284523a", "#d7c57944", "#5892643a"][i % 4];
     c.beginPath();
     c.ellipse(
       rand() * 120 - 60,
@@ -97,10 +97,10 @@ function terrain() {
   }
   c.lineJoin = c.lineCap = "round";
   for (const [w, color] of [
-    [6.2, "#b6b34b"],
-    [5.6, "#cfb26b"],
-    [5, "#d5aa68"],
-    [3.6, "#e8bc78"],
+    [6.2, "#9a9856"],
+    [5.6, "#ad9862"],
+    [5, "#be985f"],
+    [3.6, "#cfa876"],
   ]) {
     for (const path of roads) {
       c.beginPath();
@@ -136,6 +136,28 @@ function terrain() {
       0.033 + rand() * 0.14,
     );
   }
+  // Faded vehicle tracks follow the centre of each road.
+  c.setLineDash([0.085, 0.102]);
+  for (const path of roads)
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      for (const [i, [x, z]] of path.entries()) {
+        const a = path[Math.max(0, i - 1)],
+          b = path[Math.min(path.length - 1, i + 1)];
+        const heading = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        c.lineTo(
+          x - side * 1.03 * Math.sin(heading),
+          z + side * 1.03 * Math.cos(heading),
+        );
+      }
+      c.lineWidth = 0.25;
+      c.strokeStyle = "#73523335";
+      c.stroke();
+      c.lineWidth = 0.086;
+      c.strokeStyle = "#73523325";
+      c.stroke();
+    }
+  c.setLineDash([]);
   const t = new T.CanvasTexture(can);
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 2;
@@ -196,8 +218,10 @@ export function createWorld(scene) {
         "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader: `varying vec3 v;void main(){
  float h=normalize(v).y;
- vec3 col=mix(vec3(.91,.95,.94),vec3(.105,.584,1.),smoothstep(-.075,.24,h));
- col=mix(col,vec3(.047,.231,.865),smoothstep(.15,.64,h));
+ vec3 col=mix(vec3(.91,.95,.94),vec3(.169,.491,.893),smoothstep(-.075,.24,h));
+ col=mix(col,vec3(.074,.247,.647),smoothstep(.15,.64,h));
+ float warmth=pow(max(0.,dot(normalize(v),normalize(vec3(-.6,.33,-.74)))),7.);
+ col+=vec3(.43,.29,.12)*warmth;
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`,
@@ -207,10 +231,10 @@ export function createWorld(scene) {
     0,
   );
   sky.castShadow = false;
-  scene.fog = new T.FogExp2(0xb4dcfc, 0.0146);
-  const hemi = new T.HemisphereLight(0xe5edff, 0xffdfdd, 1.72);
+  scene.fog = new T.FogExp2(0xafcdec, 0.013);
+  const hemi = new T.HemisphereLight(0xe5edff, 0xe5ccbb, 1.72);
   scene.add(hemi);
-  const sun = new T.DirectionalLight(0xfff1d7, 2.27);
+  const sun = new T.DirectionalLight(0xffebcc, 2.27);
   sun.position.set(-38, 53, 22);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
@@ -270,27 +294,30 @@ export function createWorld(scene) {
         7,
       );
       m.rotation.y = i;
+      m.rotation.z = Math.sin(i * 3.59) * 0.21;
+      m.position.x -= m.position.y * Math.sin(m.rotation.z);
     }
     ball(skyline, 0x467b79, x * 65, 1, z * 65, 22, 10 + rand() * 12, 24);
     if (i % 2 === 0) {
-      const y = 24 + rand() * 28;
+      const y = 25 + rand() * 32;
       for (let j = -3; j <= 3; j++)
         ball(
           clouds,
           0xffffff,
           x * 96 + j * 3,
-          y + rand() * 2,
+          y + rand() * 1.7,
           z * 96,
           6 + rand() * 4,
-          2 + rand() * 5,
+          1.4 + rand() * 5,
           8,
-          0,
+          1,
         );
     }
   }
   bake(clouds);
-  clouds.children[0].material = new T.MeshBasicMaterial({
-    color: 0xffffff,
+  clouds.children[0].material = new T.MeshLambertMaterial({
+    color: 0xb6cbda,
+    emissive: 0x9caecc,
     fog: false,
   });
   bake(skyline);
@@ -298,7 +325,7 @@ export function createWorld(scene) {
     g.children.forEach((m) => (m.castShadow = false)),
   );
   function pine(x, z, s, collision = true) {
-    const color = [0x147062, 0x197562, 0x277456, 0x2e7850][
+    const color = [0x19534b, 0x275947, 0x295a47, 0x386948][
       Math.floor(rand() * 4)
     ];
     cyl(land, 0x684638, x, s * 0.28, z, s * 0.021, s * 0.05, s * 0.56, 7);
@@ -306,7 +333,7 @@ export function createWorld(scene) {
       const r = s * (0.25 - j * 0.038);
       const m = cyl(
         land,
-        j === 3 ? 0x589747 : color,
+        j === 3 ? 0x558459 : color,
         x,
         s * (0.415 + j * 0.153),
         z,
@@ -339,7 +366,7 @@ export function createWorld(scene) {
       );
       ball(
         land,
-        (c ? [0xe68c1b, 0xffb825, 0xffce33] : [0xe35822, 0xff7322, 0xff9822])[
+        (c ? [0xe68c1b, 0xda923b, 0xf2b449] : [0xe35822, 0xe57639, 0xff9822])[
           i % 3
         ],
         x + dx,
@@ -410,7 +437,7 @@ export function createWorld(scene) {
     const y = 4.4,
       f = z + d / 2,
       r = z - d / 2,
-      beam = 0xffde9d,
+      beam = 0xd8c6a9,
       metal = 0x304352;
     function wall(a, b, u, v) {
       box(stat, c, a, y / 2, b, u, y, v);
@@ -422,6 +449,55 @@ export function createWorld(scene) {
     for (const s of [-1, 1]) {
       wall(x + (s * w) / 2, z, 0.24, d);
       wall(x + s * (w / 4 + 1), f, w / 2 - 2, 0.25);
+      for (let j = 0; j < d / 0.41; j++) {
+        box(
+          stat,
+          c,
+          x + s * (w * 0.5 + 0.132),
+          2.36,
+          z - d / 2 + j * 0.41,
+          0.046,
+          3.69,
+          0.048,
+        );
+      }
+      for (const j of [0, 1]) {
+        const X = x + s * (w / 2 + 0.088);
+        box(stat, metal, X, 2.38, z + (j - 0.5) * (d - 1), 0.213, 4.14, 0.159);
+        box(stat, metal, X, 4.29, z, 0.269, 0.18, d + 0.37);
+      }
+      box(
+        stat,
+        0x263e47,
+        x + s * (w / 4 + 1),
+        3.12,
+        f + 0.359,
+        2.33,
+        0.115,
+        0.505,
+      ).rotation.x = 0.14;
+      box(
+        stat,
+        0x5e8295,
+        x + s * (w / 4 + 1),
+        2.63,
+        f + 0.286,
+        1.88,
+        0.569,
+        0.015,
+      );
+      for (let j = 0; j < 9; j++)
+        box(
+          stat,
+          c,
+          x + s * (2.08 + j * 0.422),
+          3.73,
+          f + 0.124,
+          0.034,
+          1.29,
+          0.041,
+        );
+
       for (let j = 0; j < 2; j++) {
         const a = x + s * (2.5 + j * (w / 2 - 3));
         box(stat, beam, a, y / 2, f + 0.18, 0.135, y, 0.154);
@@ -604,7 +680,7 @@ export function createWorld(scene) {
     for (let i = 0; i < 3; i++) {
       ball(
         stat,
-        0x878a91,
+        0x717777,
         x + s * 1.12 * i,
         0.135,
         z,
@@ -681,7 +757,7 @@ export function createWorld(scene) {
       d = locker ? 0.672 : 0.896;
     const p = group(stat, x, 0, z),
       dark = 0x334456,
-      trim = locker ? 0x75908b : 0xf2a422;
+      trim = locker ? 0x75908b : 0xdd9528;
     block(x, z, w, d, h);
     box(p, dark, 0, h / 2, 0, w, h, d, 0.06);
     if (locker) {
@@ -691,7 +767,7 @@ export function createWorld(scene) {
       box(p, dark, 0.31, 1, 0.399, 0.083, 0.32, 0.074);
       box(p, 0xf6be43, 0, 0.392, 0.367, 0.795, 0.12, 0.021);
     } else {
-      box(p, 0x966428, 0, 0.4, 0, w + 0.022, 0.536, d + 0.014, 0.049);
+      box(p, 0x61583b, 0, 0.4, 0, w + 0.022, 0.536, d + 0.014, 0.049);
       box(p, trim, 0, 0.765, 0, w + 0.063, 0.274, d + 0.08, 0.042);
       box(p, dark, 0, 0.148, 0, w + 0.04, 0.184, d + 0.051, 0.038);
       for (let i = -1; i <= 1; i += 2) {
@@ -712,6 +788,13 @@ export function createWorld(scene) {
         box(p, dark, s * 0.59, h / 2, 0, 0.143, 0.938, d + 0.108, 0.019);
         box(p, trim, s * 0.59, 0.497, 0.527, 0.101, 0.153, 0.036);
       }
+      for (const x of [-0.75, 0.75]) {
+        box(p, dark, x, 0.41, 0, 0.129, 0.56, 0.942, 0.014);
+        for (const y of [0.23, 0.52, 0.76])
+          box(p, 0x687075, x, y, 0.482, 0.051, 0.041, 0.016);
+      }
+      for (let i = 0; i < 5; i++)
+        box(p, 0x7d6029, 0, 0.903, -0.29 + i * 0.14, 0.96, 0.033, 0.048);
       box(p, dark, 0, 0.558, 0.498, 0.319, 0.313, 0.094, 0.035);
       box(p, 0xffdb63, 0, 0.495, 0.548, 0.171, 0.075, 0.015);
     }
@@ -728,7 +811,7 @@ export function createWorld(scene) {
       0.052,
       0.026,
     );
-    glow(fx, 0, h * 0.72, 0.577, locker ? 0.849 : 1.94, 0xffae19, 0.54);
+    glow(fx, 0, h * 0.72, 0.577, locker ? 0.849 : 1.94, 0xffae19, 0.36);
     shadow(x, z, w * 1.65, d * 1.92);
     const sparkles = [];
     for (let i = 0; i < 6; i++)
@@ -884,7 +967,7 @@ export function createWorld(scene) {
       const h = 0.12 + rand() * 0.32;
       cyl(
         land,
-        k % 2 ? 0x9eca28 : 0x639d26,
+        k % 2 ? 0x95ac33 : 0x487535,
         x + 0.25 * rand(),
         0.43 * h,
         z + rand() * 0.22,

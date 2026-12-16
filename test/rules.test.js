@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   arms,
   capacity,
+  takeOff,
+  protection,
   equip,
   exit,
   fresh,
@@ -28,23 +30,48 @@ test("Loot is transferred once and supplies use no bag slots", () => {
 });
 test("A full bag preserves the original item", () => {
   const p = fresh(),
-    loot = ["prism", "armor"];
-  p.bag = Array(capacity).fill("gear");
+    loot = ["reflex", "armor"];
+  p.bag = Array(capacity(p)).fill("gear");
   assert.equal(transfer(p, loot, 0), false);
   assert.equal(transfer(p, loot, 1), true);
-  assert.deepEqual(loot, ["prism"]);
+  assert.deepEqual(loot, ["reflex"]);
 });
-test("Modules affect only the selected weapon and do not stack in the same slot", () => {
+test("An empty kit uses pockets, a full pack cannot be taken off", () => {
+  const p = fresh(),
+    loot = ["helmet", "vest", "pack"];
+  assert.deepEqual(p.worn, {});
+  assert.equal(capacity(p), 6);
+  for (let i = 0; i < 3; i++) assert.equal(equip(p, 0, loot), true);
+  assert.equal(capacity(p), 12);
+  assert.equal(protection(p), 30);
+  p.bag = Array(7).fill("gear");
+  assert.equal(takeOff(p, "pack"), false);
+  assert.equal(takeOff(p, "pack", loot), false);
+  assert.equal(p.worn.pack, "pack");
+  p.bag.pop();
+  assert.equal(takeOff(p, "pack", loot), true);
+  assert.deepEqual(loot, ["pack"]);
+  assert.equal(capacity(p), 6);
+  p.shield = 0;
+  hurt(p, 10);
+  assert.equal(p.hp, 93);
+});
+test("Attachments are isolated per weapon and swapping keeps the old item", () => {
   const p = fresh();
-  p.bag = ["prism", "flux", "prism"];
-  equip(p, 0);
-  equip(p, 0);
-  equip(p, 0);
-  assert.equal(weapon(0, p.mods).spread, arms[0].spread * 0.65);
-  assert.equal(weapon(0, p.mods).load, arms[0].load * 0.8);
-  assert.equal(weapon(1, p.mods).load, arms[1].load);
-  assert.deepEqual(p.bag, ["prism"]);
-  assert.deepEqual(fresh().mods, [{}, {}]);
+  p.bag = ["reflex", "scope", "grip", "silencer"];
+  for (let i = 0; i < 2; i++) equip(p, 0);
+  equip(p, 1);
+  equip(p, 1);
+  assert.deepEqual(p.bag, ["reflex"]);
+  const stats = weapon(0, p.mods);
+  assert.equal(stats.zoom, 2.5);
+  assert.equal(stats.kick, arms[0].kick * 0.7);
+  assert.equal(stats.noise, 0.4);
+  assert.equal(weapon(1, p.mods).zoom, 1.44);
+  assert.equal(takeOff(p, "grip"), true);
+  assert.equal(weapon(0, p.mods).kick, arms[0].kick);
+  assert.equal(takeOff(p, "grip"), false);
+  assert.deepEqual(p.bag, ["reflex", "grip"]);
 });
 test("Healing at full health does not consume an item", () => {
   const p = fresh();
