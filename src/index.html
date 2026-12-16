@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Placówka 07 • Ekstrakcja</title>
+    <style>
+      /*css*/
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="edge"></div>
+    <div id="red"></div>
+    <div id="hud">
+      <section id="brand">
+        <div class="badge" data-icon="badge"></div>
+        <div>
+          <h1>PLACÓWKA 07</h1>
+          <div id="sub">
+            <span>EKSTRAKCJA</span><i data-icon="clock"></i
+            ><b id="timer">08:00</b><i data-icon="skull"></i><b id="kills">0</b>
+          </div>
+        </div>
+      </section>
+      <div id="compass"><div id="ruler"></div></div>
+      <aside>
+        <div id="tools">
+          <button
+            id="options"
+            title="Ustawienia"
+            aria-label="Ustawienia"
+            data-icon="settings"
+          ></button
+          ><button
+            id="sound"
+            title="Dźwięk"
+            aria-label="Dźwięk"
+            data-icon="volume"
+          ></button>
+        </div>
+        <div id="radar">
+          <canvas width="380" height="380" id="map"></canvas>
+          <div id="place">BAZA POŁUDNIOWA</div>
+        </div>
+      </aside>
+      <div id="waypoint">
+        <div data-icon="exit"></div>
+        <strong id="distance"></strong>
+      </div>
+      <div id="reticle"><i></i><i></i><i></i><i></i></div>
+      <div id="hit"></div>
+      <div id="feedback"></div>
+      <div id="action"></div>
+      <div id="vitals">
+        <div class="line">
+          <i data-icon="shield"></i><strong id="armorNum"></strong>
+          <div><div id="armor"></div></div>
+        </div>
+        <div class="line">
+          <i data-icon="plus"></i><strong id="lifeNum"></strong>
+          <div><div id="life"></div></div>
+        </div>
+      </div>
+      <div id="gear">
+        <div id="ammo">
+          <span id="gunName"></span><b id="count"></b><span id="stock"></span
+          ><i data-icon="ammo"></i>
+        </div>
+        <div id="slots"></div>
+      </div>
+      <div id="startbar">
+        <button class="primary" id="start">
+          ROZPOCZNIJ RAJD <i data-icon="go"></i>
+        </button>
+        <button class="help" id="guide">
+          <i data-icon="keys"></i> Sterowanie
+        </button>
+      </div>
+      <div id="hints" hidden>
+        <kbd>Tab</kbd> Plecak &nbsp; <kbd>Esc</kbd> Pauza
+      </div>
+      <div id="fps"></div>
+    </div>
+    <div id="veil" hidden><div id="modal"></div></div>
+    <div id="notice"></div>
+    <noscript>Włącz JavaScript, aby zagrać.</noscript>
+    <script>
+      /*js*/
+    </script>
+  </body>
+</html>
