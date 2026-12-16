@@ -1535,3 +1535,352 @@ body:not(.lobby) #lobby,
 .dragging .lootList {
   border: 1px dashed #ffc84980;
 }
+#storage {
+  grid-column: span 2;
+  justify-content: flex-start;
+  padding: 15px 20px;
+}
+#balance {
+  margin-left: auto;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+#deployment {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr minmax(320px, 29%);
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 4vh 5vw 6vh;
+  gap: 3vh 0;
+  background: radial-gradient(ellipse at 80% 10%, #214256, #0d1b2b 82%);
+  overflow: auto;
+}
+#deployment header {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  grid-column: 1/-1;
+}
+#deployment h2 {
+  margin: 0;
+  text-transform: uppercase;
+  font: italic 800 clamp(32px, 3.8vw, 64px)/1 barlow-condensed;
+}
+#deployment header span,
+.eyebrow {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  color: #aecbd8;
+  margin-left: auto;
+}
+#leaveMap {
+  background: #28485e;
+  border: 1px solid #5e7589;
+  padding: 12px 19px;
+}
+.chart {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #607884;
+  border-radius: 14px 0 0 14px;
+}
+#region {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+#outpost {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  gap: 8px;
+  background: transparent;
+  padding: 0;
+}
+#outpost i {
+  width: 62px;
+  height: 62px;
+  filter: drop-shadow(0 3px 4px #071c33);
+}
+#outpost strong {
+  letter-spacing: 0.06em;
+  font: italic 800 24px/1 barlow-condensed;
+  padding: 9px 18px;
+  color: #101f31;
+  background: var(--gold);
+  border: 2px solid #182a39;
+  border-radius: 5px;
+}
+#outpost:before,
+#outpost:after {
+  content: "";
+  position: absolute;
+  width: 160px;
+  aspect-ratio: 1;
+  border: 2px solid #ffe076a8;
+  border-radius: 50%;
+  z-index: -1;
+  background: #ffd24415;
+}
+#outpost:after {
+  width: 194px;
+  border: 1px dashed #ffe07687;
+  background: transparent;
+}
+#outpost:hover strong,
+#outpost[aria-pressed="true"] strong {
+  background: #fff5be;
+}
+#outpost[aria-pressed="true"]:before {
+  box-shadow:
+    0 0 0 18px #ffdb571a,
+    0 0 39px #ffdd5142;
+  border-color: #ffe07b;
+}
+.legend,
+.north {
+  position: absolute;
+  bottom: 5%;
+  left: 5%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #0a1a2ad9;
+  padding: 9px 14px;
+  border: 1px solid #c5deeb4a;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.north {
+  inset: 5% 5% auto auto;
+  text-align: center;
+  color: #fff4bb;
+}
+.brief {
+  background: linear-gradient(140deg, #1d374a, #102336);
+  padding: clamp(23px, 2.4vw, 48px);
+  border: 1px solid #547086;
+  border-radius: 0 14px 14px 0;
+  overflow: auto;
+  align-content: center;
+}
+.eyebrow {
+  color: var(--gold);
+  margin: 0 0 16px;
+}
+.brief p,
+.risk {
+  font: 500 16px/1.5 barlow;
+  color: #d4e5f1;
+}
+.ratings {
+  display: grid;
+  gap: 18px;
+  margin: 26px 0;
+}
+.ratings div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  font-weight: 600;
+}
+.ratings i {
+  grid-column: 1/-1;
+  height: 7px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #ffc752 60%, #395268 60%);
+  mask: repeating-linear-gradient(
+    to right,
+    #000 0 calc(20% - 4px),
+    transparent calc(20% - 4px) 20%
+  );
+}
+.ratings b {
+  color: #ffc752;
+}
+.ratings div + div b {
+  color: #5ce1ba;
+}
+.ratings div + div i {
+  background: linear-gradient(to right, #5ce1ba 80%, #395268 80%);
+}
+.risk {
+  font-size: 14px;
+  color: #bcd3df;
+  margin: 22px 0 18px;
+}
+#deploy {
+  width: 100%;
+  background: #ffcf34;
+  color: #152639;
+  font: italic 800 26px barlow-condensed;
+  text-transform: uppercase;
+  padding: 14px;
+}
+#deploy:hover {
+  background: #ffe27c;
+}
+@media (max-height: 710px) {
+  .brief {
+    padding: 17px;
+  }
+  .brief p,
+  .risk,
+  .ratings {
+    margin: 12px 0;
+  }
+  .ratings {
+    gap: 10px;
+  }
+  .brief p {
+    font-size: 14px;
+  }
+  .eyebrow {
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 770px) {
+  #deployment {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 42vh auto;
+    gap: 12px;
+  }
+  #deployment header span {
+    display: none;
+  }
+  .brief,
+  .chart {
+    border-radius: 8px;
+  }
+  #deployment header {
+    gap: 12px;
+  }
+  .brief {
+    overflow: visible;
+  }
+}
+#reticle,
+#reticle.reflex,
+#reticle.scope {
+  width: 3px;
+  height: 3px;
+  filter: drop-shadow(0 1px 1.1px #0f1729);
+}
+#reticle i,
+#reticle.reflex i,
+#reticle.scope i {
+  width: 6px;
+  left: 1.5px;
+  top: 0.7px;
+  height: 1.6px;
+  opacity: 0.97;
+}
+#reticle.scope:after {
+  inset: -47px;
+  border: 1px solid #142639aa;
+  box-shadow: none;
+}
+#cycle,
+#blocked,
+#damageArc {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+#cycle {
+  width: 48px;
+  height: 48px;
+  filter: drop-shadow(0 1px 2px #142434);
+}
+#cycle svg {
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 3;
+  stroke: #0c1e3266;
+}
+#cycle #cycleProgress {
+  stroke: #ffe28a;
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+}
+#blocked {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 2px solid #ff5745;
+  background: linear-gradient(
+    -45deg,
+    transparent 44%,
+    #ff5745 45% 55%,
+    transparent 56%
+  );
+  filter: drop-shadow(0 1px 2px #050b10);
+}
+#hit,
+#hit.confirmed {
+  width: 25px;
+  height: 25px;
+  mask-image: radial-gradient(transparent 6px, black 7px);
+  background:
+    linear-gradient(
+      45deg,
+      transparent 46%,
+      var(--impact, white) 47% 53%,
+      transparent 54%
+    ),
+    linear-gradient(
+      -45deg,
+      transparent 46%,
+      var(--impact, white) 47% 53%,
+      transparent 54%
+    );
+}
+#feedback,
+.scoped #feedback {
+  font-size: 16px;
+  top: calc(50% - 49px);
+  padding: 0;
+  text-shadow: 0 1px 4px #071422;
+}
+#elimination {
+  width: 30px;
+  height: 30px;
+  top: calc(50% - 99px);
+}
+#red {
+  box-shadow: inset 0 0 10vmin 2vmin var(--wound, #de3012a0);
+  background: radial-gradient(
+    ellipse at center,
+    transparent 52%,
+    #3f101147 86%,
+    var(--wound, #de3012aa)
+  );
+}
+#damageArc {
+  width: 180px;
+  height: 180px;
+  opacity: 0;
+  mask: radial-gradient(circle, transparent 61%, black 68%, transparent 71%);
+  background: conic-gradient(
+    from -47deg,
+    transparent 0deg,
+    var(--danger, #ff5840) 37deg 57deg,
+    transparent 94deg
+  );
+}

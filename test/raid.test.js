@@ -1,0 +1,168 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Vector3 } from "three";
+import { projectile, advance, zoneDamage } from "../src/flight.js";
+import {
+  footCycle,
+  spreadRadius,
+  impulse,
+  impulseState,
+  recover,
+  gaitAdvance,
+  jumpState,
+  queueJump,
+  vertical,
+} from "../src/movement.js";
+import {
+  starter,
+  operator,
+  readProfile,
+  arrange,
+  moveItem,
+  kitOf,
+  deploy,
+  settle,
+  profileKey,
+} from "../src/profile.js";
+import { arms, equip } from "../src/rules.js";
+
+const empty = (_, __, dist) => ({ dist, contact: false });
+test("Projectiles travel over time, follow an arc and converge at different tick rates", () => {
+  for (const type of [0, 1, 2]) {
+    function run(rate) {
+      const shot = projectile(
+        type,
+        new Vector3(0, 2, 0),
+        new Vector3(0, 0, -1),
+        20,
+      );
+      for (let n = 0; n < rate / 4; n++) advance(shot, 1 / rate, empty);
+      return shot.position;
+    }
+    const a = run(60);
+    assert.ok(a.y < 2 && a.z < 0 && a.distanceTo(run(144)) < 1e-8);
+  }
+});
+test("A moving target can leave a shot's path before it arrives", () => {
+  let inLane = true;
+  const trace = (origin, dir, length) => {
+    const gap = 20 - origin.x;
+    return inLane && gap >= 0 && gap <= length
+      ? { dist: gap, contact: true }
+      : empty(origin, dir, length);
+  };
+  const shot = projectile(0, new Vector3(), new Vector3(1, 0, 0), 20);
+  assert.equal(advance(shot, 0.05, trace).done, false);
+  inLane = false;
+  assert.equal(advance(shot, 0.1, trace).done, false);
+  assert.ok(shot.position.x > 20);
+});
+test("Swept contact stops at a thin obstacle even when it fits inside one time step", () => {
+  const shot = projectile(2, new Vector3(), new Vector3(0, 0, -1), 20);
+  const event = advance(shot, 0.016, () => ({ dist: 0.12, contact: true }));
+  assert.equal(event.done, true);
+  assert.ok(Math.abs(shot.position.length() - 0.12) < 1e-6);
+  assert.ok(zoneDamage(20, "helmet") > zoneDamage(20, "vest"));
+});
+test("Movement and sustained bursts widen the reticle, recovery shrinks it", () => {
+  const fx = impulseState();
+  const radius = (speed = 0, aim = 0) =>
+    spreadRadius(arms[0], fx, speed, aim, 0, false);
+  const first = radius();
+  assert.ok(radius(4) > first && radius(0, 1) < first);
+  for (let i = 0; i < 5; i++) {
+    impulse(fx, 0.016, 0, 0);
+    recover(fx, 0.11);
+  }
+  assert.ok(radius() > 2 * first);
+  recover(fx, 2);
+  assert.ok(radius() < first * 1.01);
+});
+test("Travel drives the foot cycle. A buffered sprint jump leaves the floor", () => {
+  assert.equal(gaitAdvance(0, 1, 0), 0);
+  for (const speed of [0, 1]) {
+    const foot = footCycle(0.01, speed);
+    assert.equal(foot.lift, 0);
+    assert.ok(footCycle(4.5, speed).lift > 0);
+  }
+  const jump = jumpState();
+  queueJump(jump);
+  assert.ok(vertical(jump, 0, 0, 1 / 60, 0, true).v > 6);
+});
+test("Legacy credits migrate and extracted gear is saved once", () => {
+  const profile = readProfile({
+    getItem: (key) => (key === "outpost.credits" ? "400" : null),
+  });
+  const p = operator(profile);
+  deploy(profile);
+  p.bag = ["coin", "gear", "angle"];
+  p.worn.helmet = "helmet50";
+  assert.equal(settle(profile, p, true), 220);
+  assert.equal(settle(profile, p, true), 0);
+  const restored = readProfile({
+    getItem: (key) => (key === profileKey ? JSON.stringify(profile) : null),
+  });
+  assert.equal(restored.credits, 620);
+  assert.equal(restored.stash.filter((x) => x === "angle").length, 2);
+  assert.ok(!restored.stash.includes("coin"));
+  assert.equal(operator(restored).worn.helmet, "helmet50");
+  assert.deepEqual(restored.kit.bag, []);
+});
+test("A failed raid keeps the stash intact and clears deployed items", () => {
+  const profile = starter(98);
+  const p = operator(profile);
+  equip(p, profile.stash.indexOf("helmet"), profile.stash);
+  profile.kit = kitOf(p);
+  const saved = [...profile.stash];
+  deploy(profile);
+  assert.deepEqual(operator(profile).worn, {});
+  p.bag = ["core"];
+  assert.equal(settle(profile, p, false), 0);
+  assert.equal(profile.credits, 98);
+  assert.deepEqual(profile.stash, saved);
+});
+test("Occupied pockets swap, worn gear moves to storage, and rejected drops preserve every item", () => {
+  const profile = starter(),
+    p = operator(profile);
+  p.worn.pack = "pack";
+  p.bag = ["gear", "coin"];
+  const list = ["angle"];
+  assert.ok(
+    moveItem(
+      p,
+      list,
+      { act: "take", i: 0, item: "angle" },
+      { drop: "bag", cell: 1 },
+    ),
+  );
+  assert.deepEqual(list, ["coin"]);
+  assert.ok(
+    moveItem(
+      p,
+      list,
+      { act: "bagItem", i: 1, item: "angle" },
+      { drop: "bag", cell: 11 },
+    ),
+  );
+  assert.equal(arrange(p)[11], 1);
+  assert.equal(
+    moveItem(
+      p,
+      list,
+      { act: "remove", slot: "pack", item: "pack" },
+      { drop: "bag", cell: 9 },
+    ),
+    false,
+  );
+  assert.ok(
+    moveItem(
+      p,
+      list,
+      { act: "remove", slot: "pack", item: "pack" },
+      { drop: "loot" },
+    ),
+  );
+  assert.deepEqual(list, ["coin", "pack"]);
+  assert.ok(arrange(p).includes(1));
+  assert.deepEqual(p.bag, ["gear", "angle"]);
+});

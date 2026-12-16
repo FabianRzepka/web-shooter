@@ -9,194 +9,197 @@ const charcoal = 0x202832,
   brown = 0x3c3934,
   trim = 0xd49d51;
 const sides = [-1, 1];
+const skin = 0xbc825d,
+  hair = 0x392920;
 function headModel(parent, isBot) {
-  const head = group(parent, 0, 0.681, -0.034);
-  head.scale.set(0.79, 0.66, 0.79);
+  const head = group(parent, 0, 0.687, -0.03);
+  head.scale.set(0.795, 0.76, 0.81);
   const face = group(head);
-  // Cloth hood, folded seam, split tinted lenses and a recessed nose bridge.
   contour(
     face,
-    0x262b30,
+    skin,
     [
-      [-0.14, 0.11, 0.104, 0.018],
-      [-0.098, 0.114, 0.127, -0.017],
-      [-0.066, 0.118, 0.144, -0.02],
-      [0.035, 0.139, 0.159, -0.008],
-      [0.136, 0.146, 0.165],
-      [0.208, 0.13, 0.148],
-      [0.255, 0.086, 0.102],
-      [0.264, 0.038, 0.06],
+      [-0.099, 0.059, 0.068, -0.057],
+      [-0.077, 0.091, 0.102, -0.039],
+      [-0.034, 0.112, 0.121, -0.023],
+      [0.021, 0.129, 0.136, -0.012],
+      [0.051, 0.131, 0.142, -0.006],
+      [0.092, 0.131, 0.146],
+      [0.137, 0.128, 0.145, 0.004],
+      [0.177, 0.108, 0.13, 0.01],
+      [0.199, 0.071, 0.089, 0.009],
     ],
-    14,
+    16,
   );
-  contour(face, 0x171d24, [
-    [-0.072, 0.11, 0.139, -0.016],
-    [-0.031, 0.137, 0.157, -0.023],
-    [0.02, 0.141, 0.161, -0.029],
-    [0.046, 0.125, 0.166, -0.024],
-  ]);
+  // Soft jaw, short beard and a sculpted nose.
   contour(
     face,
-    0x14191c,
+    0x684433,
     [
-      [0.048, 0.15, 0.167],
-      [0.088, 0.154, 0.172],
-      [0.103, 0.152, 0.172],
+      [-0.105, 0.056, 0.069, -0.057],
+      [-0.093, 0.079, 0.094, -0.046],
+      [-0.076, 0.096, 0.107, -0.039],
+      [-0.047, 0.113, 0.124, -0.026],
+      [-0.036, 0.114, 0.125, -0.025],
     ],
-    14,
+    16,
   );
-  for (const sign of sides) {
-    const lens = group(face, sign * 0.066, 0.068, -0.151);
-    lens.rotation.y = -sign * 0.33;
-    box(lens, 0x10151b, 0, 0, 0, 0.147, 0.089, 0.059, 0.02);
-    box(
-      lens,
-      isBot ? 0xb6422e : 0x344953,
-      0,
-      0.003,
-      -0.012,
-      0.125,
-      0.067,
-      0.046,
-      0.017,
-    );
-    box(
-      lens,
-      isBot ? 0xff994a : 0x9ab8bd,
-      0.004,
-      0.021,
-      -0.036,
-      0.084,
-      0.007,
-      0.002,
-    );
-    box(face, charcoal, sign * 0.138, 0.068, -0.04, 0.024, 0.044, 0.094, 0.007);
-    for (let i = 0; i < 3; i++)
-      box(
-        face,
-        0x343b3c,
-        sign * 0.033,
-        -0.048 + i * 0.017,
-        -0.179 - i * 0.005,
-        0.035,
-        0.005,
-        0.009,
-      ).rotation.z = sign * 0.31;
-  }
-  box(face, 0x171b1f, 0, 0.076, -0.182, 0.041, 0.029, 0.019, 0.005);
-  for (const s of sides) {
-    box(face, 0x556162, s * 0.123, 0.065, -0.095, 0.019, 0.033, 0.026, 0.004);
+  contour(
+    face,
+    0xcd8e66,
+    [
+      [0.001, 0.018, 0.02, -0.149],
+      [0.013, 0.024, 0.021, -0.16],
+      [0.029, 0.017, 0.022, -0.154],
+      [0.076, 0.013, 0.012, -0.14],
+    ],
+    8,
+  );
+  box(face, 0x723e2e, 0, -0.024, -0.151, 0.062, 0.007, 0.007, 0.002);
+  box(face, 0xc38963, 0, -0.033, -0.149, 0.045, 0.009, 0.006);
+  for (const side of sides) {
+    ball(face, skin, side * 0.13, 0.026, 0.004, 0.023, 0.044, 0.026, 1);
+    ball(face, 0x965840, side * 0.144, 0.026, -0.001, 0.011, 0.025, 0.014);
+    const eye = group(face, side * 0.053, 0.052, -0.136);
+    eye.rotation.y = -side * 0.43;
+    ball(eye, 0xf5dfc9, 0, 0, -0.002, 0.026, 0.01, 0.008, 1);
+    ball(eye, 0x302a25, 0, 0.001, -0.009, 0.01, 0.011, 0.005, 1);
+    box(eye, hair, 0, 0.013, -0.009, 0.051, 0.005, 0.006).rotation.z =
+      side * 0.09;
+    box(eye, hair, 0, 0.027, -0.005, 0.062, 0.012, 0.014, 0.004).rotation.z =
+      side * 0.165;
     rod(
       face,
-      0x43494b,
-      [s * 0.077, -0.047, -0.147],
-      [s * 0.124, 0.016, -0.105],
-      0.004,
+      0x674432,
+      [side * 0.084, -0.062, -0.074],
+      [side * 0.127, 0.011, -0.033],
+      0.014,
+      0.008,
     );
   }
   bake(face);
   const cut = group(head);
   contour(
     cut,
-    0x333b3d,
+    0x47332a,
     [
-      [0.119, 0.15, 0.171],
-      [0.191, 0.145, 0.164],
-      [0.251, 0.11, 0.14],
-      [0.278, 0.065, 0.09],
-      [0.281, 0.02, 0.035],
-    ],
-    14,
-  );
-  contour(
-    cut,
-    0x23292b,
-    [
-      [0.108, 0.158, 0.176],
-      [0.154, 0.159, 0.178],
-      [0.169, 0.151, 0.176],
-    ],
-    14,
-  );
-  // Double stitched hem and a cloth tab on the folded rim.
-  contour(
-    cut,
-    0x434b4c,
-    [
-      [0.161, 0.157, 0.18],
-      [0.17, 0.155, 0.179],
+      [-0.019, 0.091, 0.079, 0.075],
+      [0.04, 0.132, 0.102, 0.056],
+      [0.101, 0.14, 0.132, 0.029],
+      [0.149, 0.14, 0.153, 0.008],
+      [0.199, 0.12, 0.143, 0.01],
+      [0.227, 0.079, 0.094, 0.003],
+      [0.237, 0.038, 0.049],
     ],
     16,
   );
-  box(
+  contour(
     cut,
-    0x151c24,
-    0.079,
-    0.139,
-    -0.143,
-    0.053,
-    0.041,
-    0.018,
-    0.004,
-  ).rotation.y = -0.52;
-  box(cut, 0xccab6e, 0.085, 0.141, -0.153, 0.027, 0.009, 0.009).rotation.y =
-    -0.52;
-  bake(cut);
-  const helmet = group(head);
-  contour(
-    helmet,
-    isBot ? 0x743c38 : 0x32393b,
+    hair,
     [
-      [0.112, 0.171, 0.194, 0.013],
-      [0.121, 0.177, 0.202, 0.008],
-      [0.209, 0.151, 0.167, 0.006],
-      [0.255, 0.093, 0.132],
-      [0.272, 0.06, 0.076],
+      [0.127, 0.137, 0.151, 0.001],
+      [0.17, 0.142, 0.159],
+      [0.222, 0.12, 0.141, -0.009],
+      [0.246, 0.075, 0.096, -0.006],
+      [0.251, 0.039, 0.043],
     ],
-    14,
+    16,
   );
-  contour(
-    helmet,
-    black,
-    [
-      [0.101, 0.174, 0.198, 0.013],
-      [0.121, 0.179, 0.202, 0.013],
-    ],
-    14,
-  );
-  box(helmet, black, 0, 0.147, -0.186, 0.097, 0.083, 0.024, 0.009);
-  box(helmet, cloth, 0, 0.15, -0.202, 0.059, 0.044, 0.012, 0.005);
-  for (const side of sides) {
-    box(
-      helmet,
-      black,
-      side * 0.116,
-      0.196,
-      -0.057,
-      0.042,
-      0.034,
-      0.141,
-      0.007,
-    ).rotation.z = -side * 0.69;
-    box(
-      helmet,
-      0x151b20,
-      side * 0.166,
+  for (let k = -3; k <= 3; k++) {
+    const x = k * 0.033,
+      y = 0.216 - k * k * 0.0035;
+    const tuft = ball(
+      cut,
+      k % 2 ? 0x483027 : 0x402b22,
+      x,
+      y,
+      -0.066,
+      0.046,
+      0.039,
       0.087,
-      0.07,
-      0.032,
-      0.075,
-      0.139,
-      0.009,
+    );
+    tuft.rotation.set(-0.31, -0.23, -0.19);
+  }
+  for (const side of sides)
+    box(cut, hair, side * 0.122, 0.092, -0.041, 0.018, 0.084, 0.043, 0.008);
+  bake(cut);
+  const helmet = group(head),
+    shell = isBot ? 0x733e34 : 0x46513b;
+  contour(
+    helmet,
+    shell,
+    [
+      [0.061, 0.171, 0.187, 0.021],
+      [0.104, 0.179, 0.209, 0.004],
+      [0.155, 0.173, 0.198, 0.008],
+      [0.219, 0.144, 0.171, 0.012],
+      [0.261, 0.084, 0.123, 0.012],
+      [0.272, 0.047, 0.061, 0.008],
+    ],
+    18,
+  );
+  contour(
+    helmet,
+    0x212820,
+    [
+      [0.068, 0.177, 0.193, 0.015],
+      [0.092, 0.181, 0.213, 0.006],
+    ],
+    18,
+  );
+  box(helmet, black, 0, 0.044, -0.136, 0.281, 0.079, 0.087, 0.032);
+  for (const side of sides) {
+    const lens = group(helmet, side * 0.068, 0.055, -0.155);
+    lens.rotation.y = -side * 0.32;
+    box(lens, 0x101a22, 0, 0, 0, 0.139, 0.071, 0.044, 0.016);
+    box(
+      lens,
+      isBot ? 0x974035 : 0x243643,
+      0,
+      0.008,
+      -0.009,
+      0.125,
+      0.051,
+      0.041,
+      0.012,
+    );
+    box(lens, 0x657980, side * 0.006, 0.026, -0.032, 0.094, 0.005, 0.004);
+    box(
+      helmet,
+      0x242922,
+      side * 0.164,
+      0.031,
+      0.023,
+      0.047,
+      0.132,
+      0.099,
+      0.019,
+    );
+    box(helmet, shell, side * 0.188, 0.032, 0.029, 0.019, 0.095, 0.075, 0.008);
+    box(helmet, black, side * 0.176, 0.124, 0.022, 0.021, 0.029, 0.146, 0.007);
+    for (let k = 0; k < 4; k++)
+      box(
+        helmet,
+        0x676e5a,
+        side * 0.186,
+        0.124,
+        0.065 - k * 0.032,
+        0.007,
+        0.014,
+        0.014,
+      );
+    rod(
+      helmet,
+      0x2a2a27,
+      [side * 0.147, 0.021, -0.028],
+      [side * 0.065, -0.097, -0.081],
+      0.012,
     );
   }
-  box(helmet, charcoal, 0, 0.109, 0.199, 0.182, 0.087, 0.033, 0.01);
-  box(helmet, isBot ? 0xff492b : trim, 0, 0.109, 0.22, 0.102, 0.023, 0.01);
-  for (const s of sides) {
-    box(helmet, black, s * 0.163, 0.048, 0.023, 0.039, 0.127, 0.097, 0.019);
-    box(helmet, cloth, s * 0.18, 0.04, 0.021, 0.032, 0.109, 0.077, 0.013);
-    box(helmet, black, s * 0.17, 0.118, 0, 0.019, 0.036, 0.152, 0.006);
-  }
+  box(helmet, 0x2e3627, 0, 0.136, -0.191, 0.094, 0.079, 0.025, 0.008);
+  box(helmet, 0x606950, 0, 0.143, -0.208, 0.057, 0.044, 0.014, 0.005);
+  box(helmet, charcoal, 0, 0.119, 0.205, 0.152, 0.064, 0.023, 0.008);
+  box(helmet, isBot ? 0xee5731 : trim, 0, 0.116, 0.218, 0.088, 0.014, 0.005);
   bake(helmet);
   return { head, cut, helmet };
 }
@@ -284,7 +287,7 @@ function apparel(chest) {
 function armModel(parent, s, isBot) {
   const upper = group(parent),
     lower = group(parent);
-  const sleeve = isBot ? 0x90372f : 0x867458;
+  const sleeve = isBot ? 0x90372f : 0x8e7c5e;
   contour(upper, sleeve, [
     [-0.31, 0.071, 0.068],
     [-0.241, 0.086, 0.091],
@@ -295,12 +298,23 @@ function armModel(parent, s, isBot) {
     [0.061, 0.077, 0.079],
     [0.088, 0.039, 0.058],
   ]);
-  cyl(upper, 0x574b3c, 0, -0.263, 0, 0.097, 0.09, 0.073);
+  contour(
+    upper,
+    0x65573f,
+    [
+      [-0.286, 0.084, 0.082],
+      [-0.255, 0.093, 0.094],
+      [-0.226, 0.091, 0.091],
+      [-0.217, 0.087, 0.09],
+    ],
+    14,
+  );
+  ball(upper, sleeve, 0, -0.025, 0, 0.106, 0.118, 0.112, 1);
   cyl(upper, isBot ? 0xff5124 : trim, 0, -0.116, 0, 0.109, 0.108, 0.033, 12);
   box(upper, charcoal, s * 0.09, -0.058, 0.01, 0.036, 0.086, 0.104, 0.013);
   box(upper, 0xc0ad86, s * 0.11, -0.055, 0.008, 0.003, 0.022, 0.06);
-  ball(upper, sleeve, 0, -0.3, 0, 0.073, 0.071, 0.073, 1);
-  contour(lower, sleeve, [
+  ball(upper, skin, 0, -0.306, 0, 0.073, 0.075, 0.073, 1);
+  contour(lower, skin, [
     [-0.289, 0.049, 0.043],
     [-0.212, 0.049, 0.052],
     [-0.112, 0.072, 0.076],
@@ -310,7 +324,14 @@ function armModel(parent, s, isBot) {
   cyl(lower, charcoal, 0, -0.202, 0, 0.061, 0.061, 0.056);
   box(lower, black, s * 0.048, -0.202, 0, 0.037, 0.056, 0.066, 0.007);
   box(lower, 0x637982, s * 0.065, -0.202, 0, 0.01, 0.041, 0.045);
-  box(lower, charcoal, 0, -0.298, 0, 0.119, 0.156, 0.118, 0.043);
+  contour(lower, charcoal, [
+    [-0.367, 0.044, 0.043],
+    [-0.339, 0.062, 0.059],
+    [-0.285, 0.063, 0.062],
+    [-0.231, 0.054, 0.051],
+    [-0.219, 0.056, 0.052],
+  ]);
+  ball(lower, black, -s * 0.046, -0.282, -0.023, 0.031, 0.054, 0.036, 1);
   for (let j = 0; j < 3; j++)
     box(lower, black, 0, -0.292 - j * 0.023, 0.042, 0.109, 0.019, 0.048, 0.008);
   bake(upper);
@@ -339,6 +360,7 @@ function legModel(root, s) {
   box(hip, black, s * 0.149, -0.198, 0.011, 0.036, 0.153, 0.129, 0.012);
   bake(hip);
   const knee = group(hip, 0, -0.428, 0);
+  ball(knee, pants, 0, 0, 0.002, 0.091, 0.096, 0.098, 1);
   contour(knee, pants, [
     [-0.369, 0.074, 0.083],
     [-0.257, 0.082, 0.09, 0.017],
@@ -433,7 +455,7 @@ const down = new V(0, -1, 0),
   hand = new V(),
   elbow = new V();
 function reach({ upper, lower }, s, target) {
-  upper.position.set(0.248 * s, 0.441, -0.017);
+  upper.position.set(0.234 * s, 0.446, -0.017);
   dir.subVectors(target, upper.position);
   const length = dir.length();
   dir.normalize();
@@ -482,7 +504,7 @@ export function hero(world, isBot = false) {
   bake(pelvis);
   contour(
     chest,
-    isBot ? 0x72392f : 0x786749,
+    isBot ? 0x72392f : 0x7d7055,
     [
       [0.039, 0.194, 0.126],
       [0.117, 0.211, 0.152],
@@ -495,17 +517,27 @@ export function hero(world, isBot = false) {
     ],
     16,
   );
-  contour(chest, charcoal, [
-    [0.503, 0.105, 0.099],
-    [0.664, 0.089, 0.092],
-  ]);
-  contour(chest, isBot ? 0x722d26 : 0x39362f, [
-    [0.47, 0.129, 0.15, 0.033],
-    [0.513, 0.189, 0.173, 0.016],
-    [0.544, 0.161, 0.163, 0.01],
-    [0.553, 0.17, 0.153, 0.01],
-    [0.604, 0.133, 0.123],
-  ]);
+  contour(
+    chest,
+    skin,
+    [
+      [0.512, 0.106, 0.1],
+      [0.563, 0.086, 0.084],
+      [0.619, 0.079, 0.081, -0.008],
+      [0.703, 0.084, 0.089, -0.014],
+    ],
+    16,
+  );
+  contour(
+    chest,
+    isBot ? 0x572927 : 0x5d523d,
+    [
+      [0.535, 0.158, 0.138],
+      [0.549, 0.133, 0.119],
+      [0.56, 0.115, 0.104],
+    ],
+    16,
+  );
   for (const s of sides) {
     rod(
       chest,
@@ -603,9 +635,7 @@ export function hero(world, isBot = false) {
     gripped = !!mods.grip;
     tip.position.set(0, 0.02, guns[p.index].end - (mods.muzzle ? 0.19 : 0.005));
   }
-  const targetLocal = new V(),
-    aimQ = new T.Quaternion(),
-    axis = new V(0, 0, -1);
+  const targetLocal = new V();
   function animate(
     t,
     stride,
@@ -652,8 +682,14 @@ export function hero(world, isBot = false) {
     chest.position.y = height;
     chest.position.z += recoil * 0.128;
     const action = load + swap * 0.82;
+    const downward = T.MathUtils.smoothstep(-pitch, 0.13, 1.04);
     const lean =
-      -0.054 - 0.17 * sprint - 0.09 * landing + 0.012 * breath - 0.28 * low;
+      -0.054 -
+      0.17 * sprint -
+      0.09 * landing +
+      0.012 * breath -
+      0.28 * low +
+      pitch * (0.36 - 0.16 * low);
 
     pelvis.position.y = height;
     pelvis.rotation.y =
@@ -662,13 +698,13 @@ export function hero(world, isBot = false) {
     pelvis.rotation.z = -0.035 * Math.sin(phase) * weight;
     chest.rotation.set(
       lean + recoil * 0.28 + stagger * 0.12,
-      side * (-0.36 + 0.161 * ads + 0.25 * rest) -
+      side * (-0.315 + 0.125 * ads + 0.197 * rest + 0.105 * downward) -
         (0.07 + 0.064 * sprint) * twist * (backward ? -1 : 1),
       -0.059 * strafe - 0.028 * twist + stagger * 0.12 + 0.049 * action,
       "YXZ",
     );
     head.rotation.set(
-      pitch * 0.56 - chest.rotation.x * 0.66,
+      pitch * 0.86 - chest.rotation.x * 0.72,
       -chest.rotation.y + 0.04 * Math.sin(t * 1.7),
       -0.033 * ads * side + 0.032 * rest * Math.sin(t * 1.6),
     );
@@ -715,6 +751,7 @@ export function hero(world, isBot = false) {
       side * (0.131 + 0.028 * ads - 0.046 * rest) + twist * 0.019,
       0.368 +
         0.086 * ads -
+        0.036 * downward -
         0.086 * sprint +
         0.009 * bounce +
         0.005 * breath -
@@ -746,9 +783,20 @@ export function hero(world, isBot = false) {
     if (aimPoint) {
       // Convert the camera target to joint space, including nonuniform body scale.
       chest.worldToLocal(targetLocal.copy(aimPoint)).sub(hold.position);
-      aimQ.setFromUnitVectors(axis, targetLocal.normalize());
+      // Keep the roll stable when the camera is high above the shoulder.
+      const yawLocal = T.MathUtils.clamp(
+        Math.atan2(-targetLocal.x, Math.max(0.06, -targetLocal.z)),
+        -0.62,
+        0.62,
+      );
+      const pitchLocal = T.MathUtils.clamp(
+        Math.atan2(targetLocal.y, Math.hypot(targetLocal.x, targetLocal.z)),
+        -0.93,
+        0.98,
+      );
+      hold.rotation.set(pitchLocal, yawLocal, 0, "YXZ");
       const tilt = (0.043 * sprint + 0.013) * twist * (1 - ads);
-      hold.quaternion.copy(aimQ);
+
       hold.rotateX(
         recoil * 0.67 +
           tilt -

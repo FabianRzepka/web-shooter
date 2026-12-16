@@ -1,4 +1,15 @@
-import { moveItem } from "./profile.js";
+import { projectile, advance, zoneDamage } from "./flight.js";
+import { drawRegion } from "./region.js";
+import {
+  moveItem,
+  starter,
+  kitOf,
+  operator,
+  readProfile,
+  deploy,
+  settle,
+  profileKey,
+} from "./profile.js";
 import { mixer } from "./sound.js";
 import {
   newStance,
@@ -26,7 +37,6 @@ import {
   exit,
   arms,
   items,
-  fresh,
   transfer,
   tick,
   equip,
@@ -34,7 +44,6 @@ import {
   hurt,
   use,
   value,
-  capacity,
   takeOff,
   loadout,
 } from "./rules.js";
@@ -189,8 +198,27 @@ function resize() {
 }
 window.onresize = resize;
 resize();
+let account = starter(),
+  saveEnabled = true;
+function save() {
+  if (!saveEnabled) return false;
+  try {
+    localStorage.setItem(profileKey, JSON.stringify(account));
+    return true;
+  } catch {
+    saveEnabled = false;
+    notify("Local storage unavailable • Session only");
+    return false;
+  }
+}
+function displayKit() {
+  $("balance").textContent = account.credits.toLocaleString("en-US") + " cr";
+  menu.equip(p);
+}
 function reset() {
-  p = fresh();
+  shots.length = 0;
+  p = operator(account);
+  displayKit();
   jump = jumpState();
   stance = newStance();
   fx = impulseState();
@@ -227,6 +255,7 @@ function reset() {
             "silencer",
             "energy",
             "gear",
+            "med",
           ]
         : [
             roll(
@@ -259,6 +288,7 @@ function reset() {
     s.mesh.visible = false;
   }
   actor.dress(p);
+  actor.animate(0, 0, 0, false, 0, 0, pitch);
   $("feedback").textContent = $("action").textContent = "";
   gear(p);
 }
@@ -307,13 +337,22 @@ function cameraStep() {
   actor.root.rotation.y = -yaw;
   const focus = pos.clone();
   focus.y += 1.54 - 0.4 * stance.crouch - 0.045 * jump.landing;
-  camera.rotation.set(pitch + fx.rise, -yaw + fx.yaw, fx.yaw * 0.21, "YXZ");
+  camera.rotation.set(
+    pitch + fx.rise + red * 0.009,
+    -yaw + fx.yaw,
+    fx.yaw * 0.21 + red * 0.012 * Math.sin(time * 34),
+    "YXZ",
+  );
   const dir = camera.getWorldDirection(new V());
+  const steep = T.MathUtils.smoothstep(-pitch, 0.19, 1.04);
   const back = dir
-    .multiplyScalar(-3.89 + ads * 2.13)
+    .multiplyScalar(-3.49 + ads * 1.73)
     .addScaledVector(
       right,
-      Math.min(1.28, camera.aspect * 0.72) * (1 - 0.48 * ads) * stance.shoulder,
+      Math.min(1.28, camera.aspect * 0.72) *
+        (1 - 0.48 * ads) *
+        (1 - 0.59 * steep) *
+        stance.shoulder,
     );
   const len = back.length();
   back.normalize();
@@ -332,25 +371,61 @@ function cameraStep() {
 const focusPoint = new V(),
   aimDirection = new V(),
   targetBox = new T.Box3();
-function traceView(vec) {
-  const a = camera.position;
-  let dist = wallDistance(
-      a,
-      vec,
-      vec.y < -0.001 ? Math.min(110, (a.y - 0.015) / -vec.y) : 110,
-    ),
-    bot = null;
+const shots = [],
+  obstructionPath = new V(),
+  origin = new V(),
+  shoulderPoint = new V();
+const zones = [
+  ["helmet", 1.48, 1.82, 0.169],
+  ["vest", 0.89, 1.48, 0.295],
+  ["body", 0.02, 0.89, 0.257],
+];
+function trace(a, vec, limit = 110) {
+  const ground =
+    vec.y < -0.001 ? Math.max(0, (a.y - 0.015) / -vec.y) : Infinity;
+  let dist = wallDistance(a, vec, Math.min(limit, ground)),
+    bot = null,
+    zone = null;
   for (const b of bots) {
     if (b.hp <= 0) continue;
     const q = b.root.position;
-    targetBox.min.set(q.x - 0.42, q.y, q.z - 0.36);
-    targetBox.max.set(q.x + 0.42, q.y + 1.86, q.z + 0.36);
-    if (ray.intersectBox(targetBox, point) && a.distanceTo(point) < dist) {
-      dist = a.distanceTo(point);
-      bot = b;
+    if (Math.abs(q.x - a.x) > dist + 0.45 || Math.abs(q.z - a.z) > dist + 0.45)
+      continue;
+    for (const [name, y0, y1, r] of zones) {
+      targetBox.min.set(q.x - r, q.y + y0, q.z - r);
+      targetBox.max.set(q.x + r, q.y + y1, q.z + r);
+      if (ray.intersectBox(targetBox, point) && a.distanceTo(point) < dist) {
+        dist = a.distanceTo(point);
+        bot = b;
+        zone = name;
+      }
     }
   }
-  return { dist, bot };
+  return { dist, bot, zone, contact: dist < limit || ground <= limit };
+}
+function obstructed() {
+  actor.tip.getWorldPosition(origin);
+  shoulderPoint.copy(pos);
+  shoulderPoint.y += 1.325 - 0.38 * stance.crouch;
+  obstructionPath.subVectors(origin, shoulderPoint);
+  const length = obstructionPath.length();
+  if (
+    origin.y < 0.03 ||
+    wallDistance(shoulderPoint, obstructionPath.normalize(), length + 0.045) <
+      length + 0.04
+  )
+    return true;
+  camera.getWorldDirection(aimDirection);
+  const view = trace(camera.position, aimDirection);
+  obstructionPath
+    .copy(camera.position)
+    .addScaledVector(aimDirection, view.dist)
+    .sub(origin);
+  const d = obstructionPath.length();
+  return (
+    obstructionPath.dot(aimDirection) < 0 ||
+    wallDistance(origin, obstructionPath.normalize(), d) < d - 0.08
+  );
 }
 function radius(gun) {
   return spreadRadius(
@@ -383,8 +458,14 @@ function hud() {
   $("distance").textContent =
     (az < -0.8 ? "‹ " : "") + Math.ceil(dist) + " m" + (az > 0.8 ? " ›" : "");
   const scoped = p.index === 2 && ads > 0.69;
+  const blocked = reload <= 0 && fx.swap <= 0 && obstructed();
+  $("blocked").hidden = !blocked;
+  $("cycle").hidden = reload <= 0;
+  if (reload > 0)
+    $("cycleProgress").style.strokeDashoffset =
+      (100 * reload) / arms[p.index].load;
   $("lens").hidden = !scoped;
-  $("reticle").hidden = scoped;
+  $("reticle").hidden = scoped || blocked;
   $("waypoint").hidden ||= scoped;
   $("hud").classList.toggle("scoped", scoped);
   $("reticle").className =
@@ -414,7 +495,7 @@ function hud() {
       "EXTRACTING • " +
       Math.max(0, 4 - p.escape).toFixed(1) +
       " s<br>Stay on the landing pad";
-  else if (reload > 0) prompt = "Reloading • " + reload.toFixed(1) + " s";
+  else if (reload > 0 || scoped) prompt = "";
   else if (near)
     prompt =
       "<kbd>E</kbd> " +
@@ -451,7 +532,7 @@ function animate(ms) {
       .copy(camera.position)
       .addScaledVector(
         aimDirection,
-        Math.max(4.5 - ads * 1.6, traceView(aimDirection).dist),
+        Math.max(4.1 - ads * 1.2, trace(camera.position, aimDirection).dist),
       );
     actor.animate(
       time,
@@ -576,6 +657,7 @@ function burst(at, color, n = 6) {
   }
 }
 function message(text, duration = 1.5) {
+  $("feedback").style.color = "";
   $("feedback").textContent = text;
   feedback = duration;
 }
@@ -609,11 +691,15 @@ function attack() {
     recharge();
     return;
   }
+  cameraStep();
+  if (obstructed()) {
+    shotQueued = 0;
+    return;
+  }
   p.ammo[p.index]--;
   cool = gun.delay;
   if (p.index === 2) recharge();
   shotQueued = 0;
-  cameraStep();
   const cone = radius(gun);
   impulse(fx, gun.kick, ads, stance.crouch);
   playShot(p.index, gun.noise, stance.side * 0.065);
@@ -624,70 +710,74 @@ function attack() {
     )
       b.alert = true;
 
-  let total = 0,
-    kill = false;
-  const origin = actor.tip.getWorldPosition(new V());
-  const shoulder = pos.clone().add(new V(0, 1.32 - 0.38 * stance.crouch, 0));
-  const barrel = origin.clone().sub(shoulder);
-  const length = barrel.length();
-  const obstruction = wallDistance(shoulder, barrel.normalize(), length);
-  if (obstruction < length - 0.02) {
-    burst(shoulder.addScaledVector(barrel, obstruction), 0xffcf68);
-    return;
-  }
-  for (let n = 0; n < gun.bursts; n++) {
-    const [sx, sy] = sampleDisk(cone);
-    const vec = new V(sx, sy, -1)
-      .normalize()
-      .applyQuaternion(camera.quaternion);
-    const a = camera.position;
-    let { dist, bot } = traceView(vec);
-    const at = vec.multiplyScalar(dist).add(a);
-    const path = at.clone().sub(origin),
-      len = path.length();
-    path.normalize();
-    const blocked = wallDistance(origin, path, len);
-    if (blocked < len - 0.04) {
-      bot = null;
-      at.copy(origin).addScaledVector(path, blocked);
+  const [sx, sy] = sampleDisk(cone);
+  const direction = new V(sx, sy, -1)
+    .normalize()
+    .applyQuaternion(camera.quaternion);
+  const range = trace(camera.position, direction).dist;
+  const destination = direction.multiplyScalar(range).add(camera.position);
+  shots.push(projectile(p.index, origin, destination.sub(origin), gun.power));
+  gear(p);
+}
+function updateShots(dt) {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const shot = shots[i],
+      prev = shot.position.clone();
+    const { done, contact, bot, zone } = advance(shot, dt, trace);
+    const at = shot.position;
+    trail(prev, at, 0xffe6a3);
+    if (!done) continue;
+    shots.splice(i, 1);
+    if (!bot) {
+      if (contact) burst(at, 0xffe899, 4);
+      continue;
     }
-    if (n < 3) trail(origin, at, 0xffe6a3);
-    if (bot) {
-      total += Math.min(bot.hp, gun.power);
-      bot.hp -= gun.power;
-      bot.alert = true;
-      bot.stagger = 1;
-      burst(at, 0xff6132, 4);
-      if (bot.hp <= 0) {
-        bot.fall = 0.31;
-        kill = true;
-        p.kills++;
-        burst(at, 0xffcd46, 15);
-        const mark = $("elimination");
-        mark.getAnimations().forEach((a) => a.cancel());
-        mark.animate(
-          [
-            { opacity: 0, transform: "translate(-50%,10px) scale(.5)" },
-            {
-              opacity: 1,
-              transform: "translate(-50%,0) scale(1.13)",
-              offset: 0.15,
-            },
-            {
-              opacity: 1,
-              transform: "translate(-50%,0) scale(1)",
-              offset: 0.65,
-            },
-            { opacity: 0, transform: "translate(-50%,-12px) scale(.96)" },
-          ],
-          { duration: 1060 },
-        );
-      }
-    } else if (dist < 99 && n < 3) burst(at, 0xffe899, 3);
-  }
-  if (total) {
-    hit = 0.142;
-    message(kill ? "ELIMINATED" : "−" + total, kill ? 1.17 : 0.39);
+    const amount = zoneDamage(shot.power, zone),
+      total = Math.min(bot.hp, amount);
+    bot.hp -= amount;
+    bot.alert = true;
+    bot.stagger = 1;
+    const kill = bot.hp <= 0;
+    const color =
+      zone === "helmet" ? 0xffc635 : zone === "vest" ? 0x76e1ff : 0xfff6d4;
+    burst(at, color, zone === "helmet" ? 12 : 7);
+    const feedbackColor = "#" + color.toString(16);
+    $("hit").style.setProperty("--impact", feedbackColor);
+
+    if (zone !== "body")
+      soundEffect("latch", 0.19, 0, zone === "helmet" ? 1.75 : 0.66);
+    if (kill) {
+      bot.fall = 0.31;
+      p.kills++;
+      burst(at, color, 15);
+      const mark = $("elimination");
+      mark.getAnimations().forEach((a) => a.cancel());
+      mark.animate(
+        [
+          { opacity: 0, transform: "translate(-50%,10px) scale(.5)" },
+          {
+            opacity: 1,
+            transform: "translate(-50%,0) scale(1.13)",
+            offset: 0.15,
+          },
+          {
+            opacity: 1,
+            transform: "translate(-50%,0) scale(1)",
+            offset: 0.65,
+          },
+          { opacity: 0, transform: "translate(-50%,-12px) scale(.96)" },
+        ],
+        { duration: 1060 },
+      );
+    }
+    hit = 0.19;
+    message(
+      kill
+        ? "ELIMINATED"
+        : (zone === "body" ? "" : zone.toUpperCase() + "  ") + total,
+      kill ? 1.17 : 0.42,
+    );
+    $("feedback").style.color = feedbackColor;
     $("hit").classList.toggle("confirmed", kill);
     soundEffect(kill ? "clear" : "hit", kill ? 0.44 : 0.37);
     $("feedback").animate(
@@ -760,6 +850,21 @@ function botStep(b, dt) {
         );
       trail(q.clone().add(new V(0, 1.26, 0)), endpoint, 0xff7148);
       if (hitPlayer) {
+        const guarded = head ? !!p.worn.helmet : !!p.worn.vest;
+        const hue = guarded ? (head ? "#ffd14a" : "#89e3ff") : "#ff6046";
+        $("damageArc").style.setProperty("--danger", hue);
+        $("damageArc").style.transform =
+          "translate(-50%,-50%) rotate(" +
+          (Math.atan2(-dir.x, dir.z) - yaw) +
+          "rad)";
+        $("damageArc").animate(
+          [{ opacity: 1 }, { opacity: 0.9, offset: 0.36 }, { opacity: 0 }],
+          { duration: 790 },
+        );
+        $("red").style.setProperty(
+          "--wound",
+          guarded ? (head ? "#ffbe3f8f" : "#55bde489") : "#d82412b0",
+        );
         const result = hurt(
           p,
           (head ? 2 : 1) * (7 + Math.floor(Math.random() * 4)),
@@ -771,7 +876,7 @@ function botStep(b, dt) {
           notify("HELMET BROKEN");
         }
         gear(p);
-        red = 0.75;
+        red = guarded ? 0.63 : 0.9;
         soundEffect("hurt", 0.29);
       }
     }
@@ -825,8 +930,8 @@ function step(dt) {
     : aim
       ? 2.77
       : sprint
-        ? 7.72
-        : 4.82;
+        ? 6.45
+        : 4.13;
   const target = new V(
     Math.cos(yaw) * dx + Math.sin(yaw) * dz,
     0,
@@ -866,7 +971,7 @@ function step(dt) {
   cool = Math.max(0, cool - dt);
   recover(fx, dt);
   hit -= dt;
-  red = Math.max(0, red - dt * 2.7);
+  red = Math.max(0, red - dt * 1.94);
   feedback -= dt;
   if (feedback <= 0 && $("feedback").textContent)
     $("feedback").textContent = "";
@@ -885,6 +990,7 @@ function step(dt) {
   }
   if ((trigger && p.index === 0) || shotQueued > 0) attack();
   shotQueued = Math.max(0, shotQueued - dt);
+  updateShots(dt);
   for (const b of bots) botStep(b, dt);
   for (const s of streaks)
     if (s.life > 0) {
@@ -926,21 +1032,27 @@ function notify(text) {
   noticeTimer = setTimeout(() => ($("notice").textContent = ""), 2400);
 }
 function state(next) {
-  if (mode === "bag" && next !== "bag") modal.replaceChildren();
+  if (mode === "bag" && next !== "bag") {
+    modal.ondragend?.();
+    modal.replaceChildren();
+  }
   mode = next;
   turnX = turnY = jump.pending = 0;
   fallback = false;
   keys.clear();
   trigger = aim = false;
   shotQueued = 0;
+  $("deployment").hidden = next !== "map";
   const inLobby =
+    next === "map" ||
+    (next === "bag" && loot?.global) ||
     next === "menu" ||
     (["guide", "options"].includes(next) && menuOrigin === "menu");
   document.body.classList.toggle("lobby", inLobby);
   $("hud").hidden = inLobby;
   if (inLobby) menu.invalidate();
   $("hints").hidden = next !== "play";
-  $("veil").hidden = ["play", "menu"].includes(next);
+  $("veil").hidden = ["play", "menu", "map"].includes(next);
   $("action").textContent = "";
   modal.classList.toggle("wide", next === "bag");
   if (next !== "play" && document.pointerLockElement)
@@ -1117,7 +1229,11 @@ function bag(c) {
 function renderBag() {
   const scroll = modal.scrollTop;
   const offset = modal.querySelector(".lootList")?.scrollTop || 0;
-  modal.innerHTML = inventory(p, loot);
+  modal.innerHTML = inventory(p, loot, account.credits);
+  if (loot?.global) {
+    account.kit = kitOf(p);
+    save();
+  }
   modal.scrollTop = scroll;
   if (modal.querySelector(".lootList"))
     modal.querySelector(".lootList").scrollTop = offset;
@@ -1137,12 +1253,19 @@ function inventoryAction(a, i, slot) {
         arms[p.index].name +
         " • Switch weapon or right-click to move",
     );
-  if (a === "drag") {
+  if (a === "unload" && loot?.global) {
+    account.stash.push(...p.bag.splice(0));
+  } else if (a === "drag") {
     if (!moveItem(p, loot?.loot, i, slot))
       return notify("Choose a free slot or open a container");
   } else if (a === "gun") changeGun(i);
-  else if (a === "med" || a === "armor") consume(a);
-  else if (a === "remove") {
+  else if (a === "med" || a === "armor") {
+    if (loot?.global) {
+      if (!p[a]) return notify("No supplies in this slot");
+      account.stash.push(a);
+      p[a]--;
+    } else consume(a);
+  } else if (a === "remove") {
     if (!loadout(p, slot)[slot]) return notify("Drag an item here");
     if (!takeOff(p, slot) && !(loot && takeOff(p, slot, loot.loot)))
       return notify(
@@ -1166,7 +1289,7 @@ function inventoryAction(a, i, slot) {
     } else if (a === "take" && items[list[i]].slot) equip(p, i, list);
     else if (!transfer(p, list, i)) return notify("Inventory full");
   }
-  if (loot) loot.fx.visible = !!loot.loot.length;
+  if (loot?.fx) loot.fx.visible = !!loot.loot.length;
   beep(724, 0.061, 0.04, "triangle", 355);
   renderBag();
 }
@@ -1184,16 +1307,9 @@ function finish(result) {
   const win = result === "won";
   state("end");
   gear(p);
-  let bank = 0,
-    saved = false;
-  try {
-    bank = Number(localStorage.getItem("outpost.credits")) || 0;
-    if (win) {
-      bank += value(p);
-      localStorage.setItem("outpost.credits", String(bank));
-    }
-    saved = true;
-  } catch {}
+  const earned = settle(account, p, win),
+    bank = account.credits,
+    saved = save();
   beep(win ? 487 : 180, 0.73, 0.079, "triangle", win ? 960 : 54);
   ui(
     win
@@ -1203,16 +1319,43 @@ function finish(result) {
         : "Raid failed",
     "<p>" +
       (win
-        ? "You made it back to base. Valuables converted to credits."
-        : "You lost your loot from this raid.") +
+        ? "Valuables converted to credits. Other pocket items moved to storage."
+        : "Carried gear lost. Stored items are safe.") +
       "</p>" +
       row("Eliminations", p.kills) +
-      row("Credits earned", win ? value(p) : 0) +
+      row("Credits earned", earned) +
       row("Local balance", saved ? bank + " cr" : "Storage unavailable"),
     btn("retry", "New raid", true) + btn("home", "Menu"),
   );
 }
-$("start").onclick = play;
+function missionMap() {
+  state("map");
+  $("outpost").setAttribute("aria-pressed", "false");
+  $("missionInfo").hidden = true;
+  $("pickLocation").hidden = false;
+  drawRegion($("region"), world.trees);
+}
+function leaveBag() {
+  if (!loot?.global) return play();
+  loot = null;
+  displayKit();
+  state("menu");
+}
+$("start").onclick = missionMap;
+$("storage").onclick = () => bag({ global: true, loot: account.stash });
+$("leaveMap").onclick = () => state("menu");
+$("outpost").onclick = () => {
+  $("outpost").setAttribute("aria-pressed", "true");
+  $("missionInfo").hidden = false;
+  $("pickLocation").hidden = true;
+};
+$("deploy").onclick = () => {
+  if (mode !== "map" || $("missionInfo").hidden) return;
+  reset();
+  deploy(account);
+  save();
+  play();
+};
 $("options").onclick = () => {
   menuOrigin = "menu";
   settings();
@@ -1227,10 +1370,14 @@ modal.onclick = (e) => {
   if (!b) return;
   const a = b.dataset.act,
     i = +b.dataset.i;
-  if (a === "play") return play();
+  if (a === "play") return mode === "bag" ? leaveBag() : play();
   if (a === "home" || a === "retry") {
+    if (mode === "quit") {
+      settle(account, p, false);
+      save();
+    }
     reset();
-    if (a === "retry") play();
+    if (a === "retry") missionMap();
     else state("menu");
     return;
   }
@@ -1240,7 +1387,7 @@ modal.onclick = (e) => {
     state("quit");
     return ui(
       "Leave raid?",
-      "<p>All loot from this raid will be lost.</p>",
+      "<p>All carried gear and loot will be lost. Stored gear is safe.</p>",
       btn("cancel", "Back", true) + btn("home", "Leave raid"),
     );
   }
@@ -1258,7 +1405,7 @@ window.onkeydown = (e) => {
     k === "Enter" &&
     document.activeElement === document.body
   )
-    return play();
+    return missionMap();
   if (mode === "play" || mode === "bag") e.preventDefault();
   if (e.repeat) return;
   if (k === "Escape") {
@@ -1266,8 +1413,9 @@ window.onkeydown = (e) => {
       menu.close();
       return;
     }
-    if (mode === "play") pause();
-    else if (mode === "bag") pause();
+    if (mode === "map") state("menu");
+    else if (mode === "play") pause();
+    else if (mode === "bag") leaveBag();
     else if (mode === "options" || mode === "guide") back();
     else if (mode === "quit") pause();
     return;
@@ -1277,14 +1425,13 @@ window.onkeydown = (e) => {
       changeGun(2 - p.primary);
       renderBag();
     }
-    if (k === "Tab" || k === "KeyE") play();
+    if (k === "Tab" || k === "KeyE") return leaveBag();
     if (k === "Digit1" || k === "Digit2") {
       changeGun(k === "Digit1" ? p.primary : 1);
       renderBag();
     }
     if (k === "Digit3" || k === "Digit4") {
-      consume(k === "Digit3" ? "med" : "armor");
-      renderBag();
+      inventoryAction(k === "Digit3" ? "med" : "armor");
     }
     return;
   }
@@ -1348,6 +1495,17 @@ setInterval(() => {
   if (showFps) $("fps").textContent = frame - prevFrame + " FPS";
   prevFrame = frame;
 }, 1000);
+try {
+  account = readProfile(localStorage);
+  if (account.inRaid) {
+    account.inRaid = false;
+    save();
+    notify("Previous raid interrupted • Stored items are safe");
+  }
+} catch {
+  saveEnabled = false;
+  notify("Local storage unavailable • Session only");
+}
 reset();
 requestAnimationFrame(animate);
 if (__DEV__)
@@ -1355,6 +1513,7 @@ if (__DEV__)
     get state() {
       return {
         p,
+        account,
         mode,
         pos,
         near,
@@ -1369,6 +1528,9 @@ if (__DEV__)
         camera,
         audio,
         fallback,
+        shots,
+        reload,
+        blocked: obstructed(),
         draws: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
       };

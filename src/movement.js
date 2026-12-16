@@ -86,8 +86,8 @@ export function footCycle(phase, run) {
 export function spreadRadius(gun, fx, speed, ads, crouch, air) {
   return (
     gun.spread *
-    (0.71 + 0.115 * Math.min(speed, 8) + fx.bloom * 0.135 + (air ? 1.18 : 0)) *
-    (1 - 0.66 * ads) *
+    (0.89 + 0.15 * Math.min(speed, 8) + fx.bloom * 0.176 + (air ? 1.18 : 0)) *
+    (1 - 0.61 * ads) *
     (1 - 0.19 * crouch)
   );
 }

@@ -1,3 +1,10 @@
+import {
+  skyShader,
+  cloudTexture,
+  branches,
+  forest,
+  ridges,
+} from "./landscape.js";
 import * as T from "three";
 import {
   V,
@@ -79,7 +86,7 @@ function terrain() {
   const c = can.getContext("2d", { willReadFrequently: true });
   c.translate(1536, 1536);
   c.scale(24, 24);
-  c.fillStyle = "#778e44";
+  c.fillStyle = "#828447";
   c.fillRect(-64, -64, 128, 128);
   for (let i = 0; i < 6200; i++) {
     c.fillStyle = ["#a7b35944", "#5284523a", "#d7c57944", "#5892643a"][i % 4];
@@ -98,9 +105,9 @@ function terrain() {
   c.lineJoin = c.lineCap = "round";
   for (const [w, color] of [
     [6.2, "#9a9856"],
-    [5.6, "#ad9862"],
-    [5, "#be985f"],
-    [3.6, "#cfa876"],
+    [5.6, "#91865c"],
+    [5, "#a1895d"],
+    [3.6, "#b39772"],
   ]) {
     for (const path of roads) {
       c.beginPath();
@@ -158,6 +165,15 @@ function terrain() {
       c.stroke();
     }
   c.setLineDash([]);
+  // Fine material grain is generated offline from the scene's own seed.
+  let grain = 3717;
+  const image = c.getImageData(0, 0, can.width, can.height);
+  for (let i = 0; i < image.data.length; i += 4) {
+    grain = (Math.imul(grain, 1664525) + 1013904223) >>> 0;
+    const d = (grain >>> 27) - 15;
+    for (let j = 0; j < 3; j++) image.data[i + j] += d;
+  }
+  c.putImageData(image, 0, 0);
   const t = new T.CanvasTexture(can);
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 2;
@@ -166,7 +182,6 @@ function terrain() {
 export function createWorld(scene) {
   const stat = group(scene),
     land = group(scene),
-    skyline = group(scene),
     walls = [],
     containers = [],
     trees = [];
@@ -216,26 +231,19 @@ export function createWorld(scene) {
       depthWrite: false,
       vertexShader:
         "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec3 v;void main(){
- float h=normalize(v).y;
- vec3 col=mix(vec3(.91,.95,.94),vec3(.169,.491,.893),smoothstep(-.075,.24,h));
- col=mix(col,vec3(.074,.247,.647),smoothstep(.15,.64,h));
- float warmth=pow(max(0.,dot(normalize(v),normalize(vec3(-.6,.33,-.74)))),7.);
- col+=vec3(.43,.29,.12)*warmth;
- gl_FragColor=vec4(col,1.);
- #include <colorspace_fragment>
- }`,
+      uniforms: { clouds: { value: cloudTexture() } },
+      fragmentShader: skyShader,
     }),
     0,
     0,
     0,
   );
   sky.castShadow = false;
-  scene.fog = new T.FogExp2(0xb6d1de, 0.0114);
-  const hemi = new T.HemisphereLight(0xe0edff, 0xebcba4, 1.59);
+  scene.fog = new T.FogExp2(0xced3d5, 0.0129);
+  const hemi = new T.HemisphereLight(0xe0edff, 0xdfc9aa, 1.56);
   scene.add(hemi);
-  const sun = new T.DirectionalLight(0xffedcd, 2.41);
-  sun.position.set(-38, 53, 22);
+  const sun = new T.DirectionalLight(0xffe7be, 2.54);
+  sun.position.set(-39, 36, -34);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
     left: -58,
@@ -250,6 +258,9 @@ export function createWorld(scene) {
   sun.shadow.normalBias = 0.026;
   sun.shadow.radius = 2;
   scene.add(sun);
+  const fill = new T.DirectionalLight(0xffe4c4, 0.44);
+  fill.position.set(1, 2, 4);
+  scene.add(fill);
   function label(text, x, y, z, w, h, bg = "#24353a", fg = "#fff3ce") {
     const can = document.createElement("canvas");
     can.width = 512;
@@ -274,113 +285,20 @@ export function createWorld(scene) {
     m.castShadow = false;
   }
   // Broken mountain ridges, distant clouds and wooded slopes.
-  const clouds = group(scene);
-  for (let i = 0; i < 38; i++) {
-    const a = (i / 38) * pi * 2,
-      x = Math.sin(a),
-      z = Math.cos(a),
-      r = 74 + rand() * 17,
-      h = 13 + rand() * 18;
-    for (let j = 0; j < 3; j++) {
-      const m = cyl(
-        skyline,
-        j === 2 ? 0xe5f1ff : [0x586895, 0x657eab, 0x7087aa][i % 3],
-        x * r,
-        [h * 0.29, h * 0.49, h * 0.88][j],
-        z * r,
-        [3, 2, 0.46][j],
-        [25, 18, 6.6][j],
-        [h * 1.23, h * 0.82, h * 0.33][j],
-        7,
-      );
-      m.rotation.y = i;
-      m.rotation.z = Math.sin(i * 3.59) * 0.21;
-      m.position.x -= m.position.y * Math.sin(m.rotation.z);
-    }
-    ball(skyline, 0x467b79, x * 65, 1, z * 65, 22, 10 + rand() * 12, 24);
-    if (i % 2 === 0) {
-      const y = 25 + rand() * 32;
-      for (let j = -3; j <= 3; j++)
-        ball(
-          clouds,
-          0xffffff,
-          x * 96 + j * 3,
-          y + rand() * 1.7,
-          z * 96,
-          6 + rand() * 4,
-          1.4 + rand() * 5,
-          8,
-          1,
-        );
-    }
-  }
-  bake(clouds);
-  clouds.children[0].material = new T.MeshLambertMaterial({
-    color: 0xb6cbda,
-    emissive: 0x9caecc,
-    fog: false,
-  });
-  bake(skyline);
-  [clouds, skyline].forEach((g) =>
-    g.children.forEach((m) => (m.castShadow = false)),
-  );
+  const crowns = [];
+  ridges(scene);
+  // Keep the remaining seeded scenery independent from mountain detail.
+  for (let i = 0; i < 665; i++) rand();
   function pine(x, z, s, collision = true) {
-    const color = [0x19534b, 0x275947, 0x295a47, 0x386948][
-      Math.floor(rand() * 4)
-    ];
-    cyl(land, 0x684638, x, s * 0.28, z, s * 0.021, s * 0.05, s * 0.56, 7);
-    for (let j = 0; j < 4; j++) {
-      const r = s * (0.25 - j * 0.038);
-      const m = cyl(
-        land,
-        j === 3 ? 0x558459 : color,
-        x,
-        s * (0.415 + j * 0.153),
-        z,
-        0.015,
-        r,
-        s * (0.421 - j * 0.017),
-        8,
-      );
-      m.rotation.y = rand() * pi;
-    }
+    const phase = rand() * 6.28;
+    cyl(land, 0x684638, x, s * 0.406, z, s * 0.009, s * 0.037, s * 0.812, 8);
+    for (let j = 0; j < 4; j++) rand();
+    crowns.push(branches(land, x, z, s, phase, collision));
     if (collision) {
       block(x, z, 0.54, 0.54, s * 0.63);
       trees.push([x, z]);
       shadow(x, z, 3.8, 3.1, 0.29);
     }
-  }
-  function oak(x, z, s) {
-    const c = rand() > 0.35;
-    rod(land, 0x724436, [x, 0, z], [x + 0.22, s * 0.73, z], 0.342, 0.172);
-    for (let i = 0; i < 7; i++) {
-      const dx = Math.cos(i * 2.39) * s * 0.26,
-        dz = Math.sin(i * 2.39) * s * 0.24;
-      rod(
-        land,
-        0x6f4535,
-        [x + 0.06, s * 0.3, z],
-        [x + dx, s * 0.72, z + dz],
-        0.134,
-        0.063,
-      );
-      ball(
-        land,
-        (c ? [0xe68c1b, 0xda923b, 0xf2b449] : [0xe35822, 0xe57639, 0xff9822])[
-          i % 3
-        ],
-        x + dx,
-        s * (0.6 + 0.053 * i),
-        z + dz,
-        s * 0.273,
-        s * 0.228,
-        s * 0.247,
-        1,
-      );
-    }
-    block(x, z, 0.67, 0.67, s * 0.63);
-    trees.push([x, z]);
-    shadow(x, z, 4, 3.7);
   }
   for (let i = 0; i < 158; i++) {
     const a = i * 2.4,
@@ -427,7 +345,7 @@ export function createWorld(scene) {
     [22, -11, 6],
     [-16, 39, 7],
   ])
-    oak(...p);
+    pine(...p);
   for (let i = 0; i < 44; i++) {
     const x = (i % 2 ? 1 : -1) * (34 + rand() * 7),
       z = rand() * 79 - 40;
@@ -907,7 +825,7 @@ export function createWorld(scene) {
     32,
   );
   beam.castShadow = circle.castShadow = false;
-  for (let i = 0; i < 1550; i++) {
+  for (let i = 0; i < 2850; i++) {
     const x = rand() * 86 - 43,
       z = rand() * 86 - 43;
     if (
@@ -936,12 +854,12 @@ export function createWorld(scene) {
       const h = 0.116 + rand() * 0.296;
       const m = cyl(
         land,
-        [0x519732, 0x77aa2b, 0xb6cf32, 0x8dbd26][j],
+        [0x6e813b, 0x9ca64c, 0xceb963, 0x869548][j],
         x + rand() * 0.41,
         h * 0.42,
         z + rand() * 0.33,
         0,
-        0.046 + rand() * 0.047,
+        0.018 + rand() * 0.025,
         h,
         3,
       );
@@ -951,7 +869,7 @@ export function createWorld(scene) {
       for (let k = 0; k < 4; k++)
         ball(
           land,
-          i % 3 ? 0xffdc27 : 0xfff8d7,
+          i % 3 ? 0xfbd776 : 0xfff8d7,
           x + rand() * 0.651,
           0.269 + rand() * 0.16,
           z + rand() * 0.45,
@@ -960,24 +878,24 @@ export function createWorld(scene) {
           0.07,
         );
   }
-  for (let j = 0; j < 320; j++) {
+  for (let j = 0; j < 480; j++) {
     const z = 24 + rand() * 12;
     const x = (j % 2 ? 1 : -1) * (2.68 + rand() * 4) + 0.48;
     for (let k = 0; k < 4; k++) {
       const h = 0.12 + rand() * 0.32;
       cyl(
         land,
-        k % 2 ? 0x95ac33 : 0x487535,
+        k % 2 ? 0xb3af4d : 0x647430,
         x + 0.25 * rand(),
         0.43 * h,
         z + rand() * 0.22,
         0,
-        0.066,
+        0.032,
         h,
         3,
       ).rotation.z = rand() - 0.5;
     }
-    if (j % 8 === 0) ball(land, 0xffde33, x, 0.32, z, 0.074, 0.061, 0.07);
+    if (j % 8 === 0) ball(land, 0xfada81, x, 0.32, z, 0.074, 0.061, 0.07);
   }
   for (let i = 0; i < 124; i++) {
     const x = (rand() - 0.5) * 6.5,
@@ -995,6 +913,7 @@ export function createWorld(scene) {
     );
   }
   bake(stat, 24);
+  forest(scene, crowns);
   bake(land, 27);
   return { walls, containers, trees, sky, sun };
 }

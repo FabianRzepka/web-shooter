@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Outpost 07 • Extraction 0.5</title>
+    <title>Outpost 07 • Extraction 0.6</title>
     <style>
       /*css*/
     </style>
@@ -15,7 +15,7 @@
     <div id="red"></div>
     <main id="lobby">
       <section id="startbar">
-        <div class="build"><i data-icon="badge"></i> PLAYTEST 0.5</div>
+        <div class="build"><i data-icon="badge"></i> PLAYTEST 0.6</div>
         <h1>OUTPOST <span>07</span></h1>
         <div class="raidInfo">
           <i data-icon="exit"></i> Extraction <b></b><i data-icon="clock"></i> 8
@@ -23,7 +23,10 @@
         </div>
         <div class="launch">
           <button id="start">
-            <i data-icon="play"></i> Start raid <i data-icon="enter"></i>
+            <i data-icon="play"></i> Start mission <i data-icon="enter"></i>
+          </button>
+          <button id="storage">
+            <i data-icon="pack"></i>Global inventory <b id="balance"></b>
           </button>
           <button id="guide"><i data-icon="keys"></i>Controls</button>
           <button id="debug"><i data-icon="cube"></i>Debug</button>
@@ -52,6 +55,51 @@
         <i data-icon="rotate"></i><span>Rotate character</span>
       </div>
     </main>
+    <section id="deployment" hidden>
+      <header>
+        <button id="leaveMap">‹ &nbsp; Main menu</button>
+        <h2>Mission map</h2>
+        <span>REGION &nbsp; / &nbsp; 07</span>
+      </header>
+      <div class="chart">
+        <canvas id="region"></canvas>
+        <div class="north">▲<br />N</div>
+        <button id="outpost" aria-pressed="false">
+          <i data-icon="badge"></i><strong>OUTPOST</strong>
+        </button>
+        <div class="legend"><i></i> Available location</div>
+      </div>
+      <div class="brief">
+        <div class="eyebrow">EXTRACTION &nbsp; / &nbsp; SOLO</div>
+        <div id="pickLocation">
+          <h2>Select a location</h2>
+          <p>
+            Select Outpost on the map to check the difficulty and loot level
+            before deploying.
+          </p>
+        </div>
+        <div id="missionInfo" hidden>
+          <h2>Outpost</h2>
+          <p>
+            Search the warehouses and reach the northern landing pad. Hold the
+            zone for 4 seconds to extract.
+          </p>
+          <div class="ratings">
+            <div>Difficulty <b>Moderate</b><i></i></div>
+            <div>Loot level <b>High</b><i></i></div>
+          </div>
+          <div class="raidInfo">
+            <i data-icon="clock"></i> 8 min <b></b><i data-icon="bot"></i> 8
+            bots <b></b> 1 exit
+          </div>
+          <div class="risk">
+            Only stored items are safe. If you fail, leave or reload during a
+            raid, you lose the gear you carry.
+          </div>
+          <button id="deploy"><i data-icon="play"></i> Deploy</button>
+        </div>
+      </div>
+    </section>
     <div id="hud" hidden>
       <section id="brand">
         <div class="badge" data-icon="badge"></div>
@@ -143,6 +191,14 @@
         </svg>
       </div>
       <div id="reticle"><i></i><i></i><i></i><i></i></div>
+      <div id="cycle" hidden>
+        <svg viewBox="0 0 56 56">
+          <circle cx="28" cy="28" r="22" />
+          <circle id="cycleProgress" pathLength="100" cx="28" cy="28" r="22" />
+        </svg>
+      </div>
+      <div id="blocked" hidden></div>
+      <div id="damageArc"></div>
       <div id="hit"></div>
       <div id="elimination" data-icon="skull"></div>
       <div id="feedback"></div>

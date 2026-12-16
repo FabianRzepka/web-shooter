@@ -1,12 +1,16 @@
-# Outpost 07 • Playtest 0.5
+# Outpost 07 • Playtest 0.6
 
-Open `dist/index.html` in a desktop browser with WebGL 2. The bundled game works offline and needs no server. Choose **Start raid** or use **Debug** to inspect the models first.
+Open `dist/index.html` in a desktop browser with WebGL 2. The bundled game works offline and needs no server. Choose **Start mission → Outpost → Deploy**. Open **Global inventory** to prepare a kit or **Debug** to inspect the models first.
 
 ## Your first raid
 
 Follow the green marker and stay on the landing pad for four seconds before the eight-minute timer expires. The gold chest on the right near spawn contains a full outfit and several attachments. Open it with **E**, select **Take all**, then press **Tab** to continue. You can extract without loot.
 
-A successful extraction converts valuables into credits stored locally when browser storage is available. You lose the current raid's loot if you fail or leave. Each new raid resets your gear. There is no persistent item stash yet.
+**Extraction** converts valuables into credits once, moves other pocket items into storage and keeps your worn gear, attachments and unused consumables equipped. The three basic weapons and ammunition are provided for each raid.
+
+**Failure, leaving or reloading a live raid** forfeits your carried loadout and loot. Stored items and credits stay safe. New profiles receive a few items in storage for testing. The first chest contains a medkit and gear even after a failed raid.
+
+Your profile is local to this browser and origin. Credits from earlier builds are imported on first use. Offline files and hosted versions may use different browser storage. If storage is unavailable, the profile lasts only for this session. Use one game tab at a time.
 
 | Input | Action |
 | --- | --- |
@@ -31,11 +35,17 @@ Mouse lock allows continuous rotation. If the browser blocks it, move the cursor
 - Bots roll a head hit on 22% of successful hits. A head hit has double base damage. The K-2 helmet reduces that damage by 60% before shields and loses 25 durability per head hit. Its last protected hit triggers an audible break and removes it. Moving a helmet between inventory and containers preserves its condition. A vest reduces body damage by 20%.
 - A medkit restores up to 50 health. A cell restores up to 50 shield. Items are never consumed at full health or shield.
 
+## Combat feedback
+
+Player shots have flight time and drop. The game checks every segment of the path for contact. A red prohibition mark means cover blocks the shot and no ammo will be used. The four short lines move with spread. The thin circular meter shows reload progress. Gold and blue hit markers distinguish helmet and vest hits. A directional arc shows incoming damage. Enemy attacks still use the bot hit rolls described above.
+
 ## Inventory
 
-The inventory pauses the simulation. Click an item or drag it to its slot. Click worn gear to remove it. Right-click items to move them between pockets and the current container. Take all fills compatible empty equipment slots first. A backpack unlocks the second row of six slots without moving the panels. Empty the extra slots before removing the pack.
+In **Global inventory**, the right panel holds stored items. Drag items to an equipment slot or a free pocket, or drag an equipped item back to storage. A drop onto an occupied pocket swaps the two items. **Store pockets** empties the pockets. Click a quick slot in the lobby to store one consumable. Click a stored consumable to return it to its quick slot. Loadout changes save automatically.
 
-Use the three weapon tabs to inspect and select a weapon. The two primary options share hotkey 1. Hover over compatible attachments to compare stats. Drag either 3D preview to rotate it. Double-click to reset the angle.
+The in-raid inventory pauses the simulation. Click an item or drag it to its slot. Click worn gear to remove it. Right-click items to move them between pockets and the current container. Take all fills compatible empty equipment slots first. A backpack unlocks the second row of six slots without moving the panels. Empty the extra slots before removing the pack.
+
+Use the three weapon tabs to inspect and select a weapon. The two primary options share hotkey 1. Green values show improvements. Hover over a compatible attachment to see its relative change from the current configuration. Orange means the hovered item would reduce the benefit. Drag either 3D preview to rotate it. Double-click to reset the angle.
 
 ## Debug viewer
 
@@ -44,7 +54,7 @@ Select **Debug** from the main menu. Preview changes are isolated from raid stat
 - **Character** lets you toggle a helmet, vest and backpack, switch weapons and freeze any of nine animations.
 - **Weapons** lets you inspect each model and its compatible attachments. Use **Preview sound** to compare variants. **Damage**, **Helmet break** and **Elimination** audition the other effects.
 - Drag to rotate, scroll to zoom, right-drag to move vertically. **Reset view** restores the camera. The counters cover the whole preview scene, including the display platform.
-- The fully equipped character preview with the standard rifle measured 16,974 triangles and 27 draw calls in the test browser. These are geometry counters, not a frame-rate benchmark.
+- The fully equipped character preview with the standard rifle measured 19,322 triangles and 27 draw calls in the test browser. These are geometry counters, not a frame-rate benchmark.
 
 ## Development
 
@@ -55,13 +65,14 @@ Run `npm run build` and deploy `dist/` to any static host. The generated HTML em
 - `src/game.js` handles simulation, input, camera, bots and game states.
 - `src/rules.js` contains equipment, loot, stamina, damage and extraction rules.
 - `src/hero.js`, `src/models.js`, `src/art.js` and `src/world.js` generate and animate the 3D scene.
-- `src/movement.js` handles jumps, stance and camera impulses.
+- `src/movement.js` handles jumps, gait, stance, spread and camera impulses.
+- `src/flight.js` simulates player projectiles. `src/profile.js` handles persistent gear and credits.
+- `src/region.js` draws the mission chart. `src/landscape.js` generates clouds, ridges and foliage.
 - `src/sound.js` generates audio clips and mixes them with Web Audio.
 - `src/lobby.js`, `src/inspect.js`, `src/inventory.js`, `src/hud.js`, `src/index.html` and `src/style.css` provide the interface.
 
 ## Proposed roadmap
 
-1. **0.5 • Controls and performance.** Tune movement, animations, audio and camera collisions based on feedback. Save key bindings and settings. Compare frame times on a fixed route with eight bots at different render scales.
-2. **0.6 • Stash and loadouts.** Keep extracted gear, choose equipment before a raid and save presets. Test full inventories and interrupted saves.
-3. **0.7 • Map and AI.** Improve navigation through buildings, vary loot by location and add another extraction route. The current map has five buildings, 12 chests, 10 lockers and one landing pad.
-4. **Later.** Evaluate multiplayer after testing the solo loop. Shared raids would require server-side validation and a different inventory pause model.
+1. **Controls and performance.** Save key bindings and settings. Compare frame times on a fixed route with eight bots at different render scales.
+2. **Progression.** Add loadout presets and a way to spend extracted credits.
+3. **Map and AI.** Improve navigation, vary the loot and add another extraction route. The current map has five buildings, 12 chests, 10 lockers and one landing pad.

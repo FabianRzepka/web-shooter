@@ -135,6 +135,65 @@ export function rifle(parent, variant) {
       shape(ink, 0.1, 0.005, 0.043, 0.049, 0.033);
     }
   }
+  if (variant === 0) {
+    // Contrasting insets, highlights and recessed panels on the game model.
+    for (const sign of [-1, 1]) {
+      box(root, ink, sign * 0.044, -0.058, 0.253, 0.009, 0.061, 0.093, 0.004);
+      box(root, 0x625e51, sign * 0.05, -0.055, 0.248, 0.007, 0.028, 0.075);
+      box(root, 0xddd0a8, sign * 0.045, 0.008, 0.233, 0.005, 0.006, 0.136);
+      box(root, 0x796c52, sign * 0.047, -0.019, -0.405, 0.005, 0.012, 0.283);
+      box(root, sand, sign * 0.044, -0.036, -0.093, 0.006, 0.012, 0.084, 0.003);
+      for (let j = 0; j < 7; j++) {
+        box(
+          root,
+          0x403e36,
+          sign * 0.047,
+          -0.014,
+          -0.29 - 0.039 * j,
+          0.006,
+          0.014,
+          0.019,
+        );
+        box(
+          root,
+          0xd4bf91,
+          sign * 0.047,
+          0.057,
+          -0.29 - 0.039 * j,
+          0.004,
+          0.006,
+          0.031,
+        );
+      }
+      for (const z of [-0.235, -0.184, -0.034, 0.025]) {
+        rod(
+          root,
+          0x9b9586,
+          [sign * 0.042, -0.018, z],
+          [sign * 0.055, -0.018, z],
+          0.007,
+        );
+      }
+      for (let j = 0; j < 5; j++)
+        box(
+          root,
+          slate,
+          sign * 0.031,
+          -0.098 - j * 0.022,
+          -0.006 + j * 0.006,
+          0.006,
+          0.007,
+          0.068,
+        );
+    }
+    for (let j = 0; j < 10; j++)
+      shape(ink, 0.099, -0.221 + j * 0.024, 0.071, 0.014, 0.015, 0);
+    for (let j = 0; j < 4; j++)
+      shape(steel, 0.02, -0.769 - j * 0.016, 0.064, 0.062, 0.006, 0);
+    shape(slate, -0.252, -0.213, 0.079, 0.019, 0.101, 0.006).rotation.x = 0.42;
+    shape(0x5b584a, -0.043, -0.402, 0.059, 0.013, 0.31, 0);
+    shape(ink, -0.088, 0.138, 0.047, 0.037, 0.119, 0.007).rotation.x = 0.39;
+  }
   bake(root);
   const parts = {};
   for (const id of ["reflex", "scope", "grip", "angle", "silencer"]) {

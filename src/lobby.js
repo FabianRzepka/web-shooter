@@ -52,6 +52,7 @@ export function lobby(renderer, previewSound, previewEffect) {
   const operator = hero(rig);
   const profiles = arms.map((_, i) => rifle(rig, i));
   const kit = fresh();
+  let equipped = fresh();
   const main = new T.DirectionalLight(0xffeddb, 2.52);
   main.position.set(-3, 4, 4);
   const rim = new T.DirectionalLight(0x86d8ff, 3.8);
@@ -274,7 +275,7 @@ export function lobby(renderer, previewSound, previewEffect) {
     $("turnHelp").lastElementChild.textContent = debug
       ? "Drag to rotate • Scroll to zoom • Right-drag to pan"
       : "Rotate character";
-    if (!debug) Object.assign(kit, fresh());
+    Object.assign(kit, JSON.parse(JSON.stringify(debug ? fresh() : equipped)));
     defaults();
     refresh();
     if (debug) panel();
@@ -394,6 +395,13 @@ export function lobby(renderer, previewSound, previewEffect) {
   }
   return {
     draw,
+    equip(p) {
+      equipped = JSON.parse(JSON.stringify(p));
+      if (!debug) {
+        Object.assign(kit, equipped);
+        refresh();
+      }
+    },
     close: () => open(false),
     get debug() {
       return debug;
