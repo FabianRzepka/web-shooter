@@ -2,6 +2,17 @@ import { buildings, roads } from "./world.js";
 import { exit, arms, items, capacity } from "./rules.js";
 export const $ = (id) => document.getElementById(id);
 const shapes = {
+  play: '<path d="M6 4Q6 1 9 3L29 15Q30 16 29 17L9 29Q6 31 6 28Z"/>',
+  bot: '<path d="M6 15Q6 4 16 4T26 15L29 19H3ZM7 20H25L22 26L16 29L10 26Z"/>',
+  cube: '<path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.3" d="M16 2L29 9V23L16 30 3 23V9ZM3 9L16 16L29 9M16 16V30M9 5.7L22 12.7"/>',
+  enter:
+    '<path d="M26 6V20H6M13 13L6 20L13 27" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+  rotate:
+    '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M11 23C-4 21 -1 9 16 9C33 9 36 21 21 23M25 17L20 23L26 27"/>',
+  download:
+    '<path d="M16 3V20M9 13L16 20L23 13M4 20V27H28V20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  lock: '<path d="M8 13V9A8 8 0 0 1 24 9V13H27V29H5V13ZM12 13H20V9A4 4 0 0 0 12 9ZM14 18V24H18V18Z" fill-rule="evenodd"/>',
+
   badge:
     '<path fill="#14243a" stroke="#ffce34" stroke-width="2" d="M3 5L16 2 29 5V20L16 30 3 20Z"/><path fill="#ffce34" d="M6 17L14 7 19 14 22 10 27 17H22L19 19 14 13 11 17Z M8 19L16 22 24 19 16 26Z"/>',
   clock:
@@ -62,6 +73,10 @@ for (let j = -54; j <= 54; j++) {
   $("ruler").append(tick);
 }
 export function resizeHud() {
+  document.documentElement.style.setProperty(
+    "--inventory-scale",
+    Math.min(1, innerWidth / 1240, innerHeight / 840),
+  );
   const s = Math.min(1.25, innerWidth / 1230, innerHeight / 710);
   document.documentElement.style.setProperty("--s", s);
 }

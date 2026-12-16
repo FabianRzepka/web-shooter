@@ -29,12 +29,18 @@ function headModel(parent, isBot) {
     [0.006, 0.115, 0.116, -0.014],
   ]);
   ball(face, skin, 0, 0.028, -0.14, 0.026, 0.032, 0.031);
-  box(face, 0x744436, 0, -0.021, -0.139, 0.07, 0.009, 0.009);
+  box(face, 0x744436, 0, -0.021, -0.139, 0.07, 0.007, 0.009);
   for (const s of sides) {
     ball(face, skin, 0.127 * s, 0.046, 0.006, 0.026, 0.046, 0.024, 1);
-    box(face, hair, s * 0.062, 0.086, -0.136, 0.069, 0.014, 0.017).rotation.z =
-      s * 0.15;
-    box(face, black, s * 0.061, 0.064, -0.135, 0.038, 0.009, 0.008);
+    const eye = group(face, s * 0.055, 0.061, -0.127);
+    eye.rotation.y = -s * 0.4;
+    box(eye, hair, 0, 0.03, 0, 0.064, 0.013, 0.012, 0.004).rotation.z =
+      s * 0.135;
+    ball(eye, 0xf5dfca, 0, 0, -0.002, 0.027, 0.014, 0.009, 1);
+    ball(eye, 0x283335, 0, 0, -0.008, 0.012, 0.014, 0.008, 1);
+    ball(eye, 0xfffcf0, -0.004, 0.005, -0.015, 0.004);
+    box(eye, 0x492f25, 0, 0.01, -0.007, 0.048, 0.005, 0.006).rotation.z =
+      s * 0.107;
   }
   bake(face);
   const cut = group(head);
@@ -199,7 +205,7 @@ function armModel(parent, s, isBot) {
     [0.061, 0.077, 0.079],
     [0.088, 0.039, 0.058],
   ]);
-  cyl(upper, 0x34424b, 0, -0.263, 0, 0.092, 0.083, 0.05);
+  cyl(upper, 0x34424b, 0, -0.263, 0, 0.097, 0.09, 0.073);
   cyl(upper, isBot ? 0xff5124 : trim, 0, -0.116, 0, 0.109, 0.108, 0.033, 12);
   box(upper, charcoal, s * 0.09, -0.058, 0.01, 0.036, 0.086, 0.104, 0.013);
   box(upper, 0xc0ad86, s * 0.11, -0.055, 0.008, 0.003, 0.022, 0.06);
@@ -249,13 +255,76 @@ function legModel(root, s) {
   box(knee, charcoal, 0, -0.026, -0.074, 0.159, 0.178, 0.099, 0.034);
   box(knee, 0x333b40, 0, -0.026, -0.121, 0.126, 0.104, 0.031, 0.016);
   cyl(knee, black, 0, -0.078, 0.01, 0.108, 0.107, 0.041).scale.z = 1.19;
-  cyl(knee, 0x382f2a, 0, -0.285, 0, 0.096, 0.091, 0.19);
-  cyl(knee, black, 0, -0.232, 0, 0.099, 0.099, 0.041);
+  // Keep the cuff on the shin and pivot the shaped boot at the ankle.
+  contour(knee, 0x473b32, [
+    [-0.419, 0.066, 0.074],
+    [-0.356, 0.077, 0.081],
+    [-0.301, 0.075, 0.085],
+    [-0.227, 0.088, 0.101],
+  ]);
+  contour(knee, 0x292a29, [
+    [-0.271, 0.086, 0.093],
+    [-0.235, 0.097, 0.109],
+    [-0.215, 0.096, 0.112],
+  ]);
+  cyl(knee, 0x745a42, 0, -0.294, 0, 0.083, 0.086, 0.016, 12).scale.z = 1.1;
   bake(knee);
   const foot = group(knee, 0, -0.4, 0);
-  box(foot, 0x423930, 0, -0.008, -0.055, 0.183, 0.156, 0.32, 0.043);
-  box(foot, black, 0, -0.068, -0.055, 0.19, 0.056, 0.339, 0.017);
-  box(foot, 0x2d2926, 0, -0.006, -0.154, 0.187, 0.088, 0.128, 0.021);
+  contour(
+    foot,
+    0x242526,
+    [
+      [-0.091, 0.072, 0.135, -0.051],
+      [-0.078, 0.081, 0.16, -0.058],
+      [-0.058, 0.083, 0.161, -0.058],
+      [-0.05, 0.08, 0.157, -0.057],
+    ],
+    16,
+  );
+  contour(
+    foot,
+    0x5c4836,
+    [
+      [-0.054, 0.078, 0.152, -0.057],
+      [-0.016, 0.079, 0.153, -0.057],
+      [0.012, 0.077, 0.126, -0.035],
+      [0.058, 0.074, 0.091, -0.008],
+      [0.088, 0.071, 0.075],
+    ],
+    16,
+  );
+  contour(
+    foot,
+    0x372e28,
+    [
+      [-0.052, 0.079, 0.155, -0.058],
+      [-0.031, 0.081, 0.155, -0.058],
+      [-0.021, 0.078, 0.151, -0.058],
+    ],
+    16,
+  );
+  box(foot, 0x322d29, 0, 0.003, 0.075, 0.083, 0.105, 0.039, 0.017);
+  box(foot, 0x927556, 0, 0.028, 0.096, 0.033, 0.021, 0.005);
+  if (!root.userData.simple) {
+    for (let j = 0; j < 4; j++) {
+      const y = 0.004 + j * 0.017,
+        z = -0.148 + j * 0.019;
+      rod(foot, 0x231f1e, [-0.04, y, z], [0.04, y + 0.008, z], 0.005);
+      rod(foot, 0x231f1e, [0.04, y, z], [-0.04, y + 0.008, z], 0.005);
+    }
+    for (let j = 0; j < 5; j++)
+      box(
+        foot,
+        0x191c20,
+        0,
+        -0.089,
+        -0.152 + 0.05 * j,
+        0.111,
+        0.011,
+        0.029,
+        0.003,
+      );
+  }
   bake(foot);
   return { hip, knee, foot };
 }
@@ -407,6 +476,11 @@ export function hero(world, isBot = false) {
     vy = 0,
     dt = 0.016,
     backward = false,
+    crouch = 0,
+    side = 1,
+    rest = 0,
+    swap = 0,
+    stagger = 0,
   ) {
     airBlend = T.MathUtils.damp(airBlend, air ? 1 : 0, 17, dt);
     travel = T.MathUtils.damp(travel, speed, 14, dt);
@@ -415,33 +489,51 @@ export function hero(world, isBot = false) {
     const breath = Math.sin(t * 2.7),
       twist = Math.sin(phase) * weight;
     const bounce = Math.cos(phase * 2) * weight;
-    const height = 0.899 + 0.022 * bounce - 0.091 * landing - 0.062 * airBlend;
-    pelvis.position.y = chest.position.y = height;
+    const low = crouch * (1 - airBlend);
+    const handed = side >= 0 ? 1 : -1;
+    const cross = 1 - Math.abs(side);
+    const height =
+      0.899 +
+      0.022 * bounce -
+      0.091 * landing -
+      0.062 * airBlend -
+      0.35 * low -
+      0.011 * rest;
+    chest.position.z = pelvis.position.z = 0.086 * low;
+    chest.position.x = pelvis.position.x = 0.015 * twist;
+    chest.position.y = height;
+    chest.position.z += recoil * 0.128;
+    const action = load + swap * 0.82;
+    const lean =
+      -0.054 - 0.17 * sprint - 0.09 * landing + 0.012 * breath - 0.28 * low;
+
+    pelvis.position.y = height;
     pelvis.rotation.y = 0.095 * twist - 0.63 * strafe;
     pelvis.rotation.z = 0.034 * twist;
     chest.rotation.set(
-      -0.054 - 0.17 * sprint - 0.09 * landing + 0.012 * breath,
-      -0.36 + 0.161 * ads - 0.093 * twist,
-      -0.112 * strafe - 0.028 * twist,
+      lean + recoil * 0.28 + stagger * 0.12,
+      side * (-0.36 + 0.161 * ads + 0.25 * rest) - 0.093 * twist,
+      -0.112 * strafe - 0.028 * twist + stagger * 0.12 + 0.049 * action,
       "YXZ",
     );
     head.rotation.set(
       pitch * 0.56 - chest.rotation.x * 0.66,
       -chest.rotation.y + 0.04 * Math.sin(t * 1.7),
-      -0.033 * ads,
+      -0.033 * ads * side + 0.032 * rest * Math.sin(t * 1.6),
     );
     legs.forEach(({ hip, knee, foot }, i) => {
       const s = sides[i],
         wave = phase + i * pi;
       const lift = Math.max(0, Math.cos(wave)) * weight;
       const forward =
-        0.32 * Math.sin(wave) * weight +
-        s * 0.064 * (1 - weight) +
+        (0.321 - 0.093 * low) * Math.sin(wave) * weight +
+        s * (0.064 + 0.134 * low + 0.079 * rest) * (1 - weight) +
+        0.062 * low +
         airBlend * (i ? 0.19 : -0.21);
       const h =
         height -
         0.094 -
-        0.239 * lift -
+        (0.21 - 0.1 * low) * lift -
         0.091 * lift * sprint -
         airBlend * (i ? 0.201 : 0.08);
       const r = Math.min(0.827, Math.hypot(h, forward));
@@ -455,34 +547,59 @@ export function hero(world, isBot = false) {
       hip.rotation.x =
         Math.atan2(forward, h) +
         Math.atan2(0.4 * Math.sin(flex), 0.428 + 0.4 * Math.cos(flex));
-      hip.rotation.z = s * 0.07 + strafe * 0.31 * Math.sin(wave) * weight;
+      hip.rotation.z =
+        s * (0.067 + 0.102 * low + 0.068 * rest) +
+        strafe * 0.31 * Math.sin(wave) * weight;
       knee.rotation.x = -flex;
-      foot.rotation.x = flex - hip.rotation.x - 0.48 * lift - 0.35 * airBlend;
+      foot.rotation.x =
+        flex -
+        hip.rotation.x -
+        0.4 * lift -
+        airBlend * (0.3 + 0.16 * T.MathUtils.clamp(vy / 7, -1, 1));
+      foot.rotation.z = -hip.rotation.z - pelvis.rotation.z;
+
       foot.rotation.y = -s * 0.094;
     });
     hold.position.set(
-      0.131 + 0.028 * ads,
-      0.368 + 0.086 * ads - 0.086 * sprint + 0.013 * bounce + 0.008 * breath,
-      -0.348 + 0.103 * sprint + recoil * 0.35 + 0.058 * load,
+      side * (0.131 + 0.028 * ads - 0.046 * rest) + twist * 0.019,
+      0.368 +
+        0.086 * ads -
+        0.086 * sprint +
+        0.013 * bounce +
+        0.009 * breath -
+        0.089 * cross -
+        0.11 * swap -
+        0.029 * rest,
+      -0.311 + 0.103 * sprint + recoil * 0.46 + 0.074 * action + 0.032 * low,
     );
     hold.rotation.set(
-      pitch * 0.8 +
-        0.02 +
+      pitch * 0.88 -
+        0.158 * (1 - ads) +
         recoil -
-        0.18 * (1 - ads) -
-        0.58 * sprint -
-        0.37 * load +
-        0.054 * twist,
-      0.055 + 0.539 * sprint + 0.139 * ads + 0.048 * twist,
-      0.06 + 0.31 * sprint + 0.81 * load,
+        0.55 * sprint -
+        0.42 * action +
+        0.04 * twist -
+        lean -
+        0.29 * rest -
+        0.27 * cross,
+      side *
+        (0.049 + 0.57 * sprint + 0.149 * ads + 0.89 * rest + 0.16 * action) +
+        0.038 * twist,
+      side * (0.052 + 0.25 * sprint + 0.81 * load + 0.18 * swap),
       "YXZ",
     );
     arms.forEach((limb, i) => {
-      hand.set(0, i ? -0.101 : gripped ? -0.107 : -0.071, i ? 0.009 : -0.343);
+      const dominant = sides[i] === handed;
+      hand.set(
+        0,
+        dominant ? -0.101 : gripped ? -0.107 : -0.071,
+        dominant ? 0.009 : -0.305,
+      );
       hand.applyQuaternion(hold.quaternion).add(hold.position);
-      if (!i) {
-        hand.z += load * 0.378;
+      if (!dominant) {
+        hand.z += load * 0.26;
         hand.y -= 0.151 * load;
+        hand.x -= side * 0.079 * load;
       }
       reach(limb, sides[i], hand);
     });

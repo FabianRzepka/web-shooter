@@ -1,4 +1,16 @@
-import { jumpState, vertical, edgeTurn, queueJump } from "./movement.js";
+import { mixer } from "./sound.js";
+import {
+  newStance,
+  updateStance,
+  impulseState,
+  impulse,
+  recover,
+  jumpState,
+  vertical,
+  edgeTurn,
+  queueJump,
+} from "./movement.js";
+import { lobby } from "./lobby.js";
 import * as T from "three";
 import { V, flat, ball, glow, pi } from "./art.js";
 import { hero, enemy } from "./hero.js";
@@ -27,13 +39,18 @@ import { studio } from "./inspect.js";
 let preview;
 $("download").hidden = !location.hostname.endsWith(".chatgpt.site");
 const canvas = $("game");
-const gl = canvas.getContext("webgl2", { alpha: false, antialias: true });
+const gl = canvas.getContext("webgl2", { alpha: true, antialias: true });
 if (!gl) {
   $("notice").textContent =
     "Gra wymaga WebGL 2. Włącz akcelerację sprzętową w przeglądarce.";
   throw Error("WebGL 2 unavailable");
 }
-const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true });
+const renderer = new T.WebGLRenderer({
+  canvas,
+  context: gl,
+  alpha: true,
+  antialias: true,
+});
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -41,6 +58,14 @@ renderer.shadowMap.needsUpdate = true;
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(54, 1, 0.045, 300);
 
+const menu = lobby(renderer, (kit) => {
+  if (!sound) {
+    notify("Włącz dźwięk w prawym górnym rogu.");
+    return;
+  }
+  enableAudio();
+  playShot(kit.index, weapon(kit.index, kit.mods).noise);
+});
 const world = createWorld(scene),
   actor = hero(scene),
   drawMap = mapDraw(world.trees);
@@ -60,6 +85,9 @@ for (const m of [actor, ...bots])
   m.root.traverse((o) => (o.castShadow = false));
 const keys = new Set(),
   clamp = T.MathUtils.clamp;
+let stance = newStance(),
+  fx = impulseState(),
+  shotQueued = 0;
 let jump = jumpState(),
   turnX = 0,
   turnY = 0,
@@ -78,7 +106,6 @@ let p,
   loot = null;
 let reload = 0,
   cool = 0,
-  kick = 0,
   ads = 0,
   trigger = false,
   aim = false,
@@ -96,7 +123,21 @@ const velocity = new V(),
   point = new V(),
   pos = actor.root.position;
 const flash = glow(actor.tip, 0, 0, 0, 0.72, 0xffcb50, 1);
-let audio;
+let audio,
+  sfx,
+  volume = 0.72;
+function soundEffect(name, gain = 1, pan = 0, rate = 1) {
+  if (sound) sfx?.play(name, gain, pan, rate);
+}
+function updateVolume() {
+  if (sfx)
+    sfx.master.gain.setTargetAtTime(
+      sound ? volume : 0,
+      audio.currentTime,
+      0.015,
+    );
+}
+
 function beep(
   hz,
   duration = 0.08,
@@ -114,12 +155,13 @@ function beep(
   gain.gain.value = volume;
   gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
   o.connect(gain);
-  gain.connect(audio.destination);
+  gain.connect(sfx.master);
   o.start();
   o.stop(t + duration);
 }
 function resize() {
   resizeHud();
+  menu.invalidate();
   renderer.setPixelRatio(
     Math.min(quality, (1800 / innerWidth) * quality, devicePixelRatio),
   );
@@ -132,10 +174,13 @@ resize();
 function reset() {
   p = fresh();
   jump = jumpState();
+  stance = newStance();
+  fx = impulseState();
+  shotQueued = 0;
   strafe = running = 0;
   pos.set(start.x, 0, start.z);
   velocity.set(0, 0, 0);
-  yaw = vy = walk = reload = cool = kick = ads = hit = red = feedback = 0;
+  yaw = vy = walk = reload = cool = ads = hit = red = feedback = 0;
   pitch = -0.115;
   for (const b of bots) {
     b.root.visible = b.shadow.visible = true;
@@ -145,6 +190,10 @@ function reset() {
     b.wait = 1.65 + b.i * 0.16;
     b.phase = b.i;
     b.alert = false;
+    b.stagger = 0;
+    b.fire = 0;
+    b.fall = 0;
+    b.root.rotation.x = 0;
   }
   for (const [i, c] of world.containers.entries()) {
     c.fx.visible = true;
@@ -239,14 +288,14 @@ function cameraStep() {
   right.set(-front.z, 0, front.x);
   actor.root.rotation.y = -yaw;
   const focus = pos.clone();
-  focus.y += 1.54;
-  camera.rotation.set(pitch + kick * 0.35, -yaw, 0, "YXZ");
+  focus.y += 1.54 - 0.4 * stance.crouch - 0.045 * jump.landing;
+  camera.rotation.set(pitch + fx.rise, -yaw + fx.yaw, fx.yaw * 0.21, "YXZ");
   const dir = camera.getWorldDirection(new V());
   const back = dir
     .multiplyScalar(-3.89 + ads * 2.13)
     .addScaledVector(
       right,
-      Math.min(1.28, camera.aspect * 0.72) * (1 - 0.48 * ads),
+      Math.min(1.28, camera.aspect * 0.72) * (1 - 0.48 * ads) * stance.shoulder,
     );
   const len = back.length();
   back.normalize();
@@ -257,7 +306,7 @@ function cameraStep() {
   camera.position.y = Math.max(0.24, camera.position.y);
   actor.body.visible = distance > 0.98;
   const zoom = weapon(p.index, p.mods).zoom;
-  camera.fov = 56 / (1 + ads * (zoom - 1));
+  camera.fov = (56 + running * 3.1 + fx.kick * 3.2) / (1 + ads * (zoom - 1));
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   world.sky.position.copy(camera.position);
@@ -283,11 +332,18 @@ function hud() {
   $("distance").textContent =
     (az < -0.8 ? "‹ " : "") + Math.ceil(dist) + " m" + (az > 0.8 ? " ›" : "");
   $("reticle").className = ads > 0.7 ? p.mods[p.index].optic || "" : "";
-  $("reticle").style.setProperty("--gap", 9 + kick * 59 - ads * 5 + "px");
+  $("reticle").style.setProperty(
+    "--gap",
+    8 + fx.bloom - ads * 4 + velocity.length() * 0.54 - stance.crouch + "px",
+  );
+  $("stance").hidden = !stance.low;
+  $("stance").textContent = stance.low ? "KUCANIE" : "";
+  $("hit").style.transform =
+    "translate(-50%,-50%) scale(" + (1 + Math.max(0, hit) * 2.1) + ")";
+
   $("hit").style.opacity = hit > 0 ? 1 : 0;
   $("red").style.opacity = red;
-  if (frame % 3 === 0 || (mode !== "play" && frame === 1))
-    drawMap(pos.x, pos.z, yaw);
+  if (frame % 3 === 0 || frame === 1) drawMap(pos.x, pos.z, yaw);
   if (mode !== "play") return;
   let prompt = "";
   if (p.escape > 0)
@@ -310,7 +366,9 @@ function hud() {
   if (frame % 4 === 0) gear(p);
 }
 function animate(ms) {
-  if (mode === "menu" && frame > 0 && ms - last < 40) {
+  if (mode === "menu") {
+    menu.draw(ms);
+    last = ms;
     requestAnimationFrame(animate);
     return;
   }
@@ -321,7 +379,7 @@ function animate(ms) {
     const steps = Math.ceil(dt * 60);
     for (let i = 0; i < steps; i++) step(dt / steps);
   }
-  if (mode === "play" || mode === "menu" || frame === 1) {
+  if (mode === "play") {
     time += dt;
     const speed = Math.min(1, velocity.length() / 6);
     actor.animate(
@@ -329,7 +387,7 @@ function animate(ms) {
       walk,
       speed,
       !jump.grounded,
-      kick,
+      fx.kick,
       Math.sin((pi * reload) / weapon(p.index, p.mods).load),
       pitch,
       ads,
@@ -339,6 +397,10 @@ function animate(ms) {
       vy,
       dt,
       keys.has("KeyS"),
+      stance.crouch,
+      stance.shoulder,
+      0,
+      Math.sin((Math.PI * fx.swap) / 0.29),
     );
     for (const b of bots) {
       const v = b.root.position;
@@ -347,9 +409,9 @@ function animate(ms) {
         b.animate(
           time + b.i,
           b.phase,
-          mode === "menu" ? 0 : b.alert ? 0.49 : 0.28,
+          b.alert ? 0.49 : 0.28,
           false,
-          0,
+          b.fire,
           0,
           0,
           b.alert ? 0.6 : 0,
@@ -358,6 +420,12 @@ function animate(ms) {
           0,
           0,
           dt,
+          false,
+          0,
+          1,
+          0,
+          0,
+          b.stagger,
         );
     }
     actor.shadow.position.set(pos.x, 0.016, pos.z);
@@ -377,7 +445,12 @@ function animate(ms) {
         s.rotation.z = 0.785;
       });
     }
-    flash.visible = kick > 0.043;
+    flash.visible = fx.flash > 0;
+    flash.scale.setScalar(
+      (p.mods[p.index].muzzle ? 0.28 : p.index ? 1.24 : 0.83) *
+        (0.52 + fx.flash * 9),
+    );
+    flash.material.opacity = Math.min(1, fx.flash * 30);
     cameraStep();
     hud();
     renderer.render(scene, camera);
@@ -439,9 +512,11 @@ function changeGun(i) {
   p.index = i;
   reload = 0;
   cool = 0.21;
+  fx.swap = 0.29;
+  shotQueued = 0;
   trigger = false;
   actor.dress(p);
-  beep(377);
+  soundEffect("latch", 0.32, 0, 0.84);
   gear(p);
 }
 function recharge() {
@@ -452,7 +527,7 @@ function recharge() {
   )
     return;
   reload = weapon(p.index, p.mods).load;
-  beep(223, 0.16, 0.042, "triangle");
+  soundEffect("latch", 0.49, 0, 0.79);
 }
 function attack() {
   const gun = weapon(p.index, p.mods);
@@ -463,19 +538,21 @@ function attack() {
   }
   p.ammo[p.index]--;
   cool = gun.delay;
-  kick = Math.min(0.24, kick + gun.kick * 4);
-  beep(p.index ? 169 : 285, 0.152, 0.108 * gun.noise, "sawtooth", 44);
+  shotQueued = 0;
+  cameraStep();
+  impulse(fx, gun.kick, ads, stance.crouch);
+  playShot(p.index, gun.noise, stance.side * 0.065);
   for (const b of bots)
     if (
       b.hp > 0 &&
       b.root.position.distanceToSquared(pos) < (32 * gun.noise) ** 2
     )
       b.alert = true;
-  beep(109, 0.207, 0.19 * gun.noise, "triangle", 29);
+
   let total = 0,
     kill = false;
   const origin = actor.tip.getWorldPosition(new V());
-  const shoulder = pos.clone().add(new V(0, 1.32, 0));
+  const shoulder = pos.clone().add(new V(0, 1.32 - 0.38 * stance.crouch, 0));
   const barrel = origin.clone().sub(shoulder);
   const length = barrel.length();
   const obstruction = wallDistance(shoulder, barrel.normalize(), length);
@@ -490,7 +567,9 @@ function attack() {
       .normalize()
       .applyQuaternion(camera.quaternion);
     const a = camera.position;
-    let dist = wallDistance(a, vec, 110),
+    const groundDistance =
+      vec.y < -0.001 ? Math.min(110, (a.y - 0.015) / -vec.y) : 110;
+    let dist = wallDistance(a, vec, groundDistance),
       bot = null;
     for (const b of bots) {
       if (b.hp <= 0) continue;
@@ -518,9 +597,10 @@ function attack() {
       total += Math.min(bot.hp, gun.power);
       bot.hp -= gun.power;
       bot.alert = true;
+      bot.stagger = 1;
       burst(at, 0xff6132, 4);
       if (bot.hp <= 0) {
-        bot.root.visible = bot.shadow.visible = false;
+        bot.fall = 0.31;
         kill = true;
         p.kills++;
         burst(at, 0xffcd46, 15);
@@ -530,23 +610,45 @@ function attack() {
   if (total) {
     hit = 0.142;
     message(kill ? "BOT WYELIMINOWANY" : "−" + total, kill ? 1.17 : 0.39);
-    beep(kill ? 1220 : 810, 0.109, 0.039, "sine", kill ? 1690 : 1010);
+    $("hit").classList.toggle("confirmed", kill);
+    soundEffect(kill ? "clear" : "hit", kill ? 0.44 : 0.37);
+    $("feedback").animate(
+      [
+        { opacity: 1, translate: "0 5px" },
+        { opacity: 1, offset: 0.71 },
+        { opacity: 0, translate: "0 -11px" },
+      ],
+      { duration: kill ? 1150 : 380 },
+    );
   }
   gear(p);
 }
 function botStep(b, dt) {
-  if (b.hp <= 0) return;
+  if (b.hp <= 0) {
+    if (b.fall > 0) {
+      b.fall = Math.max(0, b.fall - dt);
+      const progress = 1 - b.fall / 0.31;
+      b.root.rotation.x = progress * progress * 1.17;
+      b.root.position.y = -0.3 * progress;
+      b.root.visible = b.shadow.visible = b.fall > 0;
+    }
+    return;
+  }
+  b.stagger *= Math.exp(-14 * dt);
+  b.fire *= Math.exp(-18 * dt);
   const q = b.root.position;
   const dir = pos.clone().sub(q),
     dist = dir.length();
+  const sight = dir.clone();
+  sight.y -= stance.crouch * 0.48;
   const visible =
     dist < (b.alert ? 33 : 22) &&
     wallDistance(
       q.clone().add(new V(0, 1.35, 0)),
-      dir.clone().normalize(),
-      dist,
+      sight.clone().normalize(),
+      sight.length(),
     ) >=
-      dist - 0.02;
+      sight.length() - 0.02;
   if (visible) {
     b.alert = true;
     b.root.rotation.y = Math.atan2(-dir.x, -dir.z);
@@ -560,11 +662,23 @@ function botStep(b, dt) {
           .addScaledVector(dir.clone().normalize(), 0.92),
         0xffcf35,
       );
-      beep(143, 0.13, 0.017, "square", 54);
+      b.fire = 0.11;
+      soundEffect(
+        "bot",
+        0.38 / (1 + dist * 0.083),
+        -right.dot(dir) / Math.max(1, dist),
+        0.77,
+      );
       const hitPlayer = Math.random() < (dist < 7 ? 0.72 : 0.49);
       const endpoint = pos
         .clone()
-        .add(new V(hitPlayer ? 0 : 1.04, hitPlayer ? 1.12 : 0.45, 0));
+        .add(
+          new V(
+            hitPlayer ? 0 : 1.04,
+            hitPlayer ? 1.12 - 0.41 * stance.crouch : 0.45,
+            0,
+          ),
+        );
       trail(q.clone().add(new V(0, 1.26, 0)), endpoint, 0xff7148);
       if (hitPlayer) {
         hurt(p, 7 + Math.floor(Math.random() * 4));
@@ -606,11 +720,23 @@ function step(dt) {
   if (keys.has("ArrowUp")) pitch = clamp(pitch + dt, -1.05, 0.894);
   if (keys.has("ArrowDown")) pitch = clamp(pitch - dt, -1.05, 0.894);
   ads = T.MathUtils.damp(ads, aim ? 1 : 0, 16, dt);
+  updateStance(stance, dt, jump.grounded);
   const sprint =
-    (keys.has("ShiftLeft") || keys.has("ShiftRight")) && !aim && !trigger;
+    !stance.low &&
+    (keys.has("ShiftLeft") || keys.has("ShiftRight")) &&
+    !aim &&
+    !trigger;
   const dx = Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
     dz = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
-  const speed = aim ? 2.77 : sprint ? 8.23 : 5.19;
+  const speed = stance.low
+    ? aim
+      ? 1.65
+      : 2.4
+    : aim
+      ? 2.77
+      : sprint
+        ? 8.23
+        : 5.19;
   const target = new V(
     Math.cos(yaw) * dx + Math.sin(yaw) * dz,
     0,
@@ -635,27 +761,31 @@ function step(dt) {
   vy = nextHeight.v;
   move(pos, velocity.x * dt, velocity.z * dt, 0.328);
   const oldWalk = walk;
-  walk += dt * velocity.length() * 1.97;
+  walk += dt * velocity.length() * (1.97 + stance.crouch * 0.57);
   if (!vy && Math.floor(walk / pi) !== Math.floor(oldWalk / pi))
-    beep(90, 0.059, 0.028, "triangle");
+    soundEffect("step", stance.low ? 0.051 : 0.134, Math.cos(walk) * 0.16);
   cool = Math.max(0, cool - dt);
-  kick *= Math.exp(-14 * dt);
+  recover(fx, dt);
   hit -= dt;
   red = Math.max(0, red - dt * 2.7);
   feedback -= dt;
   if (feedback <= 0 && $("feedback").textContent)
     $("feedback").textContent = "";
   if (reload > 0) {
+    const notch = arms[p.index].load * 0.47;
+    if (reload > notch && reload - dt <= notch)
+      soundEffect("latch", 0.36, 0, 0.95);
     reload = Math.max(0, reload - dt);
     if (!reload) {
       const i = p.index,
         n = Math.min(p.reserve[i], arms[i].capacity - p.ammo[i]);
       p.reserve[i] -= n;
       p.ammo[i] += n;
-      beep(455, 0.086);
+      soundEffect("latch", 0.48, 0, 1.31);
     }
   }
-  if (trigger) attack();
+  if (trigger || shotQueued > 0) attack();
+  shotQueued = Math.max(0, shotQueued - dt);
   for (const b of bots) botStep(b, dt);
   for (const s of streaks)
     if (s.life > 0) {
@@ -703,8 +833,13 @@ function state(next) {
   fallback = false;
   keys.clear();
   trigger = aim = false;
-  $("startbar").hidden = next !== "menu";
-  $("tools").hidden = next !== "menu";
+  shotQueued = 0;
+  const inLobby =
+    next === "menu" ||
+    (["guide", "options"].includes(next) && menuOrigin === "menu");
+  document.body.classList.toggle("lobby", inLobby);
+  $("hud").hidden = inLobby;
+  if (inLobby) menu.invalidate();
   $("hints").hidden = next !== "play";
   $("veil").hidden = ["play", "menu"].includes(next);
   $("action").textContent = "";
@@ -713,9 +848,25 @@ function state(next) {
     document.exitPointerLock();
   if (next !== "play") document.body.style.cursor = "";
 }
-async function play() {
-  if (!audio && window.AudioContext) audio = new AudioContext();
+function enableAudio() {
+  if (!audio && window.AudioContext) {
+    audio = new AudioContext({ latencyHint: "interactive" });
+    sfx = mixer(audio);
+    updateVolume();
+  }
   audio?.resume();
+}
+function playShot(index, noise, pan = 0) {
+  const quiet = noise < 1;
+  soundEffect(
+    quiet ? "quiet" : index ? "pulse" : "spark",
+    quiet ? 0.55 : 0.87,
+    pan,
+    index && quiet ? 0.79 : 1,
+  );
+}
+async function play() {
+  enableAudio();
   state("play");
   beep(540, 0.075);
   document.activeElement?.blur();
@@ -805,7 +956,9 @@ function settings() {
         .join("") +
       '</select></label><label class="row">Dźwięk<input type="checkbox" id="soundCheck" ' +
       (sound ? "checked" : "") +
-      '></label><label class="row">Licznik FPS<input type="checkbox" id="fpsCheck" ' +
+      '></label><label class="row">Głośność<input id="loudness" type="range" min="0" max="100" value="' +
+      Math.round(volume * 100) +
+      '"></label><label class="row">Licznik FPS<input type="checkbox" id="fpsCheck" ' +
       (showFps ? "checked" : "") +
       "></label>",
     btn("back", "Gotowe", true),
@@ -814,7 +967,12 @@ function settings() {
   $("quality").onchange = (e) => {
     quality = +e.target.value;
     resize();
-    renderer.render(scene, camera);
+    if (menuOrigin === "menu") menu.draw(performance.now());
+    else renderer.render(scene, camera);
+  };
+  $("loudness").oninput = (e) => {
+    volume = e.target.value / 100;
+    updateVolume();
   };
   $("soundCheck").onchange = toggleSound;
   $("fpsCheck").onchange = (e) => {
@@ -824,6 +982,7 @@ function settings() {
 }
 function toggleSound() {
   sound = !sound;
+  updateVolume();
   $("sound").innerHTML = icon(sound ? "volume" : "mute");
   $("sound").title = sound ? "Wycisz" : "Włącz dźwięk";
 }
@@ -835,6 +994,7 @@ function guide() {
       [
         ["Ruch · sprint · skok", "WASD · Shift · Spacja / Q"],
         ["Kamera", "Mysz lub strzałki"],
+        ["Kucanie · zmiana ramienia", "C · V"],
         ["Strzał · celowanie", "LPM · PPM"],
         ["Zmiana broni · przeładowanie", "1 / 2 · R"],
         ["Przeszukaj · ekwipunek", "E · Tab"],
@@ -857,8 +1017,10 @@ function bag(c) {
   renderBag();
 }
 function renderBag() {
+  const scroll = modal.scrollTop;
   const offset = modal.querySelector(".lootList")?.scrollTop || 0;
   modal.innerHTML = inventory(p, loot);
+  modal.scrollTop = scroll;
   if (modal.querySelector(".lootList"))
     modal.querySelector(".lootList").scrollTop = offset;
   actor.dress(p);
@@ -988,6 +1150,7 @@ window.onkeydown = (e) => {
   const k = e.code;
   if (
     mode === "menu" &&
+    !menu.debug &&
     k === "Enter" &&
     document.activeElement === document.body
   )
@@ -995,6 +1158,10 @@ window.onkeydown = (e) => {
   if (mode === "play" || mode === "bag") e.preventDefault();
   if (e.repeat) return;
   if (k === "Escape") {
+    if (mode === "menu" && menu.debug) {
+      menu.close();
+      return;
+    }
     if (mode === "play") pause();
     else if (mode === "bag") pause();
     else if (mode === "options" || mode === "guide") back();
@@ -1015,7 +1182,16 @@ window.onkeydown = (e) => {
   }
   if (mode !== "play") return;
   keys.add(k);
-  if (k === "Space" || k === "KeyQ") queueJump(jump);
+  if (k === "Space" || k === "KeyQ") {
+    queueJump(jump);
+    stance.low = false;
+  }
+  if (k === "KeyC") stance.low = !stance.low;
+  if (k === "ShiftLeft" || k === "ShiftRight") stance.low = false;
+  if (k === "KeyV") {
+    stance.side *= -1;
+    message(stance.side < 0 ? "Lewe ramię" : "Prawe ramię", 0.54);
+  }
   if (k === "Tab") bag(null);
   if (k === "KeyE" && near) bag(near);
   if (k === "KeyR") recharge();
@@ -1044,6 +1220,7 @@ canvas.onmousedown = (e) => {
   if (fallback) lockCursor();
   if (e.button === 0) {
     trigger = true;
+    shotQueued = 0.092;
     attack();
   }
   if (e.button === 2) aim = true;
@@ -1074,6 +1251,10 @@ if (__DEV__)
         bots,
         actor,
         jump,
+        stance,
+        fx,
+        camera,
+        audio,
         fallback,
         draws: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,

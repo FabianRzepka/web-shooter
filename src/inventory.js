@@ -114,7 +114,7 @@ export function inventory(p, loot) {
  <div id="metrics">${stats(p)}</div></section>
  <section class="cargo"><h3>${loot ? (loot.locker ? "Szafka" : "Skrzynia") : "W pobliżu"} <small>${loot?.loot.length ?? 0}</small></h3>${container}</section>
  <section class="pockets"><h3>${p.worn.pack ? "Plecak polowy" : "Kieszenie"} <small>${p.bag.length} / ${capacity(p)}</small></h3>
- <div class="bagGrid" data-drop="bag">${Array.from({ length: capacity(p) }, (_, i) => item(p.bag[i], i, "bagItem")).join("")}</div>
+ <div class="bagGrid" data-drop="bag">${Array.from({ length: 12 }, (_, i) => (i < capacity(p) ? item(p.bag[i], i, "bagItem") : '<div class="pocket locked" title="Załóż plecak, aby odblokować"><i>' + icon("lock") + "</i></div>")).join("")}</div>
  </section></div>
  <div class="advice" id="advice">Kliknij przedmiot lub przeciągnij go na pole. Kliknij założony sprzęt, aby go zdjąć. Obracaj modele myszą.</div>`;
 }
