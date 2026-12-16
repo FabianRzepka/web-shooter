@@ -55,6 +55,18 @@ export function lobby(renderer, previewSound, previewEffect) {
   let equipped = fresh();
   const main = new T.DirectionalLight(0xffeddb, 2.52);
   main.position.set(-3, 4, 4);
+  main.castShadow = true;
+  Object.assign(main.shadow.camera, {
+    left: -1.55,
+    right: 1.55,
+    bottom: -1.55,
+    top: 1.55,
+    near: 0.1,
+    far: 12,
+  });
+  main.shadow.mapSize.set(1024, 1024);
+  main.shadow.normalBias = 0.006;
+  main.shadow.bias = -0.00015;
   const rim = new T.DirectionalLight(0x86d8ff, 3.8);
   rim.position.set(1, 2, -2);
   const warm = new T.DirectionalLight(0xffc079, 1.35);
@@ -122,7 +134,7 @@ export function lobby(renderer, previewSound, previewEffect) {
         [0.249, 0.116, 0.374][i] + (kit.mods[i].muzzle ? 0.095 : 0);
       g.update(kit.mods[i]);
     });
-    operator.body.scale.x = -0.785;
+    operator.body.scale.x=-Math.abs(operator.body.scale.x);
     operator.root.visible =
       operator.shadow.visible =
       platform.visible =
@@ -275,7 +287,10 @@ export function lobby(renderer, previewSound, previewEffect) {
     $("turnHelp").lastElementChild.textContent = debug
       ? "Drag to rotate • Scroll to zoom • Right-drag to pan"
       : "Rotate character";
-    Object.assign(kit, JSON.parse(JSON.stringify(debug ? fresh() : equipped)));
+    Object.assign(
+      kit,
+      JSON.parse(JSON.stringify(debug ? { ...fresh(), index: 0 } : equipped)),
+    );
     defaults();
     refresh();
     if (debug) panel();
@@ -370,7 +385,7 @@ export function lobby(renderer, previewSound, previewEffect) {
           ? Math.max(0.82, [2.7, 1.32, 3.3][kit.index] / aspect)
           : motion === 5
             ? 2.98
-            : 2.42) /
+            : 2.28) /
         zoom) *
       (mobile ? 2.06 : 1);
     const cx = mobile ? 0.5 : debug ? 0.677 : w <= 1000 ? 0.73 : 0.71;
@@ -383,7 +398,8 @@ export function lobby(renderer, previewSound, previewEffect) {
     camera.updateProjectionMatrix();
     renderer.setClearColor(0, 0);
     const shadows = renderer.shadowMap.enabled;
-    renderer.shadowMap.enabled = false;
+    renderer.shadowMap.enabled = !profile;
+    renderer.shadowMap.needsUpdate = !profile;
     renderer.render(scene, camera);
     renderer.shadowMap.enabled = shadows;
     if (debug)

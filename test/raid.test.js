@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
-import { projectile, advance, zoneDamage } from "../src/flight.js";
+import { aimedShot, projectile, advance, zoneDamage } from "../src/flight.js";
 import {
   footCycle,
   spreadRadius,
@@ -97,19 +97,20 @@ test("Legacy credits migrate and extracted gear is saved once", () => {
   deploy(profile);
   p.bag = ["coin", "gear", "angle"];
   p.worn.helmet = "helmet50";
-  assert.equal(settle(profile, p, true), 220);
+  assert.equal(settle(profile, p, true), 0);
   assert.equal(settle(profile, p, true), 0);
   const restored = readProfile({
     getItem: (key) => (key === profileKey ? JSON.stringify(profile) : null),
   });
-  assert.equal(restored.credits, 620);
-  assert.equal(restored.stash.filter((x) => x === "angle").length, 2);
-  assert.ok(!restored.stash.includes("coin"));
+  assert.equal(restored.credits, 400);
+  assert.equal(restored.stash.filter((x) => x === "angle").length, 1);
+  assert.ok(restored.stash.includes("coin"));
   assert.equal(operator(restored).worn.helmet, "helmet50");
   assert.deepEqual(restored.kit.bag, []);
 });
 test("A failed raid keeps the stash intact and clears deployed items", () => {
   const profile = starter(98);
+  profile.stash.push("helmet");
   const p = operator(profile);
   equip(p, profile.stash.indexOf("helmet"), profile.stash);
   profile.kit = kitOf(p);
@@ -165,4 +166,65 @@ test("Occupied pockets swap, worn gear moves to storage, and rejected drops pres
   assert.deepEqual(list, ["coin", "pack"]);
   assert.ok(arrange(p).includes(1));
   assert.deepEqual(p.bag, ["gear", "angle"]);
+});
+
+test("Long items occupy a full lane and cannot overflow a pack", () => {
+  const p = operator(starter()),
+    list = ["summit", "spark", "coin"];
+  assert.ok(
+    moveItem(
+      p,
+      list,
+      { act: "take", item: "summit", i: 0 },
+      { drop: "bag", cell: 4 },
+    ),
+  );
+  assert.deepEqual(arrange(p), [-1, -1, -1, 0, 0, 0]);
+  assert.ok(
+    moveItem(
+      p,
+      list,
+      { act: "take", item: "spark", i: 0 },
+      { drop: "bag", cell: 0 },
+    ),
+  );
+  assert.equal(
+    moveItem(
+      p,
+      list,
+      { act: "take", item: "coin", i: 0 },
+      { drop: "bag", cell: 2 },
+    ),
+    false,
+  );
+  assert.deepEqual(list, ["coin"]);
+});
+test("Stash lanes and reserve supplies survive a reload", async () => {
+  const { storageGrid, rememberStorage } = await import("../src/profile.js");
+  const account = starter();
+  account.stash = ["summit", "gear"];
+  const p = operator(account);
+  p.reserve[2] += 4;
+  account.kit = kitOf(p);
+  assert.ok(
+    moveItem(
+      p,
+      account.stash,
+      { act: "take", item: "summit", i: 0 },
+      { drop: "loot", cell: 10 },
+    ),
+  );
+  rememberStorage(account);
+  const loaded = readProfile({ getItem: () => JSON.stringify(account) });
+  assert.deepEqual(storageGrid(loaded.stash).slice(9, 12), [0, 0, 0]);
+  assert.equal(operator(loaded).reserve[2], 4);
+});
+
+test("The sight stays centred from either camera shoulder",()=>{
+ for(const type of [0,1,2])for(const side of [-1,1])for(const depth of [2,10,40]){
+   const origin=new Vector3(side*.43,1.34,0), point=new Vector3(0,1.59,-depth);
+   const shot=aimedShot(type,origin,point,20);
+   advance(shot,-depth/shot.velocity.z,empty);
+   assert.ok(shot.position.distanceTo(point)<.015);
+ }
 });

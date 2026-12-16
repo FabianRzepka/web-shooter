@@ -1,4 +1,4 @@
-import { buildings, roads } from "./world.js";
+import { buildings, roads,limit } from "./world.js";
 import { exit, arms, durability } from "./rules.js";
 export const $ = (id) => document.getElementById(id);
 const shapes = {
@@ -32,6 +32,7 @@ const shapes = {
   ammo: '<path d="M4 27V10L7 4 10 10V27ZM13 27V7L16 1 19 7V27ZM22 27V10L25 4 28 10V27ZM4 28H28V31H4Z"/>',
   med: '<rect x="1" y="8" width="30" height="21" rx="4" fill="#ff5750"/><path d="M9 9V4H23V9H20V7H12V9ZM13 11H19V15H23V21H19V25H13V21H9V15H13Z"/>',
   pack: '<path fill-rule="evenodd" d="M9 6V3Q9 1 11 1H21Q23 1 23 3V6Q29 7 29 14V27Q29 31 25 31H7Q3 31 3 27V14Q3 7 9 6ZM12 6H20V4H12ZM7 18V28H9V21H23V28H25V18ZM10 11V14H22V11Z"/>',
+  fist: '<path d="M6 17V9Q9 6 12 9V6Q15 3 18 6V7Q21 4 24 8V10Q29 7 29 13V20L24 25V30H10V26L3 18Q1 13 6 14Z"/><path fill="#243548" d="M10 15H21L17 18H10Z"/>',
   gun0: '<path d="M1 12L15 10H23V8H25V10H50V8H53V10H57V13H66V12H72V16H57V18H39L42 25L36 27L32 18H27L23 25H18L21 17H13L4 22H1Z"/>',
   helmet:
     '<path fill-rule="evenodd" d="M2 19Q2 3 16 3T30 19H22L19 28H7L5 21H2ZM6 15V17H26V15ZM9 20L11 25H16L17 20Z"/>',
@@ -91,23 +92,28 @@ export function gear(p) {
   $("armor").style.width = p.shield * 2 + "%";
   $("lifeNum").textContent = p.hp;
   $("armorNum").textContent = p.shield;
-  $("count").textContent = p.ammo[p.index];
-  $("stock").textContent = "/ " + p.reserve[p.index];
-  $("gunName").textContent = arms[p.index].name;
+  $("count").textContent = p.ammo[p.index] ?? "";
+  $("stock").textContent = p.index === 3 ? "" : "/ " + p.reserve[p.index];
+  $("gunName").textContent = arms[p.index]?.name ?? "Fists";
   $("staminaNum").textContent = Math.ceil(p.stamina);
   $("stamina").style.width = p.stamina + "%";
   $("stamina").classList.toggle("tired", p.exhausted);
   $("helmetStatus").hidden = !p.worn.helmet;
   $("condition").textContent = durability(p) + "%";
   $("condition").style.color = durability(p) <= 25 ? "#ff996a" : "#fff";
-  const key = [p.index, p.primary, p.med, p.armor].join();
+  const key = [p.index, p.primary, p.sidearm, p.med, p.armor].join();
   if ($("slots").dataset.key === key) return;
   $("slots").dataset.key = key;
-  $("slots").innerHTML = ["gun" + p.primary, "gun1", "med", "shield"]
+  $("slots").innerHTML = [
+    p.primary == null ? "lock" : "gun" + p.primary,
+    p.sidearm == null ? "fist" : "gun1",
+    "med",
+    "shield",
+  ]
     .map(
       (name, i) =>
         '<div class="slot ' +
-        (i === (p.index === 1 ? 1 : 0) ? "active" : "") +
+        (i === (p.index === 1 || p.index === 3 ? 1 : 0) ? "active" : "") +
         '"><span>' +
         ["1", "2", "3", "4"][i] +
         "</span>" +
@@ -124,7 +130,8 @@ export function mapDraw(trees) {
   t.fillStyle = "#648953";
   t.fillRect(0, 0, 380, 380);
   t.translate(190, 190);
-  t.scale(4, 4);
+  const span=2*(limit+5);
+  t.scale(380/span,380/span);
   for (let i = 0; i < 450; i++) {
     t.fillStyle = ["#a6bd604b", "#416e4b46", "#53804280"][i % 3];
     t.beginPath();
@@ -161,21 +168,21 @@ export function mapDraw(trees) {
   }
   t.lineWidth = 0.25;
   t.strokeStyle = "#efffd84a";
-  for (let i = -48; i <= 48; i += 16) {
+  for (let i = -54; i <= 54; i += 18) {
     t.beginPath();
-    t.moveTo(i, -48);
-    t.lineTo(i, 48);
-    t.moveTo(-48, i);
-    t.lineTo(48, i);
+    t.moveTo(i, -54);
+    t.lineTo(i, 54);
+    t.moveTo(-54,i);
+    t.lineTo(54,i);
     t.stroke();
   }
   const c = $("map").getContext("2d");
   return function (x, z, yaw) {
     c.drawImage(tex, 0, 0);
     c.save();
-    c.translate(190, 165);
-    c.scale(4, 4);
-    c.drawImage(tex, -47.5, -47.5, 95, 95);
+    c.translate(190,169);
+    c.scale(332/span,332/span);
+    c.drawImage(tex,-span/2,-span/2,span,span);
     c.strokeStyle = "#b9ffdf";
     c.lineWidth = 0.57;
     c.setLineDash([1.5, 1.6]);
@@ -217,7 +224,7 @@ export function mapDraw(trees) {
     c.fillStyle = "white";
     c.fillText("N", 17, 42);
     const region =
-      z > 18
+      z < -37 && x < -5?"NORTH DEPOT":z > 18
         ? "SOUTH BASE"
         : z > -9
           ? "WATCHTOWER"

@@ -1,6 +1,10 @@
-import { projectile, advance, zoneDamage } from "./flight.js";
+import {daylight} from './daylight.js';
+import { createFalls } from "./falls.js";
+import { swapMod,equipGun, stowGun, gunSlot, FISTS } from "./rules.js";
+import { aimedShot, advance, zoneDamage } from "./flight.js";
 import { drawRegion } from "./region.js";
 import {
+  rememberStorage,
   moveItem,
   starter,
   kitOf,
@@ -96,6 +100,10 @@ const world = createWorld(scene),
   actor = hero(scene),
   drawMap = mapDraw(world.trees);
 
+let falls;
+const physics = createFalls(world.walls).then((system) => {
+  falls = system;
+});
 const spawnBots = [
   [2.4, 11],
   [9, 4],
@@ -105,10 +113,22 @@ const spawnBots = [
   [-22, -24],
   [4, -30],
   [23, 31],
+  [-38, 19],
+  [36, -9],
+  [-30, -33],
+  [31, 34],
 ];
-const bots = spawnBots.map(([x, z], i) => ({ ...enemy(scene), x, z, i }));
-for (const m of [actor, ...bots])
-  m.root.traverse((o) => (o.castShadow = false));
+const bots = spawnBots.map(([x, z], i) => ({ ...enemy(scene,i), x, z, i }));
+const staticCount = world.containers.length;
+for (const b of bots) {
+  b.raider = b.i >= 8;
+  b.cache = b.pack.clone();
+  b.cache.visible = false;
+  b.cache.scale.setScalar(1.25);
+  scene.add(b.cache);
+}
+const sunlight = daylight(scene,world.sun);
+let lastShadow = -Infinity;
 const keys = new Set(),
   clamp = T.MathUtils.clamp;
 let stance = newStance(),
@@ -149,6 +169,32 @@ const velocity = new V(),
   ray = new T.Ray(),
   point = new V(),
   pos = actor.root.position;
+const flashLight = new T.PointLight(0xffa646, 0, 3.8, 1.7);
+scene.add(flashLight);
+let flashPending = false;
+const smoke = Array.from({ length: 6 }, () => {
+  const puff = glow(scene, 0, 0, 0, 0.1, 0xccc6ba, 0);
+  puff.visible = false;
+  return { puff, age: 1 };
+});
+let nextPuff = 0;
+const star = new T.Group();
+actor.tip.add(star);
+const hot = new T.MeshBasicMaterial({
+  color: 0xfff9c5,
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+});
+const flame = new T.OctahedronGeometry(1);
+for (let j = 0; j < 7; j++) {
+  const shard = new T.Mesh(flame, hot);
+  const a = j * 2.399;
+  shard.position.set(0.055 * Math.sin(a), 0.055 * Math.cos(a), -0.13);
+  shard.scale.set(0.031, 0.035, 0.13 + 0.06 * (j % 3));
+  shard.rotation.set(0.58 * Math.cos(a), -0.58 * Math.sin(a), a);
+  star.add(shard);
+}
 const flash = glow(actor.tip, 0, 0, 0, 0.72, 0xffcb50, 1);
 let audio,
   sfx,
@@ -189,10 +235,10 @@ function beep(
 function resize() {
   resizeHud();
   menu.invalidate();
-  renderer.setPixelRatio(
-    Math.min(quality, (1800 / innerWidth) * quality, devicePixelRatio),
-  );
+  renderer.setPixelRatio(Math.min(quality, (1920 / innerWidth) * quality));
   renderer.setSize(innerWidth, innerHeight, false);
+  sunlight.quality(quality);
+  renderer.shadowMap.needsUpdate = true;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
@@ -203,6 +249,7 @@ let account = starter(),
 function save() {
   if (!saveEnabled) return false;
   try {
+    rememberStorage(account);
     localStorage.setItem(profileKey, JSON.stringify(account));
     return true;
   } catch {
@@ -216,7 +263,11 @@ function displayKit() {
   menu.equip(p);
 }
 function reset() {
+  falls?.clear();
+  flashPending = false;
+  for (const wisp of smoke) wisp.age = 1;
   shots.length = 0;
+  world.containers.length = staticCount;
   p = operator(account);
   displayKit();
   jump = jumpState();
@@ -233,12 +284,24 @@ function reset() {
     b.root.position.set(b.x, 0, b.z);
     b.root.rotation.y = pi + 0.12;
     b.hp = 100;
+    b.cache.visible = false;
+    b.pack.visible = b.raider;
+    b.carried = [
+      "spark",
+      "vest",
+      "helmet",
+      "energy",
+      ...(b.raider ? ["pack", "med", "core"] : ["coin"]),
+    ];
+    b.goal = null;
+    b.turn = b.detour = 0;
+    b.root.rotation.order = "YXZ";
     b.wait = 1.65 + b.i * 0.16;
     b.phase = b.i;
     b.alert = false;
     b.stagger = 0;
     b.fire = 0;
-    b.fall = 0;
+
     b.root.rotation.x = 0;
   }
   for (const [i, c] of world.containers.entries()) {
@@ -279,6 +342,11 @@ function reset() {
           ];
   }
   near = loot = null;
+  world.containers.forEach((c, i) => {
+    if (!c.locker)
+      c.loot.push(i % 2 ? "summit" : "spark", i % 2 ? "ridge" : "energy");
+    if (i === 0 || (c.locker && i % 2 === 0)) c.loot.push("kite", "pulse");
+  });
   for (const s of sparks) {
     s.life = 0;
     s.m.visible = false;
@@ -331,12 +399,15 @@ function move(v, dx, dz, r) {
     }
   }
 }
+function usingLens(){
+ return ads>.69&&(p.index===2||p.mods[p.index]?.optic==="scope");
+}
 function cameraStep() {
   front.set(Math.sin(yaw), 0, -Math.cos(yaw));
   right.set(-front.z, 0, front.x);
   actor.root.rotation.y = -yaw;
   const focus = pos.clone();
-  focus.y += 1.54 - 0.4 * stance.crouch - 0.045 * jump.landing;
+  focus.y += 1.61 - 0.36 * stance.crouch - 0.045 * jump.landing;
   camera.rotation.set(
     pitch + fx.rise + red * 0.009,
     -yaw + fx.yaw,
@@ -346,12 +417,12 @@ function cameraStep() {
   const dir = camera.getWorldDirection(new V());
   const steep = T.MathUtils.smoothstep(-pitch, 0.19, 1.04);
   const back = dir
-    .multiplyScalar(-3.49 + ads * 1.73)
+    .multiplyScalar(-3.63 + ads * 1.65)
     .addScaledVector(
       right,
-      Math.min(1.28, camera.aspect * 0.72) *
-        (1 - 0.48 * ads) *
-        (1 - 0.59 * steep) *
+      Math.min(0.69, camera.aspect * 0.47) *
+        (1 - 0.43 * ads) *
+        (1 - 0.29 * steep) *
         stance.shoulder,
     );
   const len = back.length();
@@ -361,9 +432,9 @@ function cameraStep() {
     .copy(focus)
     .addScaledVector(back, Math.max(0.09, distance - 0.04));
   camera.position.y = Math.max(0.24, camera.position.y);
-  actor.body.visible = distance > 0.98 && !(p.index === 2 && ads > 0.69);
+  actor.body.visible = distance > 0.98 && !usingLens();
   const zoom = weapon(p.index, p.mods).zoom;
-  camera.fov = (56 + running * 3.1 + fx.kick * 3.2) / (1 + ads * (zoom - 1));
+  camera.fov = (56 + running * 3.1 + fx.kick * 1.4) / (1 + ads * (zoom - 1));
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   world.sky.position.copy(camera.position);
@@ -380,7 +451,7 @@ const zones = [
   ["vest", 0.89, 1.48, 0.295],
   ["body", 0.02, 0.89, 0.257],
 ];
-function trace(a, vec, limit = 110) {
+function trace(a, vec, limit = 150) {
   const ground =
     vec.y < -0.001 ? Math.max(0, (a.y - 0.015) / -vec.y) : Infinity;
   let dist = wallDistance(a, vec, Math.min(limit, ground)),
@@ -404,6 +475,7 @@ function trace(a, vec, limit = 110) {
   return { dist, bot, zone, contact: dist < limit || ground <= limit };
 }
 function obstructed() {
+  if (p.index === FISTS) return false;
   actor.tip.getWorldPosition(origin);
   shoulderPoint.copy(pos);
   shoulderPoint.y += 1.325 - 0.38 * stance.crouch;
@@ -415,17 +487,9 @@ function obstructed() {
       length + 0.04
   )
     return true;
+  // Projectile collision handles distant cover independently of the reticle.
   camera.getWorldDirection(aimDirection);
-  const view = trace(camera.position, aimDirection);
-  obstructionPath
-    .copy(camera.position)
-    .addScaledVector(aimDirection, view.dist)
-    .sub(origin);
-  const d = obstructionPath.length();
-  return (
-    obstructionPath.dot(aimDirection) < 0 ||
-    wallDistance(origin, obstructionPath.normalize(), d) < d - 0.08
-  );
+  return wallDistance(origin, aimDirection, 0.22) < 0.22;
 }
 function radius(gun) {
   return spreadRadius(
@@ -457,7 +521,11 @@ function hud() {
   waypoint.style.top = (Math.abs(az) > 0.75 ? 38 : 27) + "%";
   $("distance").textContent =
     (az < -0.8 ? "‹ " : "") + Math.ceil(dist) + " m" + (az > 0.8 ? " ›" : "");
-  const scoped = p.index === 2 && ads > 0.69;
+  const scoped=usingLens();
+  if(scoped){
+   $("lens").classList.toggle("compact",p.index!==2);
+   $("lensPower").textContent=p.index===2?"3.5×":"2.0×";
+  }
   const blocked = reload <= 0 && fx.swap <= 0 && obstructed();
   $("blocked").hidden = !blocked;
   $("cycle").hidden = reload <= 0;
@@ -469,7 +537,7 @@ function hud() {
   $("waypoint").hidden ||= scoped;
   $("hud").classList.toggle("scoped", scoped);
   $("reticle").className =
-    ads > 0.7 ? (p.index === 2 ? "scope" : p.mods[p.index].optic) || "" : "";
+    p.index===FISTS?"hands":ads>.7?p.mods[p.index]?.optic||"iron":"";
   $("reticle").style.setProperty(
     "--gap",
     Math.max(
@@ -500,8 +568,12 @@ function hud() {
     prompt =
       "<kbd>E</kbd> " +
       (near.loot.length
-        ? "Search " + (near.locker ? "locker" : "chest")
-        : "Empty " + (near.locker ? "locker" : "chest"));
+        ? "Search " +
+          (near.drop ? "field pack" : near.locker ? "locker" : "chest")
+        : "Empty " +
+          (near.drop ? "field pack" : near.locker ? "locker" : "chest"));
+  else if (p.index === FISTS)
+    prompt = "Unarmed · Search a chest with <kbd>E</kbd>";
   else if (!p.ammo[p.index])
     prompt = p.reserve[p.index]
       ? "<kbd>R</kbd> Reload"
@@ -532,7 +604,7 @@ function animate(ms) {
       .copy(camera.position)
       .addScaledVector(
         aimDirection,
-        Math.max(4.1 - ads * 1.2, trace(camera.position, aimDirection).dist),
+        Math.max(3.85 - ads * 1.63, trace(camera.position, aimDirection).dist),
       );
     actor.animate(
       time,
@@ -563,7 +635,7 @@ function animate(ms) {
         b.animate(
           time + b.i,
           b.phase,
-          b.alert ? 0.49 : 0.28,
+          b.raider ? 0.87 : b.alert ? 0.49 : 0.28,
           false,
           b.fire,
           0,
@@ -584,6 +656,7 @@ function animate(ms) {
     }
     actor.shadow.position.set(pos.x, 0.016, pos.z);
     for (const c of world.containers) {
+      if (c.drop) continue;
       c.fx.visible =
         c.loot.length > 0 && Math.hypot(pos.x - c.x, pos.z - c.z) < 24;
       if (!c.fx.visible) continue;
@@ -599,13 +672,38 @@ function animate(ms) {
         s.rotation.z = 0.785;
       });
     }
-    flash.visible = fx.flash > 0;
+    for (const wisp of smoke) {
+      if (!wisp.puff.visible && wisp.age >= 0.38) continue;
+      wisp.age += dt;
+      const t = wisp.age / 0.38;
+      wisp.puff.visible = t < 1;
+      wisp.puff.position.y += dt * 0.68;
+      wisp.puff.position.x += dt * 0.17;
+      wisp.puff.scale.setScalar(0.14 + 0.53 * t);
+      wisp.puff.material.opacity = 0.19 * (1 - t);
+    }
+    if (flashPending) {
+      fx.flash = Math.max(0.052, fx.flash);
+      flashPending = false;
+    }
+    const light =
+      Math.min(1, fx.flash * 23) * (p.mods[p.index]?.muzzle ? 0.24 : 1);
+    star.visible = flash.visible = light > 0;
+    star.scale.setScalar(light * (p.index === 1 ? 0.7 : 1.04));
+    hot.opacity = light;
+    actor.tip.getWorldPosition(flashLight.position);
+    flashLight.intensity = light * 4.8;
     flash.scale.setScalar(
-      (p.mods[p.index].muzzle ? 0.28 : [0.83, 0.56, 1.24][p.index]) *
+      (p.mods[p.index]?.muzzle ? 0.28 : [0.83, 0.56, 1.24, 0][p.index]) *
         (0.52 + fx.flash * 9),
     );
     flash.material.opacity = Math.min(1, fx.flash * 30);
     hud();
+    if (ms - lastShadow >= (quality < 0.9 ? 60 : 0)) {
+      renderer.shadowMap.needsUpdate = true;
+      sunlight.update(pos,ms);
+      lastShadow = ms;
+    }
     renderer.render(scene, camera);
   }
   requestAnimationFrame(animate);
@@ -662,9 +760,15 @@ function message(text, duration = 1.5) {
   feedback = duration;
 }
 function changeGun(i) {
+  if (i == null) return notify("Primary slot empty");
   if (p.index === i) return;
-  if (i !== 1) p.primary = i;
   p.index = i;
+  weaponChanged();
+}
+function weaponChanged() {
+  aim = false;
+  fx.flash = 0;
+  flashPending = false;
   reload = 0;
   cool = 0.21;
   fx.swap = 0.29;
@@ -675,6 +779,7 @@ function changeGun(i) {
   gear(p);
 }
 function recharge() {
+  if (p.index === FISTS) return;
   if (
     reload > 0 ||
     p.ammo[p.index] === arms[p.index].capacity ||
@@ -687,6 +792,24 @@ function recharge() {
 function attack() {
   const gun = weapon(p.index, p.mods);
   if (cool > 0 || reload > 0) return;
+  if (p.index === FISTS) {
+    shotQueued = 0;
+    cool = gun.delay;
+    actor.punch();
+    beep(125, 0.09, 0.04, "triangle", 46);
+    const start = pos.clone().add(new V(0, 1.22 - 0.38 * stance.crouch, 0));
+    const direction = new V(Math.sin(yaw), 0, -Math.cos(yaw));
+    const event = trace(start, direction, 1.52);
+    if (event.bot)
+      damageBot(
+        event.bot,
+        event.zone,
+        start.addScaledVector(direction, event.dist),
+        30,
+        direction,
+      );
+    return;
+  }
   if (p.ammo[p.index] === 0) {
     recharge();
     return;
@@ -701,7 +824,13 @@ function attack() {
   if (p.index === 2) recharge();
   shotQueued = 0;
   const cone = radius(gun);
+  flashPending = true;
+  const wisp = smoke[nextPuff++ % smoke.length];
+  wisp.age = 0;
+  wisp.puff.position.copy(origin);
+  star.rotation.z = Math.random() * pi;
   impulse(fx, gun.kick, ads, stance.crouch);
+  fx.flash = 0.082;
   playShot(p.index, gun.noise, stance.side * 0.065);
   for (const b of bots)
     if (
@@ -714,9 +843,17 @@ function attack() {
   const direction = new V(sx, sy, -1)
     .normalize()
     .applyQuaternion(camera.quaternion);
-  const range = trace(camera.position, direction).dist;
-  const destination = direction.multiplyScalar(range).add(camera.position);
-  shots.push(projectile(p.index, origin, destination.sub(origin), gun.power));
+  // Converge on the reticle plane. Close cover still intercepts the real projectile.
+  const range=trace(camera.position,direction).dist;
+  const destination = direction
+    .multiplyScalar(
+      Math.max(
+        range,
+        origin.clone().sub(camera.position).dot(direction) + 0.05,
+      ),
+    )
+    .add(camera.position);
+  shots.push(aimedShot(p.index,origin,destination,gun.power));
   gear(p);
 }
 function updateShots(dt) {
@@ -725,83 +862,87 @@ function updateShots(dt) {
       prev = shot.position.clone();
     const { done, contact, bot, zone } = advance(shot, dt, trace);
     const at = shot.position;
-    trail(prev, at, 0xffe6a3);
+    // Only the luminous tail is drawn. The sweep still covers every segment.
+    const length=prev.distanceTo(at);
+    if(shot.travelled>=1.6 && length>.01)
+      trail(prev.lerp(at,Math.max(.45,1-1.4/length)),at,0xffe8b5);
     if (!done) continue;
     shots.splice(i, 1);
     if (!bot) {
       if (contact) burst(at, 0xffe899, 4);
       continue;
     }
-    const amount = zoneDamage(shot.power, zone),
-      total = Math.min(bot.hp, amount);
-    bot.hp -= amount;
-    bot.alert = true;
-    bot.stagger = 1;
-    const kill = bot.hp <= 0;
-    const color =
-      zone === "helmet" ? 0xffc635 : zone === "vest" ? 0x76e1ff : 0xfff6d4;
-    burst(at, color, zone === "helmet" ? 12 : 7);
-    const feedbackColor = "#" + color.toString(16);
-    $("hit").style.setProperty("--impact", feedbackColor);
-
-    if (zone !== "body")
-      soundEffect("latch", 0.19, 0, zone === "helmet" ? 1.75 : 0.66);
-    if (kill) {
-      bot.fall = 0.31;
-      p.kills++;
-      burst(at, color, 15);
-      const mark = $("elimination");
-      mark.getAnimations().forEach((a) => a.cancel());
-      mark.animate(
-        [
-          { opacity: 0, transform: "translate(-50%,10px) scale(.5)" },
-          {
-            opacity: 1,
-            transform: "translate(-50%,0) scale(1.13)",
-            offset: 0.15,
-          },
-          {
-            opacity: 1,
-            transform: "translate(-50%,0) scale(1)",
-            offset: 0.65,
-          },
-          { opacity: 0, transform: "translate(-50%,-12px) scale(.96)" },
-        ],
-        { duration: 1060 },
-      );
-    }
-    hit = 0.19;
-    message(
-      kill
-        ? "ELIMINATED"
-        : (zone === "body" ? "" : zone.toUpperCase() + "  ") + total,
-      kill ? 1.17 : 0.42,
-    );
-    $("feedback").style.color = feedbackColor;
-    $("hit").classList.toggle("confirmed", kill);
-    soundEffect(kill ? "clear" : "hit", kill ? 0.44 : 0.37);
-    $("feedback").animate(
-      [
-        { opacity: 1, translate: "0 5px" },
-        { opacity: 1, offset: 0.71 },
-        { opacity: 0, translate: "0 -11px" },
-      ],
-      { duration: kill ? 1150 : 380 },
-    );
+    damageBot(bot, zone, at, shot.power, shot.velocity);
   }
   gear(p);
 }
-function botStep(b, dt) {
-  if (b.hp <= 0) {
-    if (b.fall > 0) {
-      b.fall = Math.max(0, b.fall - dt);
-      const progress = 1 - b.fall / 0.31;
-      b.root.rotation.x = progress * progress * 1.17;
-      b.root.position.y = -0.3 * progress;
-      b.root.visible = b.shadow.visible = b.fall > 0;
-    }
-    return;
+function damageBot(bot, zone, at, power, velocity) {
+  const amount = zoneDamage(power, zone),
+    total = Math.min(bot.hp, amount);
+  bot.hp -= amount;
+  bot.alert = true;
+  bot.stagger = 1;
+  const kill = bot.hp <= 0;
+  const color =
+    zone === "helmet" ? 0xffc635 : zone === "vest" ? 0x76e1ff : 0xfff6d4;
+  burst(at, color, zone === "helmet" ? 12 : 7);
+  const feedbackColor = "#" + color.toString(16);
+  $("hit").style.setProperty("--impact", feedbackColor);
+
+  if (zone !== "body")
+    soundEffect("latch", 0.19, 0, zone === "helmet" ? 1.75 : 0.66);
+  if (kill) {
+    falls.drop(bot, velocity);
+    bot.pack.visible = false;
+    const { x, z } = bot.root.position;
+    bot.cache.position.set(x, 0, z);
+    bot.cache.rotation.y = bot.root.rotation.y;
+    bot.cache.visible = true;
+    world.containers.push({ x, z, h: 0.6, drop: true, loot: bot.carried });
+    p.kills++;
+    burst(at, color, 15);
+    const mark = $("elimination");
+    mark.getAnimations().forEach((a) => a.cancel());
+    mark.animate(
+      [
+        { opacity: 0, transform: "translate(-50%,10px) scale(.5)" },
+        {
+          opacity: 1,
+          transform: "translate(-50%,0) scale(1.13)",
+          offset: 0.15,
+        },
+        {
+          opacity: 1,
+          transform: "translate(-50%,0) scale(1)",
+          offset: 0.65,
+        },
+        { opacity: 0, transform: "translate(-50%,-12px) scale(.96)" },
+      ],
+      { duration: 1060 },
+    );
   }
+  hit = 0.19;
+  message(
+    kill
+      ? "ELIMINATED"
+      : (zone === "body" ? "" : zone.toUpperCase() + "  ") + total,
+    kill ? 1.17 : 0.42,
+  );
+  $("feedback").style.color = feedbackColor;
+  $("hit").classList.toggle("confirmed", kill);
+  soundEffect(kill ? "clear" : "hit", kill ? 0.44 : 0.37);
+  $("feedback").animate(
+    [
+      { opacity: 1, translate: "0 5px" },
+      { opacity: 1, offset: 0.71 },
+      { opacity: 0, translate: "0 -11px" },
+    ],
+    { duration: kill ? 1150 : 380 },
+  );
+  gear(p);
+}
+function botStep(b, dt) {
+  if (b.hp <= 0) return;
   b.stagger *= Math.exp(-14 * dt);
   b.fire *= Math.exp(-18 * dt);
   const q = b.root.position;
@@ -882,8 +1023,10 @@ function botStep(b, dt) {
     }
     dir.y = 0;
     dir.normalize();
-    const offset = Math.sin(time * 1.59 + b.i) * 1.62;
-    const advance = dist > 12 ? 1.52 : dist < 4 ? -1 : 0;
+    const offset = b.raider
+      ? Math.sign(Math.sin(time * 2.35 + b.i)) * 3.1
+      : Math.sin(time * 1.59 + b.i) * 1.62;
+    const advance = dist > 12 ? (b.raider ? 3.5 : 1.52) : dist < 4 ? -1 : 0;
     move(
       q,
       (dir.x * advance + dir.z * offset) * dt,
@@ -893,6 +1036,60 @@ function botStep(b, dt) {
     b.phase += dt * 6;
   } else {
     b.wait = Math.max(0.78, b.wait);
+    if (b.raider) {
+      if (!b.goal || time > b.turn) {
+        b.goal = world.containers[Math.floor(Math.random() * staticCount)];
+        b.turn = time + 5 + Math.random() * 6;
+      }
+      const x = b.goal.x - q.x,
+        z = b.goal.z - q.z,
+        d = Math.hypot(x, z);
+      if (
+        d < 1.9 &&
+        (d < 0.01 ||
+          wallDistance(
+            q.clone().add(new V(0, 1.1, 0)),
+            new V(x / d, 0, z / d),
+            d,
+          ) >=
+            d - 0.95)
+      ) {
+        const id = b.goal.loot.pop();
+        if (id) b.carried.push(id);
+        b.goal = null;
+        return;
+      }
+      const pace = 3.7 + Math.sin(time * 2 + b.i);
+      const angle = Math.atan2(x, z);
+      const test = new V();
+      const start = q.clone().add(new V(0, 0.52, 0));
+      const clear = (a) =>
+        wallDistance(
+          start,
+          test.set(Math.sin(a), 0, Math.cos(a)),
+          1.28,
+          0.32,
+        ) >= 1.27;
+      let heading = angle;
+      if (time < b.detour) heading = b.heading;
+      else if (!clear(angle) && d > 1.9) {
+        const sign = b.i % 2 ? 1 : -1;
+        const delta = [0.8, -0.8, 1.55, -1.55, 2.25, -2.25].find((a) =>
+          clear(angle + a * sign),
+        );
+        heading = b.heading = angle + (delta ?? Math.PI) * sign;
+        b.detour = time + 0.47;
+      }
+      b.root.rotation.y = heading + Math.PI;
+      move(
+        q,
+        Math.sin(heading) * dt * pace,
+        Math.cos(heading) * dt * pace,
+        0.41,
+      );
+      b.phase += dt * pace * 2.4;
+      return;
+    }
     const destX = b.x + Math.sin(time * 0.49 + b.i) * 3.1,
       destZ = b.z + Math.cos(time * 0.4 + b.i) * 1.7;
     const dx = destX - q.x,
@@ -939,7 +1136,23 @@ function step(dt) {
   )
     .normalize()
     .multiplyScalar(speed);
-  velocity.lerp(target, 1 - Math.exp(-(jump.grounded ? 15 : 3.8) * dt));
+  velocity.lerp(
+    target,
+    1 -
+      Math.exp(
+        -(jump.grounded
+          ? !dx && !dz
+            ? 24
+            : velocity.dot(target) < 0
+              ? 21
+              : sprint
+                ? 10
+                : 16
+          : dx || dz
+            ? 3.5
+            : 0.65) * dt,
+      ),
+  );
   running = T.MathUtils.damp(running, sprint && (dz || dx) ? 1 : 0, 11, dt);
   strafe = T.MathUtils.damp(
     strafe,
@@ -991,6 +1204,7 @@ function step(dt) {
   if ((trigger && p.index === 0) || shotQueued > 0) attack();
   shotQueued = Math.max(0, shotQueued - dt);
   updateShots(dt);
+  falls.step(dt);
   for (const b of bots) botStep(b, dt);
   for (const s of streaks)
     if (s.life > 0) {
@@ -1205,8 +1419,8 @@ function guide() {
         ["Camera", "Mouse or arrow keys"],
         ["Crouch · switch shoulder", "C · V"],
         ["Fire · aim", "LMB · RMB"],
-        ["Rifle ↔ single-shot sniper", "X"],
-        ["Primary · pistol · reload", "1 · 2 · R"],
+
+        ["Primary · pistol / fists · reload", "1 · 2 · R"],
         ["Search · inventory", "E · Tab"],
         ["Medkit · shield cell", "3 · 4"],
         ["Pause · back", "Esc"],
@@ -1221,7 +1435,9 @@ function back() {
   if (menuOrigin === "pause") pause();
   else state("menu");
 }
+
 function bag(c) {
+
   loot = c;
   state("bag");
   renderBag();
@@ -1239,45 +1455,74 @@ function renderBag() {
     modal.querySelector(".lootList").scrollTop = offset;
   actor.dress(p);
   gear(p);
-  preview ??= studio(renderer);
+  preview ??= studio(renderer, actor);
   preview(p);
 }
-function inventoryAction(a, i, slot) {
+function inventoryAction(a,i,slot,owner){
   if (mode !== "bag") return;
+  const previous=p.index;
+  const target=owner??(a==="drag"?i.owner:undefined);
+  const view=target==null?p:{...p,index:Number(target)};
   if (
     (a === "take" || a === "bagItem") &&
-    !compatible(p.index, (a === "take" ? loot.loot : p.bag)[i])
+    !compatible(view.index, (a === "take" ? loot.loot : p.bag)[i])
   )
     return notify(
       "Incompatible with " +
-        arms[p.index].name +
+        (arms[view.index]?.name ?? "fists") +
         " • Switch weapon or right-click to move",
     );
-  if (a === "unload" && loot?.global) {
+  const source = a === "take" ? loot?.loot : a === "bagItem" ? p.bag : null;
+  const gun = items[source?.[i]]?.gun;
+  if(a==="swapMod"){if(!swapMod(p,i,owner,slot))return notify("Incompatible attachment");}
+  else if (a === "unstrap") {
+    const name = slot;
+    const dest = p.bag;
+    if (!stowGun(p, name, dest))
+      return notify("Make room for the weapon");
+  } else if (gun != null) {
+    if (!equipGun(p, source, i))
+      return notify("Make room for the weapon");
+  } else if (a === "sell" && loot?.global) {
+    account.credits += value({ bag: account.stash });
+    for (let j = account.stash.length - 1; j >= 0; j--)
+      if (items[account.stash[j]].value) account.stash.splice(j, 1);
+  } else if (a === "unload" && loot?.global) {
     account.stash.push(...p.bag.splice(0));
   } else if (a === "drag") {
-    if (!moveItem(p, loot?.loot, i, slot))
+    if (!moveItem(view, loot?.loot, i, slot))
       return notify("Choose a free slot or open a container");
-  } else if (a === "gun") changeGun(i);
-  else if (a === "med" || a === "armor") {
+    if(view!==p)p.cells=view.cells;
+  } else if (a === "gun") {
+    if (i < 0) return notify("Drag a rifle or sniper here");
+    p.index = i;
+
+  } else if (a === "med" || a === "armor") {
     if (loot?.global) {
       if (!p[a]) return notify("No supplies in this slot");
       account.stash.push(a);
       p[a]--;
     } else consume(a);
   } else if (a === "remove") {
-    if (!loadout(p, slot)[slot]) return notify("Drag an item here");
-    if (!takeOff(p, slot) && !(loot && takeOff(p, slot, loot.loot)))
+    if (!loadout(view, slot)?.[slot]) return notify("Drag an item here");
+    if (!takeOff(view, slot) && !(loot && takeOff(view, slot, loot.loot)))
       return notify(
         slot === "pack" ? "Free up pocket space first" : "Inventory full",
       );
-  } else if (a === "bagItem" && items[p.bag[i]]?.slot) equip(p, i);
+  } else if (a === "bagItem" && items[p.bag[i]]?.slot) equip(view, i);
   else if (a === "deposit" || a === "bagItem") {
     if (!loot) return notify("Open a container to store items");
     loot.loot.push(...p.bag.splice(i, 1));
   } else if (loot) {
     const list = loot.loot;
     if (a === "all") {
+      for (let j = 0; j < list.length;) {
+        const g = items[list[j]].gun;
+        if (g == null || p[gunSlot(g)] != null) j++;
+        else equipGun(p, list, j);
+      }
+      p.index =
+        previous !== FISTS ? previous : (p.primary ?? p.sidearm ?? FISTS);
       for (let j = 0; j < list.length;) {
         const slot = items[list[j]].slot;
         if (slot && compatible(p.index, list[j]) && !loadout(p, slot)[slot])
@@ -1286,9 +1531,10 @@ function inventoryAction(a, i, slot) {
       }
       for (let j = 0; j < list.length;) if (!transfer(p, list, j)) j++;
       if (list.length) notify("No room for remaining items");
-    } else if (a === "take" && items[list[i]].slot) equip(p, i, list);
+    } else if (a === "take" && items[list[i]].slot) equip(view, i, list);
     else if (!transfer(p, list, i)) return notify("Inventory full");
   }
+  if (previous !== p.index) weaponChanged();
   if (loot?.fx) loot.fx.visible = !!loot.loot.length;
   beep(724, 0.061, 0.04, "triangle", 355);
   renderBag();
@@ -1307,8 +1553,8 @@ function finish(result) {
   const win = result === "won";
   state("end");
   gear(p);
-  const earned = settle(account, p, win),
-    bank = account.credits,
+  settle(account, p, win);
+  const bank = account.credits,
     saved = save();
   beep(win ? 487 : 180, 0.73, 0.079, "triangle", win ? 960 : 54);
   ui(
@@ -1319,11 +1565,11 @@ function finish(result) {
         : "Raid failed",
     "<p>" +
       (win
-        ? "Valuables converted to credits. Other pocket items moved to storage."
+        ? "All pocket items stored. Sell valuables in Global Inventory."
         : "Carried gear lost. Stored items are safe.") +
       "</p>" +
       row("Eliminations", p.kills) +
-      row("Credits earned", earned) +
+      row("Loot value", win ? value(p) : 0) +
       row("Local balance", saved ? bank + " cr" : "Storage unavailable"),
     btn("retry", "New raid", true) + btn("home", "Menu"),
   );
@@ -1395,7 +1641,7 @@ modal.onclick = (e) => {
     menuOrigin = "pause";
     return a === "guide" ? guide() : settings();
   }
-  inventoryAction(a, i, b.dataset.slot);
+  inventoryAction(a,i,b.dataset.slot,b.dataset.owner);
 };
 window.onkeydown = (e) => {
   const k = e.code;
@@ -1421,13 +1667,9 @@ window.onkeydown = (e) => {
     return;
   }
   if (mode === "bag") {
-    if (k === "KeyX") {
-      changeGun(2 - p.primary);
-      renderBag();
-    }
     if (k === "Tab" || k === "KeyE") return leaveBag();
     if (k === "Digit1" || k === "Digit2") {
-      changeGun(k === "Digit1" ? p.primary : 1);
+      changeGun(k === "Digit1" ? p.primary : (p.sidearm ?? FISTS));
       renderBag();
     }
     if (k === "Digit3" || k === "Digit4") {
@@ -1449,13 +1691,9 @@ window.onkeydown = (e) => {
   }
   if (k === "Tab") bag(null);
   if (k === "KeyE" && near) bag(near);
-  if (k === "KeyX") {
-    changeGun(2 - p.primary);
-    message(arms[p.index].kind, 0.75);
-  }
   if (k === "KeyR") recharge();
   if (k === "Digit1" || k === "Digit2")
-    changeGun(k === "Digit1" ? p.primary : 1);
+    changeGun(k === "Digit1" ? p.primary : (p.sidearm ?? FISTS));
   if (k === "Digit3" || k === "Digit4")
     consume(k === "Digit3" ? "med" : "armor");
 };
@@ -1483,7 +1721,7 @@ canvas.onmousedown = (e) => {
     shotQueued = 0.092;
     attack();
   }
-  if (e.button === 2) aim = true;
+  if (e.button === 2 && p.index !== FISTS) aim = true;
 };
 window.onmouseup = (e) => {
   if (e.button === 0) trigger = false;
@@ -1507,7 +1745,16 @@ try {
   notify("Local storage unavailable • Session only");
 }
 reset();
-requestAnimationFrame(animate);
+$("deploy").disabled = true;
+physics
+  .then(() => {
+    $("deploy").disabled = false;
+    requestAnimationFrame(animate);
+  })
+  .catch((e) => {
+    console.error(e);
+    notify("Physics failed to load");
+  });
 if (__DEV__)
   window.debugGame = {
     get state() {
@@ -1529,6 +1776,7 @@ if (__DEV__)
         audio,
         fallback,
         shots,
+        flashing: star.visible,
         reload,
         blocked: obstructed(),
         draws: renderer.info.render.calls,

@@ -1,14 +1,13 @@
-import { arrange } from "./profile.js";
+import { weight, gunIds, gunSlot, FISTS, used, width } from "./rules.js";
+import { storageGrid, arrange } from "./profile.js";
 import {
   arms,
   compatible,
   durability,
   items,
   slotNames,
-  clothing,
   mounts,
   capacity,
-  protection,
   value,
   weapon,
   loadout,
@@ -66,13 +65,26 @@ function item(id, i, source, cell) {
     '" draggable="true"><i>' +
     icon(data.icon) +
     "</i><span>" +
-    data.name +
+    data.name + (data.mods?" · +"+Object.keys(data.mods).length:"") +
     "</span><small>" +
     (data.effect || (data.value ? data.value + " cr" : "Take")) +
     "</small></button>"
   );
 }
+function grid(list, slots, source) {
+  return slots
+    .map((i, k) => {
+      if (i >= 0 && slots[k - 1] === i) return "";
+      const id = list[i];
+      return item(id, i, source, k).replace(
+        'class="pocket',
+        'style="grid-column:span ' + width(id) + '" class="pocket',
+      );
+    })
+    .join("");
+}
 function stats(p, candidate) {
+  if (p.index === FISTS) return "";
   const base = weapon(p.index, p.mods);
   const slot = items[candidate]?.slot;
   const preview =
@@ -124,73 +136,126 @@ function stats(p, candidate) {
     })
     .join("");
 }
+function attachmentRow(p,index){
+ if(index==null)return "";
+ const slots=mounts.filter(k=>!(index===1&&k==="grip")&&!(index===2&&k==="optic"));
+ return '<div class="mounts">'+slots.map(k=>{
+ const id=p.mods[index][k];
+ const label=slotNames[k]+(id?" · "+items[id].name+" · Remove":" · Drop attachment");
+ return `<button class="socket mount ${id?items[id].grade:"vacant"}" data-owner="${index}" data-slot="${k}" data-act="remove" aria-label="${label}" title="${label}" ${id?'draggable="true" data-item="'+id+'"':""}><i>${icon(items[id]?.icon??(k==="muzzle"?"silencer":k))}</i></button>`;
+ }).join("")+'</div>';
+}
+function showStats(p,element){
+ const panel=$("weaponStats");
+ if(!panel)return;
+ const item=items[element?.dataset.item];
+ const owner=element?.dataset.owner;
+ const index=owner!=null?Number(owner):item?.gun??(item?.bonus?p.index:null);
+ panel.hidden=index==null||index===FISTS;
+ if(panel.hidden)return;
+ const equipped=element.closest(".weaponRow");
+ const view={...p,index};
+ if(!equipped && item?.gun!=null){view.mods=[{},{},{}];view.mods[index]=item.mods??{};}
+ const gun=weapon(index,view.mods);
+ panel.innerHTML=`<h3>${gun.name}<small>${gun.kind}</small></h3>
+ <div class="specs"><span>Damage <b>${gun.power}</b></span><span>Capacity <b>${gun.capacity}</b></span><span>Reload <b>${gun.load}s</b></span></div>
+ <div id="metrics">${stats(view,element.dataset.item)}</div>`;
+ const box=panel.parentElement.getBoundingClientRect(),at=element.getBoundingClientRect();
+ const scale=box.width/panel.parentElement.offsetWidth;
+ const left=at.right+panel.offsetWidth*scale+12<box.right?at.right+10:at.left-panel.offsetWidth*scale-10;
+ panel.style.left=Math.max(0,(left-box.left)/scale)+"px";
+ panel.style.top=Math.max(0,Math.min((at.top-box.top)/scale,panel.parentElement.offsetHeight-panel.offsetHeight))+"px";
+}
+function equippedSlot(p, name) {
+  const primary = name === "primary",
+    i = p[name],
+    id = gunIds[i],
+    current = i ?? (primary ? -1 : FISTS);
+  const label = primary ? "Rifle / sniper" : "Pistol / fists";
+  return `<div class="weaponRow ${current === p.index ? "chosen" : ""}">
+ <button data-slot="${name}" class="socket carry" data-act="gun" data-i="${current}" ${id ? 'draggable="true" data-item="' + id + '"' : ""}>
+ <kbd>${primary ? 1 : 2}</kbd><i>${icon(id ? items[id].icon : primary ? "gun0" : "fist")}</i><span><small>${label}</small>${id ? items[id].name : primary ? "Empty" : "Fists"}</span>
+ ${id ? "<b>" + p.ammo[i] + " / " + p.reserve[i] + "</b>" : ""}</button>
+ ${attachmentRow(p,i)}
+ ${id ? '<button class="unstrap" data-act="unstrap" data-slot="' + name + '" title="Move to pack">×</button>' : ""}</div>`;
+}
 export function inventory(p, loot, credits = 0) {
   const base = !!loot?.global;
   const cells = arrange(p);
 
   const container = loot
     ? '<div class="lootList" data-drop="loot">' +
-      (loot.loot.map((id, i) => item(id, i, "take")).join("") ||
-        "<p>Empty container.</p>") +
+      grid(loot.loot, storageGrid(loot.loot), "take") +
       "</div>" +
       (base
-        ? '<button class="collect" data-act="unload">Store pockets</button>'
+        ? '<button class="collect" data-act="unload">Store pockets</button><button class="collect" data-act="sell">Sell valuables · ' +
+          value({ bag: loot.loot }) +
+          " cr</button>"
         : loot.loot.length
           ? '<button class="collect" data-act="all">Take all</button>'
           : "")
     : '<p class="emptyText">Approach a chest or locker and press <kbd>E</kbd> to search.</p>';
-  return `<header><h2>${base ? "GLOBAL INVENTORY" : "INVENTORY"}</h2><strong>${base ? credits : value(p)} cr</strong><button data-act="play">${base ? "Main menu" : "Resume"} <kbd>Tab</kbd></button></header>
+  return `<header><h2>${base ? "GLOBAL INVENTORY" : "INVENTORY"}</h2><strong>${weight(p).toFixed(1)} kg</strong><strong>${base ? credits : value(p)} cr</strong><button data-act="play">${base ? "Main menu" : "Resume"} <kbd>Tab</kbd></button></header>
  <div class="workshop">
- <section class="soldier"><h3>Operator <small>Body armor ${protection(p)}%</small></h3>
- <div class="display"><canvas id="operator" width="520" height="540" title="Drag to rotate"></canvas></div>
- <div class="sockets">${clothing.map((k) => slot(p, k)).join("")}</div>
- <div class="quick">${["med", "armor"].map((id) => '<button data-act="' + id + '" data-quick="' + id + '" ' + (p[id] ? 'draggable="true" data-item="' + id + '"' : "") + "><i>" + icon(items[id].icon) + "</i> × " + p[id] + " <kbd>" + (id === "med" ? 3 : 4) + "</kbd></button>").join("")}</div></section>
- <section class="bench"><div class="tabs">${arms.map((a, i) => '<button data-act="gun" data-i="' + i + '" class="' + (p.index === i ? "selected" : "") + '">' + (i === 1 ? "2" : i === p.primary ? "1" : "X") + " · " + ["Rifle", "Pistol", "Sniper"][i] + "</button>").join("")}<small>${p.ammo[p.index]} / ${p.reserve[p.index]}</small></div>
- <div class="display"><canvas id="profile" width="840" height="300" title="Drag to rotate"></canvas></div>
- <div class="sockets">${mounts.map((k) => slot(p, k)).join("")}</div>
- <div id="metrics">${stats(p)}</div></section>
- <section class="cargo"><h3>${base ? "Storage" : loot ? (loot.locker ? "Locker" : "Chest") : "Nearby"} <small>${loot?.loot.length ?? 0}</small></h3>${container}</section>
- <section class="pockets"><h3>${p.worn.pack ? "Field pack" : "Pockets"} <small>${p.bag.length} / ${capacity(p)}</small></h3>
- <div class="bagGrid" data-drop="bag">${Array.from({ length: 12 }, (_, i) => (i < capacity(p) ? item(p.bag[cells[i]], cells[i], "bagItem", i) : '<div class="pocket locked" title="Equip a backpack to unlock"><i>' + icon("lock") + "</i></div>")).join("")}</div>
- </section></div>
- <div class="advice" id="advice">Drag to swap slots or equip gear. Right-click to transfer. Green shows bonuses. Hover to compare.</div>`;
+
+ <section class="loadout"><h3>Equipment</h3>
+ ${equippedSlot(p, "primary")}${equippedSlot(p, "sidearm")}
+ <div class="sockets">${["helmet", "pack", "vest"].map((k) => slot(p, k)).join("")}</div></section>
+ <section class="pockets"><h3>${p.worn.pack ? "Field pack" : "Backpack"} <small>${used(p.bag)} / ${capacity(p)}</small></h3>
+ <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem") + Array.from({ length: 12 - capacity(p) }, () => '<div class="pocket locked" title="Equip a backpack to unlock"><i>' + icon("lock") + "</i></div>").join("")}</div>
+ <h3 class="quickTitle">Quick use</h3> <div class="quick">${["med", "armor"].map((id) => '<button data-act="' + id + '" data-quick="' + id + '" ' + (p[id] ? 'draggable="true" data-item="' + id + '"' : "") + "><i>" + icon(items[id].icon) + "</i> × " + p[id] + " <kbd>" + (id === "med" ? 3 : 4) + "</kbd></button>").join("")}</div></section>
+ <div hidden id="weaponStats" role="tooltip"></div>
+ <section class="cargo" ${loot?"":"hidden"}><h3>${base ? "Stash" : loot ? (loot.drop ? "Field cache" : loot.locker ? "Locker" : "Chest") : "Nearby"} <small>${loot?.loot.length ?? 0}</small></h3>${container}</section>
+</div>
+ <div class="advice" id="advice">Drag to equip or move  ·  Right-click to transfer  ·  Hover a weapon for stats</div>`;
 }
 export function bindInventory(root, getState, action, notify) {
   let drag = null;
-  function hint(id) {
+  function hint(id,element) {
     const { p } = getState();
     const data = items[id],
-      target = data?.slot;
+      target = data?.gun != null ? gunSlot(data.gun) : data?.slot;
     root
       .querySelectorAll(".socket")
       .forEach((el) =>
         el.classList.toggle(
           "match",
-          el.dataset.slot === target && compatible(p.index, id),
+          el.dataset.slot === target && compatible(Number(el.dataset.owner??p.index), id),
         ),
       );
-    $("metrics").innerHTML = stats(p, id);
-    $("advice").textContent = data
-      ? data.name +
-        "  •  " +
-        (data.effect || (data.value ? data.value + " cr" : "Supplies")) +
-        (!compatible(p.index, id)
-          ? " • Incompatible with " + arms[p.index].name
-          : target
-            ? "  •  " +
-              (loadout(p, target)[target] ? "Click to swap" : "Click to equip")
-            : "")
-      : "Drag to swap slots or equip gear. Right-click to transfer. Green shows bonuses. Hover to compare.";
+    showStats(p,drag?null:element);
+    $("advice").textContent =
+      data?.gun != null && p[gunSlot(data.gun)] === data.gun
+        ? data.name + " · Select to equip · Drag to a free space to store"
+        : data
+          ? data.name +
+            "  •  " +
+            (data.effect || (data.value ? data.value + " cr" : "Supplies")) +
+            (!compatible(p.index, id)
+              ? " • Incompatible with " + (arms[p.index]?.name ?? "fists")
+              : target
+                ? "  •  " +
+                  ((
+                    data.gun != null
+                      ? p[target] != null
+                      : loadout(p, target)?.[target]
+                  )
+                    ? "Click to swap"
+                    : "Click to equip")
+                : "")
+          : "Drag to equip or move  ·  Right-click to transfer  ·  Hover a weapon for stats";
   }
   root.onmouseover = (e) => {
-    if (drag || !$("metrics")) return;
+    if (drag || !$("weaponStats")) return;
     const b = e.target.closest("[data-item]");
-    if (b && !b.contains(e.relatedTarget)) hint(b.dataset.item);
+    if (b && !b.contains(e.relatedTarget)) hint(b.dataset.item,b);
   };
   root.onmouseout = (e) => {
     const b = e.target.closest("[data-item]");
-    if (!drag && b && !b.contains(e.relatedTarget) && $("metrics")) hint(null);
+    if (!drag && b && !b.contains(e.relatedTarget) && $("weaponStats")) hint(null);
   };
+  root.onfocusin=e=>{if(e.target.dataset.item && $("weaponStats"))hint(e.target.dataset.item,e.target)};
+  root.onfocusout=()=>{if($("weaponStats"))hint(null)};
   root.ondragstart = (e) => {
     const b = e.target.closest("[data-item]");
     if (!b) return;
@@ -205,7 +270,7 @@ export function bindInventory(root, getState, action, notify) {
     root.classList.remove("dragging");
     root.querySelector(".over")?.classList.remove("over");
     drag = null;
-    if ($("metrics")) hint(null);
+    if ($("weaponStats")) hint(null);
   };
   root.ondragover = (e) => {
     if (!drag) return;
@@ -227,14 +292,18 @@ export function bindInventory(root, getState, action, notify) {
     if (!el) return;
     const { slot, cell, quick, drop } = el.dataset;
     if (slot || quick) {
+ if(source.owner!=null&&el.dataset.owner!=null&&source.slot===slot)return action("swapMod",Number(source.owner),slot,Number(el.dataset.owner));
       if (
-        ((slot === items[source.item].slot && slot) || quick === source.item) &&
+        ((items[source.item].gun != null &&
+          slot === gunSlot(items[source.item].gun)) ||
+          (slot === items[source.item].slot && slot) ||
+          quick === source.item) &&
         ["take", "bagItem"].includes(source.act)
       )
-        return action(source.act, +source.i);
+        return action(source.act,+source.i,undefined,el.dataset.owner);
     } else if (cell !== undefined || drop === "loot") {
       return action("drag", source, {
-        drop: drop || "bag",
+        drop: el.closest("[data-drop]")?.dataset.drop || "bag",
         cell,
         at: Number(e.target.closest("[data-i]")?.dataset.i),
       });

@@ -450,14 +450,25 @@ aside {
   filter: drop-shadow(0 1px 2px #111);
   --gap: 10px;
 }
+#reticle {box-shadow:0 0 0 1px #0e162a96;filter:drop-shadow(0 1px 1.25px #0f1729)}
+#reticle svg,#reticle.hands i,#reticle.reflex i{display:none}
+#reticle.hands{opacity:.72}
+#reticle.reflex{
+ color:#ff5e43;
+ background:#fff4cd;
+ box-shadow:0 0 0 1.6px #ff432b,0 0 8px #f32;
+}
+#reticle.reflex svg{position:absolute;display:block;width:40px;height:40px;left:-18px;top:-18px;filter:drop-shadow(0 0 1px #491017)}
+#reticle.iron i{width:5px}
+#reticle.iron i:nth-child(4){display:none}
 #reticle i {
   position: absolute;
-  height: 3px;
-  width: 10px;
-  border-radius: 4px;
+  height: 2px;
+  width: 7px;
+  border-radius: 2px;
   background: white;
   left: 2px;
-  top: 0.5px;
+  top: 1px;
   transform-origin: left center;
   transform: rotate(var(--a, 0deg)) translateX(var(--gap));
 }
@@ -669,25 +680,6 @@ button.tile:hover {
   #compass {
     width: 250px;
   }
-}
-#reticle.reflex,
-#reticle.scope {
-  background: #ff4d37;
-  width: 6px;
-  height: 6px;
-  outline: 1px solid #fff9;
-}
-#reticle.reflex i,
-#reticle.scope i {
-  display: none;
-}
-#reticle.scope:after {
-  content: "";
-  position: absolute;
-  inset: -59px;
-  border: 2px solid #101720bd;
-  border-radius: 50%;
-  box-shadow: 0 0 0 100vmax #08121f44;
 }
 #modal.wide {
   width: min(1190px, 96vw);
@@ -1491,6 +1483,18 @@ body:not(.lobby) #lobby,
     0 0 0 130vmax #03070bf2;
   pointer-events: none;
 }
+#lens.compact{
+ width:calc(87vmin / var(--s));
+ border-color:#18232c;
+ box-shadow:0 0 0 2px #85949c,0 0 0 7px #141c23,0 0 0 100vmax #08101fbe;
+}
+#lens.compact g:nth-child(4){display:none}
+#lens.compact g path:nth-child(n+7){display:none}
+#lens:before{
+ content:"";position:absolute;inset:0;border-radius:50%;
+ background:linear-gradient(139deg,#90e4ff3d 3%,transparent 23% 77%,#ffb6501c);
+ box-shadow:inset 4px 5px 16px #0b14268c,inset 0 0 3px #ddedff;
+}
 #lens svg {
   width: 100%;
   height: 100%;
@@ -1506,15 +1510,7 @@ body:not(.lobby) #lobby,
 .scoped #feedback {
   top: 40%;
 }
-#reticle.scope i,
-#reticle.reflex i {
-  display: block;
-  width: 6px;
-  left: 3px;
-  top: 2px;
-  height: 2px;
-  opacity: 0.8;
-}
+
 .plusStat {
   color: #63f2ba;
 }
@@ -1773,27 +1769,6 @@ body:not(.lobby) #lobby,
     overflow: visible;
   }
 }
-#reticle,
-#reticle.reflex,
-#reticle.scope {
-  width: 3px;
-  height: 3px;
-  filter: drop-shadow(0 1px 1.1px #0f1729);
-}
-#reticle i,
-#reticle.reflex i,
-#reticle.scope i {
-  width: 6px;
-  left: 1.5px;
-  top: 0.7px;
-  height: 1.6px;
-  opacity: 0.97;
-}
-#reticle.scope:after {
-  inset: -47px;
-  border: 1px solid #142639aa;
-  box-shadow: none;
-}
 #cycle,
 #blocked,
 #damageArc {
@@ -1884,3 +1859,423 @@ body:not(.lobby) #lobby,
     transparent 94deg
   );
 }
+
+/* Shared stash and field inventory */
+.lootList {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 80px;
+  scrollbar-width: thin;
+  scrollbar-color: #698397 #10202f;
+  padding: 2px;
+}
+.lootList .pocket,
+.bagGrid .pocket {
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  font-size: 12px;
+  line-height: 1.04;
+}
+.lootList .pocket small {
+  margin: 0;
+  font-size: 10px;
+}
+.workshop .pocket[data-item],
+.workshop .socket[data-item] {
+  background: linear-gradient(155deg, #1d3549, #0c1926 85%);
+  box-shadow:
+    inset 0 -3px var(--c),
+    inset 0 0 20px color-mix(in srgb, var(--c) 12%, transparent);
+  cursor: grab;
+}
+.workshop .pocket[data-item]:hover,
+.workshop .socket[data-item]:hover {
+  border-color: var(--c);
+  filter: brightness(1.3);
+}
+.workshop .pocket[data-item="spark"] i,
+.workshop .pocket[data-item="summit"] i {
+  width: 85%;
+  height: 34px;
+  filter: drop-shadow(0 3px 2px #0008);
+}
+.workshop .pocket.empty {
+  background: linear-gradient(135deg, #102232, #132c3c);
+  border: 1px solid #7795ac38;
+}
+.workshop .pocket.over,
+.tabs.match {
+  outline: 2px solid #8cf5cb;
+  outline-offset: -2px;
+}
+.cargo .collect {
+  font-size: 14px;
+  min-height: 34px;
+  padding: 6px;
+  flex-shrink: 0;
+}
+.cargo .collect + .collect {
+  color: #ffdc83;
+  background: #283948;
+  border: 1px solid #ffc34570;
+}
+.workshop h3 small {
+  font-variant-numeric: tabular-nums;
+  color: #9fc4d6;
+}
+/* Loadout, personal storage, contextual inspector */
+#ammo:has(#count:empty) i,
+.workshop .cargo[hidden] {
+  display: none;
+}
+#modal.wide {
+  background: linear-gradient(125deg, #131829fa, #090b17fc);
+  border: 1px solid #969ab13b;
+  padding: 25px;
+  scrollbar-gutter: auto;
+}
+#modal.wide header h2 {
+  color: #f7ecdb;
+  font: 800 italic 30px barlow-condensed;
+}
+.wide header strong {
+  color: #f1dcb8;
+  background: #ffffff09;
+}
+.wide header button,
+.workshop .loadout h3 button {
+  margin-left: auto;
+  background: #292e40;
+  color: #f8ecd5;
+  font: 700 14px Barlow;
+  padding: 9px 13px;
+  border-radius: 20px;
+}
+#modal .workshop h3 {
+  font: 700 17px Barlow;
+  letter-spacing: 1px;
+  color: #f1e8da;
+  min-height: 36px;
+  margin-bottom: 12px;
+}
+.workshop section {
+  border: none;
+  background: #0a0d19a8;
+  padding: 15px;
+  min-width: 0;
+}
+.workshop .cargo,
+.workshop .pockets {
+  grid-area: auto;
+}
+.workshop .weaponRow {
+  position: relative;
+  margin: 0 0 12px;
+}
+#modal .weaponRow .carry {
+  height: 153px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #505970;
+  box-shadow: none;
+  background: radial-gradient(ellipse at 60% 50%, #22283b, #101321);
+  position: relative;
+}
+#modal .weaponRow.chosen .carry {
+  border-color: #e3c285;
+  box-shadow: inset 3px 0 #e3c285;
+}
+#modal .carry kbd {
+  position: absolute;
+  top: 10px;
+  left: 11px;
+}
+#modal .carry i {
+  width: 85%;
+  height: 88px;
+  color: #a6aec4;
+}
+#modal .carry:not([data-item]) i {
+  opacity: 0.24;
+  height: 50px;
+}
+#modal .carry span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  font: 700 15px Barlow;
+  text-align: left;
+  background: #080b15bf;
+  padding: 8px 11px;
+  color: #f9f2e7;
+}
+#modal .carry small {
+  position: absolute;
+  bottom: 124px;
+  left: 43px;
+  color: #bbbfcb;
+  font: 700 11px Barlow;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+#modal .carry b {
+  position: absolute;
+  bottom: 7px;
+  right: 12px;
+  color: #ebd7ad;
+  font-size: 15px;
+}
+#modal .carry.match,
+#modal .workshop .over {
+  outline: 2px solid #73e5b3;
+  outline-offset: -2px;
+}
+#modal .unstrap {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  background: transparent;
+  color: #a5bacd;
+  font-size: 21px;
+  padding: 2px 6px;
+}
+#modal .unstrap:hover {
+  color: white;
+  background: #854535;
+}
+.bare {
+  text-align: center;
+  margin: 52px auto;
+  max-width: 245px;
+  color: #aac0d1;
+  line-height: 1.55;
+}
+.bare i {
+  display: block;
+  width: 78px;
+  height: 78px;
+  margin: auto;
+  color: #f5cd64;
+}
+.bare h4 {
+  font: italic 800 32px "Barlow Condensed";
+  margin: 12px;
+  color: white;
+}
+.workshop .bench #profile {
+  height: 147px;
+}
+.workshop .bench #metrics {
+  margin-top: 22px;
+}
+#modal .workshop .bagGrid,
+#modal .workshop .lootList {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 86px;
+  gap: 6px;
+}
+#modal .workshop .socket,
+#modal .workshop .pocket,
+#modal .quick button {
+  background: linear-gradient(135deg, #171b2c, #10121f);
+  border: 1px solid #454c60;
+  box-shadow: none;
+  border-radius: 7px;
+}
+#modal .workshop .socket:not(.carry) {
+  height: 115px;
+}
+#modal .socket:not(.carry) i {
+  height: 61px;
+  width: 87%;
+}
+#modal .workshop .empty i {
+  width: 32px;
+  opacity: 0.5;
+}
+#modal .workshop .locked {
+  background: #0b0e1a;
+  border-style: dashed;
+}
+#modal .workshop .locked i {
+  width: 15px;
+  height: 15px;
+}
+#modal .workshop [data-item] {
+  background: radial-gradient(ellipse at top, #252b40, #111523);
+  box-shadow: inset 0 -2px var(--c, #758196);
+}
+#modal .workshop .pocket[data-item] i {
+  width: 97%;
+  height: 58px;
+}
+#modal .workshop .pocket[data-item] small {
+  display: none;
+}
+#modal .workshop .pocket[data-item] span {
+  font-size: 12px;
+  color: #dfdfe5;
+}
+.workshop i img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(1px 5px 3px #0009);
+  pointer-events: none;
+}
+#modal .workshop .quickTitle {
+  margin: 8px 0 0;
+}
+#modal .quick {
+  margin: 0;
+}
+#modal .quick button {
+  height: 71px;
+  gap: 10px;
+}
+#modal .quick i {
+  width: 60px;
+  height: 48px;
+}
+#modal .quick button:not([data-item]) i {
+  opacity: 0.3;
+  width: 30px;
+}
+#modal .workshop .collect {
+  background: #f0d7a4;
+  color: #121424;
+}
+#modal .workshop .collect + .collect {
+  background: #292c3b;
+  color: #f1dfbf;
+}
+@media (min-width: 751px) {
+  #modal.wide .workshop {
+    grid-template-columns: 1fr 0.95fr 1.08fr;
+    gap: 15px;
+  }
+}
+@media (hover: hover) {
+  #modal .workshop button:hover {
+    border-color: #f1d898;
+    filter: brightness(1.2);
+  }
+}
+
+#modal .workshop .lootList {
+  grid-auto-rows: 77px;
+}
+#modal .carry[data-item] i {
+  width: 93%;
+}
+#modal .workshop .carry[data-slot="sidearm"] i {
+  height: 73px;
+}
+#modal .workshop .pocket[data-item] i {
+  flex-shrink: 1;
+  min-height: 0;
+}
+#modal .workshop .cargo .pocket[data-item] span {
+  font-size: 11px;
+}
+#modal .quick button:not([data-item]) i {
+  height: 31px;
+}
+@media (max-width: 750px) {
+  #modal.wide header {
+    flex-wrap: wrap;
+  }
+  #modal.wide header h2 {
+    font-size: 23px;
+  }
+  #modal.wide .workshop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #modal.wide {
+    padding: 10px;
+  }
+  #modal.wide .cargo {
+    max-height: 520px;
+  }
+}
+/* Inventory and equipment */
+#modal.wide .workshop{position:relative}
+#modal.wide header h2,#modal .workshop h3,#modal .carry span,#modal.wide header button,#modal .workshop .collect{
+ font:var(--title); text-transform:uppercase; letter-spacing:.35px;
+}
+#modal.wide header h2{color:#fff;font-size:36px}
+#modal .workshop h3{color:white;font-size:23px}
+#modal.wide header strong{color:var(--gold);font:700 18px barlow-condensed}
+#modal.wide header button,#modal .workshop .collect{font-size:19px;border-radius:7px;min-height:40px}
+#modal .workshop .collect:not(.collect + .collect),#modal.wide header button{
+ color:#132231;background:linear-gradient(112deg,#ffdb48,#ffc12b);
+}
+#modal.wide header button kbd{background:#132231;color:#ffda4b;border:none}
+#modal .workshop .collect+.collect{border-color:#ffcc3255;color:var(--gold)}
+#modal .weaponRow.chosen .carry{border-color:var(--gold);box-shadow:inset 3px 0 var(--gold)}
+#modal .carry span{font-size:18px;padding:7px 12px}
+#modal .carry b{color:var(--gold)}
+#modal .carry[data-item] i,#modal .workshop .carry[data-item][data-slot=sidearm] i{height:66px;transform:translateY(-21px)}
+#modal .carry small{font:700 14px barlow-condensed;bottom:124px;color:#c5d8e6}
+.mounts{display:flex;position:absolute;gap:6px;bottom:36px;left:50%;transform:translateX(-50%)}
+#modal .workshop .mounts .mount{height:32px;min-height:32px;width:40px;padding:2px;box-shadow:none;background:#101624;border:1px solid #525e75}
+#modal .workshop .mounts .mount i{height:26px;width:34px}
+#modal .workshop .mounts .mount.vacant i{color:#8393aa;width:17px;height:17px}
+#modal .workshop .mounts .mount.match{border-color:var(--mint)}
+#modal .workshop .mounts .mount[data-item]{border-color:var(--c)}
+#weaponStats{position:absolute;z-index:6;width:min(330px,90%);border:1px solid #56667d;border-radius:9px;padding:16px;background:#0d1525f7;box-shadow:0 12px 35px #0009;pointer-events:none}
+#modal .workshop #weaponStats h3{color:var(--gold);margin:0;min-height:26px}
+#weaponStats .specs{display:flex;justify-content:space-between;font-size:13px;color:#a6bcce;border-block:1px solid #8698aa33;padding:10px 0;margin:10px 0}
+#weaponStats .specs b{color:white}
+#weaponStats .measure{font-size:13px}
+#weaponStats .measure u{background:var(--gold)}
+@media(min-width:751px){
+ #modal.wide:has(.cargo[hidden]){width:820px}
+ #modal.wide:has(.cargo[hidden]) .workshop{grid-template-columns:1fr 1fr}
+}
+/* Compact raid overlay */
+#hud #brand{top:22px;left:25px;gap:7px;border-radius:5px;padding:6px 11px;background:#10172599;backdrop-filter:blur(5px)}
+#brand h1,#brand .badge,#sub span{display:none}
+#brand #sub{margin:0;gap:6px;font:700 18px barlow-condensed}
+#sub i{width:14px;color:#ffda64}
+#hud aside{top:22px;right:25px}
+#radar{width:138px;height:138px;border:1px solid #fff9;border-radius:8px;box-shadow:0 3px 12px #0f172a44}
+#place{font:700 15px barlow-condensed;letter-spacing:1px}
+#compass{top:15px;transform:translateX(-50%) scale(.82);transform-origin:top center}
+#waypoint{scale:.78}
+#vitals{gap:4px;left:26px;bottom:28px}
+#vitals .line{width:227px;gap:6px;font:700 17px barlow-condensed}
+#vitals .line strong{width:25px}
+#vitals .line i{width:15px;height:15px}
+#vitals .line > div{height:10px;transform:none;border-radius:2px;padding:1px;background:#121927b8}
+#vitals .energy > div{height:6px}
+#vitals .line > div > div{box-shadow:none;border-radius:1px}
+#vitals #life{background:#effff4}
+#vitals #armor{background:#63ddfc}
+#helmetStatus{font-size:12px;gap:5px;bottom:calc(100% + 5px)}
+#helmetStatus i{width:16px;height:16px}
+#helmetStatus span{display:none}
+#stance{bottom:122px;left:26px;font-size:15px}
+#gear{right:25px;bottom:27px}
+#ammo{margin-bottom:6px;font-size:18px;gap:6px}
+#gunName{font:700 17px barlow-condensed}
+#count{font-size:34px}
+#ammo i{width:16px;height:16px;margin-top:3px}
+#slots{gap:4px;transform:none}
+#slots .slot{width:63px;height:43px;padding:8px 7px 5px 13px;background:#0e1525ba;border:1px solid #ced8e555;box-shadow:none;border-radius:5px}
+#slots .slot:nth-child(n+3){width:45px;padding:10px}
+#slots .slot.active{background:#172035e6;border-color:var(--gold);box-shadow:inset 0 -2px var(--gold);transform:none}
+#slots .slot span{font-size:11px;top:3px;left:4px}
+#slots .slot b{font-size:14px;right:3px;bottom:2px}
+#hints{font-size:12px;opacity:.86;bottom:22px;background:#0a132288;padding:5px 9px}
+#hints kbd{font-size:11px}
+#action{font-size:16px;padding:6px 10px}
+#action:empty{padding:0}
+

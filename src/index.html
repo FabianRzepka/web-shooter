@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Outpost 07 • Extraction 0.6</title>
+    <link rel="icon" href="data:," />
+    <title>Outpost 07 • Extraction 0.9</title>
     <style>
       /*css*/
     </style>
@@ -15,11 +16,11 @@
     <div id="red"></div>
     <main id="lobby">
       <section id="startbar">
-        <div class="build"><i data-icon="badge"></i> PLAYTEST 0.6</div>
+        <div class="build"><i data-icon="badge"></i> PLAYTEST 0.9</div>
         <h1>OUTPOST <span>07</span></h1>
         <div class="raidInfo">
           <i data-icon="exit"></i> Extraction <b></b><i data-icon="clock"></i> 8
-          min <b></b><i data-icon="bot"></i> 8 bots
+          min <b></b><i data-icon="bot"></i> 12 bots
         </div>
         <div class="launch">
           <button id="start">
@@ -89,7 +90,7 @@
             <div>Loot level <b>High</b><i></i></div>
           </div>
           <div class="raidInfo">
-            <i data-icon="clock"></i> 8 min <b></b><i data-icon="bot"></i> 8
+            <i data-icon="clock"></i> 8 min <b></b><i data-icon="bot"></i> 12
             bots <b></b> 1 exit
           </div>
           <div class="risk">
@@ -176,21 +177,16 @@
             stroke="white"
             stroke-width=".6"
           />
-          <circle cx="300" cy="300" r="288" stroke="#cbe2f846" />
-          <path d="M287 300h26m-13 -13v26" stroke-width=".85" />
-          <text
-            x="322"
-            y="406"
-            fill="#161c22"
-            stroke="none"
-            font-size="12"
-            font-weight="800"
-          >
-            3.5×
-          </text>
+          <circle cx="300" cy="300" r="288" stroke="#d4f1ff77" stroke-width="2"/>
+          <circle cx="300" cy="300" r="281" stroke="#d4f1ff88" stroke-dasharray="1 11.26" stroke-width="4"/>
+          <path d="M288 289l12 -7 12 7 M294 317h12" stroke="#ff5535" stroke-width="2" />
+          <rect x="273" y="506" width="54" height="25" rx="5" stroke="none" fill="#101825bc"/>
+          <text id="lensPower" x="300" y="524" text-anchor="middle" fill="#ffdf91" stroke="none" font-size="16" font-weight="800">3.5×</text>
         </svg>
       </div>
-      <div id="reticle"><i></i><i></i><i></i><i></i></div>
+      <div id="reticle"><i></i><i></i><i></i><i></i><svg viewBox="-20 -20 40 40" aria-hidden="true">
+         <path d="M-13 -6a14 14 0 0 0 0 12 M13 -6a14 14 0 0 1 0 12 M0 10v6" stroke="currentColor" fill="none" stroke-width="2.1" stroke-linecap="round"/>
+        </svg></div>
       <div id="cycle" hidden>
         <svg viewBox="0 0 56 56">
           <circle cx="28" cy="28" r="22" />
@@ -230,7 +226,7 @@
       <div id="stance" hidden></div>
       <div id="hints" hidden>
         <kbd>Tab</kbd> Inventory &nbsp; <kbd>C</kbd> Crouch &nbsp;
-        <kbd>V</kbd> Shoulder &nbsp; <kbd>X</kbd> Primary
+        <kbd>V</kbd> Shoulder &nbsp; <kbd>1</kbd> / <kbd>2</kbd> Slots
       </div>
       <div id="fps"></div>
     </div>

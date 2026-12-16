@@ -11,8 +11,17 @@ export function projectile(type, position, direction, power) {
     velocity: direction.clone().normalize().multiplyScalar(pace),
     power,
     fall,
-    range: 114,
+    travelled:0,range:154,
   };
+}
+// Use the camera's aim point without moving the spawn point through nearby scenery.
+// A partial arc correction keeps short and medium-range hits near the marker.
+export function aimedShot(type,origin,point,power){
+ const delta=point.clone().sub(origin);
+ const {pace,fall}=profiles[type];
+ const duration=Math.min(delta.length(),42)/pace;
+ delta.y+=.5*fall*duration*duration;
+ return projectile(type,origin,delta,power);
 }
 // Sweep the entire segment so thin objects are still hit between rendered frames.
 export function advance(shot, dt, trace) {
@@ -23,7 +32,7 @@ export function advance(shot, dt, trace) {
   delta.normalize();
   const event = trace(shot.position, delta, length);
   shot.position.addScaledVector(delta, event.dist);
-  shot.range -= event.dist;
+  shot.range -= event.dist;shot.travelled=(shot.travelled??0)+event.dist;
   return { ...event, done: event.contact || shot.range < 0.0001 };
 }
 export function zoneDamage(power, zone) {

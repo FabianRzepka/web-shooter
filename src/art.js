@@ -13,6 +13,7 @@ export const flat = (color) => new T.MeshBasicMaterial({ color });
 export function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group();
   g.userData.simple = parent.userData.simple;
+  g.userData.tailored = parent.userData.tailored;
   g.position.set(x, y, z);
   parent.add(g);
   return g;
@@ -24,6 +25,7 @@ export function mesh(p, geo, c, x, y, z) {
   m.castShadow = m.receiveShadow = true;
   return m;
 }
+const orb = new T.SphereGeometry(1, 24, 16);
 const cube = new T.BoxGeometry(),
   stone = [new T.DodecahedronGeometry(1), new T.IcosahedronGeometry(1, 1)];
 export function box(p, c, x, y, z, w, h, d, r = 0) {
@@ -31,7 +33,7 @@ export function box(p, c, x, y, z, w, h, d, r = 0) {
   if (p.userData.simple || (r <= 0.007 && Math.min(w, h, d) < 0.03)) r = 0;
   const m = mesh(
     p,
-    r ? new RoundedBoxGeometry(w, h, d, 1, r) : cube,
+    r ? new RoundedBoxGeometry(w, h, d, p.userData.tailored ? 3 : 1, r) : cube,
     c,
     x,
     y,
@@ -41,12 +43,13 @@ export function box(p, c, x, y, z, w, h, d, r = 0) {
   return m;
 }
 export function ball(p, c, x, y, z, w, h = w, d = w, detail = 0) {
-  const m = mesh(p, stone[detail], c, x, y, z);
+  const m = mesh(p, p.userData.tailored ? orb : stone[detail], c, x, y, z);
   m.scale.set(w, h, d);
   return m;
 }
 const cones = new Map();
 export function cyl(p, c, x, y, z, r, b, h, n = 10) {
+  if (p.userData.tailored) n = Math.max(n, 24);
   if (r === 0 || r === b) {
     const id = r === 0 ? n : -n;
     if (!cones.has(id))
@@ -64,10 +67,77 @@ export function rod(p, c, a, b, r, r2 = r, n = 8) {
   m.quaternion.setFromUnitVectors(new V(0, 1, 0), dir.normalize());
   return m;
 }
+// Mipmapped detail maps use local coordinates so the weave moves with each joint.
+function detailMap(fabric) {
+  const n = 256,
+    pixels = new Uint8Array(n * n * 4);
+  let seed = 391;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const grain = seed / 4294967296;
+      const u=x*2*Math.PI/n,v=y*2*Math.PI/n;
+      const fleck=Math.sin(6*u+2*Math.cos(v*3))+Math.cos(5*v+Math.sin(4*u));
+      const thread=Math.cos(64*u+.85*Math.sin(32*v)) * Math.cos(64*v+.4*Math.sin(32*u));
+      const level=fabric?217+16*thread+7*fleck+7*grain:218+grain*21+5*fleck+6*Math.sin(14*v+3*Math.sin(u));
+      pixels.set([level,level,level,255], 4 * (x + y * n));
+    }
+  const map = new T.DataTexture(pixels, n, n);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.generateMipmaps=true;map.anisotropy=4;
+  map.magFilter = T.LinearFilter;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+const weaveMap=detailMap(true);
+export const fabric = new T.MeshStandardMaterial({
+  vertexColors: true,
+  map:weaveMap,bumpMap:weaveMap,bumpScale:.0018,
+  roughness: 0.8,
+});
+// Soft cool rim keeps the character readable against shaded scenery.
+fabric.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <opaque_fragment>",
+    "float rim = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0); outgoingLight += vec3(.059,.088,.106)*rim;\n#include <opaque_fragment>",
+  );
+};
+const knit=fabric.clone();
+const shell=fabric.clone();
+knit.onBeforeCompile=shader=>{
+ fabric.onBeforeCompile(shader);
+ shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",
+ "#include <map_fragment>\nfloat rib = cos(vMapUv.x*205.0); float aa=1.-smoothstep(.004,.016,fwidth(vMapUv.x)); diffuseColor.rgb *= 1.+rib*aa*.19;");
+};
+shell.onBeforeCompile=fabric.onBeforeCompile;
+shell.roughness=.54;
+shell.metalness=.22;
+export function knitted(geo){projectTexture(geo,1.52);return knit;}
+export function weave(root,kind) {
+  for (const child of root.children)
+    if (child.isMesh && child.material === smooth) {
+      child.material = kind==='shell'?shell:fabric;
+      projectTexture(child.geometry,1.52);
+    }
+}
+function projectTexture(g, scale) {
+  const p = g.attributes.position;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    uv[i * 2] = (x + 0.63 * z) * scale;
+    uv[i * 2 + 1] = (y + 0.28 * z) * scale;
+  }
+  g.setAttribute("uv", new T.BufferAttribute(uv, 2));
+}
 const smooth = new T.MeshLambertMaterial({ vertexColors: true });
 const colored = new T.MeshLambertMaterial({
   vertexColors: true,
   flatShading: true,
+  map: detailMap(false),
 });
 // Fold static geometry into a single draw per spatial cell. Dynamic joints stay independent.
 const templates = new WeakMap();
@@ -128,6 +198,7 @@ export function bake(root, cell = 0) {
     geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
     geometry.setAttribute("normal", new T.BufferAttribute(normals, 3));
     geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
+    if (cell) projectTexture(geometry, 1.35);
     mesh(root, geometry, cell ? colored : smooth, 0, 0, 0);
   }
 }

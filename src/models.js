@@ -2,7 +2,33 @@ import * as T from "three";
 import { group, mesh, box, ball, rod, bake, pi } from "./art.js";
 
 // Build a tapered silhouette from a sequence of elliptical cross-sections.
-export function contour(parent, color, rings, n = 12) {
+export function contour(parent, color, rings, n = 12, opening = null) {
+  if (!parent.userData.simple && !opening) {
+    n = Math.max(n, 28);
+    // Blend adjacent fabric cross-sections while keeping the seam rings.
+    if (rings.length > 2) {
+      const curve = new T.CatmullRomCurve3(
+        rings.map(([y, x, z]) => new T.Vector3(x, y, z)),
+        false,
+        "catmullrom",
+        0.36,
+      );
+      const offsets = new T.CatmullRomCurve3(
+        rings.map(([y, , , d = 0]) => new T.Vector3(d, y, 0)),
+        false,
+        "catmullrom",
+        0.36,
+      );
+      rings = curve
+        .getPoints((rings.length - 1) * 3)
+        .map(({ x, y, z }, i, arr) => [
+          y,
+          x,
+          z,
+          offsets.getPoint(i / (arr.length - 1)).x,
+        ]);
+    }
+  }
   const vertices = [],
     faces = [];
   for (const [y, rx, rz, offset = 0] of rings) {
@@ -13,6 +39,7 @@ export function contour(parent, color, rings, n = 12) {
   }
   for (let i = 0; i < rings.length - 1; i++)
     for (let j = 0; j < n; j++) {
+      if (opening?.(i, ((j + 1) * 2 * pi) / n)) continue;
       const a = i * n + j,
         b = i * n + ((j + 1) % n);
       faces.push(a, b, a + n, b, b + n, a + n);
@@ -33,7 +60,7 @@ const ink = 0x141c25,
   brass = 0xc4995b;
 export function rifle(parent, variant) {
   const root = group(parent),
-    sand = variant === 2 ? 0x6e8068 : 0xa99a76;
+    sand = variant === 2 ? 0x738472 : 0x367aa0;
   const shape = (c, y, z, w, h, d, r = 0.005) =>
     box(root, c, 0, y, z, w, h, d, r);
   const end = [-0.83, -0.286, -1.08][variant];
@@ -194,6 +221,33 @@ export function rifle(parent, variant) {
     shape(0x5b584a, -0.043, -0.402, 0.059, 0.013, 0.31, 0);
     shape(ink, -0.088, 0.138, 0.047, 0.037, 0.119, 0.007).rotation.x = 0.39;
   }
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 3; i++)
+      box(
+        root,
+        i === 0 ? brass : steel,
+        sign * (variant === 1 ? 0.043 : 0.049),
+        0.013,
+        -0.118 - i * 0.016,
+        0.004,
+        0.031,
+        0.009,
+        0.001,
+      ).rotation.x = 0.34;
+    if (variant !== 1)
+      for (let j = 0; j < 7; j++)
+        box(
+          root,
+          ink,
+          sign * 0.047,
+          0.018,
+          -0.32 - j * 0.031,
+          0.005,
+          0.018,
+          0.02,
+          0.004,
+        );
+  }
   bake(root);
   const parts = {};
   for (const id of ["reflex", "scope", "grip", "angle", "silencer"]) {
@@ -265,6 +319,7 @@ export function rifle(parent, variant) {
   return {
     root,
     end,
+    parts,
     update(slots) {
       for (const [name, node] of Object.entries(parts))
         node.visible = Object.values(slots).includes(name);

@@ -1,8 +1,6 @@
-import { build } from "esbuild";
+import { build } from "vite";
 import { readFileSync as read, writeFileSync, mkdirSync } from "node:fs";
-import { createServer } from "node:http";
-const dev = process.argv.includes("--serve");
-function font(name, weight, style = "normal") {
+export function font(name, weight, style = "normal") {
   return ["latin", "latin-ext"]
     .map((range) => {
       const file = read(
@@ -36,16 +34,18 @@ function font(name, weight, style = "normal") {
 }
 async function compile() {
   const out = await build({
-    entryPoints: ["src/game.js"],
-    write: false,
-    bundle: true,
-    minify: true,
-    define: { __DEV__: String(dev) },
-    legalComments: "inline",
-    target: "es2020",
+    configFile: false,
+    define: { __DEV__: "false" },
+    build: {
+      lib: { entry: "src/game.js", formats: ["iife"], name: "Outpost" },
+      target: "es2022",
+      write: false,
+      minify: "esbuild",
+    },
   });
   const licenses = [
     "three",
+    "@dimforge/rapier3d-compat",
     "@fontsource/barlow",
     "@fontsource/barlow-condensed",
   ]
@@ -62,24 +62,16 @@ async function compile() {
           read("src/style.css", "utf8"),
       )
       .replace("/*js*/", () =>
-        out.outputFiles[0].text.replaceAll("</script", "<\\/script"),
+        out[0].output
+          .find((x) => x.type === "chunk")
+          .code.replaceAll("</script", "<\\/script"),
       ) +
     "\n<!--\n" +
     licenses +
     "\n-->"
   );
 }
-if (dev)
-  createServer(async (req, res) => {
-    try {
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.end(await compile());
-    } catch (e) {
-      res.statusCode = 500;
-      res.end(String(e));
-    }
-  }).listen(3000, "0.0.0.0", () => console.log("http://localhost:3000"));
-else {
+if (process.argv[1]?.endsWith("build.mjs")) {
   mkdirSync("dist", { recursive: true });
   writeFileSync("dist/index.html", await compile());
 }

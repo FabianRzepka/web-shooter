@@ -49,10 +49,10 @@ export function impulse(fx, power, ads, crouch, random = Math.random()) {
   fx.rise = Math.min(0.063, fx.rise + impact * 0.61);
   fx.yaw = Math.max(
     -0.018,
-    Math.min(0.018, fx.yaw + impact * (random - 0.48) * 0.35),
+    Math.min(0.018, fx.yaw + impact * (random - 0.5) * 0.23),
   );
   fx.kick = Math.min(0.235, fx.kick + power * 4.25);
-  fx.bloom = Math.min(14, fx.bloom + 3.9 + power * 73);
+  fx.bloom = Math.min(14, fx.bloom + 2.8 + power * 55);
   fx.flash = 0.055;
   fx.ready = 0.32;
 }
@@ -86,8 +86,8 @@ export function footCycle(phase, run) {
 export function spreadRadius(gun, fx, speed, ads, crouch, air) {
   return (
     gun.spread *
-    (0.89 + 0.15 * Math.min(speed, 8) + fx.bloom * 0.176 + (air ? 1.18 : 0)) *
-    (1 - 0.61 * ads) *
+    (0.67 + 0.125 * Math.min(speed, 8) + fx.bloom * 0.128 + (air ? 1.18 : 0)) *
+    (1 - 0.69 * ads) *
     (1 - 0.19 * crouch)
   );
 }

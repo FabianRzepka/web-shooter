@@ -20,13 +20,14 @@ import {
   glow,
 } from "./art.js";
 import { exit } from "./rules.js";
-export const limit = 42;
+export const limit = 51;
 export const buildings = [
   [-11, 16, 12, 10, 0xab5341, "01"],
   [13, 10, 12, 12, 0x4b6972, "02"],
   [-14, -13, 15, 12, 0x68765b, "03"],
   [20, -21, 14, 10, 0xb65a35, "04"],
   [-26, 33, 12, 8, 0x5c7584, "05"],
+  [-15,-44,11,8,0x927249,"06"],
 ];
 export const roads = [
   [
@@ -38,23 +39,23 @@ export const roads = [
     [2, 4],
     [1, -10],
     [5, -24],
-    [7, -44],
+    [7,-50],
   ],
   [
-    [-44, 27],
+    [-50, 27],
     [-23, 25],
     [-15, 26],
     [0, 26],
     [15, 21],
-    [43, 24],
+    [51, 24],
   ],
   [
-    [-44, 2],
+    [-51, 2],
     [-29, 2],
     [-9, -1],
     [0, 0],
     [17, -1],
-    [44, -7],
+    [51,-7],
   ],
   [
     [-42, -26],
@@ -68,10 +69,10 @@ export const roads = [
     [-26, 5],
     [-28, -9],
     [-26, -26],
-    [-19, -45],
+    [-21,-38],[-14,-38],[7,-44],
   ],
   [
-    [30, 42],
+    [30,50],
     [28, 22],
     [33, -15],
     [29, -44],
@@ -137,8 +138,8 @@ function terrain() {
   for (let i = 0; i < 82000; i++) {
     c.fillStyle = ["#78512917", "#ffeda031", "#fff7a120"][i % 3];
     c.fillRect(
-      rand() * 90 - 45,
-      rand() * 90 - 45,
+      rand() * 102 - 51,
+      rand() * 102 - 51,
       0.06 + rand() * 0.28,
       0.033 + rand() * 0.14,
     );
@@ -222,6 +223,33 @@ export function createWorld(scene) {
   );
   floor.rotation.x = -pi / 2;
   floor.castShadow = false;
+  ground.anisotropy = 4;
+
+  // Fine gravel layer over the broad hand-painted road texture.
+  const grit = new Uint8Array(256 * 256 * 4);
+  let state = 705;
+  for (let i = 0; i < grit.length; i += 4) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const c = state >>> 24;
+    const k = c < 8 ? 155 : 216 + (c % 40);
+    grit.set([k, k, k, 255], i);
+  }
+  const gravel = new T.DataTexture(grit, 256, 256);
+  gravel.generateMipmaps = true;
+  gravel.wrapS = gravel.wrapT = T.RepeatWrapping;
+  gravel.minFilter = T.LinearMipmapLinearFilter;
+  gravel.magFilter = T.LinearFilter;
+  gravel.anisotropy = 4;
+  gravel.needsUpdate = true;
+  floor.material.onBeforeCompile = (shader) => {
+    shader.uniforms.gravel = { value: gravel };
+    shader.fragmentShader =
+      "uniform sampler2D gravel;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        "#include <map_fragment>\n diffuseColor.rgb *= texture2D(gravel,vMapUv * 36.).rgb * 1.065;",
+      );
+  };
   seed = 173;
   const sky = mesh(
     scene,
@@ -239,27 +267,28 @@ export function createWorld(scene) {
     0,
   );
   sky.castShadow = false;
-  scene.fog = new T.FogExp2(0xced3d5, 0.0129);
-  const hemi = new T.HemisphereLight(0xe0edff, 0xdfc9aa, 1.56);
+  scene.fog = new T.FogExp2(0xc3d3de, 0.0114);
+  const hemi = new T.HemisphereLight(0xb9dbff, 0xf3cda9, 1.5);
   scene.add(hemi);
-  const sun = new T.DirectionalLight(0xffe7be, 2.54);
-  sun.position.set(-39, 36, -34);
+  const sun = new T.DirectionalLight(0xffe2b7, 3.55);
+  sun.position.set(-55, 62, -45);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    left: -58,
-    right: 58,
+    left: -73,
+    right: 73,
     top: 58,
     bottom: -58,
     near: 0.1,
-    far: 155,
+    far: 174,
   });
+  sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.00034;
-  sun.shadow.normalBias = 0.026;
-  sun.shadow.radius = 2;
+  sun.shadow.bias = -0.00014;
+  sun.shadow.normalBias = 0.018;
+  sun.shadow.radius = 1.45;
   scene.add(sun);
-  const fill = new T.DirectionalLight(0xffe4c4, 0.44);
-  fill.position.set(1, 2, 4);
+  const fill = new T.DirectionalLight(0xd6edff, 0.87);
+  fill.position.set(4, 2, 3);
   scene.add(fill);
   function label(text, x, y, z, w, h, bg = "#24353a", fg = "#fff3ce") {
     const can = document.createElement("canvas");
@@ -303,19 +332,22 @@ export function createWorld(scene) {
   for (let i = 0; i < 158; i++) {
     const a = i * 2.4,
       r =
-        (46 + rand() * 9) /
+        (limit+4 + rand() * 9) /
         Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
     pine(r * Math.cos(a), r * Math.sin(a), 5 + rand() * 10, false);
   }
   for (const s of [-1, 1])
-    for (let i = -43; i < 44; i += 3.2) {
+    for (let i = -limit-2; i < limit+3; i += 3.2) {
       for (const [x, z] of [
-        [s * 45, i],
-        [i, s * 45],
+        [s*(limit+3.5), i],
+        [i, s*(limit+3.5)],
       ])
         ball(land, 0x6e7c88, x, 0, z, 3.22, 1 + rand() * 4, 3.07);
     }
   for (const p of [
+    [-45,42,10],[-42,45,8],[-46,-29,9],[-49,-24,7],[-46,-18,8],
+    [47,17,10],[45,12,8],[48,-35,7],[44,-33,10],[35,-45,10],
+    [23,47,9],[18,45,7],[-4,46,8],[-19,45,8],[-27,-44,9],
     [-10, 28, 8],
     [-19, 24, 12],
     [-20, 18, 8],
@@ -562,6 +594,10 @@ export function createWorld(scene) {
   }
   for (const [x, z] of [
     [-6.3, 18.3],
+    [-42, 19],[-46,-12],[46,27],[-23,-42],[32,46],[-33,47],
+    [41, -15],
+    [-31, -42],
+    [35, 39],
     [5.84, 13],
     [-11.8, 24],
     [16, 18],
@@ -749,6 +785,10 @@ export function createWorld(scene) {
   }
   [
     [2.91, 29.3],
+    [-43, 16],
+    [42, -12],
+    [-34, -42],
+    [36, 42],
     [-8.3, 22.96],
     [9, 17.4],
     [-12, 14],
@@ -759,7 +799,7 @@ export function createWorld(scene) {
     [24, 4],
     [-3, -21],
     [10, -28],
-    [-26, 32],
+    [-26, 32],[-15,-45],[-47,-15],[46,23],[29,46],
   ].forEach((p) => cache(...p));
   [
     [-14, 13],
@@ -825,9 +865,9 @@ export function createWorld(scene) {
     32,
   );
   beam.castShadow = circle.castShadow = false;
-  for (let i = 0; i < 2850; i++) {
-    const x = rand() * 86 - 43,
-      z = rand() * 86 - 43;
+  for (let i = 0; i < 3400; i++) {
+    const x = rand() * 100 - 50,
+      z = rand() * 100 - 50;
     if (
       roads.some((path) =>
         path.some(([a, b], j) => {

@@ -9,7 +9,7 @@ import {
   protection,
   equip,
   exit,
-  fresh,
+  fresh as empty,
   hurt,
   tick,
   transfer,
@@ -18,6 +18,15 @@ import {
   weapon,
 } from "../src/rules.js";
 
+const fresh = () => ({
+  ...empty(),
+  index: 0,
+  primary: 0,
+  shield: 50,
+  med: 2,
+  armor: 1,
+  reserve: [120, 48, 15],
+});
 test("Loot is transferred once and supplies use no bag slots", () => {
   const p = fresh(),
     loot = ["core", "med", "energy"];
