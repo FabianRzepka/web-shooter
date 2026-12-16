@@ -27,7 +27,8 @@ export function mesh(p, geo, c, x, y, z) {
 const cube = new T.BoxGeometry(),
   stone = [new T.DodecahedronGeometry(1), new T.IcosahedronGeometry(1, 1)];
 export function box(p, c, x, y, z, w, h, d, r = 0) {
-  if (p.userData.simple) r = 0;
+  // Tiny bevels have subpixel coverage in the game camera.
+  if (p.userData.simple || (r <= 0.007 && Math.min(w, h, d) < 0.03)) r = 0;
   const m = mesh(
     p,
     r ? new RoundedBoxGeometry(w, h, d, 1, r) : cube,

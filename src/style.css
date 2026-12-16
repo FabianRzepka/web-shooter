@@ -301,7 +301,7 @@ aside {
   border-radius: 3px;
   overflow: hidden;
 }
-.line:first-child > div {
+.line:has(#armor) > div {
   height: 16px;
 }
 .line > div > div {
@@ -311,7 +311,7 @@ aside {
   box-shadow: inset 0 2px 0 #ffffff60;
   transition: width 0.15s;
 }
-.line:first-child i {
+.line:has(#armor) i {
   color: #55daff;
 }
 #life {
@@ -1224,7 +1224,7 @@ body:not(.lobby) #lobby,
 }
 #stance {
   position: absolute;
-  bottom: 116px;
+  bottom: 167px;
   left: 40px;
   color: var(--gold);
   font: var(--title);
@@ -1412,4 +1412,60 @@ body:not(.lobby) #lobby,
   background:
     linear-gradient(45deg, transparent 46%, #ffb839 47% 53%, transparent 54%),
     linear-gradient(-45deg, transparent 46%, #ffb839 47% 53%, transparent 54%);
+}
+
+.line.energy {
+  color: #ffdc65;
+  font-size: 21px;
+}
+.line.energy i {
+  height: 20px;
+}
+.energy > div {
+  height: 13px;
+}
+#stamina {
+  background: #ffcf40;
+}
+#stamina.tired {
+  background: #ff8457;
+}
+#helmetStatus {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+  gap: 8px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+#helmetStatus i {
+  width: 24px;
+  height: 24px;
+}
+#helmetStatus span {
+  opacity: 0.85;
+  font-size: 13px;
+}
+#stance {
+  bottom: 193px;
+}
+#elimination {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 43px;
+  height: 43px;
+  opacity: 0;
+  color: #ffdc64;
+  filter: drop-shadow(0 2px 6px #371208);
+}
+.slot:nth-child(4) {
+  color: #65d5ff;
+  background: linear-gradient(#17335aee, #1464a1ed);
+  width: 80px;
+}
+.slot:nth-child(4) b {
+  color: #fff;
 }

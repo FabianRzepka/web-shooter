@@ -2,7 +2,8 @@
 export function synthesize(kind, rate = 44100, random = Math.random) {
   const heavy = kind === "pulse",
     soft = kind === "quiet",
-    shot = heavy || soft || kind === "spark" || kind === "bot";
+    shot =
+      heavy || kind === "pistol" || soft || kind === "spark" || kind === "bot";
   const duration = shot
     ? heavy
       ? 0.76
@@ -51,6 +52,8 @@ export function synthesize(kind, rate = 44100, random = Math.random) {
         (0.24 * tick(0.054, heavy ? 8 : 13) + 0.14 * tick(0.107, 14)) *
         (soft ? 0.16 : 1);
       sample = snap + thump + texture + attack + click + decay;
+      if (kind === "pistol")
+        sample = (sample * 0.75 + snap * 0.21) * tick(0, 12);
       if (kind === "bot") sample = sample * 0.51 + body * tick(0, 22) * 0.46;
     } else if (kind === "hit" || kind === "clear") {
       const bright = kind === "clear";
@@ -61,6 +64,20 @@ export function synthesize(kind, rate = 44100, random = Math.random) {
         sample +=
           0.16 * Math.sin(t * tau * 1760) * tick(0.049, 26) +
           0.08 * Math.sin(t * tau * 2350) * tick(0.057, 29);
+    } else if (kind === "hurt") {
+      sample =
+        (low + body * 0.5) * tick(0, 39) +
+        0.32 * Math.sin(tau * (121 * t - 198 * t * t)) * tick(0.002, 25) +
+        0.36 * (mid - body) * tick(0.011, 76);
+    } else if (kind === "break") {
+      sample =
+        (n - low) *
+          (0.53 * tick(0, 96) +
+            0.25 * tick(0.032, 103) +
+            0.21 * tick(0.076, 72)) +
+        0.19 * Math.sin(tau * 1358 * t) * tick(0.004, 39) +
+        0.14 * Math.sin(tau * 2417 * t) * tick(0.044, 31) +
+        0.46 * body * tick(0, 21);
     } else if (kind === "step") {
       sample =
         (low + body * 0.28) * tick(0, 44) +
@@ -88,6 +105,9 @@ export function mixer(ctx) {
   for (const name of [
     "spark",
     "pulse",
+    "pistol",
+    "hurt",
+    "break",
     "quiet",
     "bot",
     "step",

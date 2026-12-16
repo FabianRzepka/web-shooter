@@ -59,5 +59,15 @@ test("Generated clips contain finite audio, decay and have distinct energy", () 
   const normal = energy("spark");
   assert.ok(energy("pulse") > normal);
   assert.ok(energy("quiet") < normal);
-  for (const kind of ["bot", "hit", "clear", "step", "latch"]) energy(kind);
+  for (const kind of [
+    "break",
+    "hurt",
+    "pistol",
+    "bot",
+    "hit",
+    "clear",
+    "step",
+    "latch",
+  ])
+    energy(kind);
 });

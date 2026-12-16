@@ -2,8 +2,8 @@ export const exit = { x: 7, z: -36, r: 3.6 };
 export const start = { x: -1, z: 32 };
 export const arms = [
   {
-    name: "Iskra M-4",
-    kind: "Automat",
+    name: "Spark AR",
+    kind: "Rifle",
     capacity: 30,
     delay: 0.116,
     power: 25,
@@ -13,99 +13,129 @@ export const arms = [
     bursts: 1,
   },
   {
-    name: "Puls",
-    kind: "Rozpraszacz",
-    capacity: 6,
-    delay: 0.71,
-    power: 16,
-    spread: 0.1,
-    load: 1.95,
-    kick: 0.06,
-    bursts: 8,
+    name: "Kite P9",
+    kind: "Pistol",
+    capacity: 12,
+    delay: 0.22,
+    power: 21,
+    spread: 0.017,
+    load: 1.15,
+    kick: 0.018,
+    bursts: 1,
+  },
+  {
+    name: "Ridge S1",
+    kind: "Single-shot sniper",
+    capacity: 1,
+    delay: 0.84,
+    power: 110,
+    spread: 0.003,
+    load: 1.75,
+    kick: 0.053,
+    bursts: 1,
   },
 ];
 export const items = {
-  core: { name: "Rdzeń zorzy", value: 400, icon: "gem", grade: "violet" },
-  gear: { name: "Mikroukład", value: 140, icon: "chip", grade: "blue" },
-  coin: { name: "Złoty żeton", value: 80, icon: "coin", grade: "gold" },
-  med: { name: "Apteczka", icon: "med", grade: "green" },
-  armor: { name: "Ogniwo tarczy", icon: "shield", grade: "blue" },
-  energy: { name: "Ładunki Iskry", icon: "ammo", grade: "grey" },
-  pulse: { name: "Ładunki Pulsu", icon: "ammo", grade: "grey" },
+  core: { name: "Aurora core", value: 400, icon: "gem", grade: "violet" },
+  gear: { name: "Microchip", value: 140, icon: "chip", grade: "blue" },
+  coin: { name: "Gold token", value: 80, icon: "coin", grade: "gold" },
+  med: { name: "Medkit", icon: "med", grade: "green" },
+  armor: { name: "Shield cell", icon: "shield", grade: "blue" },
+  energy: { name: "Rifle ammo", icon: "ammo", grade: "grey" },
+  ridge: { name: "Sniper ammo", icon: "ammo", grade: "blue" },
+  pulse: { name: "Pistol ammo", icon: "ammo", grade: "grey" },
   helmet: {
-    name: "Hełm K-2",
+    name: "K-2 helmet",
     icon: "helmet",
     grade: "blue",
     slot: "helmet",
-    effect: "Ochrona +10%",
+    effect: "Head −60%",
+    durability: 100,
   },
   vest: {
-    name: "Kamizelka",
+    name: "Vest",
     icon: "vest",
     grade: "green",
     slot: "vest",
-    effect: "Ochrona +20%",
+    effect: "Body −20%",
   },
   pack: {
-    name: "Plecak polowy",
+    name: "Field pack",
     icon: "pack",
     grade: "gold",
     slot: "pack",
-    effect: "+6 miejsc",
+    effect: "+6 slots",
   },
   reflex: {
-    name: "Kolimator",
+    name: "Reflex sight",
     icon: "optic",
     grade: "green",
     slot: "optic",
-    effect: "Zoom ×1,8",
+    effect: "Zoom ×1.8",
     bonus: { zoom: 1.8 },
   },
   scope: {
-    name: "Optyka ×2,5",
+    name: "Scope ×2.5",
     icon: "scope",
     grade: "violet",
     slot: "optic",
-    effect: "Zoom ×2,5",
+    effect: "Zoom ×2.5",
     bonus: { zoom: 2.5 },
   },
   silencer: {
-    name: "Tłumik Echo",
+    name: "Echo suppressor",
     icon: "silencer",
     grade: "blue",
     slot: "muzzle",
-    effect: "Hałas −60%",
+    effect: "Noise −60%",
     bonus: { noise: 0.4 },
   },
   grip: {
-    name: "Chwyt pionowy",
+    name: "Vertical grip",
     icon: "grip",
     grade: "gold",
     slot: "grip",
-    effect: "Odrzut −30%",
+    effect: "Recoil −30%",
     bonus: { kick: 0.7 },
   },
   angle: {
-    name: "Chwyt kątowy",
+    name: "Angled grip",
     icon: "angle",
     grade: "blue",
     slot: "grip",
-    effect: "Rozrzut −25%",
+    effect: "Spread −25%",
     bonus: { spread: 0.75 },
   },
 };
+// Separate item ids keep wear intact through bag and container transfers.
+for (const durability of [75, 50, 25]) {
+  items["helmet" + durability] = {
+    ...items.helmet,
+    durability,
+    name: "K-2 • " + durability + "%",
+  };
+}
+export function durability(p) {
+  return items[p.worn.helmet]?.durability ?? 0;
+}
+export function compatible(index, id) {
+  const slot = items[id]?.slot;
+  if (index === 1) return slot !== "grip" && id !== "scope";
+  if (index === 2) return slot !== "optic";
+  return true;
+}
 export const clothing = ["helmet", "vest", "pack"];
 export const mounts = ["optic", "grip", "muzzle"];
 export const slotNames = {
-  helmet: "Hełm",
-  vest: "Kamizelka",
-  pack: "Plecak",
-  optic: "Celownik",
-  grip: "Chwyt",
-  muzzle: "Tłumik",
+  helmet: "Helmet",
+  vest: "Vest",
+  pack: "Backpack",
+  optic: "Sight",
+  grip: "Grip",
+  muzzle: "Suppressor",
 };
 export function weapon(i, mods) {
-  const stats = { ...arms[i], noise: 1, zoom: 1.44 };
+  const stats = { ...arms[i], noise: 1, zoom: i === 2 ? 3.5 : 1.44 };
   for (const id of Object.values(mods[i])) {
     for (const [k, v] of Object.entries(items[id].bonus)) {
       if (k === "zoom") stats.zoom = v;
@@ -118,13 +148,17 @@ export function fresh() {
   return {
     hp: 100,
     shield: 50,
-    ammo: [30, 6],
-    reserve: [120, 30],
+    ammo: [30, 12, 1],
+    primary: 0,
+    stamina: 100,
+    recovery: 0,
+    exhausted: false,
+    reserve: [120, 48, 15],
     med: 2,
-    armor: 0,
+    armor: 1,
     bag: [],
     worn: {},
-    mods: [{}, {}],
+    mods: [{}, {}, {}],
     index: 0,
     kills: 0,
     time: 480,
@@ -137,7 +171,8 @@ export function transfer(p, loot, i) {
     item = items[id];
   if (!item) return false;
   if (id === "energy") p.reserve[0] += 30;
-  else if (id === "pulse") p.reserve[1] += 8;
+  else if (id === "pulse") p.reserve[1] += 12;
+  else if (id === "ridge") p.reserve[2] += 4;
   else if (id === "med" || id === "armor") p[id]++;
   else if (p.bag.length < capacity(p)) p.bag.push(id);
   else return false;
@@ -150,7 +185,7 @@ export function loadout(p, slot) {
 export function equip(p, i, source = p.bag) {
   const id = source[i],
     slot = items[id]?.slot;
-  if (!slot) return false;
+  if (!slot || !compatible(p.index, id)) return false;
   const set = loadout(p, slot),
     previous = set[slot];
   set[slot] = id;
@@ -166,16 +201,33 @@ export function takeOff(p, slot, destination = p.bag) {
   delete set[slot];
   return true;
 }
-export function protection(p) {
-  return (p.worn.helmet ? 10 : 0) + (p.worn.vest ? 20 : 0);
+export function protection(p, zone = "body") {
+  return zone === "head" ? (durability(p) > 0 ? 60 : 0) : p.worn.vest ? 20 : 0;
 }
-export function hurt(p, h) {
-  const shield = Math.min(h, p.shield);
+export function hurt(p, h, zone = "body") {
+  const before = durability(p);
+  const damage = Math.round(h * (1 - protection(p, zone) / 100));
+  if (before && zone === "head") {
+    if (before <= 25) delete p.worn.helmet;
+    else p.worn.helmet = "helmet" + (before - 25);
+  }
+  const shield = Math.min(damage, p.shield);
   p.shield -= shield;
-  p.hp = Math.max(
-    0,
-    p.hp - Math.round((h - shield) * (1 - protection(p) / 100)),
-  );
+  p.hp = Math.max(0, p.hp - (damage - shield));
+  return { damage, broken: before > 0 && !durability(p) };
+}
+export function staminaStep(p, dt, wantsSprint) {
+  if (wantsSprint && !p.exhausted && p.stamina > 0) {
+    p.stamina = Math.max(0, p.stamina - 16 * dt);
+    p.recovery = 0.95;
+    p.exhausted = p.stamina === 0;
+    return true;
+  }
+  const available = Math.max(0, dt - p.recovery);
+  p.recovery = Math.max(0, p.recovery - dt);
+  p.stamina = Math.min(100, p.stamina + 22 * available);
+  if (p.stamina >= 30) p.exhausted = false;
+  return false;
 }
 export function tick(p, dt, distance) {
   p.time = Math.max(0, p.time - dt);

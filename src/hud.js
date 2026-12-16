@@ -1,5 +1,5 @@
 import { buildings, roads } from "./world.js";
-import { exit, arms, items, capacity } from "./rules.js";
+import { exit, arms, durability } from "./rules.js";
 export const $ = (id) => document.getElementById(id);
 const shapes = {
   play: '<path d="M6 4Q6 1 9 3L29 15Q30 16 29 17L9 29Q6 31 6 28Z"/>',
@@ -45,7 +45,9 @@ const shapes = {
   grip: '<path d="M6 3H26V8H6ZM9 10H23L21 15V25H23V29H9V25H11V15Z"/>',
   angle:
     '<path fill-rule="evenodd" d="M1 6H31V12L25 24H16L5 14H1ZM13 13L19 20H22L25 13Z"/>',
-  gun1: '<path d="M2 23L19 12H38V10H64V12H71V18H59V22H40V19H28L30 27H24L19 19 4 30Z"/>',
+  bolt: '<path d="M18 1L4 18H14L11 31L28 12H18L22 1Z"/>',
+  gun1: '<path d="M16 5H57V14H39L36 20H29L26 30H15L20 14H16ZM30 14L29 18H35L37 14Z" fill-rule="evenodd"/>',
+  gun2: '<path d="M1 12H17L20 10H46V12H71V16H48L46 18H33V23H26V18H21L18 24H13L15 17L1 23ZM14 3H21V4H34V2H42V9H34V7H21V9H14Z"/>',
   chip: '<path fill-rule="evenodd" d="M4 4H28V28H4ZM9 9V23H23V9ZM12 12H20V20H12Z"/>',
   gem: '<path d="M2 12L9 4H23L30 12 16 30ZM9 14L16 25 23 14Z" fill-rule="evenodd"/>',
   coin: '<circle cx="16" cy="16" r="12" stroke="currentColor" fill="none" stroke-width="4"/><path d="M16 7L23 16 16 25 9 16Z"/>',
@@ -92,23 +94,25 @@ export function gear(p) {
   $("count").textContent = p.ammo[p.index];
   $("stock").textContent = "/ " + p.reserve[p.index];
   $("gunName").textContent = arms[p.index].name;
-  const key = [p.index, p.med, p.bag.length, capacity(p)].join();
+  $("staminaNum").textContent = Math.ceil(p.stamina);
+  $("stamina").style.width = p.stamina + "%";
+  $("stamina").classList.toggle("tired", p.exhausted);
+  $("helmetStatus").hidden = !p.worn.helmet;
+  $("condition").textContent = durability(p) + "%";
+  $("condition").style.color = durability(p) <= 25 ? "#ff996a" : "#fff";
+  const key = [p.index, p.primary, p.med, p.armor].join();
   if ($("slots").dataset.key === key) return;
   $("slots").dataset.key = key;
-  $("slots").innerHTML = ["gun0", "gun1", "med", "pack"]
+  $("slots").innerHTML = ["gun" + p.primary, "gun1", "med", "shield"]
     .map(
       (name, i) =>
         '<div class="slot ' +
-        (i === p.index ? "active" : "") +
+        (i === (p.index === 1 ? 1 : 0) ? "active" : "") +
         '"><span>' +
-        ["1", "2", "3", "Tab"][i] +
+        ["1", "2", "3", "4"][i] +
         "</span>" +
         icon(name) +
-        (i >= 2
-          ? "<b>" +
-            (i === 2 ? p.med : p.bag.length + "/" + capacity(p)) +
-            "</b>"
-          : "") +
+        (i >= 2 ? "<b>" + (i === 2 ? p.med : p.armor) + "</b>" : "") +
         "</div>",
     )
     .join("");
@@ -214,12 +218,12 @@ export function mapDraw(trees) {
     c.fillText("N", 17, 42);
     const region =
       z > 18
-        ? "BAZA POŁUDNIOWA"
+        ? "SOUTH BASE"
         : z > -9
-          ? "WIEŻA STRAŻNICZA"
+          ? "WATCHTOWER"
           : z > -28
-            ? "MAGAZYNY"
-            : "LĄDOWISKO";
+            ? "WAREHOUSES"
+            : "LANDING PAD";
     if ($("place").textContent !== region) $("place").textContent = region;
   };
 }

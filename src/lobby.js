@@ -1,7 +1,7 @@
 import * as T from "three";
 import { hero } from "./hero.js";
 import { rifle } from "./models.js";
-import { arms, items, fresh } from "./rules.js";
+import { arms, items, fresh, compatible } from "./rules.js";
 import { $ } from "./hud.js";
 
 function contours(canvas, w, h) {
@@ -33,18 +33,18 @@ function contours(canvas, w, h) {
   }
 }
 const motionNames = [
-  "Bezczynność",
-  "Chód",
+  "Idle",
+  "Walk",
   "Sprint",
-  "Kucanie",
-  "Skradanie",
-  "Skok",
-  "Celowanie",
-  "Strzał",
-  "Przeładowanie",
+  "Crouch",
+  "Sneak",
+  "Jump",
+  "Aim",
+  "Fire",
+  "Reload",
 ];
-const labels = { optic: "Celownik", muzzle: "Tłumik", grip: "Chwyt" };
-export function lobby(renderer, previewSound) {
+const labels = { optic: "Sight", muzzle: "Suppressor", grip: "Grip" };
+export function lobby(renderer, previewSound, previewEffect) {
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 14);
   const rig = new T.Group();
@@ -118,10 +118,10 @@ export function lobby(renderer, previewSound) {
     profiles.forEach((g, i) => {
       g.root.visible = profile && i === kit.index;
       g.root.position.z =
-        (i ? 0.165 : 0.249) + (kit.mods[i].muzzle ? 0.095 : 0);
+        [0.249, 0.116, 0.374][i] + (kit.mods[i].muzzle ? 0.095 : 0);
       g.update(kit.mods[i]);
     });
-    operator.body.scale.x = -1;
+    operator.body.scale.x = -0.84;
     operator.root.visible =
       operator.shadow.visible =
       platform.visible =
@@ -153,11 +153,11 @@ export function lobby(renderer, previewSound) {
         .join("") +
       "</select></label>";
     viewer.innerHTML =
-      `<button id="backMenu">‹ &nbsp; Menu główne</button><h2>DEBUG <span> / </span> MODELE</h2>
- <div class="tabs"><button class="${!profile ? "selected" : ""}" data-mode="actor">Postać</button><button class="${profile ? "selected" : ""}" data-mode="gun">Broń</button></div>` +
+      `<button id="backMenu">‹ &nbsp; Main menu</button><h2>DEBUG <span> / </span> MODELS</h2>
+ <div class="tabs"><button class="${!profile ? "selected" : ""}" data-mode="actor">Character</button><button class="${profile ? "selected" : ""}" data-mode="gun">Weapons</button></div>` +
       option(
         "weaponView",
-        "Model broni",
+        "Weapon",
         arms.map((a, i) => [i, a.name]),
         kit.index,
       ) +
@@ -165,7 +165,7 @@ export function lobby(renderer, previewSound) {
         ? ""
         : option(
             "motion",
-            "Animacja",
+            "Animation",
             motionNames.map((n, i) => [i, n]),
             motion,
           ) +
@@ -179,31 +179,38 @@ export function lobby(renderer, previewSound) {
                 !!kit.worn[id] +
                 '">' +
                 (id === "helmet"
-                  ? "Hełm"
+                  ? "Helmet"
                   : id === "vest"
-                    ? "Kamizelka"
-                    : "Plecak") +
+                    ? "Vest"
+                    : "Backpack") +
                 "</button>",
             )
             .join("") +
           "</div>") +
       Object.entries(labels)
+        .filter(
+          ([slot]) =>
+            !(kit.index === 1 && slot === "grip") &&
+            !(kit.index === 2 && slot === "optic"),
+        )
         .map(([slot, label]) =>
           option(
             slot,
             label,
             [
-              ["", "Brak"],
+              ["", "None"],
               ...Object.entries(items)
-                .filter(([, v]) => v.slot === slot)
+                .filter(
+                  ([id, v]) => v.slot === slot && compatible(kit.index, id),
+                )
                 .map(([id, v]) => [id, v.name]),
             ],
             kit.mods[kit.index][slot] || "",
           ),
         )
         .join("") +
-      `<label>Przybliżenie<input id="zoomView" aria-label="Przybliżenie" type="range" min=".65" step=".05" max="3" value="${zoom}"></label>
- <div class="studioActions"><button id="resetView">Reset widoku</button>${profile ? '<button id="listen">Odsłuchaj strzał</button>' : '<button id="freeze">' + (paused ? "Wznów" : "Zatrzymaj") + "</button>"}</div><div id="diag"></div>`;
+      `<label>Zoom<input id="zoomView" aria-label="Zoom" type="range" min=".65" step=".05" max="3" value="${zoom}"></label>
+ <div class="studioActions"><button id="resetView">Reset view</button>${profile ? '<button id="listen">Preview sound</button>' : '<button id="freeze">' + (paused ? "Resume" : "Pause") + "</button>"}</div>${profile ? '<div class="studioActions"><button data-effect="hurt">Damage</button><button data-effect="break">Helmet break</button><button data-effect="clear">Elimination</button></div>' : ""}<div id="diag"></div>`;
     $("zoomView").oninput = (e) => {
       zoom = Number(e.target.value);
       dirty = true;
@@ -234,6 +241,10 @@ export function lobby(renderer, previewSound) {
       open(false);
       return;
     }
+    if (b.dataset.effect) {
+      previewEffect(b.dataset.effect);
+      return;
+    }
     if (b.id === "listen") {
       previewSound(kit);
       return;
@@ -261,8 +272,8 @@ export function lobby(renderer, previewSound) {
     viewer.hidden = !debug;
     $("startbar").hidden = debug;
     $("turnHelp").lastElementChild.textContent = debug
-      ? "Obrót • Kółko myszy przybliża • PPM przesuwa"
-      : "Obróć postać";
+      ? "Drag to rotate • Scroll to zoom • Right-drag to pan"
+      : "Rotate character";
     if (!debug) Object.assign(kit, fresh());
     defaults();
     refresh();
@@ -355,7 +366,7 @@ export function lobby(renderer, previewSound) {
           ? 1.95
           : 2.35
         : profile
-          ? Math.max(0.82, 2.7 / aspect)
+          ? Math.max(0.82, [2.7, 1.32, 3.3][kit.index] / aspect)
           : motion === 5
             ? 2.98
             : 2.42) /
@@ -376,10 +387,10 @@ export function lobby(renderer, previewSound) {
     renderer.shadowMap.enabled = shadows;
     if (debug)
       $("diag").textContent =
-        renderer.info.render.triangles.toLocaleString("pl-PL") +
-        " trójkątów  ·  " +
+        renderer.info.render.triangles.toLocaleString("en-US") +
+        " triangles  ·  " +
         renderer.info.render.calls +
-        " wywołań rysowania";
+        (renderer.info.render.calls === 1 ? " draw call" : " draw calls");
   }
   return {
     draw,

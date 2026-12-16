@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Placówka 07 • Ekstrakcja 0.3</title>
+    <title>Outpost 07 • Extraction 0.4</title>
     <style>
       /*css*/
     </style>
@@ -15,50 +15,50 @@
     <div id="red"></div>
     <main id="lobby">
       <section id="startbar">
-        <div class="build"><i data-icon="badge"></i> WERSJA TESTOWA 0.3</div>
-        <h1>PLACÓWKA <span>07</span></h1>
+        <div class="build"><i data-icon="badge"></i> PLAYTEST 0.4</div>
+        <h1>OUTPOST <span>07</span></h1>
         <div class="raidInfo">
-          <i data-icon="exit"></i> Ekstrakcja <b></b><i data-icon="clock"></i> 8
-          min <b></b><i data-icon="bot"></i> 8 botów
+          <i data-icon="exit"></i> Extraction <b></b><i data-icon="clock"></i> 8
+          min <b></b><i data-icon="bot"></i> 8 bots
         </div>
         <div class="launch">
           <button id="start">
-            <i data-icon="play"></i> Rozpocznij rajd <i data-icon="enter"></i>
+            <i data-icon="play"></i> Start raid <i data-icon="enter"></i>
           </button>
-          <button id="guide"><i data-icon="keys"></i>Sterowanie</button>
+          <button id="guide"><i data-icon="keys"></i>Controls</button>
           <button id="debug"><i data-icon="cube"></i>Debug</button>
         </div>
         <a id="download" href="./pobierz.html" hidden
-          ><i data-icon="download"></i>Pobierz grę i kod</a
+          ><i data-icon="download"></i>Download game and source</a
         >
       </section>
       <div id="tools">
         <button
           id="options"
-          title="Ustawienia"
-          aria-label="Ustawienia"
+          title="Settings"
+          aria-label="Settings"
           data-icon="settings"
         ></button
         ><button
           id="sound"
-          title="Dźwięk"
-          aria-label="Dźwięk"
+          title="Sound"
+          aria-label="Sound"
           data-icon="volume"
         ></button>
       </div>
 
       <section id="studio" hidden></section>
       <div id="turnHelp">
-        <i data-icon="rotate"></i><span>Obróć postać</span>
+        <i data-icon="rotate"></i><span>Rotate character</span>
       </div>
     </main>
     <div id="hud" hidden>
       <section id="brand">
         <div class="badge" data-icon="badge"></div>
         <div>
-          <h1>PLACÓWKA 07</h1>
+          <h1>OUTPOST 07</h1>
           <div id="sub">
-            <span>EKSTRAKCJA</span><i data-icon="clock"></i
+            <span>EXTRACTION</span><i data-icon="clock"></i
             ><b id="timer">08:00</b><i data-icon="skull"></i><b id="kills">0</b>
           </div>
         </div>
@@ -67,7 +67,7 @@
       <aside>
         <div id="radar">
           <canvas width="380" height="380" id="map"></canvas>
-          <div id="place">BAZA POŁUDNIOWA</div>
+          <div id="place">SOUTH BASE</div>
         </div>
       </aside>
       <div id="waypoint">
@@ -76,9 +76,17 @@
       </div>
       <div id="reticle"><i></i><i></i><i></i><i></i></div>
       <div id="hit"></div>
+      <div id="elimination" data-icon="skull"></div>
       <div id="feedback"></div>
       <div id="action"></div>
       <div id="vitals">
+        <div id="helmetStatus" hidden>
+          <i data-icon="helmet"></i><b id="condition"></b> <span>HELMET</span>
+        </div>
+        <div class="line energy">
+          <i data-icon="bolt"></i><strong id="staminaNum"></strong>
+          <div><div id="stamina"></div></div>
+        </div>
         <div class="line">
           <i data-icon="shield"></i><strong id="armorNum"></strong>
           <div><div id="armor"></div></div>
@@ -97,14 +105,14 @@
       </div>
       <div id="stance" hidden></div>
       <div id="hints" hidden>
-        <kbd>Tab</kbd> Ekwipunek &nbsp; <kbd>C</kbd> Kucanie &nbsp;
-        <kbd>V</kbd> Ramię &nbsp; <kbd>Esc</kbd> Pauza
+        <kbd>Tab</kbd> Inventory &nbsp; <kbd>C</kbd> Crouch &nbsp;
+        <kbd>V</kbd> Shoulder &nbsp; <kbd>X</kbd> Primary
       </div>
       <div id="fps"></div>
     </div>
     <div id="veil" hidden><div id="modal"></div></div>
     <div id="notice"></div>
-    <noscript>Włącz JavaScript, aby zagrać.</noscript>
+    <noscript>Enable JavaScript to play.</noscript>
     <script>
       /*js*/
     </script>

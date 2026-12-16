@@ -13,7 +13,7 @@ export function studio(renderer) {
   const model = hero(scene);
   model.shadow.visible = false;
   const weapon = new T.Group();
-  const guns = [rifle(weapon, 0), rifle(weapon, 1)];
+  const guns = [rifle(weapon, 0), rifle(weapon, 1), rifle(weapon, 2)];
   scene.add(weapon);
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   const cache = new Map();
@@ -31,12 +31,12 @@ export function studio(renderer) {
       guns.forEach((g, i) => {
         g.root.visible = i === p.index;
         g.root.position.z =
-          (i ? 0.165 : 0.249) + (p.mods[i].muzzle ? 0.095 : 0);
+          [0.249, 0.116, 0.374][i] + (p.mods[i].muzzle ? 0.095 : 0);
         g.update(p.mods[i]);
       });
       weapon.rotation.set(0.13, angles[id], 0.023, "XYZ");
     }
-    camera.top = body ? 1.012 : 0.301;
+    camera.top = body ? 1.012 : [0.301, 0.184, 0.333][p.index];
     camera.bottom = -camera.top;
     camera.right = (camera.top * width) / height;
     camera.left = -camera.right;

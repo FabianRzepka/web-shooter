@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   arms,
+  durability,
+  staminaStep,
   capacity,
   takeOff,
   protection,
@@ -43,7 +45,7 @@ test("An empty kit uses pockets, a full pack cannot be taken off", () => {
   assert.equal(capacity(p), 6);
   for (let i = 0; i < 3; i++) assert.equal(equip(p, 0, loot), true);
   assert.equal(capacity(p), 12);
-  assert.equal(protection(p), 30);
+  assert.equal(protection(p), 20);
   p.bag = Array(7).fill("gear");
   assert.equal(takeOff(p, "pack"), false);
   assert.equal(takeOff(p, "pack", loot), false);
@@ -54,7 +56,7 @@ test("An empty kit uses pockets, a full pack cannot be taken off", () => {
   assert.equal(capacity(p), 6);
   p.shield = 0;
   hurt(p, 10);
-  assert.equal(p.hp, 93);
+  assert.equal(p.hp, 92);
 });
 test("Attachments are isolated per weapon and swapping keeps the old item", () => {
   const p = fresh();
@@ -99,4 +101,60 @@ test("Timeout and defeat cancel extraction", () => {
   const q = fresh();
   hurt(q, 185);
   assert.equal(tick(q, 4, 0), "lost");
+});
+test("Helmet wear survives removal and swaps, with one break event after four head hits", () => {
+  const p = fresh();
+  const loot = ["helmet", "helmet", "vest"];
+  equip(p, 0, loot);
+  equip(p, 1, loot);
+  assert.equal(hurt(p, 10).damage, 8);
+  assert.equal(durability(p), 100);
+  assert.equal(hurt(p, 20, "head").damage, 8);
+  assert.equal(durability(p), 75);
+  assert.equal(p.shield, 34);
+  takeOff(p, "helmet");
+  equip(p, 0, loot);
+  assert.equal(durability(p), 100);
+  equip(p, 0);
+  assert.equal(durability(p), 75);
+  assert.deepEqual(p.bag, ["helmet"]);
+  for (const remaining of [50, 25, 0]) {
+    const event = hurt(p, 20, "head");
+    assert.equal(event.broken, remaining === 0);
+    assert.equal(event.damage, 8);
+    assert.equal(durability(p), remaining);
+  }
+  assert.deepEqual(hurt(p, 20, "head"), { damage: 20, broken: false });
+  assert.ok(!p.worn.helmet);
+});
+test("Sprint exhaustion has a recovery delay and cannot flicker on and off", () => {
+  for (const fps of [30, 60, 144]) {
+    const p = fresh();
+    for (let i = 0; i < fps * 6.28; i++) staminaStep(p, 1 / fps, true);
+    assert.equal(p.stamina, 0);
+    assert.equal(staminaStep(p, 0.8, true), false);
+    assert.equal(p.stamina, 0);
+    assert.equal(staminaStep(p, 1, true), false);
+    assert.ok(p.stamina > 0 && p.stamina < 30);
+    assert.equal(staminaStep(p, 0.8, true), false);
+    assert.equal(staminaStep(p, 0.01, true), true);
+    staminaStep(p, 8, false);
+    assert.equal(p.stamina, 100);
+  }
+});
+test("Single-shot and pistol profiles reject incompatible items without losing them", () => {
+  const p = fresh();
+  p.bag = ["scope", "grip", "reflex"];
+  p.index = 1;
+  assert.equal(equip(p, 1), false);
+  assert.equal(equip(p, 0), false);
+  assert.equal(equip(p, 2), true);
+  p.index = 2;
+  assert.equal(weapon(2, p.mods).capacity, 1);
+  assert.equal(weapon(2, p.mods).zoom, 3.5);
+  assert.equal(equip(p, 0), false);
+  assert.equal(equip(p, 1), true);
+  assert.deepEqual(p.bag, ["scope"]);
+  assert.equal(p.mods[1].optic, "reflex");
+  assert.equal(p.mods[2].grip, "grip");
 });

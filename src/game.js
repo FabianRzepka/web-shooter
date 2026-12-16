@@ -17,6 +17,8 @@ import { hero, enemy } from "./hero.js";
 import { createWorld, limit } from "./world.js";
 import {
   start,
+  staminaStep,
+  compatible,
   exit,
   arms,
   items,
@@ -42,7 +44,7 @@ const canvas = $("game");
 const gl = canvas.getContext("webgl2", { alpha: true, antialias: true });
 if (!gl) {
   $("notice").textContent =
-    "Gra wymaga WebGL 2. Włącz akcelerację sprzętową w przeglądarce.";
+    "WebGL 2 required. Enable hardware acceleration in your browser.";
   throw Error("WebGL 2 unavailable");
 }
 const renderer = new T.WebGLRenderer({
@@ -58,14 +60,25 @@ renderer.shadowMap.needsUpdate = true;
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(54, 1, 0.045, 300);
 
-const menu = lobby(renderer, (kit) => {
-  if (!sound) {
-    notify("Włącz dźwięk w prawym górnym rogu.");
-    return;
-  }
-  enableAudio();
-  playShot(kit.index, weapon(kit.index, kit.mods).noise);
-});
+const menu = lobby(
+  renderer,
+  (kit) => {
+    if (!sound) {
+      notify("Turn on sound in the top right corner.");
+      return;
+    }
+    enableAudio();
+    playShot(kit.index, weapon(kit.index, kit.mods).noise);
+  },
+  (name) => {
+    if (!sound) {
+      notify("Turn on sound in the top right corner.");
+      return;
+    }
+    enableAudio();
+    soundEffect(name, { hurt: 0.29, break: 0.58, clear: 0.44 }[name]);
+  },
+);
 const world = createWorld(scene),
   actor = hero(scene),
   drawMap = mapDraw(world.trees);
@@ -225,7 +238,7 @@ function reset() {
                   ],
             ),
             roll(["gear", "coin", "core"]),
-            roll(["coin", "energy", "pulse", "med"]),
+            roll(["coin", "energy", "pulse", "ridge", "med"]),
             i === 1
               ? "scope"
               : roll(["helmet", "pack", "vest", "angle", "grip", "scope"]),
@@ -331,13 +344,14 @@ function hud() {
   waypoint.style.top = (Math.abs(az) > 0.75 ? 38 : 27) + "%";
   $("distance").textContent =
     (az < -0.8 ? "‹ " : "") + Math.ceil(dist) + " m" + (az > 0.8 ? " ›" : "");
-  $("reticle").className = ads > 0.7 ? p.mods[p.index].optic || "" : "";
+  $("reticle").className =
+    ads > 0.7 ? (p.index === 2 ? "scope" : p.mods[p.index].optic) || "" : "";
   $("reticle").style.setProperty(
     "--gap",
     8 + fx.bloom - ads * 4 + velocity.length() * 0.54 - stance.crouch + "px",
   );
   $("stance").hidden = !stance.low;
-  $("stance").textContent = stance.low ? "KUCANIE" : "";
+  $("stance").textContent = stance.low ? "CROUCHED" : "";
   $("hit").style.transform =
     "translate(-50%,-50%) scale(" + (1 + Math.max(0, hit) * 2.1) + ")";
 
@@ -348,20 +362,20 @@ function hud() {
   let prompt = "";
   if (p.escape > 0)
     prompt =
-      "EWAKUACJA • " +
+      "EXTRACTING • " +
       Math.max(0, 4 - p.escape).toFixed(1) +
-      " s<br>Zostań na lądowisku";
-  else if (reload > 0) prompt = "Ładowanie • " + reload.toFixed(1) + " s";
+      " s<br>Stay on the landing pad";
+  else if (reload > 0) prompt = "Reloading • " + reload.toFixed(1) + " s";
   else if (near)
     prompt =
       "<kbd>E</kbd> " +
       (near.loot.length
-        ? "Przeszukaj " + (near.locker ? "szafkę" : "skrzynię")
-        : "Pusta " + (near.locker ? "szafka" : "skrzynia"));
+        ? "Search " + (near.locker ? "locker" : "chest")
+        : "Empty " + (near.locker ? "locker" : "chest"));
   else if (!p.ammo[p.index])
     prompt = p.reserve[p.index]
-      ? "<kbd>R</kbd> Przeładuj"
-      : "Brak ładunków • zmień broń";
+      ? "<kbd>R</kbd> Reload"
+      : "Out of ammo • Switch weapon";
   if ($("action").innerHTML !== prompt) $("action").innerHTML = prompt;
   if (frame % 4 === 0) gear(p);
 }
@@ -447,7 +461,7 @@ function animate(ms) {
     }
     flash.visible = fx.flash > 0;
     flash.scale.setScalar(
-      (p.mods[p.index].muzzle ? 0.28 : p.index ? 1.24 : 0.83) *
+      (p.mods[p.index].muzzle ? 0.28 : [0.83, 0.56, 1.24][p.index]) *
         (0.52 + fx.flash * 9),
     );
     flash.material.opacity = Math.min(1, fx.flash * 30);
@@ -509,6 +523,7 @@ function message(text, duration = 1.5) {
 }
 function changeGun(i) {
   if (p.index === i) return;
+  if (i !== 1) p.primary = i;
   p.index = i;
   reload = 0;
   cool = 0.21;
@@ -538,6 +553,7 @@ function attack() {
   }
   p.ammo[p.index]--;
   cool = gun.delay;
+  if (p.index === 2) recharge();
   shotQueued = 0;
   cameraStep();
   impulse(fx, gun.kick, ads, stance.crouch);
@@ -604,12 +620,31 @@ function attack() {
         kill = true;
         p.kills++;
         burst(at, 0xffcd46, 15);
+        const mark = $("elimination");
+        mark.getAnimations().forEach((a) => a.cancel());
+        mark.animate(
+          [
+            { opacity: 0, transform: "translate(-50%,10px) scale(.5)" },
+            {
+              opacity: 1,
+              transform: "translate(-50%,0) scale(1.13)",
+              offset: 0.15,
+            },
+            {
+              opacity: 1,
+              transform: "translate(-50%,0) scale(1)",
+              offset: 0.65,
+            },
+            { opacity: 0, transform: "translate(-50%,-12px) scale(.96)" },
+          ],
+          { duration: 1060 },
+        );
       }
     } else if (dist < 99 && n < 3) burst(at, 0xffe899, 3);
   }
   if (total) {
     hit = 0.142;
-    message(kill ? "BOT WYELIMINOWANY" : "−" + total, kill ? 1.17 : 0.39);
+    message(kill ? "ELIMINATED" : "−" + total, kill ? 1.17 : 0.39);
     $("hit").classList.toggle("confirmed", kill);
     soundEffect(kill ? "clear" : "hit", kill ? 0.44 : 0.37);
     $("feedback").animate(
@@ -670,20 +705,31 @@ function botStep(b, dt) {
         0.77,
       );
       const hitPlayer = Math.random() < (dist < 7 ? 0.72 : 0.49);
+      const head = hitPlayer && Math.random() < 0.22;
       const endpoint = pos
         .clone()
         .add(
           new V(
             hitPlayer ? 0 : 1.04,
-            hitPlayer ? 1.12 - 0.41 * stance.crouch : 0.45,
+            hitPlayer ? (head ? 1.64 : 1.12) - 0.41 * stance.crouch : 0.45,
             0,
           ),
         );
       trail(q.clone().add(new V(0, 1.26, 0)), endpoint, 0xff7148);
       if (hitPlayer) {
-        hurt(p, 7 + Math.floor(Math.random() * 4));
+        const result = hurt(
+          p,
+          (head ? 2 : 1) * (7 + Math.floor(Math.random() * 4)),
+          head ? "head" : "body",
+        );
+        if (result.broken) {
+          actor.dress(p);
+          soundEffect("break", 0.58);
+          notify("HELMET BROKEN");
+        }
+        gear(p);
         red = 0.75;
-        beep(94, 0.15, 0.082);
+        soundEffect("hurt", 0.29);
       }
     }
     dir.y = 0;
@@ -721,13 +767,14 @@ function step(dt) {
   if (keys.has("ArrowDown")) pitch = clamp(pitch - dt, -1.05, 0.894);
   ads = T.MathUtils.damp(ads, aim ? 1 : 0, 16, dt);
   updateStance(stance, dt, jump.grounded);
-  const sprint =
+  const wantsSprint =
     !stance.low &&
     (keys.has("ShiftLeft") || keys.has("ShiftRight")) &&
     !aim &&
     !trigger;
   const dx = Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
     dz = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
+  const sprint = staminaStep(p, dt, wantsSprint && !!(dx || dz));
   const speed = stance.low
     ? aim
       ? 1.65
@@ -784,7 +831,7 @@ function step(dt) {
       soundEffect("latch", 0.48, 0, 1.31);
     }
   }
-  if (trigger || shotQueued > 0) attack();
+  if ((trigger && p.index === 0) || shotQueued > 0) attack();
   shotQueued = Math.max(0, shotQueued - dt);
   for (const b of bots) botStep(b, dt);
   for (const s of streaks)
@@ -859,10 +906,10 @@ function enableAudio() {
 function playShot(index, noise, pan = 0) {
   const quiet = noise < 1;
   soundEffect(
-    quiet ? "quiet" : index ? "pulse" : "spark",
+    quiet ? "quiet" : ["spark", "pistol", "pulse"][index],
     quiet ? 0.55 : 0.87,
     pan,
-    index && quiet ? 0.79 : 1,
+    [1, 1.22, quiet ? 0.79 : 0.94][index],
   );
 }
 async function play() {
@@ -890,9 +937,7 @@ function freeMouse() {
   if (mode !== "play" || fallback || document.pointerLockElement === canvas)
     return;
   fallback = true;
-  notify(
-    "Swobodny kursor • Przytrzymaj mysz przy krawędzi, aby obracać kamerę. Kliknij, aby ponowić blokadę.",
-  );
+  notify("Free cursor • Move to an edge to rotate. Click to lock the cursor.");
 }
 document.onpointerlockerror = freeMouse;
 document.onpointerlockchange = () => {
@@ -920,27 +965,27 @@ const row = (a, b) =>
 function pause() {
   state("pause");
   ui(
-    "Pauza",
-    "<p>Przeszukuj pojemniki i dotrzyj do zielonego znacznika. Pozostań na lądowisku przez 4 sekundy przed upływem czasu.</p>" +
-      row("Wartość łupu", value(p) + " kr") +
-      row("Pozostały czas", $("timer").textContent),
-    btn("play", "Wznów", true) +
-      btn("guide", "Sterowanie") +
-      btn("options", "Ustawienia") +
-      btn("quit", "Opuść rajd"),
+    "Pause",
+    "<p>Search containers and reach the green marker. Stay on the landing pad for 4 seconds before time runs out.</p>" +
+      row("Loot value", value(p) + " cr") +
+      row("Time remaining", $("timer").textContent),
+    btn("play", "Resume", true) +
+      btn("guide", "Controls") +
+      btn("options", "Settings") +
+      btn("quit", "Leave raid"),
   );
 }
 function settings() {
   state("options");
   ui(
-    "Ustawienia",
-    '<label class="row">Czułość myszy<input id="sensitivity" type="range" min="0.2" max="2" step="0.1" value="' +
+    "Settings",
+    '<label class="row">Mouse sensitivity<input id="sensitivity" type="range" min="0.2" max="2" step="0.1" value="' +
       sensitivity +
-      '"></label><label class="row">Rozdzielczość obrazu<select id="quality">' +
+      '"></label><label class="row">Render scale<select id="quality">' +
       [
-        [0.65, "Niska • 65%"],
-        [0.82, "Średnia • 82%"],
-        [1, "Wysoka • 100%"],
+        [0.65, "Low • 65%"],
+        [0.82, "Medium • 82%"],
+        [1, "High • 100%"],
         [1.25, "Ultra • 125%"],
       ]
         .map(
@@ -954,14 +999,14 @@ function settings() {
             "</option>",
         )
         .join("") +
-      '</select></label><label class="row">Dźwięk<input type="checkbox" id="soundCheck" ' +
+      '</select></label><label class="row">Sound<input type="checkbox" id="soundCheck" ' +
       (sound ? "checked" : "") +
-      '></label><label class="row">Głośność<input id="loudness" type="range" min="0" max="100" value="' +
+      '></label><label class="row">Volume<input id="loudness" type="range" min="0" max="100" value="' +
       Math.round(volume * 100) +
-      '"></label><label class="row">Licznik FPS<input type="checkbox" id="fpsCheck" ' +
+      '"></label><label class="row">FPS counter<input type="checkbox" id="fpsCheck" ' +
       (showFps ? "checked" : "") +
       "></label>",
-    btn("back", "Gotowe", true),
+    btn("back", "Done", true),
   );
   $("sensitivity").oninput = (e) => (sensitivity = +e.target.value);
   $("quality").onchange = (e) => {
@@ -984,27 +1029,28 @@ function toggleSound() {
   sound = !sound;
   updateVolume();
   $("sound").innerHTML = icon(sound ? "volume" : "mute");
-  $("sound").title = sound ? "Wycisz" : "Włącz dźwięk";
+  $("sound").title = sound ? "Mute" : "Unmute";
 }
 function guide() {
   state("guide");
   ui(
-    "Sterowanie",
-    "<p>Zbierz łup i dotrzyj do zielonego punktu. Utrzymaj pozycję przez 4 sekundy, aby zakończyć rajd.</p>" +
+    "Controls",
+    "<p>Collect loot and follow the green marker. Stay in the extraction zone for 4 seconds to escape.</p>" +
       [
-        ["Ruch · sprint · skok", "WASD · Shift · Spacja / Q"],
-        ["Kamera", "Mysz lub strzałki"],
-        ["Kucanie · zmiana ramienia", "C · V"],
-        ["Strzał · celowanie", "LPM · PPM"],
-        ["Zmiana broni · przeładowanie", "1 / 2 · R"],
-        ["Przeszukaj · ekwipunek", "E · Tab"],
-        ["Apteczka · tarcza", "3 · 4"],
-        ["Pauza · powrót", "Esc"],
+        ["Move · sprint · jump", "WASD · Shift · Space / Q"],
+        ["Camera", "Mouse or arrow keys"],
+        ["Crouch · switch shoulder", "C · V"],
+        ["Fire · aim", "LMB · RMB"],
+        ["Rifle ↔ single-shot sniper", "X"],
+        ["Primary · pistol · reload", "1 · 2 · R"],
+        ["Search · inventory", "E · Tab"],
+        ["Medkit · shield cell", "3 · 4"],
+        ["Pause · back", "Esc"],
       ]
         .map(([a, b]) => row(a, "<kbd>" + b + "</kbd>"))
         .join("") +
-      '<p class="note">Kliknij przedmiot lub przeciągnij go na pasujące pole. Ponowne kliknięcie zdejmuje sprzęt. Gra zatrzymuje się na czas przeszukiwania.</p>',
-    btn("back", "Wróć", true),
+      '<p class="note">Click or drag gear to equip it. Click again to remove it. Opening your inventory pauses the raid.</p>',
+    btn("back", "Back", true),
   );
 }
 function back() {
@@ -1030,33 +1076,40 @@ function renderBag() {
 }
 function inventoryAction(a, i, slot) {
   if (mode !== "bag") return;
+  if (
+    (a === "take" || a === "bagItem") &&
+    !compatible(p.index, (a === "take" ? loot.loot : p.bag)[i])
+  )
+    return notify(
+      "Incompatible with " +
+        arms[p.index].name +
+        " • Switch weapon or right-click to move",
+    );
   if (a === "gun") changeGun(i);
   else if (a === "med" || a === "armor") consume(a);
   else if (a === "remove") {
-    if (!loadout(p, slot)[slot])
-      return notify("Przeciągnij przedmiot na to pole");
+    if (!loadout(p, slot)[slot]) return notify("Drag an item here");
     if (!takeOff(p, slot) && !(loot && takeOff(p, slot, loot.loot)))
       return notify(
-        slot === "pack"
-          ? "Najpierw zwolnij miejsce w kieszeniach"
-          : "Brak miejsca w ekwipunku",
+        slot === "pack" ? "Free up pocket space first" : "Inventory full",
       );
   } else if (a === "bagItem" && items[p.bag[i]]?.slot) equip(p, i);
   else if (a === "deposit" || a === "bagItem") {
-    if (!loot) return notify("Otwórz pojemnik, aby odłożyć przedmiot");
+    if (!loot) return notify("Open a container to store items");
     loot.loot.push(...p.bag.splice(i, 1));
   } else if (loot) {
     const list = loot.loot;
     if (a === "all") {
       for (let j = 0; j < list.length;) {
         const slot = items[list[j]].slot;
-        if (slot && !loadout(p, slot)[slot]) equip(p, j, list);
+        if (slot && compatible(p.index, list[j]) && !loadout(p, slot)[slot])
+          equip(p, j, list);
         else j++;
       }
       for (let j = 0; j < list.length;) if (!transfer(p, list, j)) j++;
-      if (list.length) notify("Brak miejsca na pozostałe przedmioty");
+      if (list.length) notify("No room for remaining items");
     } else if (a === "take" && items[list[i]].slot) equip(p, i, list);
-    else if (!transfer(p, list, i)) return notify("Brak miejsca w ekwipunku");
+    else if (!transfer(p, list, i)) return notify("Inventory full");
   }
   if (loot) loot.fx.visible = !!loot.loot.length;
   beep(724, 0.061, 0.04, "triangle", 355);
@@ -1069,11 +1122,7 @@ function consume(id) {
     gear(p);
   } else
     notify(
-      !p[id]
-        ? "Brak przedmiotu"
-        : id === "med"
-          ? "Pełne zdrowie"
-          : "Tarcza naładowana",
+      !p[id] ? "No items left" : id === "med" ? "Health full" : "Shield full",
     );
 }
 function finish(result) {
@@ -1093,19 +1142,19 @@ function finish(result) {
   beep(win ? 487 : 180, 0.73, 0.079, "triangle", win ? 960 : 54);
   ui(
     win
-      ? "Ewakuacja udana"
+      ? "Extraction complete"
       : result === "timeout"
-        ? "Czas minął"
-        : "Rajd nieudany",
+        ? "Time expired"
+        : "Raid failed",
     "<p>" +
       (win
-        ? "Transport dotarł do bazy. Łup wymieniono na kredyty."
-        : "Utracono przedmioty z tego rajdu.") +
+        ? "You made it back to base. Valuables converted to credits."
+        : "You lost your loot from this raid.") +
       "</p>" +
-      row("Wyeliminowane boty", p.kills) +
-      row("Zdobyte kredyty", win ? value(p) : 0) +
-      row("Saldo w przeglądarce", saved ? bank + " kr" : "Zapis niedostępny"),
-    btn("retry", "Kolejny rajd", true) + btn("home", "Menu"),
+      row("Eliminations", p.kills) +
+      row("Credits earned", win ? value(p) : 0) +
+      row("Local balance", saved ? bank + " cr" : "Storage unavailable"),
+    btn("retry", "New raid", true) + btn("home", "Menu"),
   );
 }
 $("start").onclick = play;
@@ -1135,9 +1184,9 @@ modal.onclick = (e) => {
   if (a === "quit") {
     state("quit");
     return ui(
-      "Opuścić rajd?",
-      "<p>Stracisz zebrany łup.</p>",
-      btn("cancel", "Wróć", true) + btn("home", "Opuść rajd"),
+      "Leave raid?",
+      "<p>All loot from this raid will be lost.</p>",
+      btn("cancel", "Back", true) + btn("home", "Leave raid"),
     );
   }
   if (a === "guide" || a === "options") {
@@ -1169,9 +1218,13 @@ window.onkeydown = (e) => {
     return;
   }
   if (mode === "bag") {
+    if (k === "KeyX") {
+      changeGun(2 - p.primary);
+      renderBag();
+    }
     if (k === "Tab" || k === "KeyE") play();
     if (k === "Digit1" || k === "Digit2") {
-      changeGun(+k.at(-1) - 1);
+      changeGun(k === "Digit1" ? p.primary : 1);
       renderBag();
     }
     if (k === "Digit3" || k === "Digit4") {
@@ -1190,12 +1243,17 @@ window.onkeydown = (e) => {
   if (k === "ShiftLeft" || k === "ShiftRight") stance.low = false;
   if (k === "KeyV") {
     stance.side *= -1;
-    message(stance.side < 0 ? "Lewe ramię" : "Prawe ramię", 0.54);
+    message(stance.side < 0 ? "Left shoulder" : "Right shoulder", 0.54);
   }
   if (k === "Tab") bag(null);
   if (k === "KeyE" && near) bag(near);
+  if (k === "KeyX") {
+    changeGun(2 - p.primary);
+    message(arms[p.index].kind, 0.75);
+  }
   if (k === "KeyR") recharge();
-  if (k === "Digit1" || k === "Digit2") changeGun(+k.at(-1) - 1);
+  if (k === "Digit1" || k === "Digit2")
+    changeGun(k === "Digit1" ? p.primary : 1);
   if (k === "Digit3" || k === "Digit4")
     consume(k === "Digit3" ? "med" : "armor");
 };

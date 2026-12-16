@@ -1,62 +1,67 @@
-# Placówka 07 • wersja testowa 0.3
+# Outpost 07 • Playtest 0.4
 
-Otwórz `dist/index.html` w przeglądarce z WebGL 2 na komputerze. Gra działa offline. Użyj klawiatury i myszy. Wybierz **Rozpocznij rajd**. W razie ograniczeń blokady kursora możesz obracać kamerę strzałkami.
+Open `dist/index.html` in a desktop browser with WebGL 2. The bundled game works offline and needs no server. Choose **Start raid** or use **Debug** to inspect the models first.
 
-Masz 8 minut. Pierwszą złotą skrzynię znajdziesz po prawej. Kliknij „Zabierz wszystko”, zamknij okno i dotrzyj do zielonego znacznika. Zostań na lądowisku przez 4 sekundy. Możesz wyjść bez łupu. Ewakuacja wymienia kosztowności na kredyty zapisywane lokalnie, jeśli przeglądarka zezwala na zapis. Po porażce tracisz łup z rajdu. Na początku kolejnego rajdu wyposażenie wraca do stanu początkowego.
+## Your first raid
 
-| Klawisz | Działanie |
+Follow the green marker and stay on the landing pad for four seconds before the eight-minute timer expires. The gold chest on the right near spawn contains a full outfit and several attachments. Open it with **E**, select **Take all**, then press **Tab** to continue. You can extract without loot.
+
+A successful extraction converts valuables into credits stored locally when browser storage is available. You lose the current raid's loot if you fail or leave. Each new raid resets your gear. There is no persistent item stash yet.
+
+| Input | Action |
 | --- | --- |
-| WASD, Shift, Spacja lub Q | Ruch, sprint, skok |
-| C | Kucanie lub wstanie. Skok i rozpoczęcie sprintu podnoszą postać. |
-| V | Zmiana ramienia kamery |
-| Mysz, LPM, PPM | Kamera, strzał, przybliżenie |
-| 1, 2, R | Wybór broni i przeładowanie |
-| E, Tab | Pojemnik, ekwipunek |
-| 3, 4 | Apteczka, ogniwo tarczy |
-| Esc | Pauza |
+| WASD, Shift | Move, sprint |
+| Space or Q | Jump |
+| C, V | Toggle crouch, switch camera shoulder |
+| Mouse or arrows | Look around |
+| Left and right mouse buttons | Fire, aim |
+| 1, X | Select primary, swap between Spark AR and Ridge S1 |
+| 2 | Select Kite P9 pistol |
+| 3, 4 | Use medkit, use shield cell |
+| R | Reload |
+| E, Tab | Search a container, open or close inventory |
+| Esc | Pause or leave the model viewer |
 
-## Debug
+Mouse lock allows continuous rotation. If the browser blocks it, move the cursor to the edge of the window, use the arrows or open the game in its own tab. Settings include sensitivity, sound level, render scale and an FPS counter.
 
-Wybierz **Debug** w menu głównym. Zmiany w tym widoku nie przechodzą do rajdu.
+## Current balance
 
-- **Postać** pokazuje model, ubiór, obie bronie i dziewięć animacji. Włączaj hełm, kamizelkę i plecak niezależnie. Użyj przycisku „Zatrzymaj”, aby obejrzeć wybraną pozę.
-- **Broń** pokazuje sam model. Zmień dodatki i użyj „Odsłuchaj strzał”, żeby porównać brzmienia z gry. Dźwięki są generowane w przeglądarce. Głośność zmienisz w ustawieniach.
-- Przeciągnij lewym przyciskiem, aby obracać model. Kółko przybliża i oddala. Przeciąganie prawym przyciskiem przesuwa model w pionie. „Reset widoku” przywraca kamerę. Esc wraca do menu.
-- Liczniki pod panelem pokazują trójkąty oraz wywołania rysowania całej sceny podglądu.
+- Sprint uses 16 stamina per second while moving. Recovery starts after 0.95 seconds at 22 points per second. After exhaustion you need 30 points to sprint again. Jumping and starting a sprint end crouch.
+- The rifle fires continuously while held. The pistol fires once per click. The single-shot sniper has a built-in 3.5× sight. It automatically reloads after each shot if reserve ammo is available. Click again to fire. All three are available from the start for this playtest.
+- Bots roll a head hit on 22% of successful hits. A head hit has double base damage. The K-2 helmet reduces that damage by 60% before shields and loses 25 durability per head hit. Its last protected hit triggers an audible break and removes it. Moving a helmet between inventory and containers preserves its condition. A vest reduces body damage by 20%.
+- A medkit restores up to 50 health. A cell restores up to 50 shield. Items are never consumed at full health or shield.
 
-## Wyposażenie
+## Inventory
 
-Każdy rajd zaczynasz z sześcioma miejscami w kieszeniach. Hełm, kamizelka i plecak mają własne pola. Plecak odblokowuje sześć kolejnych pól w drugim rzędzie. Układ okna pozostaje stały. Hełm i kamizelka zmniejszają w grze utratę zdrowia po wyczerpaniu tarczy. Aby zdjąć plecak, zostaw miejsce na jego zawartość.
+The inventory pauses the simulation. Click an item or drag it to its slot. Click worn gear to remove it. Right-click items to move them between pockets and the current container. Take all fills compatible empty equipment slots first. A backpack unlocks the second row of six slots without moving the panels. Empty the extra slots before removing the pack.
 
-Kliknij wyposażenie, aby je założyć, lub przeciągnij je na pasujące pole. Ponowne kliknięcie zdejmuje sprzęt. Prawy przycisk przenosi przedmiot między otwartym pojemnikiem i kieszeniami. „Zabierz wszystko” automatycznie uzupełnia wolne pola wybranego zestawu. Oba modele 3D możesz obracać, przytrzymując lewy przycisk myszy. Dwuklik przywraca widok. Wybierz zakładkę broni przed zmianą dodatków. Najedź na dodatek, żeby zobaczyć zmianę statystyk gry.
+Use the three weapon tabs to inspect and select a weapon. The two primary options share hotkey 1. Hover over compatible attachments to compare stats. Drag either 3D preview to rotate it. Double-click to reset the angle.
 
-Gdy blokada myszy jest niedostępna w osadzonym oknie, przytrzymaj kursor przy krawędzi lub otwórz grę w osobnej karcie. Spacja i Q działają także podczas sprintu.
+## Debug viewer
 
-## Uruchamianie projektu
+Select **Debug** from the main menu. Preview changes are isolated from raid state.
 
-Do edycji wystarczy Node.js 22 lub 24 z npm. Po pobraniu kodu wykonaj `npm ci`, potem `npm run dev`. Otwórz http://localhost:3000 i odśwież po zmianie źródeł. Serwer deweloperski udostępnia diagnostykę w `window.debugGame` wyłącznie na potrzeby testów. Korzystaj z niego w zaufanej sieci. Testy reguł uruchom przez `npm test`.
+- **Character** lets you toggle a helmet, vest and backpack, switch weapons and freeze any of nine animations.
+- **Weapons** lets you inspect each model and its compatible attachments. Use **Preview sound** to compare variants. **Damage**, **Helmet break** and **Elimination** audition the other effects.
+- Drag to rotate, scroll to zoom, right-drag to move vertically. **Reset view** restores the camera. The counters cover the whole preview scene, including the display platform.
+- The fully equipped character preview with the standard rifle measured 16,482 triangles and 27 draw calls in the test browser. These are geometry counters, not a frame-rate benchmark.
 
-Przed wdrożeniem wykonaj `npm run build` i umieść zawartość `dist/` na dowolnym hostingu statycznym. W panelu hostingu obsługującym Git ustaw tę samą komendę kompilacji i katalog wyjściowy `dist`. Gotowy plik zawiera Three.js, lokalne fonty Barlow, kod i licencje. Nie wymaga usług zewnętrznych. Plikiem źródłowym strony jest `src/index.html`. Kompilacja nadpisuje `dist/index.html`.
+## Development
 
-## Stan projektu i plan
+Use Node.js 22 or 24 and npm. Run `npm ci`, then `npm run dev` and open http://localhost:3000. Reload after editing. Only the development server exposes `window.debugGame` for testing. Run `npm test` for the rules, motion and synthesized audio tests.
 
-Wersja 0.3 jest prototypem dla jednego gracza. Mapa ma pięć budynków, 12 skrzyń, 10 szafek, ośmiu botów i jedno lądowisko. Boty patrolują okolice punktów startowych i reagują na widocznego gracza. Nie planują rozbudowanych tras wokół budynków. Ekwipunek zatrzymuje symulację. Dostępne są dwa modele broni i pięć dodatków. Gra nie ma serwera, kont, sklepu ani sterowania dotykowego.
+Run `npm run build` and deploy `dist/` to any static host. The generated HTML embeds Three.js, Barlow fonts, licenses, styles and game code. Edit `src/index.html` instead of the generated file.
 
-Proponowana kolejność prac po testach wersji 0.3
+- `src/game.js` handles simulation, input, camera, bots and game states.
+- `src/rules.js` contains equipment, loot, stamina, damage and extraction rules.
+- `src/hero.js`, `src/models.js`, `src/art.js` and `src/world.js` generate and animate the 3D scene.
+- `src/movement.js` handles jumps, stance and camera impulses.
+- `src/sound.js` generates audio clips and mixes them with Web Audio.
+- `src/lobby.js`, `src/inspect.js`, `src/inventory.js`, `src/hud.js`, `src/index.html` and `src/style.css` provide the interface.
 
-1. **0.4 • Sterowanie i płynność.** Dostosować kamerę przy ścianach i w drzwiach, tempo ruchu i reakcję na strzał na podstawie opinii graczy. Dodać zmianę przypisania klawiszy i zapisywanie ustawień. Zmierzyć czasy klatek na powtarzalnej trasie oraz w starciu z kilkoma botami.
-2. **0.5 • Magazyn między rajdami.** Zachować wyniesione przedmioty, umożliwić wybór wyposażenia przed startem i zapisać zestawy dodatków. Przetestować pełny magazyn, porażkę i ponowne wczytanie gry pod kątem utraty lub powielania przedmiotów.
-3. **0.6 • Mapa i boty.** Poprawić poruszanie się botów w budynkach. Dodać drugą drogę ewakuacji oraz zróżnicować łup między lokacjami, żeby dłuższa trasa mogła się opłacić.
-4. **Dalszy rozwój.** Po sprawdzeniu trybu solo zdecydować o grze sieciowej. Multiplayer wymagałby serwera kontrolującego stan rajdu oraz zmiany zachowania pauzy w ekwipunku.
+## Proposed roadmap
 
-## Organizacja kodu
-
-- `src/game.js` — pętla gry, kamera, kolizje, boty, sterowanie i przejścia stanów.
-- `src/movement.js` — skok, kucanie, przejścia kamery i animacja odrzutu.
-- `src/lobby.js` — scena menu, podgląd modeli oraz animacji w zakładce Debug.
-- `src/sound.js` — generowanie dźwięków i mikser Web Audio.
-- `src/inventory.js`, `src/inspect.js`, `src/models.js` — obsługa sprzętu i podglądy 3D.
-- `src/rules.js` — parametry, definicje łupu, moduły, zdrowie i ewakuacja.
-- `src/world.js`, `src/hero.js`, `src/art.js` — geometria mapy i postaci, oświetlenie i łączenie statycznych siatek.
-- `src/hud.js`, `src/index.html`, `src/style.css` — interfejs i minimapa.
-- `test/` — testy reguł, ruchu, animacji kamery i efektów dźwiękowych.
+1. **0.5 • Controls and performance.** Tune movement, animations, audio and camera collisions based on feedback. Save key bindings and settings. Compare frame times on a fixed route with eight bots at different render scales.
+2. **0.6 • Stash and loadouts.** Keep extracted gear, choose equipment before a raid and save presets. Test full inventories and interrupted saves.
+3. **0.7 • Map and AI.** Improve navigation through buildings, vary loot by location and add another extraction route. The current map has five buildings, 12 chests, 10 lockers and one landing pad.
+4. **Later.** Evaluate multiplayer after testing the solo loop. Shared raids would require server-side validation and a different inventory pause model.
