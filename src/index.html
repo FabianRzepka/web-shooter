@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:," />
-    <title>Outpost 07 • Extraction 0.9</title>
+    <title>Outpost 07 • Extraction 0.12</title>
     <style>
       /*css*/
     </style>
@@ -16,7 +16,7 @@
     <div id="red"></div>
     <main id="lobby">
       <section id="startbar">
-        <div class="build"><i data-icon="badge"></i> PLAYTEST 0.9</div>
+        <div class="build"><i data-icon="badge"></i> PLAYTEST 0.12</div>
         <h1>OUTPOST <span>07</span></h1>
         <div class="raidInfo">
           <i data-icon="exit"></i> Extraction <b></b><i data-icon="clock"></i> 8
@@ -29,6 +29,7 @@
           <button id="storage">
             <i data-icon="pack"></i>Global inventory <b id="balance"></b>
           </button>
+          <button id="training"><i data-icon="optic"></i>Firing range</button>
           <button id="guide"><i data-icon="keys"></i>Controls</button>
           <button id="debug"><i data-icon="cube"></i>Debug</button>
         </div>
@@ -102,6 +103,7 @@
       </div>
     </section>
     <div id="hud" hidden>
+      <section id="rangeHud"><strong>FIRING RANGE</strong><div id="score"></div><div id="weaponKeys"></div><div id="practiceHelp"><kbd>T</kbd> Sight　 <kbd>R</kbd> Reload　 <kbd>X</kbd> Reset　 <kbd>Esc</kbd> Menu</div></section>
       <section id="brand">
         <div class="badge" data-icon="badge"></div>
         <div>
@@ -184,25 +186,28 @@
           <text id="lensPower" x="300" y="524" text-anchor="middle" fill="#ffdf91" stroke="none" font-size="16" font-weight="800">3.5×</text>
         </svg>
       </div>
-      <div id="reticle"><i></i><i></i><i></i><i></i><svg viewBox="-20 -20 40 40" aria-hidden="true">
-         <path d="M-13 -6a14 14 0 0 0 0 12 M13 -6a14 14 0 0 1 0 12 M0 10v6" stroke="currentColor" fill="none" stroke-width="2.1" stroke-linecap="round"/>
-        </svg></div>
-      <div id="cycle" hidden>
-        <svg viewBox="0 0 56 56">
-          <circle cx="28" cy="28" r="22" />
-          <circle id="cycleProgress" pathLength="100" cx="28" cy="28" r="22" />
+      <div id="reticle"><i></i><i></i><i></i><i></i></div>
+      <div id="ammoArc" hidden>
+        <div id="rounds"></div>
+        <svg id="loadTrack" viewBox="0 0 46 46" aria-hidden="true">
+          <path d="M2 44 A42 42 0 0 0 44 2" />
+          <path id="loadFill" d="M2 44 A42 42 0 0 0 44 2" pathLength="1" />
         </svg>
+        <b id="arcLabel"></b>
       </div>
+      <div id="hits"></div>
+      <div id="cracked"></div>
       <div id="blocked" hidden></div>
       <div id="damageArc"></div>
       <div id="hit"></div>
-      <div id="elimination" data-icon="skull"></div>
+      <div id="elimination"></div>
       <div id="feedback"></div>
       <div id="action"></div>
       <div id="vitals">
         <div id="helmetStatus" hidden>
           <i data-icon="helmet"></i><b id="condition"></b> <span>HELMET</span>
         </div>
+        <div id="vestStatus" hidden><i data-icon="vest"></i><b id="vestCondition"></b></div>
         <div class="line energy">
           <i data-icon="bolt"></i><strong id="staminaNum"></strong>
           <div><div id="stamina"></div></div>

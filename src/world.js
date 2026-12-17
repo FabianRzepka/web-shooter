@@ -1,7 +1,10 @@
+import { supplyTypes } from "./loot.js";
+import { outskirts } from "./outskirts.js";
 import {
   skyShader,
   cloudTexture,
   branches,
+  undergrowth,
   forest,
   ridges,
 } from "./landscape.js";
@@ -20,18 +23,20 @@ import {
   glow,
 } from "./art.js";
 import { exit } from "./rules.js";
-export const limit = 51;
+export const limit = 58;
 export const buildings = [
+  [-48, -40, 12, 10, 0x527877, "07"],
+  [48, -46, 12, 10, 0x3e7685, "08"],
   [-11, 16, 12, 10, 0xab5341, "01"],
   [13, 10, 12, 12, 0x4b6972, "02"],
   [-14, -13, 15, 12, 0x68765b, "03"],
   [20, -21, 14, 10, 0xb65a35, "04"],
   [-26, 33, 12, 8, 0x5c7584, "05"],
-  [-15,-44,11,8,0x927249,"06"],
+  [-15, -44, 11, 8, 0x927249, "06"],
 ];
 export const roads = [
   [
-    [0, 50],
+    [0, limit],
     [0, 36],
     [0.7, 30],
     [1, 24],
@@ -39,23 +44,23 @@ export const roads = [
     [2, 4],
     [1, -10],
     [5, -24],
-    [7,-50],
+    [7, -limit],
   ],
   [
-    [-50, 27],
+    [-limit, 27],
     [-23, 25],
     [-15, 26],
     [0, 26],
     [15, 21],
-    [51, 24],
+    [limit, 24],
   ],
   [
-    [-51, 2],
+    [-limit, 2],
     [-29, 2],
     [-9, -1],
     [0, 0],
     [17, -1],
-    [51,-7],
+    [limit, -7],
   ],
   [
     [-42, -26],
@@ -69,15 +74,56 @@ export const roads = [
     [-26, 5],
     [-28, -9],
     [-26, -26],
-    [-21,-38],[-14,-38],[7,-44],
+    [-21, -38],
+    [-14, -38],
+    [7, -44],
   ],
   [
-    [30,50],
+    [30, 50],
     [28, 22],
     [33, -15],
     [29, -44],
   ],
 ];
+roads.push(
+  [
+    [-48, -35],
+    [-47, -26],
+    [-42, -26],
+  ],
+  [
+    [42, -14],
+    [50, -14],
+    [53, -20],
+    [53, -32],
+    [48, -41],
+  ],
+  [
+    [-48, -26],
+    [-53, -7],
+    [-52, 2],
+    [-51, 27],
+    [-44, 49],
+    [-26, 46],
+    [0, 51],
+    [30, 50],
+    [44, 46],
+    [53, 24],
+    [53, -7],
+  ],
+  [
+    [-48, -26],
+    [-55, -35],
+    [-55, -50],
+    [-35, -53],
+    [-10, -52],
+    [7, -52],
+    [30, -51],
+    [39, -48],
+    [40, -39],
+    [48, -37],
+  ],
+);
 let seed = 173;
 const rand = () =>
   (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -138,8 +184,8 @@ function terrain() {
   for (let i = 0; i < 82000; i++) {
     c.fillStyle = ["#78512917", "#ffeda031", "#fff7a120"][i % 3];
     c.fillRect(
-      rand() * 102 - 51,
-      rand() * 102 - 51,
+      (rand() * 2 - 1) * limit,
+      (rand() * 2 - 1) * limit,
       0.06 + rand() * 0.28,
       0.033 + rand() * 0.14,
     );
@@ -186,8 +232,9 @@ export function createWorld(scene) {
     walls = [],
     containers = [],
     trees = [];
-  function block(x, z, w, d, h, y = 0) {
+  function block(x, z, w, d, h, y = 0, surface = "metal") {
     walls.push({
+      surface,
       x,
       z,
       w,
@@ -267,19 +314,19 @@ export function createWorld(scene) {
     0,
   );
   sky.castShadow = false;
-  scene.fog = new T.FogExp2(0xc3d3de, 0.0114);
-  const hemi = new T.HemisphereLight(0xb9dbff, 0xf3cda9, 1.5);
+  scene.fog = new T.FogExp2(0xb7d2df, 0.0097);
+  const hemi = new T.HemisphereLight(0xc6deff, 0xf3cda9, 1.64);
   scene.add(hemi);
   const sun = new T.DirectionalLight(0xffe2b7, 3.55);
-  sun.position.set(-55, 62, -45);
+  sun.position.set(-61, 69, -50);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    left: -73,
-    right: 73,
-    top: 58,
-    bottom: -58,
+    left: -84,
+    right: 84,
+    top: 62,
+    bottom: -62,
     near: 0.1,
-    far: 174,
+    far: 192,
   });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(2048, 2048);
@@ -287,7 +334,7 @@ export function createWorld(scene) {
   sun.shadow.normalBias = 0.018;
   sun.shadow.radius = 1.45;
   scene.add(sun);
-  const fill = new T.DirectionalLight(0xd6edff, 0.87);
+  const fill = new T.DirectionalLight(0xe3f5ff, 1.02);
   fill.position.set(4, 2, 3);
   scene.add(fill);
   function label(text, x, y, z, w, h, bg = "#24353a", fg = "#fff3ce") {
@@ -324,7 +371,7 @@ export function createWorld(scene) {
     for (let j = 0; j < 4; j++) rand();
     crowns.push(branches(land, x, z, s, phase, collision));
     if (collision) {
-      block(x, z, 0.54, 0.54, s * 0.63);
+      block(x, z, 0.54, 0.54, s * 0.63, 0, "wood");
       trees.push([x, z]);
       shadow(x, z, 3.8, 3.1, 0.29);
     }
@@ -332,22 +379,62 @@ export function createWorld(scene) {
   for (let i = 0; i < 158; i++) {
     const a = i * 2.4,
       r =
-        (limit+4 + rand() * 9) /
+        (limit + 4 + rand() * 9) /
         Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
     pine(r * Math.cos(a), r * Math.sin(a), 5 + rand() * 10, false);
   }
   for (const s of [-1, 1])
-    for (let i = -limit-2; i < limit+3; i += 3.2) {
+    for (let i = -limit - 2; i < limit + 3; i += 3.2) {
       for (const [x, z] of [
-        [s*(limit+3.5), i],
-        [i, s*(limit+3.5)],
+        [s * (limit + 3.5), i],
+        [i, s * (limit + 3.5)],
       ])
         ball(land, 0x6e7c88, x, 0, z, 3.22, 1 + rand() * 4, 3.07);
     }
   for (const p of [
-    [-45,42,10],[-42,45,8],[-46,-29,9],[-49,-24,7],[-46,-18,8],
-    [47,17,10],[45,12,8],[48,-35,7],[44,-33,10],[35,-45,10],
-    [23,47,9],[18,45,7],[-4,46,8],[-19,45,8],[-27,-44,9],
+    [-54, 40, 9],
+    [-52, 36, 7],
+    [-46, 54, 10],
+    [-42, 53, 8],
+    [-36, 54, 6],
+    [-29, 55, 7],
+    [-7, 56, 11],
+    [6, 54, 8],
+    [17, 52, 10],
+    [24, 56, 8],
+    [35, 54, 12],
+    [44, 55, 8],
+    [54, 38, 10],
+    [50, 32, 8],
+    [49, 8, 11],
+    [53, 5, 7],
+    [49, -2, 9],
+    [41, -21, 8],
+    [54, -54, 9],
+    [42, -53, 7],
+    [26, -54, 11],
+    [17, -50, 8],
+    [-4, -48, 10],
+    [-27, -49, 9],
+    [-36, -46, 7],
+    [-54, -21, 10],
+    [-48, -6, 9],
+    [-49, 9, 10],
+    [-45, 42, 10],
+    [-42, 45, 8],
+    [-53, -31, 9],
+    [-52, -23, 8],
+    [-46, -18, 8],
+    [47, 17, 10],
+    [45, 12, 8],
+    [48, -35, 7],
+    [44, -33, 10],
+    [35, -45, 10],
+    [23, 47, 9],
+    [18, 45, 7],
+    [-4, 46, 8],
+    [-19, 45, 8],
+    [-27, -44, 9],
     [-10, 28, 8],
     [-19, 24, 12],
     [-20, 18, 8],
@@ -383,6 +470,41 @@ export function createWorld(scene) {
       z = rand() * 79 - 40;
     pine(x, z, 4.7 + rand() * 6);
   }
+  function shrub(x, z, h) {
+    crowns.push(undergrowth(land, x, z, h, x * 0.94 + z * 0.48));
+    shadow(x, z, 2 * h, 1.8 * h, 0.39);
+  }
+  for (const [x, z] of trees) {
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.4 + x * 0.32 + z;
+      shrub(
+        x + Math.cos(a) * 1.02,
+        z + Math.sin(a),
+        0.51 + 0.21 * Math.cos(x + i),
+      );
+    }
+  }
+  // Wispy patches along the road margins, kept out of the running lanes.
+  for (const path of roads)
+    for (let j = 1; j < path.length; j++) {
+      const [a, b] = path[j - 1],
+        [c, d] = path[j];
+      const l = Math.hypot(c - a, d - b);
+      for (let k = 2; k < l; k += 4.2) {
+        const offset = 3.45 * Math.sign(Math.cos(k * 12.7 + c));
+        const x = a + ((c - a) * k - (d - b) * offset) / l,
+          z = b + ((d - b) * k + (c - a) * offset) / l;
+        if (
+          buildings.some(
+            ([u, v, w, h]) =>
+              Math.abs(x - u) < w * 0.5 + 0.5 &&
+              Math.abs(z - v) < h * 0.5 + 0.5,
+          )
+        )
+          continue;
+        shrub(x, z, 0.38 + 0.15 * Math.sin(k * 3.1 + d));
+      }
+    }
   function base(x, z, w, d, c, id) {
     const y = 4.4,
       f = z + d / 2,
@@ -395,6 +517,11 @@ export function createWorld(scene) {
       box(stat, 0x58626a, a, 0.27, b, u + 0.084, 0.54, v + 0.084);
     }
     shadow(x, f, w + 3, 3, 0.43);
+    for (const s of [-1, 1]) {
+      shadow(x + (s * w) / 2, z, 3.8, d * 1.45, 0.56);
+      shrub(x + s * (w / 2 + 0.63), f - 0.42, 0.81);
+      shrub(x + s * (w / 2 + 0.86), f - 1.08, 0.64);
+    }
     wall(x, r, w, 0.25);
     for (const s of [-1, 1]) {
       wall(x + (s * w) / 2, z, 0.24, d);
@@ -525,6 +652,7 @@ export function createWorld(scene) {
     box(stat, metal, x - w * 0.26, 6.14, z, 1.327, 0.17, 1.05);
   }
   buildings.forEach((b) => base(...b));
+  outskirts(stat, { shadow, block, label });
   // Observation post, antenna and windsock.
   function watch(x, z) {
     const dark = 0x424454;
@@ -568,7 +696,68 @@ export function createWorld(scene) {
       trim = 0xe6a45b;
     if (!base) shadow(x, z, w * 2, d * 2);
     box(stat, wood, x, base + h / 2, z, w, h, d);
-    block(x, z, w, d, h + base, base);
+    block(x, z, w, d, h + base, base, "wood");
+    for (const side of [-1, 1]) {
+      const front = z + side * (d / 2 + 0.011);
+      for (const s of [-1, 1]) {
+        for (const t of [-1, 1])
+          box(
+            stat,
+            0x35373a,
+            x + s * w * 0.338,
+            base + h * 0.5 + t * (h * 0.5 - 0.084),
+            front + 0.048 * side,
+            0.127,
+            0.097,
+            0.012,
+          );
+        box(
+          stat,
+          0xa46c40,
+          x + side * (w * 0.5 + 0.018),
+          base + h * 0.5,
+          z + s * 0.24 * d,
+          0.036,
+          h * 0.76,
+          0.068,
+        ).rotation.x = 0.64 * s;
+      }
+      for (let j = 1; j <= 4; j++) {
+        box(
+          stat,
+          0x965836,
+          x - w * 0.5 + (j * w) / 5,
+          base + h / 2,
+          front,
+          0.015,
+          h - 0.2,
+          0.012,
+        );
+        box(
+          stat,
+          0x975e3c,
+          x + side * (w / 2 + 0.007),
+          base + h / 2,
+          z - d * 0.5 + (j * d) / 5,
+          0.013,
+          h - 0.2,
+          0.015,
+        );
+      }
+      box(stat, 0xe6bb83, x + 0.15, base + h * 0.64, front, 0.32, 0.195, 0.024);
+      for (let j = 0; j < 5; j++)
+        box(
+          stat,
+          0x674331,
+          x + 0.049 + j * 0.041,
+          base + h * 0.64,
+          front + side * 0.015,
+          j % 2 ? 0.013 : 0.025,
+          0.111,
+          0.008,
+        );
+      box(stat, 0x582e1d, x, base + 0.163, front, w, 0.026, 0.014);
+    }
     for (const s of [-1, 1]) {
       box(
         stat,
@@ -593,8 +782,20 @@ export function createWorld(scene) {
     }
   }
   for (const [x, z] of [
+    [50, -37],
+    [-45, -32],
+    [42, -25],
+    [-50, 34],
+    [15, 53],
+    [22, -48],
+    [-35, -50],
     [-6.3, 18.3],
-    [-42, 19],[-46,-12],[46,27],[-23,-42],[32,46],[-33,47],
+    [-42, 19],
+    [-46, -12],
+    [46, 27],
+    [-23, -42],
+    [32, 46],
+    [-33, 47],
     [41, -15],
     [-31, -42],
     [35, 39],
@@ -669,7 +870,7 @@ export function createWorld(scene) {
         0.198,
         0.142,
       );
-    block(x + s * n, z, 2 * n, 0.18, 1.21);
+    block(x + s * n, z, 2 * n, 0.18, 1.21, 0, "wood");
   }
   let last;
   for (const [x, z] of [
@@ -705,13 +906,14 @@ export function createWorld(scene) {
     }
     last = [x, z];
   }
-  function cache(x, z, locker = false) {
+  function cache(x, z, type = "field") {
+    const locker = type === "locker";
     const h = locker ? 2.16 : 0.91,
       w = locker ? 0.918 : 1.591,
       d = locker ? 0.672 : 0.896;
     const p = group(stat, x, 0, z),
       dark = 0x334456,
-      trim = locker ? 0x75908b : 0xdd9528;
+      trim = supplyTypes[type][1];
     block(x, z, w, d, h);
     box(p, dark, 0, h / 2, 0, w, h, d, 0.06);
     if (locker) {
@@ -749,8 +951,33 @@ export function createWorld(scene) {
       }
       for (let i = 0; i < 5; i++)
         box(p, 0x7d6029, 0, 0.903, -0.29 + i * 0.14, 0.96, 0.033, 0.048);
+      for (const sign of [-1, 1]) {
+        for (const y of [0.23, 0.58, 0.82]) {
+          box(p, 0x192a3b, sign * 0.59, y, 0.508, 0.074, 0.058, 0.018, 0.006);
+          box(p, 0x839492, sign * 0.59, y, 0.521, 0.038, 0.024, 0.016);
+        }
+        box(p, 0x344354, sign * 0.345, 0.776, 0.493, 0.26, 0.064, 0.012);
+        for (let i = 0; i < 5; i++)
+          box(
+            p,
+            0xe1b664,
+            sign * 0.345 + (i - 2) * 0.038,
+            0.776,
+            0.501,
+            0.018,
+            0.043,
+            0.009,
+          );
+      }
       box(p, dark, 0, 0.558, 0.498, 0.319, 0.313, 0.094, 0.035);
       box(p, 0xffdb63, 0, 0.495, 0.548, 0.171, 0.075, 0.015);
+    }
+    if (type === "medical") {
+      for (const [w, d] of [
+        [0.45, 0.14],
+        [0.14, 0.45],
+      ])
+        box(p, 0xf5ebcf, 0, 0.91, 0, w, 0.016, d);
     }
     const fx = group(scene, x, 0, z);
     if (!locker)
@@ -781,27 +1008,41 @@ export function createWorld(scene) {
           0.037,
         ),
       );
-    containers.push({ x, z, locker, h, fx, sparkles, loot: [] });
+    containers.push({ x, z, type, locker, h, fx, sparkles, loot: [] });
   }
   [
-    [2.91, 29.3],
-    [-43, 16],
-    [42, -12],
-    [-34, -42],
-    [36, 42],
+    [2.91, 29.3, "starter"],
+    [-49, -41, "medical"],
+    [-45, -38, "medical"],
+    [47, -47, "tools"],
+    [50, -45, "arms"],
+    [48, -27, "tools"],
+    [-28, 51, "tools"],
+    [45, 51, "field"],
+    [20, -51, "arms"],
+    [-43, 16, "medical"],
+    [42, -12, "arms"],
+    [-34, -42, "arms"],
+    [36, 42, "tools"],
     [-8.3, 22.96],
     [9, 17.4],
-    [-12, 14],
+    [-12, 14, "medical"],
     [-22, 4],
-    [12, 7],
-    [-13, -15],
-    [19, -19],
+    [12, 7, "tools"],
+    [-13, -15, "arms"],
+    [19, -19, "arms"],
     [24, 4],
     [-3, -21],
     [10, -28],
-    [-26, 32],[-15,-45],[-47,-15],[46,23],[29,46],
+    [-26, 32],
+    [-15, -45, "arms"],
+    [-47, -15],
+    [46, 23],
+    [29, 46],
   ].forEach((p) => cache(...p));
   [
+    [-51, -44],
+    [51, -50],
     [-14, 13],
     [-12.96, 13],
     [15, 5],
@@ -812,7 +1053,7 @@ export function createWorld(scene) {
     [-28, 30],
     [7.54, 16.56],
     [-16, 22.6],
-  ].forEach((p) => cache(...p, true));
+  ].forEach((p) => cache(...p, "locker"));
   const zone = group(scene, exit.x, 0, exit.z);
   cyl(zone, 0x405b62, 0, 0.036, 0, exit.r, exit.r, 0.07, 32);
   for (let i = 0; i < 24; i++) {
@@ -865,9 +1106,9 @@ export function createWorld(scene) {
     32,
   );
   beam.castShadow = circle.castShadow = false;
-  for (let i = 0; i < 3400; i++) {
-    const x = rand() * 100 - 50,
-      z = rand() * 100 - 50;
+  for (let i = 0; i < 4250; i++) {
+    const x = (rand() * 2 - 1) * (limit - 1),
+      z = (rand() * 2 - 1) * (limit - 1);
     if (
       roads.some((path) =>
         path.some(([a, b], j) => {

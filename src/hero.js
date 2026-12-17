@@ -1,8 +1,10 @@
-import {sleeveMesh,drape,panel} from "./tailoring.js";
+import { carrier, visor, seams, foldedHood } from "./outfit.js";
+import { FISTS, arms as weapons } from "./rules.js";
+import { sleeveMesh, drape, panel } from "./tailoring.js";
 import { footCycle } from "./movement.js";
 import * as T from "three";
 import { V, weave, box, ball, cyl, group, rod, bake, pi, blob } from "./art.js";
-import {knitted} from "./art.js";
+import { knitted } from "./art.js";
 import { contour, rifle } from "./models.js";
 const charcoal = 0x202832,
   cloth = 0x434e51,
@@ -15,7 +17,7 @@ const skin = 0xbc825d,
   hair = 0x392920;
 function headModel(parent, isBot) {
   const head = group(parent, 0, 0.69, -0.045);
-  head.scale.set(.81,.727,.82);
+  head.scale.set(0.81, 0.727, 0.82);
   const face = group(head);
   let fitHood;
   contour(
@@ -65,8 +67,12 @@ function headModel(parent, isBot) {
     ball(face, 0x965840, side * 0.144, 0.026, -0.001, 0.011, 0.025, 0.014);
     const eye = group(face, side * 0.053, 0.052, -0.136);
     eye.rotation.y = -side * 0.43;
-    ball(eye, 0xf5dfc9, 0, 0, -0.002, 0.026, 0.01, 0.008, 1);
-    ball(eye, 0x302a25, 0, 0.001, -0.009, 0.01, 0.011, 0.005, 1);
+    ball(eye, 0xf5dfc9, 0, 0, -0.002, 0.027, 0.012, 0.009, 1);
+    ball(eye, 0x633825, 0, 0.001, -0.009, 0.012, 0.012, 0.005, 1);
+    if (!isBot) {
+      ball(eye, 0x190f0c, 0, 0.001, -0.014, 0.007, 0.009, 0.002);
+      ball(eye, 0xfffcf0, 0.004, 0.005, -0.016, 0.0027);
+    }
     box(eye, hair, 0, 0.013, -0.009, 0.051, 0.005, 0.006).rotation.z =
       side * 0.09;
     box(eye, hair, 0, 0.027, -0.005, 0.062, 0.012, 0.014, 0.004).rotation.z =
@@ -82,13 +88,13 @@ function headModel(parent, isBot) {
   }
   if (!isBot) {
     // A continuous knitted shell with a single front aperture.
-    const knit = 0x19293b,
+    const knit = 0x1b2634,
       edge = 0x31445b;
     const rings = [
-      [-.24,.123,.119,.026],
-      [-.17,.126,.118,.007],
-      [-.145,.116,.121,-.003],
-      [-.107,.12,.143,-.019],
+      [-0.24, 0.123, 0.119, 0.026],
+      [-0.17, 0.126, 0.118, 0.007],
+      [-0.145, 0.116, 0.121, -0.003],
+      [-0.107, 0.12, 0.143, -0.019],
       [-0.045, 0.148, 0.157, -0.012],
       [0.012, 0.155, 0.173, -0.012],
       [0.029, 0.156, 0.174, -0.009],
@@ -125,30 +131,33 @@ function headModel(parent, isBot) {
     // over the first four rings, with a fixed UV layout for the knit.
     hood.removeFromParent();
     head.add(hood);
-    const geo=hood.geometry;
-    const colors=new Float32Array(pos.count*3);
-    for(let i=0;i<pos.count;i++) hood.material.color.toArray(colors,3*i);
-    geo.setAttribute("color",new T.BufferAttribute(colors,3));
-    hood.material=knitted(geo);
-    const bind=pos.clone(),inv=new T.Matrix4(),point=new V(),anchor=new V();
-    fitHood=()=>{
+    const geo = hood.geometry;
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++)
+      hood.material.color.toArray(colors, 3 * i);
+    geo.setAttribute("color", new T.BufferAttribute(colors, 3));
+    hood.material = knitted(geo, 48);
+    const bind = pos.clone(),
+      inv = new T.Matrix4(),
+      point = new V(),
+      anchor = new V();
+    fitHood = () => {
       head.updateMatrix();
       inv.copy(head.matrix).invert();
-      for(let i=0;i<4*48;i++){
-        const row=Math.floor(i/48);
-        point.fromBufferAttribute(bind,i);
+      for (let i = 0; i < 4 * 48; i++) {
+        const row = Math.floor(i / 48);
+        point.fromBufferAttribute(bind, i);
         anchor.copy(point).multiply(head.scale).add(head.position);
-        anchor.z+=[.023,.024,.021,.013][row];
-        point.lerp(anchor.applyMatrix4(inv),[1,.76,.5,.18][row]);
-        pos.setXYZ(i,point.x,point.y,point.z);
+        anchor.z += [0.023, 0.024, 0.021, 0.013][row];
+        point.lerp(anchor.applyMatrix4(inv), [1, 0.76, 0.5, 0.18][row]);
+        pos.setXYZ(i, point.x, point.y, point.z);
       }
-      pos.needsUpdate=true;
+      pos.needsUpdate = true;
       geo.computeVertexNormals();
     };
     fitHood();
     for (const side of sides)
       ball(face, 0xfff6d5, side * 0.054, 0.055, -0.15, 0.003, 0.003, 0.003);
-
   }
   bake(face);
 
@@ -198,7 +207,7 @@ function headModel(parent, isBot) {
     box(cut, hair, side * 0.122, 0.092, -0.041, 0.018, 0.084, 0.043, 0.008);
   bake(cut);
   const helmet = group(head),
-    shell = isBot ? 0x733e34 : 0x46513b;
+    shell = isBot ? 0x733e34 : 0x5c6646;
   contour(
     helmet,
     shell,
@@ -221,23 +230,16 @@ function headModel(parent, isBot) {
     ],
     18,
   );
-  box(helmet, black, 0, 0.044, -0.136, 0.281, 0.079, 0.087, 0.032);
+  if (!isBot) visor(helmet);
+  else box(helmet, black, 0, 0.044, -0.136, 0.281, 0.079, 0.087, 0.032);
   for (const side of sides) {
-    const lens = group(helmet, side * 0.068, 0.055, -0.155);
-    lens.rotation.y = -side * 0.32;
-    box(lens, 0x101a22, 0, 0, 0, 0.139, 0.071, 0.044, 0.016);
-    box(
-      lens,
-      isBot ? 0x974035 : 0x243643,
-      0,
-      0.008,
-      -0.009,
-      0.125,
-      0.051,
-      0.041,
-      0.012,
-    );
-    box(lens, 0x657980, side * 0.006, 0.026, -0.032, 0.094, 0.005, 0.004);
+    if (isBot) {
+      const lens = group(helmet, side * 0.068, 0.055, -0.155);
+      lens.rotation.y = -side * 0.32;
+      box(lens, 0x101a22, 0, 0, 0, 0.139, 0.071, 0.044, 0.016);
+      box(lens, 0x974035, 0, 0.008, -0.009, 0.125, 0.051, 0.041, 0.012);
+      box(lens, 0x657980, side * 0.006, 0.026, -0.032, 0.094, 0.005, 0.004);
+    }
     box(
       helmet,
       0x242922,
@@ -274,19 +276,40 @@ function headModel(parent, isBot) {
   box(helmet, 0x606950, 0, 0.143, -0.208, 0.057, 0.044, 0.014, 0.005);
   box(helmet, charcoal, 0, 0.119, 0.205, 0.152, 0.064, 0.023, 0.008);
   box(helmet, isBot ? 0xee5731 : trim, 0, 0.116, 0.218, 0.088, 0.014, 0.005);
-  if(!isBot){
-    for(const side of sides){
-      for(let j=0;j<5;j++){
-        const a=side*(.42+.18*j);
-        box(helmet,0x292f26,.17*Math.sin(a),.149,.192*Math.cos(a)+.008,.021,.024,.014,.004).rotation.y=a;
+  if (!isBot) {
+    for (const side of sides) {
+      for (let j = 0; j < 5; j++) {
+        const a = side * (0.42 + 0.18 * j);
+        box(
+          helmet,
+          0x292f26,
+          0.17 * Math.sin(a),
+          0.149,
+          0.192 * Math.cos(a) + 0.008,
+          0.021,
+          0.024,
+          0.014,
+          0.004,
+        ).rotation.y = a;
       }
-      rod(helmet,0x45524a,[side*.19,.053,.069],[side*.166,.116,.099],.008);
-      rod(helmet,0x1b252a,[side*.166,.116,.099],[side*.069,.123,.208],.007);
-      box(helmet,0x8aacb6,side*.074,.062,-.197,.05,.004,.003).rotation.z=-side*.22;
+      rod(
+        helmet,
+        0x45524a,
+        [side * 0.19, 0.053, 0.069],
+        [side * 0.166, 0.116, 0.099],
+        0.008,
+      );
+      rod(
+        helmet,
+        0x1b252a,
+        [side * 0.166, 0.116, 0.099],
+        [side * 0.069, 0.123, 0.208],
+        0.007,
+      );
     }
   }
   bake(helmet);
-  if(!isBot)weave(helmet,"shell");
+  if (!isBot) weave(helmet, "shell");
   return { head, cut, helmet, fitHood };
 }
 function apparel(chest) {
@@ -304,51 +327,96 @@ function apparel(chest) {
   for (const s of sides) {
     box(vest, 0x303738, s * 0.176, 0.46, 0, 0.085, 0.136, 0.346, 0.042);
     box(vest, black, s * 0.154, 0.397, 0.16, 0.057, 0.078, 0.072, 0.014);
-    for (let j = 0; j < 2; j++)
-      box(
-        vest,
-        0x383e41,
-        s * (0.064 + j * 0.121),
-        0.212,
-        -0.169,
-        0.108,
-        0.19,
-        0.091,
-        0.024,
-      );
+    if (chest.userData.simple)
+      for (let j = 0; j < 2; j++)
+        box(
+          vest,
+          0x383e41,
+          s * (0.064 + j * 0.121),
+          0.212,
+          -0.169,
+          0.108,
+          0.19,
+          0.091,
+          0.024,
+        );
   }
-  for (const side of sides) {
-    for (let j = 0; j < 2; j++) {
-      const x = side * (0.064 + j * 0.121);
-      box(vest, black, x, 0.268, -0.217, 0.106, 0.064, 0.021, 0.005);
-      box(vest, 0x41494b, x, 0.227, -0.229, 0.028, 0.096, 0.008);
+  if (!chest.userData.simple) carrier(vest);
+  else
+    for (const side of sides) {
+      for (let j = 0; j < 2; j++) {
+        const x = side * (0.064 + j * 0.121);
+        box(vest, black, x, 0.268, -0.217, 0.106, 0.064, 0.021, 0.005);
+        box(vest, 0x41494b, x, 0.227, -0.229, 0.028, 0.096, 0.008);
+      }
+      box(vest, black, side * 0.173, 0.431, -0.111, 0.079, 0.153, 0.102, 0.016);
     }
-    box(vest, black, side * 0.173, 0.431, -0.111, 0.079, 0.153, 0.102, 0.016);
-  }
   box(vest, 0x242628, 0, 0.397, -0.161, 0.179, 0.063, 0.029, 0.006);
   box(vest, 0xb6a887, 0, 0.397, -0.18, 0.117, 0.018, 0.009);
-  for(const s of sides){
-    box(vest,0x766546,s*.145,.369,-.193,.046,.017,.007);
-    for(let j=0;j<4;j++)box(vest,0x545848,s*.097,.16+j*.05,.221,.024,.029,.012);
+  for (const s of sides) {
+    box(vest, 0x766546, s * 0.145, 0.369, -0.193, 0.046, 0.017, 0.007);
+    for (let j = 0; j < 4; j++)
+      box(
+        vest,
+        0x545848,
+        s * 0.097,
+        0.16 + j * 0.05,
+        0.221,
+        0.024,
+        0.029,
+        0.012,
+      );
   }
   bake(vest);
-  if(!chest.userData.simple)weave(vest);
+  if (!chest.userData.simple) weave(vest);
   const pack = group(chest);
-  panel(pack,0x263131,0,.302,.219,.37,.474,.196);
-  panel(pack,0x526557,0,.285,.268,.372,.43,.207);
-  panel(pack,0x273431,0,.234,.358,.3,.249,.096);
-  panel(pack,0x46584d,0,.23,.366,.291,.232,.087);
-  panel(pack,0x62725d,0,.448,.304,.362,.151,.172);
-  for(const s of sides){
-    rod(pack,0x202c2b,[s*.132,.322,.38],[s*.14,.16,.377],.006);
-    rod(pack,0x202c2b,[s*.052,.515,.245],[s*.052,.551,.247],.012);
-    rod(pack,0x958461,[s*.056,.551,.247],[0,.557,.247],.012);
+  panel(pack, 0x1b2025, 0, 0.302, 0.219, 0.37, 0.474, 0.196);
+  panel(pack, 0x303338, 0, 0.285, 0.268, 0.372, 0.43, 0.207);
+  panel(pack, 0x181b1e, 0, 0.234, 0.358, 0.3, 0.249, 0.096);
+  panel(pack, 0x32353a, 0, 0.23, 0.366, 0.291, 0.232, 0.087);
+  panel(pack, 0x3c3e40, 0, 0.448, 0.304, 0.362, 0.151, 0.172);
+  for (const s of sides) {
+    rod(
+      pack,
+      0x202c2b,
+      [s * 0.132, 0.322, 0.38],
+      [s * 0.14, 0.16, 0.377],
+      0.006,
+    );
+    rod(
+      pack,
+      0x202c2b,
+      [s * 0.052, 0.515, 0.245],
+      [s * 0.052, 0.551, 0.247],
+      0.012,
+    );
+    if (chest.userData.simple)
+      rod(pack, 0x958461, [s * 0.056, 0.551, 0.247], [0, 0.557, 0.247], 0.012);
   }
-  for(let i=-8;i<9;i++){
-    box(pack,0x958365,i*.015,.324-.006*(i/8)**2,.404,.008,.003,.004);
+  for (let i = -8; i < 9; i++) {
+    box(
+      pack,
+      0x958365,
+      i * 0.015,
+      0.324 - 0.006 * (i / 8) ** 2,
+      0.404,
+      0.008,
+      0.003,
+      0.004,
+    );
   }
-  box(pack,0x242c2b,.082,.313,.418,.016,.045,.009,.004).rotation.z=-.34;
-  box(pack,0xbd9a56,.082,.312,.424,.009,.016,.003);
+  box(
+    pack,
+    0x242c2b,
+    0.082,
+    0.313,
+    0.418,
+    0.016,
+    0.045,
+    0.009,
+    0.004,
+  ).rotation.z = -0.34;
+  box(pack, 0xbd9a56, 0.082, 0.312, 0.424, 0.009, 0.016, 0.003);
   box(pack, charcoal, 0, 0.456, 0.391, 0.137, 0.075, 0.013, 0.005);
   for (const s of sides) {
     for (let j = 0; j < 2; j++)
@@ -364,11 +432,11 @@ function apparel(chest) {
       ).rotation.z = -s * 0.49;
     box(pack, 0x171e23, s * 0.117, 0.418, 0.396, 0.033, 0.149, 0.019);
     box(pack, black, s * 0.117, 0.385, 0.406, 0.049, 0.043, 0.027, 0.005);
-    panel(pack,0x384841,s*.179,.207,.258,.081,.217,.138);
+    panel(pack, 0x262b30, s * 0.179, 0.207, 0.258, 0.081, 0.217, 0.138);
     box(pack, 0x20272a, s * 0.163, 0.47, 0, 0.065, 0.114, 0.328, 0.03);
   }
   for (let j = 0; j < 3; j++)
-    box(pack, 0x151c20, 0, 0.178 + 0.044 * j, 0.406, 0.258, 0.022, 0.015);
+    box(pack, 0x151c20, 0, 0.178 + 0.044 * j, 0.414, 0.258, 0.022, 0.015);
   rod(
     pack,
     black,
@@ -398,13 +466,24 @@ function apparel(chest) {
         0.005,
       );
   }
-  box(pack, 0x8e805e, 0, 0.293, 0.414, 0.123, 0.039, 0.011, 0.003);
+  box(pack, 0x494848, 0, 0.293, 0.414, 0.123, 0.039, 0.011, 0.003);
   for (let i = 0; i < 5; i++)
     box(pack, 0x232e31, -0.042 + i * 0.021, 0.293, 0.421, 0.008, 0.021, 0.005);
-  for(let j=0;j<3;j++){
-    for(let i=-2;i<=2;i++)
-      box(pack,0x35433e,.04*i,.178+.044*j,.416,.009,.029,.008,.003);
+  for (let j = 0; j < 3; j++) {
+    for (let i = -2; i <= 2; i++)
+      box(
+        pack,
+        0x35433e,
+        0.04 * i,
+        0.178 + 0.044 * j,
+        0.416,
+        0.009,
+        0.029,
+        0.008,
+        0.003,
+      );
   }
+  if (!chest.userData.simple) seams(pack);
   bake(pack);
   if (!chest.userData.simple) weave(pack);
   return { vest, pack };
@@ -413,48 +492,68 @@ function armModel(parent, s, isBot) {
   const upper = group(parent),
     lower = group(parent);
   const sleeve = isBot ? 0x90372f : 0x416260;
-  if(isBot){contour(upper, sleeve, [
-    [-0.31, 0.071, 0.068],
-    [-0.241, 0.086, 0.091],
-    [-0.188, 0.082, 0.084],
-    [-0.144, 0.101, 0.099],
-    [-0.062, 0.109, 0.113],
-    [0.012, 0.094, 0.102],
-    [0.061, 0.077, 0.079],
-    [0.088, 0.039, 0.058],
-  ]);
-  contour(
-    upper,
-    isBot ? 0x65573f : 0x2d4647,
-    [
-      [-0.286, 0.084, 0.082],
-      [-0.255, 0.093, 0.094],
-      [-0.226, 0.091, 0.091],
-      [-0.217, 0.087, 0.09],
-    ],
-    14,
-  );
-  ball(upper, sleeve, 0, -0.025, 0, 0.106, 0.118, 0.112, 1);
+  if (isBot) {
+    contour(upper, sleeve, [
+      [-0.31, 0.071, 0.068],
+      [-0.241, 0.086, 0.091],
+      [-0.188, 0.082, 0.084],
+      [-0.144, 0.101, 0.099],
+      [-0.062, 0.109, 0.113],
+      [0.012, 0.094, 0.102],
+      [0.061, 0.077, 0.079],
+      [0.088, 0.039, 0.058],
+    ]);
+    contour(
+      upper,
+      isBot ? 0x65573f : 0x2d4647,
+      [
+        [-0.286, 0.084, 0.082],
+        [-0.255, 0.093, 0.094],
+        [-0.226, 0.091, 0.091],
+        [-0.217, 0.087, 0.09],
+      ],
+      14,
+    );
+    ball(upper, sleeve, 0, -0.025, 0, 0.106, 0.118, 0.112, 1);
   }
-  if(isBot)cyl(upper,0xff5124,0,-.116,0,.109,.108,.024,24);
-  if(!isBot){
-
-    const patch=group(upper,s*.095,-.056,.004);
-    box(patch,0x18272b,0,0,0,.028,.086,.102,.009);
-    for(const dir of sides)box(patch,0xf0cd88,s*.017,.011,dir*.015,.005,.009,.038).rotation.x=.57*dir;
-    for(let i=0;i<5;i++)box(patch,0xa09265,s*.018,-.021,(i-2)*.012,.004,.008,.005);
+  if (isBot) cyl(upper, 0xff5124, 0, -0.116, 0, 0.109, 0.108, 0.024, 24);
+  if (!isBot) {
+    const patch = group(upper, s * 0.095, -0.056, 0.004);
+    box(patch, 0x18272b, 0, 0, 0, 0.028, 0.086, 0.102, 0.009);
+    for (const dir of sides)
+      box(
+        patch,
+        0xf0cd88,
+        s * 0.017,
+        0.011,
+        dir * 0.015,
+        0.005,
+        0.009,
+        0.038,
+      ).rotation.x = 0.57 * dir;
+    for (let i = 0; i < 5; i++)
+      box(
+        patch,
+        0xa09265,
+        s * 0.018,
+        -0.021,
+        (i - 2) * 0.012,
+        0.004,
+        0.008,
+        0.005,
+      );
   }
-  if(isBot){
-  box(upper, charcoal, s * 0.09, -0.058, 0.01, 0.036, 0.086, 0.104, 0.013);
-  box(upper, 0xc0ad86, s * 0.11, -0.055, 0.008, 0.003, 0.022, 0.06);
-  ball(upper, isBot ? skin : sleeve, 0, -0.306, 0, 0.073, 0.075, 0.073, 1);
-  contour(lower, isBot ? skin : sleeve, [
-    [-0.289, 0.049, 0.043],
-    [-0.212, 0.049, 0.052],
-    [-0.112, 0.072, 0.076],
-    [-0.064, 0.078, 0.077],
-    [0.004, 0.063, 0.06],
-  ]);
+  if (isBot) {
+    box(upper, charcoal, s * 0.09, -0.058, 0.01, 0.036, 0.086, 0.104, 0.013);
+    box(upper, 0xc0ad86, s * 0.11, -0.055, 0.008, 0.003, 0.022, 0.06);
+    ball(upper, isBot ? skin : sleeve, 0, -0.306, 0, 0.073, 0.075, 0.073, 1);
+    contour(lower, isBot ? skin : sleeve, [
+      [-0.289, 0.049, 0.043],
+      [-0.212, 0.049, 0.052],
+      [-0.112, 0.072, 0.076],
+      [-0.064, 0.078, 0.077],
+      [0.004, 0.063, 0.06],
+    ]);
   }
   cyl(lower, charcoal, 0, -0.202, 0, 0.061, 0.061, 0.056);
   box(lower, black, s * 0.048, -0.202, 0, 0.037, 0.056, 0.066, 0.007);
@@ -499,15 +598,27 @@ function armModel(parent, s, isBot) {
         0.38;
     }
   }
-  if(!isBot){
+  if (!isBot) {
     // Separate finger pads and a reinforced knuckle panel.
-    for(let j=0;j<4;j++){
-      const x=(j-1.5)*.026;
-      ball(lower,0x293138,x,-.334+Math.abs(x)*.25,-.035,.016,.028,.021,1);
-      box(lower,0x141b24,x,-.298,-.054,.019,.027,.014,.006);
+    for (let j = 0; j < 4; j++) {
+      const x = (j - 1.5) * 0.026;
+      ball(
+        lower,
+        0x293138,
+        x,
+        -0.334 + Math.abs(x) * 0.25,
+        -0.035,
+        0.016,
+        0.028,
+        0.021,
+        1,
+      );
+      box(lower, 0x141b24, x, -0.298, -0.054, 0.019, 0.027, 0.014, 0.006);
     }
-    upper.scale.x=1;upper.scale.z=1;
-    lower.scale.x=.91;lower.scale.z=.94;
+    upper.scale.x = 1;
+    upper.scale.z = 1;
+    lower.scale.x = 0.91;
+    lower.scale.z = 0.94;
   }
   bake(upper);
   bake(lower);
@@ -515,23 +626,31 @@ function armModel(parent, s, isBot) {
     weave(upper);
     weave(lower);
   }
-  return { upper, lower, sleeve:isBot?null:sleeveMesh(parent,s) };
+  return { upper, lower, sleeve: isBot ? null : sleeveMesh(parent, s) };
 }
 function legModel(root, s) {
-  const hip=group(root,s*.11,0,0);
-  if(!root.userData.simple)hip.scale.set(.91,1,.95);
-  const thigh=contour(hip, pants, [
-    [-.477,.076,.085],[-.434,.09,.092],[-.393,.098,.101],
+  const hip = group(root, s * 0.11, 0, 0);
+  if (!root.userData.simple) hip.scale.set(0.91, 1, 0.95);
+  const thigh = contour(hip, pants, [
+    [-0.477, 0.076, 0.085],
+    [-0.434, 0.09, 0.092],
+    [-0.393, 0.098, 0.101],
     [-0.365, 0.096, 0.112, -0.007],
-    [-.342,.111,.111],[-.318,.114,.116],
+    [-0.342, 0.111, 0.111],
+    [-0.318, 0.114, 0.116],
     [-0.281, 0.109, 0.116],
     [-0.166, 0.119, 0.141],
     [-0.082, 0.127, 0.137],
     [0.044, 0.117, 0.127],
   ]);
-  if(!root.userData.simple)drape(thigh,[[-.366,.026,.008,.014],[-.322,-.025,.006,.014],[-.23,.035,.005,.018]]);
+  if (!root.userData.simple)
+    drape(thigh, [
+      [-0.366, 0.026, 0.008, 0.014],
+      [-0.322, -0.025, 0.006, 0.014],
+      [-0.23, 0.035, 0.005, 0.018],
+    ]);
   cyl(hip, charcoal, 0, -0.266, 0, 0.124, 0.125, 0.045).scale.z = 1.08;
-  panel(hip,0x615644,s*.108,-.184,.011,.094,.177,.183);
+  panel(hip, 0x615644, s * 0.108, -0.184, 0.011, 0.094, 0.177, 0.183);
   box(hip, 0x746750, s * 0.119, -0.136, 0.013, 0.077, 0.063, 0.209, 0.017);
   box(hip, 0x303935, s * 0.156, -0.182, 0.013, 0.015, 0.066, 0.041);
   contour(hip, black, [
@@ -539,31 +658,78 @@ function legModel(root, s) {
     [-0.103, 0.133, 0.149],
   ]);
   box(hip, black, s * 0.149, -0.198, 0.011, 0.036, 0.153, 0.129, 0.012);
-  if(!root.userData.simple){
-    for(let j=0;j<9;j++)for(const edge of [-1,1])
-      box(hip,0xada083,s*.151,-.15-j*.011,edge*.071,.003,.006,.003);
-    for(const z of [-.087,.087])box(hip,0x483e30,s*.148,-.192,z,.009,.108,.008);
+  if (!root.userData.simple) {
+    for (let j = 0; j < 9; j++)
+      for (const edge of [-1, 1])
+        box(
+          hip,
+          0xada083,
+          s * 0.151,
+          -0.15 - j * 0.011,
+          edge * 0.071,
+          0.003,
+          0.006,
+          0.003,
+        );
+    for (const z of [-0.087, 0.087])
+      box(hip, 0x483e30, s * 0.148, -0.192, z, 0.009, 0.108, 0.008);
   }
   bake(hip);
   if (!root.userData.simple) weave(hip);
   const knee = group(hip, 0, -0.428, 0);
   ball(knee, pants, 0, 0, 0.002, 0.091, 0.096, 0.098, 1);
-  const shin=contour(knee, pants, [
+  const shin = contour(knee, pants, [
     [-0.369, 0.074, 0.083],
     [-0.257, 0.082, 0.09, 0.017],
     [-0.204, 0.098, 0.109, 0.012],
-    [-.175,.093,.099,.018],[-.151,.097,.109,.02],[-.121,.099,.11,.015],
+    [-0.175, 0.093, 0.099, 0.018],
+    [-0.151, 0.097, 0.109, 0.02],
+    [-0.121, 0.099, 0.11, 0.015],
     [-0.086, 0.096, 0.114, 0.019],
     [0.034, 0.093, 0.104],
   ]);
-  if(!root.userData.simple)drape(shin,[[-.185,.018,.009,.014],[-.144,-.02,.006,.014]]);
-  box(knee,charcoal,0,-.026,-.074,.159,.178,.099,.042);
-  if(!root.userData.simple){
-    for(const dir of sides){
-      box(knee,0x1b262f,dir*.067,-.019,-.096,.025,.116,.032,.011).rotation.z=dir*.13;
-      for(const row of sides)ball(knee,0x897857,dir*.06,-.024+row*.055,-.112,.006,.006,.004);
+  if (!root.userData.simple)
+    drape(shin, [
+      [-0.185, 0.018, 0.009, 0.014],
+      [-0.144, -0.02, 0.006, 0.014],
+    ]);
+  box(knee, charcoal, 0, -0.026, -0.074, 0.159, 0.178, 0.099, 0.042);
+  if (!root.userData.simple) {
+    for (const dir of sides) {
+      box(
+        knee,
+        0x1b262f,
+        dir * 0.067,
+        -0.019,
+        -0.096,
+        0.025,
+        0.116,
+        0.032,
+        0.011,
+      ).rotation.z = dir * 0.13;
+      for (const row of sides)
+        ball(
+          knee,
+          0x897857,
+          dir * 0.06,
+          -0.024 + row * 0.055,
+          -0.112,
+          0.006,
+          0.006,
+          0.004,
+        );
     }
-    for(let j=0;j<3;j++)box(knee,0x1b2428,0,-.032-j*.012,-.138,.077-j*.008,.005,.004);
+    for (let j = 0; j < 3; j++)
+      box(
+        knee,
+        0x1b2428,
+        0,
+        -0.032 - j * 0.012,
+        -0.138,
+        0.077 - j * 0.008,
+        0.005,
+        0.004,
+      );
   }
   box(knee, 0x333b40, 0, -0.026, -0.121, 0.126, 0.104, 0.031, 0.016);
   contour(knee, black, [
@@ -641,12 +807,28 @@ function legModel(root, s) {
         0.003,
       );
   }
-  if(!root.userData.simple){
-    for(const dir of sides){
-      for(let j=0;j<4;j++)ball(foot,0x988064,dir*.042,.008+j*.017,-.15+j*.019,.007,.006,.007);
-      rod(foot,0x8c704a,[dir*.073,-.03,-.122],[dir*.071,.011,.042],.004);
+  if (!root.userData.simple) {
+    for (const dir of sides) {
+      for (let j = 0; j < 4; j++)
+        ball(
+          foot,
+          0x988064,
+          dir * 0.042,
+          0.008 + j * 0.017,
+          -0.15 + j * 0.019,
+          0.007,
+          0.006,
+          0.007,
+        );
+      rod(
+        foot,
+        0x8c704a,
+        [dir * 0.073, -0.03, -0.122],
+        [dir * 0.071, 0.011, 0.042],
+        0.004,
+      );
     }
-    panel(foot,0x413b32,0,-.038,-.163,.139,.043,.098);
+    panel(foot, 0x413b32, 0, -0.038, -0.163, 0.139, 0.043, 0.098);
   }
   bake(foot);
   return { hip, knee, foot };
@@ -657,12 +839,12 @@ const down = new V(0, -1, 0),
   bend = new V(),
   hand = new V(),
   elbow = new V();
-function reach({ upper, lower,sleeve }, s, target) {
-  upper.position.set(.224 * s,.441,-.017);
+function reach({ upper, lower, sleeve }, s, target) {
+  upper.position.set(0.224 * s, 0.441, -0.017);
   dir.subVectors(target, upper.position);
   const length = dir.length();
   dir.normalize();
-  bend.set(s*.46,-1,.49);
+  bend.set(s * 0.46, -1, 0.49);
   bend.addScaledVector(dir, -bend.dot(dir)).normalize();
   elbow
     .copy(upper.position)
@@ -671,7 +853,7 @@ function reach({ upper, lower,sleeve }, s, target) {
       bend,
       Math.sqrt(Math.max(0, 0.307 ** 2 - length ** 2 * 0.25)),
     );
-  sleeve?.(upper.position,elbow,target);
+  sleeve?.(upper.position, elbow, target);
   for (const [joint, a, b] of [
     [upper, upper.position, elbow],
     [lower, elbow, target],
@@ -682,7 +864,7 @@ function reach({ upper, lower,sleeve }, s, target) {
     joint.quaternion.setFromUnitVectors(down, dir.normalize());
   }
 }
-export function hero(world, isBot = false) {
+export function hero(world, isBot = false, weaponIndex = 0) {
   const root = group(world);
   root.userData.simple = isBot;
   root.userData.tailored = !isBot;
@@ -690,7 +872,7 @@ export function hero(world, isBot = false) {
     pelvis = group(body),
     chest = group(body);
   const shadow = blob(world, 0, 0, 1.35, 0.95, 0.6);
-  body.scale.set(.746,1,.816);
+  body.scale.set(0.746, 1, 0.816);
   contour(pelvis, pants, [
     [-0.128, 0.179, 0.124, 0.019],
     [-0.046, 0.224, 0.158, 0.014],
@@ -706,41 +888,75 @@ export function hero(world, isBot = false) {
     box(pelvis, charcoal, s * 0.212, 0, 0, 0.072, 0.16, 0.124, 0.02);
   }
   box(pelvis, charcoal, 0, 0.05, -0.164, 0.106, 0.061, 0.018, 0.006);
-  if(!isBot){
-    box(pelvis,0x837354,0,.05,-.176,.074,.042,.016,.006);
-    box(pelvis,black,0,.05,-.185,.045,.02,.005);
-    for(const s of sides){
-      box(pelvis,0x504d40,s*.105,.05,-.151,.039,.079,.025,.006).rotation.y=-s*.39;
-      box(pelvis,0x292f31,s*.15,.039,-.126,.057,.063,.029,.006).rotation.y=-s*.55;
+  if (!isBot) {
+    for (const s of sides) {
+      const pocket = group(pelvis, s * 0.105, -0.061, 0.144);
+      pocket.rotation.y = s * 0.44;
+      panel(pocket, 0x89765a, 0, 0, 0, 0.137, 0.126, 0.041);
+      panel(pocket, 0x9a8665, 0, 0.034, 0.018, 0.137, 0.042, 0.022);
+    }
+    box(pelvis, 0x837354, 0, 0.05, -0.176, 0.074, 0.042, 0.016, 0.006);
+    box(pelvis, black, 0, 0.05, -0.185, 0.045, 0.02, 0.005);
+    for (const s of sides) {
+      box(
+        pelvis,
+        0x504d40,
+        s * 0.105,
+        0.05,
+        -0.151,
+        0.039,
+        0.079,
+        0.025,
+        0.006,
+      ).rotation.y = -s * 0.39;
+      box(
+        pelvis,
+        0x292f31,
+        s * 0.15,
+        0.039,
+        -0.126,
+        0.057,
+        0.063,
+        0.029,
+        0.006,
+      ).rotation.y = -s * 0.55;
     }
   }
-  bake(pelvis);if(!isBot)weave(pelvis);
-  const jacket=contour(
+  bake(pelvis);
+  if (!isBot) weave(pelvis);
+  const jacket = contour(
     chest,
     isBot ? 0x72392f : 0x385452,
     [
       [0.039, 0.194, 0.126],
-      [.079,.203,.146],[.097,.209,.154],[.117,.212,.158],[.15,.202,.149],
-      [.174,.204,.148],[.217,.21,.15],
+      [0.079, 0.203, 0.146],
+      [0.097, 0.209, 0.154],
+      [0.117, 0.212, 0.158],
+      [0.15, 0.202, 0.149],
+      [0.174, 0.204, 0.148],
+      [0.217, 0.21, 0.15],
       [0.284, 0.229, 0.154],
       [0.365, 0.254, 0.178],
-      [.425,.26,.159],[.458,.259,.15],
-      [.498,.23,.139],[.533,.178,.119],
+      [0.425, 0.26, 0.159],
+      [0.458, 0.259, 0.15],
+      [0.498, 0.23, 0.139],
+      [0.533, 0.178, 0.119],
       [0.565, 0.098, 0.091],
     ],
     16,
   );
-  if(isBot)contour(
-    chest,
-    skin,
-    [
-      [0.512, 0.106, 0.1],
-      [0.563, 0.086, 0.084],
-      [0.619, 0.079, 0.081, -0.008],
-      [0.703, 0.084, 0.089, -0.014],
-    ],
-    16,
-  );
+  if (isBot)
+    contour(
+      chest,
+      skin,
+      [
+        [0.512, 0.106, 0.1],
+        [0.563, 0.086, 0.084],
+        [0.619, 0.079, 0.081, -0.008],
+        [0.703, 0.084, 0.089, -0.014],
+      ],
+      16,
+    );
   contour(
     chest,
     isBot ? 0x572927 : 0x243b3d,
@@ -881,28 +1097,67 @@ export function hero(world, isBot = false) {
     box(chest, 0x252c2a, 0, 0.321, -0.187, 0.336, 0.042, 0.022, 0.005);
     box(chest, 0x121b1e, 0, 0.321, -0.201, 0.087, 0.063, 0.021, 0.006);
     box(chest, 0x70674e, 0, 0.321, -0.214, 0.051, 0.021, 0.007);
-    drape(jacket,[[.115,.021,.014,.014],[.167,-.033,.011,.021],[.214,.023,.006,.018],[.406,.066,.005,.035]]);
+    drape(jacket, [
+      [0.115, 0.021, 0.014, 0.014],
+      [0.167, -0.033, 0.011, 0.021],
+      [0.214, 0.023, 0.006, 0.018],
+      [0.406, 0.066, 0.005, 0.035],
+    ]);
   }
-  if(!isBot){
+  if (!isBot) {
     // Raised collar, piping and a sewn zip.
-    contour(chest,0x2d4643,[[.492,.201,.135],[.532,.184,.146],[.566,.159,.128],[.579,.143,.121]],28);
-    contour(chest,0x6a7767,[[.56,.166,.134],[.566,.163,.133],[.568,.161,.132]],28);
-    for(const s of sides){
-      rod(chest,0x2a3735,[s*.033,.513,-.136],[s*.082,.394,-.177],.009);
-      rod(chest,0x908164,[s*.082,.394,-.177],[s*.083,.364,-.179],.009);
+    contour(
+      chest,
+      0x2d4643,
+      [
+        [0.492, 0.201, 0.135],
+        [0.532, 0.184, 0.146],
+        [0.566, 0.159, 0.128],
+        [0.579, 0.143, 0.121],
+      ],
+      28,
+    );
+    contour(
+      chest,
+      0x6a7767,
+      [
+        [0.56, 0.166, 0.134],
+        [0.566, 0.163, 0.133],
+        [0.568, 0.161, 0.132],
+      ],
+      28,
+    );
+    for (const s of sides) {
+      rod(
+        chest,
+        0x2a3735,
+        [s * 0.033, 0.513, -0.136],
+        [s * 0.082, 0.394, -0.177],
+        0.009,
+      );
+      rod(
+        chest,
+        0x908164,
+        [s * 0.082, 0.394, -0.177],
+        [s * 0.083, 0.364, -0.179],
+        0.009,
+      );
     }
-    for(let j=0;j<15;j++)box(chest,0x8c806a,0,.341+j*.009,-.18,.013,.003,.005);
+    for (let j = 0; j < 15; j++)
+      box(chest, 0x8c806a, 0, 0.341 + j * 0.009, -0.18, 0.013, 0.003, 0.005);
   }
   bake(chest);
   if (!isBot) weave(chest);
   const { head, cut, helmet, fitHood } = headModel(chest, isBot);
   const { vest, pack } = apparel(chest);
+  const hood = !isBot && foldedHood(chest);
   const legs = sides.map((s) => legModel(pelvis, s)),
     arms = sides.map((s) => armModel(chest, s, isBot));
   const hold = group(chest),
-    guns = [rifle(hold, 0)];
-  if (!isBot) guns.push(rifle(hold, 1), rifle(hold, 2));
+    guns = isBot ? [] : weapons.map((_, i) => rifle(hold, i));
+  if (isBot) guns[weaponIndex] = rifle(hold, weaponIndex);
   let pistol = false,
+    activeGun = null,
     unarmed = false,
     punchTime = 0,
     punchSide = 1;
@@ -918,7 +1173,8 @@ export function hero(world, isBot = false) {
   function dress(p) {
     const kit = p.worn;
     pistol = p.index === 1;
-    unarmed = p.index === 3;
+    unarmed = p.index === FISTS;
+    activeGun = guns[p.index];
     if (unarmed) {
       gripped = false;
       punchTime = 0;
@@ -927,7 +1183,8 @@ export function hero(world, isBot = false) {
     helmet.visible = !!kit.helmet;
     vest.visible = !!kit.vest;
     pack.visible = !!kit.pack;
-    pack.scale.set(.97,.94,.93);
+    if (hood) hood.visible = !pack.visible;
+    pack.scale.set(0.97, 0.94, 0.93);
     pack.position.z = vest.visible ? 0.056 : 0;
     guns.forEach((g, i) => {
       g.root.visible = i === p.index;
@@ -982,11 +1239,11 @@ export function hero(world, isBot = false) {
     chest.position.z = pelvis.position.z = 0.086 * low;
     pelvis.position.x = -0.028 * Math.sin(phase + 0.19) * weight;
     chest.position.x = pelvis.position.x * 0.66;
-    const brace=(1-weight)*(1-airBlend);
-    const shift=brace*(.012*Math.sin(1.48*t)+.024*rest);
-    pelvis.position.x+=shift;
-    chest.position.x+=.6*shift + .038*strafe;
-    chest.position.y=height+.004*breath*brace;
+    const brace = (1 - weight) * (1 - airBlend);
+    const shift = brace * (0.012 * Math.sin(1.48 * t) + 0.024 * rest);
+    pelvis.position.x += shift;
+    chest.position.x += 0.6 * shift + 0.038 * strafe;
+    chest.position.y = height + 0.004 * breath * brace;
     chest.position.z += recoil * 0.128;
     const action = load + swap * 0.82;
     const downward = T.MathUtils.smoothstep(-pitch, 0.13, 1.04);
@@ -995,19 +1252,25 @@ export function hero(world, isBot = false) {
       0.17 * sprint -
       0.09 * landing +
       0.012 * breath -
-      0.24 * low - .06*ads +
+      0.24 * low -
+      0.06 * ads +
       pitch * (0.36 - 0.16 * low);
 
     pelvis.position.y = height;
     pelvis.rotation.y =
       (0.095 + 0.08 * sprint) * twist * (backward ? -1 : 1) -
-      0.56 * strafe * (backward ? -1 : 1) - side*brace*(.08+.1*ads);
+      0.56 * strafe * (backward ? -1 : 1) -
+      side * brace * (0.08 + 0.1 * ads);
     pelvis.rotation.z = -0.035 * Math.sin(phase) * weight;
     chest.rotation.set(
       lean + recoil * 0.28 + stagger * 0.12,
       side * (-0.315 + 0.125 * ads + 0.197 * rest + 0.105 * downward) -
         (0.07 + 0.064 * sprint) * twist * (backward ? -1 : 1),
-      -0.085 * strafe - 0.024 * twist - shift*.78 + stagger * 0.12 + 0.049 * action,
+      -0.085 * strafe -
+        0.024 * twist -
+        shift * 0.78 +
+        stagger * 0.12 +
+        0.049 * action,
       "YXZ",
     );
     head.rotation.set(
@@ -1022,7 +1285,7 @@ export function hero(world, isBot = false) {
       const swing = step.reach * weight * (0.309 + 0.08 * sprint - 0.094 * low);
       const forward =
         (backward ? -1 : 1) * swing * (1 - 0.45 * Math.abs(strafe)) +
-        s * (0.088 + 0.108 * low + 0.032 * rest + .045*ads) * (1 - weight) +
+        s * (0.088 + 0.108 * low + 0.032 * rest + 0.045 * ads) * (1 - weight) +
         0.07 * low +
         airBlend * (i ? 0.229 : -0.173);
       const h =
@@ -1043,7 +1306,8 @@ export function hero(world, isBot = false) {
         Math.atan2(forward, h) +
         Math.atan2(0.4 * Math.sin(flex), 0.428 + 0.4 * Math.cos(flex));
       hip.rotation.z =
-        s * (0.05 + 0.143 * low + 0.041 * rest + .057*ads) + strafe * swing * 0.82;
+        s * (0.05 + 0.143 * low + 0.041 * rest + 0.057 * ads) +
+        strafe * swing * 0.82;
       knee.rotation.x = -flex;
       foot.rotation.x =
         flex -
@@ -1117,11 +1381,14 @@ export function hero(world, isBot = false) {
       );
       hold.rotateZ(side * (0.035 + 0.27 * sprint + 0.78 * load + 0.22 * swap));
     }
+    if (!isBot) activeGun?.reload(load);
     punchTime = Math.max(0, punchTime - dt);
     const jab = Math.sin(Math.PI * Math.pow(1 - punchTime / 0.36, 0.62));
-    if(unarmed){
-      chest.rotation.y=twist*.18+punchSide*jab*.41-.12*rest-.14*low;
-      head.rotation.y=-chest.rotation.y*.8+.06*Math.sin(t*1.1)*rest;
+    if (unarmed) {
+      chest.rotation.y =
+        twist * 0.18 + punchSide * jab * 0.41 - 0.12 * rest - 0.14 * low;
+      head.rotation.y =
+        -chest.rotation.y * 0.8 + 0.06 * Math.sin(t * 1.1) * rest;
     }
     fitHood?.();
     arms.forEach((limb, i) => {
@@ -1130,15 +1397,23 @@ export function hero(world, isBot = false) {
           extend = sign === punchSide ? jab : 0;
         const sway = sign * twist * (backward ? -1 : 1);
         hand.set(
-          sign * (.282 - .14*extend-.065*low),
+          sign * (0.282 - 0.14 * extend - 0.065 * low),
           -0.137 +
             0.09 * weight +
             0.14 * sprint +
-            0.33 * ads + .21*low +
+            0.33 * ads +
+            0.21 * low +
             0.48 * extend +
             0.052 * Math.abs(sway) +
-            0.012 * breath + sign*.012*rest,
-          -.109 + sign*.044*rest - .17*low + 0.31 * sway - 0.15 * sprint - 0.21 * ads - 0.44 * extend,
+            0.012 * breath +
+            sign * 0.012 * rest,
+          -0.109 +
+            sign * 0.044 * rest -
+            0.17 * low +
+            0.31 * sway -
+            0.15 * sprint -
+            0.21 * ads -
+            0.44 * extend,
         );
         reach(limb, sign, hand);
         return;
@@ -1150,20 +1425,26 @@ export function hero(world, isBot = false) {
         dominant ? 0.009 : pistol ? -0.054 : -0.305,
       );
       if (pistol && !dominant) hand.x = -side * 0.061;
+      // Follow the magazine through the same rotation as the weapon.
+      if (!dominant && load > 0) {
+        const magZ = pistol ? 0.008 : -0.18;
+        hand.z += (magZ + 0.044 * load - hand.z) * load;
+        hand.y += ((pistol ? -0.17 : -0.116) - hand.y) * load - 0.19 * load;
+      }
       hand
         .multiplyScalar(hold.scale.x)
         .applyQuaternion(hold.quaternion)
         .add(hold.position);
-      if (!dominant) {
-        hand.z += load * 0.26;
-        hand.y -= 0.151 * load;
-        hand.x -= side * 0.079 * load;
-      }
+
       reach(limb, sides[i], hand);
     });
   }
   if (isBot) {
-    dress({ worn: { helmet: true, vest: true }, mods: [{}], index: 0 });
+    dress({
+      worn: { helmet: true, vest: true },
+      mods: { [weaponIndex]: {} },
+      index: weaponIndex,
+    });
     animate(0, 0, 0, false, 0, 0, 0);
   }
   return {
@@ -1182,37 +1463,46 @@ export function hero(world, isBot = false) {
   };
 }
 // Patrols use the same local meshes. Only the joint transforms vary per bot.
-const uniforms=[
- [0x9f4338,0x744235,0x786952],
- [0x475c72,0x354558,0x595b58],
- [0x82734b,0x6d5f3d,0x434c51],
- [0x456255,0x31493e,0x645648]
+const uniforms = [
+  [0x9f4338, 0x744235, 0x786952],
+  [0x475c72, 0x354558, 0x595b58],
+  [0x82734b, 0x6d5f3d, 0x434c51],
+  [0x456255, 0x31493e, 0x645648],
 ];
-const sharedBotMeshes=[];
-export function enemy(world,index=0) {
-  const bot = hero(world, true);
+const sharedBotMeshes = [];
+export function enemy(world, index = 0) {
+  const weaponIndex = index % 3 === 2 || index === 9 ? 3 : 0;
+  const bot = hero(world, true, weaponIndex);
+  bot.weaponIndex = weaponIndex;
   const meshes = [];
   bot.root.traverse((node) => {
     if (node.isMesh) meshes.push(node);
   });
-  const variant=index>=8?3:index%3;
-  if(!sharedBotMeshes[variant]){
-    const palette=uniforms[variant];
-    const colors=new Map([[0x90372f,palette[0]],[0x72392f,palette[1]],[0x733e34,palette[1]],[pants,palette[2]]]);
-    for(const m of meshes){
-      const attribute=m.geometry.attributes.color;
-      if(!attribute)continue;
-      const sample=new T.Color();
-      for(let k=0;k<attribute.count;k++){
-        const tint=colors.get(sample.fromBufferAttribute(attribute,k).getHex());
-        if(tint)sample.setHex(tint).toArray(attribute.array,k*3);
+  const variant = index >= 8 ? 3 : index % 3;
+  const key = variant * weapons.length + weaponIndex;
+  if (!sharedBotMeshes[key]) {
+    const palette = uniforms[variant];
+    const colors = new Map([
+      [0x90372f, palette[0]],
+      [0x72392f, palette[1]],
+      [0x733e34, palette[1]],
+      [pants, palette[2]],
+    ]);
+    for (const m of meshes) {
+      const attribute = m.geometry.attributes.color;
+      if (!attribute) continue;
+      const sample = new T.Color();
+      for (let k = 0; k < attribute.count; k++) {
+        const tint = colors.get(
+          sample.fromBufferAttribute(attribute, k).getHex(),
+        );
+        if (tint) sample.setHex(tint).toArray(attribute.array, k * 3);
       }
     }
-    sharedBotMeshes[variant]=meshes.map(node=>node.geometry);
-  }
-  else
+    sharedBotMeshes[key] = meshes.map((node) => node.geometry);
+  } else
     meshes.forEach((node, i) => {
-      node.geometry = sharedBotMeshes[variant][i];
+      node.geometry = sharedBotMeshes[key][i];
     });
   return bot;
 }

@@ -54,7 +54,7 @@ test("An empty kit uses pockets, a full pack cannot be taken off", () => {
   assert.equal(capacity(p), 6);
   for (let i = 0; i < 3; i++) assert.equal(equip(p, 0, loot), true);
   assert.equal(capacity(p), 12);
-  assert.equal(protection(p), 20);
+  assert.equal(protection(p), 75);
   p.bag = Array(7).fill("gear");
   assert.equal(takeOff(p, "pack"), false);
   assert.equal(takeOff(p, "pack", loot), false);
@@ -65,7 +65,8 @@ test("An empty kit uses pockets, a full pack cannot be taken off", () => {
   assert.equal(capacity(p), 6);
   p.shield = 0;
   hurt(p, 10);
-  assert.equal(p.hp, 92);
+  assert.equal(p.hp, 100);
+  assert.equal(protection(p), 65);
 });
 test("Attachments are isolated per weapon and swapping keeps the old item", () => {
   const p = fresh();
@@ -111,26 +112,26 @@ test("Timeout and defeat cancel extraction", () => {
   hurt(q, 185);
   assert.equal(tick(q, 4, 0), "lost");
 });
-test("Helmet wear survives removal and swaps, with one break event after four head hits", () => {
+test("Helmet wear survives removal and swaps, with one break event when depleted", () => {
   const p = fresh();
   const loot = ["helmet", "helmet", "vest"];
   equip(p, 0, loot);
   equip(p, 1, loot);
-  assert.equal(hurt(p, 10).damage, 8);
+  assert.equal(hurt(p, 10).damage, 10);
   assert.equal(durability(p), 100);
-  assert.equal(hurt(p, 20, "head").damage, 8);
-  assert.equal(durability(p), 75);
-  assert.equal(p.shield, 34);
+  assert.equal(hurt(p, 20, "head").damage, 20);
+  assert.equal(durability(p), 60);
+  assert.equal(p.shield, 50);
   takeOff(p, "helmet");
   equip(p, 0, loot);
   assert.equal(durability(p), 100);
   equip(p, 0);
-  assert.equal(durability(p), 75);
+  assert.equal(durability(p), 60);
   assert.deepEqual(p.bag, ["helmet"]);
-  for (const remaining of [50, 25, 0]) {
+  for (const remaining of [20, 0]) {
     const event = hurt(p, 20, "head");
     assert.equal(event.broken, remaining === 0);
-    assert.equal(event.damage, 8);
+    assert.equal(event.damage, remaining ? 20 : 10);
     assert.equal(durability(p), remaining);
   }
   assert.deepEqual(hurt(p, 20, "head"), { damage: 20, broken: false });

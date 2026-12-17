@@ -80,7 +80,7 @@ export function thumbnails(renderer, model, guns) {
     const mesh = source ? source.clone() : supplies(id);
     mesh.visible = true;
 
-    const long = gun === 0 || gun === 2,
+    const long = gun != null && gun !== 1,
       w = long ? 500 : 180,
       h = long ? 166 : 144;
     mesh.rotation.set(
@@ -144,12 +144,12 @@ export function thumbnails(renderer, model, guns) {
       ".workshop [data-item] > i",
     )) {
       const id = holder.parentElement.dataset.item.replace(
-        /^helmet\d+$/,
-        "helmet",
+        /^(helmet|vest)(?:HP)?\d+$/,
+        "$1",
       );
       const mods = holder.parentElement.classList.contains("carry")
         ? p.mods[items[id].gun]
-        : items[id].mods??null;
+        : (items[id].mods ?? null);
       const key = id + JSON.stringify(mods);
       if (!cache.has(key)) cache.set(key, render(id, mods));
       const img = new Image();

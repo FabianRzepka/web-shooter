@@ -64,6 +64,19 @@ export function synthesize(kind, rate = 44100, random = Math.random) {
         sample +=
           0.16 * Math.sin(t * tau * 1760) * tick(0.049, 26) +
           0.08 * Math.sin(t * tau * 2350) * tick(0.057, 29);
+    } else if (kind === "whiz") {
+      sample =
+        ((mid - low) * 0.44 +
+          Math.sin(tau * (1660 * t - 2730 * t * t)) * 0.15) *
+        Math.exp(-((t - 0.05) ** 2) / 0.0012);
+    } else if (kind === "empty") {
+      sample =
+        (n - mid) * tick(0, 250) * 0.76 +
+        0.25 * Math.sin(tau * 1640 * t) * tick(0.004, 116);
+    } else if (kind === "ping") {
+      sample =
+        0.31 * Math.sin(tau * 2580 * t) * tick(0, 36) +
+        0.18 * Math.sin(tau * 1718 * t) * tick(0.01, 24);
     } else if (kind === "hurt") {
       sample =
         (low + body * 0.5) * tick(0, 39) +
@@ -114,6 +127,9 @@ export function mixer(ctx) {
     "latch",
     "hit",
     "clear",
+    "empty",
+    "ping",
+    "whiz",
   ]) {
     const data = synthesize(name, ctx.sampleRate);
     const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);

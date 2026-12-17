@@ -1,3 +1,5 @@
+import { supplyTypes } from "./loot.js";
+import { ammoPool } from "./rules.js";
 import { weight, gunIds, gunSlot, FISTS, used, width } from "./rules.js";
 import { storageGrid, arrange } from "./profile.js";
 import {
@@ -46,6 +48,104 @@ function slot(p, name) {
     "</small></button>"
   );
 }
+function dots(mods) {
+  const ids = mounts.map((k) => mods?.[k]).filter(Boolean);
+  if (!ids.length) return "";
+  const names = ids.map((id) => items[id].name).join(", ");
+  return (
+    '<div class="modDots" aria-label="' +
+    names +
+    '" title="' +
+    names +
+    ' · Right-click to manage">' +
+    ids.map((id) => '<u class="' + items[id].grade + '"></u>').join("") +
+    "</div>"
+  );
+}
+function partsMenu(b, source, mods, loot, action) {
+  const parent = b.closest(".workshop");
+  const menu = document.createElement("div");
+  menu.id = "partsMenu";
+  menu.setAttribute("role", "group");
+  const entries = mounts.filter((k) => mods[k]);
+  menu.innerHTML =
+    "<header>" +
+    items[source.item].name +
+    "<small>ATTACHMENTS</small></header>" +
+    entries
+      .map(
+        (k) =>
+          '<button data-part="' +
+          k +
+          '"><i>' +
+          icon(items[mods[k]].icon) +
+          "</i>" +
+          items[mods[k]].name +
+          "<small>Detach</small></button>",
+      )
+      .join("") +
+    (entries.length > 1 ? '<button data-part="all">Detach all</button>' : "") +
+    (source.act === "take"
+      ? "<button data-move>Move to backpack</button>"
+      : loot
+        ? "<button data-move>Move to " +
+          (loot.global ? "stash" : "container") +
+          "</button>"
+        : "");
+  parent.append(menu);
+  const area = parent.getBoundingClientRect(),
+    at = b.getBoundingClientRect();
+  const scale = area.width / parent.offsetWidth;
+  const bounds = parent.closest("#modal").getBoundingClientRect();
+  const w = menu.offsetWidth * scale,
+    h = menu.offsetHeight * scale;
+  const x =
+    at.right + w + 9 < bounds.right
+      ? at.right + 8
+      : Math.max(bounds.left + 6, at.left - w - 8);
+  const y = Math.min(bounds.bottom - h - 8, Math.max(bounds.top + 8, at.top));
+  menu.style.left = (x - area.left) / scale + "px";
+  menu.style.top = (y - area.top) / scale + "px";
+  menu.onclick = (e) => {
+    e.stopPropagation();
+    const button = e.target.closest("button");
+    if (!button) return;
+    menu.remove();
+    if (button.dataset.part)
+      return action("detach", source, button.dataset.part);
+    if (source.act === "take") return action("store", +source.i);
+    action("drag", source, { drop: "loot" });
+  };
+  menu.querySelector("button").focus({ preventScroll: true });
+}
+function dragPreview(e, b) {
+  const img = b.querySelector("img");
+  if (!img?.naturalWidth) return;
+  const rect = b.getBoundingClientRect();
+  const card = document.createElement("canvas");
+  card.width = Math.round(rect.width);
+  card.height = Math.round(rect.height);
+  const ctx = card.getContext("2d");
+  ctx.fillStyle = "#101624ed";
+  ctx.strokeStyle = "#ffcc32";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(1, 1, card.width - 2, card.height - 2, 7);
+  ctx.fill();
+  ctx.stroke();
+  const scale = Math.min(
+    (card.width - 6) / img.naturalWidth,
+    (card.height - 6) / img.naturalHeight,
+  );
+  ctx.translate(card.width / 2, card.height / 2);
+  ctx.scale(scale, -scale);
+  ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+  e.dataTransfer.setDragImage(
+    card,
+    e.clientX - rect.left,
+    e.clientY - rect.top,
+  );
+}
 function item(id, i, source, cell) {
   const attr = cell == null ? "" : ' data-cell="' + cell + '"';
 
@@ -64,8 +164,10 @@ function item(id, i, source, cell) {
     id +
     '" draggable="true"><i>' +
     icon(data.icon) +
-    "</i><span>" +
-    data.name + (data.mods?" · +"+Object.keys(data.mods).length:"") +
+    "</i>" +
+    dots(data.mods) +
+    "<span>" +
+    data.name +
     "</span><small>" +
     (data.effect || (data.value ? data.value + " cr" : "Take")) +
     "</small></button>"
@@ -136,35 +238,62 @@ function stats(p, candidate) {
     })
     .join("");
 }
-function attachmentRow(p,index){
- if(index==null)return "";
- const slots=mounts.filter(k=>!(index===1&&k==="grip")&&!(index===2&&k==="optic"));
- return '<div class="mounts">'+slots.map(k=>{
- const id=p.mods[index][k];
- const label=slotNames[k]+(id?" · "+items[id].name+" · Remove":" · Drop attachment");
- return `<button class="socket mount ${id?items[id].grade:"vacant"}" data-owner="${index}" data-slot="${k}" data-act="remove" aria-label="${label}" title="${label}" ${id?'draggable="true" data-item="'+id+'"':""}><i>${icon(items[id]?.icon??(k==="muzzle"?"silencer":k))}</i></button>`;
- }).join("")+'</div>';
+function attachmentRow(p, index) {
+  if (index == null) return "";
+  const slots = mounts.filter(
+    (k) => !(index === 1 && k === "grip") && !(index === 2 && k === "optic"),
+  );
+  return (
+    '<div class="mounts">' +
+    slots
+      .map((k) => {
+        const id = p.mods[index][k];
+        const label =
+          slotNames[k] +
+          (id ? " · " + items[id].name + " · Remove" : " · Drop attachment");
+        return `<button class="socket mount ${id ? items[id].grade : "vacant"}" data-owner="${index}" data-slot="${k}" data-act="remove" aria-label="${label}" title="${label}" ${id ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id]?.icon ?? (k === "muzzle" ? "silencer" : k))}</i></button>`;
+      })
+      .join("") +
+    "</div>"
+  );
 }
-function showStats(p,element){
- const panel=$("weaponStats");
- if(!panel)return;
- const item=items[element?.dataset.item];
- const owner=element?.dataset.owner;
- const index=owner!=null?Number(owner):item?.gun??(item?.bonus?p.index:null);
- panel.hidden=index==null||index===FISTS;
- if(panel.hidden)return;
- const equipped=element.closest(".weaponRow");
- const view={...p,index};
- if(!equipped && item?.gun!=null){view.mods=[{},{},{}];view.mods[index]=item.mods??{};}
- const gun=weapon(index,view.mods);
- panel.innerHTML=`<h3>${gun.name}<small>${gun.kind}</small></h3>
- <div class="specs"><span>Damage <b>${gun.power}</b></span><span>Capacity <b>${gun.capacity}</b></span><span>Reload <b>${gun.load}s</b></span></div>
- <div id="metrics">${stats(view,element.dataset.item)}</div>`;
- const box=panel.parentElement.getBoundingClientRect(),at=element.getBoundingClientRect();
- const scale=box.width/panel.parentElement.offsetWidth;
- const left=at.right+panel.offsetWidth*scale+12<box.right?at.right+10:at.left-panel.offsetWidth*scale-10;
- panel.style.left=Math.max(0,(left-box.left)/scale)+"px";
- panel.style.top=Math.max(0,Math.min((at.top-box.top)/scale,panel.parentElement.offsetHeight-panel.offsetHeight))+"px";
+function showStats(p, element) {
+  const panel = $("weaponStats");
+  if (!panel) return;
+  const item = items[element?.dataset.item];
+  const owner = element?.dataset.owner;
+  const index =
+    owner != null
+      ? Number(owner)
+      : (item?.gun ?? (item?.bonus ? p.index : null));
+  panel.hidden = index == null || index === FISTS;
+  if (panel.hidden) return;
+  const equipped = element.closest(".weaponRow");
+  const view = { ...p, index };
+  if (!equipped && item?.gun != null) {
+    view.mods = arms.map(() => ({}));
+    view.mods[index] = item.mods ?? {};
+  }
+  const gun = weapon(index, view.mods);
+  panel.innerHTML = `<h3>${gun.name}<small>${gun.kind} · ${gun.rpm} RPM</small></h3>
+ <div class="specs"><span>Damage <b>${gun.power}</b></span><span>Capacity <b>${gun.capacity}</b></span><span>Reload <b>${Number(gun.load.toFixed(2))}s</b></span></div>
+ <div id="metrics">${stats(view, element.dataset.item)}</div>`;
+  const box = panel.parentElement.getBoundingClientRect(),
+    at = element.getBoundingClientRect();
+  const scale = box.width / panel.parentElement.offsetWidth;
+  const left =
+    at.right + panel.offsetWidth * scale + 12 < box.right
+      ? at.right + 10
+      : at.left - panel.offsetWidth * scale - 10;
+  panel.style.left = Math.max(0, (left - box.left) / scale) + "px";
+  panel.style.top =
+    Math.max(
+      0,
+      Math.min(
+        (at.top - box.top) / scale,
+        panel.parentElement.offsetHeight - panel.offsetHeight,
+      ),
+    ) + "px";
 }
 function equippedSlot(p, name) {
   const primary = name === "primary",
@@ -175,8 +304,9 @@ function equippedSlot(p, name) {
   return `<div class="weaponRow ${current === p.index ? "chosen" : ""}">
  <button data-slot="${name}" class="socket carry" data-act="gun" data-i="${current}" ${id ? 'draggable="true" data-item="' + id + '"' : ""}>
  <kbd>${primary ? 1 : 2}</kbd><i>${icon(id ? items[id].icon : primary ? "gun0" : "fist")}</i><span><small>${label}</small>${id ? items[id].name : primary ? "Empty" : "Fists"}</span>
- ${id ? "<b>" + p.ammo[i] + " / " + p.reserve[i] + "</b>" : ""}</button>
- ${attachmentRow(p,i)}
+ ${dots(p.mods[i])}
+ ${id ? "<b>" + p.ammo[i] + " / " + p.reserve[ammoPool(i)] + "</b>" : ""}</button>
+ ${attachmentRow(p, i)}
  ${id ? '<button class="unstrap" data-act="unstrap" data-slot="' + name + '" title="Move to pack">×</button>' : ""}</div>`;
 }
 export function inventory(p, loot, credits = 0) {
@@ -205,13 +335,28 @@ export function inventory(p, loot, credits = 0) {
  <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem") + Array.from({ length: 12 - capacity(p) }, () => '<div class="pocket locked" title="Equip a backpack to unlock"><i>' + icon("lock") + "</i></div>").join("")}</div>
  <h3 class="quickTitle">Quick use</h3> <div class="quick">${["med", "armor"].map((id) => '<button data-act="' + id + '" data-quick="' + id + '" ' + (p[id] ? 'draggable="true" data-item="' + id + '"' : "") + "><i>" + icon(items[id].icon) + "</i> × " + p[id] + " <kbd>" + (id === "med" ? 3 : 4) + "</kbd></button>").join("")}</div></section>
  <div hidden id="weaponStats" role="tooltip"></div>
- <section class="cargo" ${loot?"":"hidden"}><h3>${base ? "Stash" : loot ? (loot.drop ? "Field cache" : loot.locker ? "Locker" : "Chest") : "Nearby"} <small>${loot?.loot.length ?? 0}</small></h3>${container}</section>
+ <section class="cargo" ${loot ? "" : "hidden"}><h3>${base ? "Stash" : loot ? (loot.drop ? "Field cache" : (supplyTypes[loot.type]?.[0] ?? "Chest")) : "Nearby"} <small>${loot?.loot.length ?? 0}</small></h3>${container}</section>
 </div>
- <div class="advice" id="advice">Drag to equip or move  ·  Right-click to transfer  ·  Hover a weapon for stats</div>`;
+ <div class="advice" id="advice">Drag to move  ·  Right-click a modded weapon to detach  ·  Hover for stats</div>`;
 }
 export function bindInventory(root, getState, action, notify) {
-  let drag = null;
-  function hint(id,element) {
+  let drag = null,
+    over = null;
+  function clearOver() {
+    root
+      .querySelectorAll(".over,.reject")
+      .forEach((el) => el.classList.remove("over", "reject"));
+    over = null;
+  }
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!e.target.closest("#partsMenu")) $("partsMenu")?.remove();
+    },
+    true,
+  );
+  root.addEventListener("scroll", () => $("partsMenu")?.remove(), true);
+  function hint(id, element) {
     const { p } = getState();
     const data = items[id],
       target = data?.gun != null ? gunSlot(data.gun) : data?.slot;
@@ -220,10 +365,21 @@ export function bindInventory(root, getState, action, notify) {
       .forEach((el) =>
         el.classList.toggle(
           "match",
-          el.dataset.slot === target && compatible(Number(el.dataset.owner??p.index), id),
+          el.dataset.slot === target &&
+            compatible(Number(el.dataset.owner ?? p.index), id),
         ),
       );
-    showStats(p,drag?null:element);
+    showStats(p, drag || $("partsMenu") ? null : element);
+    const mods = element?.classList.contains("carry")
+      ? p.mods[data?.gun]
+      : data?.mods;
+    if (!drag && mods && Object.keys(mods).length) {
+      $("advice").textContent =
+        Object.values(mods)
+          .map((id) => items[id].name)
+          .join(" · ") + "   /   Right-click weapon to detach";
+      return;
+    }
     $("advice").textContent =
       data?.gun != null && p[gunSlot(data.gun)] === data.gun
         ? data.name + " · Select to equip · Drag to a free space to store"
@@ -243,32 +399,41 @@ export function bindInventory(root, getState, action, notify) {
                     ? "Click to swap"
                     : "Click to equip")
                 : "")
-          : "Drag to equip or move  ·  Right-click to transfer  ·  Hover a weapon for stats";
+          : "Drag to move  ·  Right-click a modded weapon to detach  ·  Hover for stats";
   }
   root.onmouseover = (e) => {
     if (drag || !$("weaponStats")) return;
     const b = e.target.closest("[data-item]");
-    if (b && !b.contains(e.relatedTarget)) hint(b.dataset.item,b);
+    if (b && !b.contains(e.relatedTarget)) hint(b.dataset.item, b);
   };
   root.onmouseout = (e) => {
     const b = e.target.closest("[data-item]");
-    if (!drag && b && !b.contains(e.relatedTarget) && $("weaponStats")) hint(null);
+    if (!drag && b && !b.contains(e.relatedTarget) && $("weaponStats"))
+      hint(null);
   };
-  root.onfocusin=e=>{if(e.target.dataset.item && $("weaponStats"))hint(e.target.dataset.item,e.target)};
-  root.onfocusout=()=>{if($("weaponStats"))hint(null)};
+  root.onfocusin = (e) => {
+    if (e.target.dataset.item && $("weaponStats"))
+      hint(e.target.dataset.item, e.target);
+  };
+  root.onfocusout = () => {
+    if ($("weaponStats")) hint(null);
+  };
   root.ondragstart = (e) => {
     const b = e.target.closest("[data-item]");
     if (!b) return;
     drag = { ...b.dataset };
     if (drag.quick) drag.act = "quick";
+    dragPreview(e, b);
     root.classList.add("dragging");
+    b.classList.add("dragSource");
     e.dataTransfer.setData("text/plain", drag.item);
     e.dataTransfer.effectAllowed = "move";
     hint(drag.item);
   };
   root.ondragend = () => {
     root.classList.remove("dragging");
-    root.querySelector(".over")?.classList.remove("over");
+    clearOver();
+    root.querySelector(".dragSource")?.classList.remove("dragSource");
     drag = null;
     if ($("weaponStats")) hint(null);
   };
@@ -278,8 +443,37 @@ export function bindInventory(root, getState, action, notify) {
     const el = e.target.closest(
       "[data-cell],[data-slot],[data-quick],.lootList .pocket,[data-drop]",
     );
-    root.querySelector(".over")?.classList.remove("over");
-    if (el && !el.classList.contains("locked")) el.classList.add("over");
+    if (el === over) return;
+    clearOver();
+    over = el;
+    if (!el) return;
+    const { slot, quick, cell } = el.dataset;
+    const data = items[drag.item];
+    const wide = width(drag.item) === 3;
+    if (cell != null && wide) {
+      const start = Math.floor(+cell / 3) * 3;
+      const row = [
+        ...el.closest("[data-drop]").querySelectorAll("[data-cell]"),
+      ].filter(
+        (it) => +it.dataset.cell >= start && +it.dataset.cell < start + 3,
+      );
+      const full = row.some(
+        (it) => it.dataset.item && !it.classList.contains("dragSource"),
+      );
+      const swap =
+        width(el.dataset.item) === 3 && ["bagItem", "take"].includes(drag.act);
+      for (const it of row) it.classList.add(full && !swap ? "reject" : "over");
+      return;
+    }
+    const valid = slot
+      ? el.classList.contains("match")
+      : quick
+        ? quick === drag.item
+        : !el.classList.contains("locked") &&
+          (!el.dataset.item ||
+            (width(el.dataset.item) === 1 &&
+              ["take", "bagItem"].includes(drag.act)));
+    el.classList.add(valid ? "over" : "reject");
   };
   root.ondrop = (e) => {
     e.preventDefault();
@@ -292,7 +486,17 @@ export function bindInventory(root, getState, action, notify) {
     if (!el) return;
     const { slot, cell, quick, drop } = el.dataset;
     if (slot || quick) {
- if(source.owner!=null&&el.dataset.owner!=null&&source.slot===slot)return action("swapMod",Number(source.owner),slot,Number(el.dataset.owner));
+      if (
+        source.owner != null &&
+        el.dataset.owner != null &&
+        source.slot === slot
+      )
+        return action(
+          "swapMod",
+          Number(source.owner),
+          slot,
+          Number(el.dataset.owner),
+        );
       if (
         ((items[source.item].gun != null &&
           slot === gunSlot(items[source.item].gun)) ||
@@ -300,7 +504,7 @@ export function bindInventory(root, getState, action, notify) {
           quick === source.item) &&
         ["take", "bagItem"].includes(source.act)
       )
-        return action(source.act,+source.i,undefined,el.dataset.owner);
+        return action(source.act, +source.i, undefined, el.dataset.owner);
     } else if (cell !== undefined || drop === "loot") {
       return action("drag", source, {
         drop: el.closest("[data-drop]")?.dataset.drop || "bag",
@@ -314,7 +518,19 @@ export function bindInventory(root, getState, action, notify) {
     e.preventDefault();
     const b = e.target.closest("[data-item]");
     if (!b) return;
+    $("partsMenu")?.remove();
     const source = { ...b.dataset };
+    const { p, loot } = getState();
+    const data = items[source.item];
+    if (data?.gun != null) {
+      const mods = source.act === "gun" ? p.mods[data.gun] : data.mods;
+      if (mods && Object.keys(mods).length) {
+        hint(null);
+        return partsMenu(b, source, mods, loot, action);
+      }
+    }
+    if (source.owner != null)
+      return action("remove", 0, source.slot, Number(source.owner));
     if (source.quick) source.act = "quick";
     if (source.act === "take") action("store", +source.i);
     else action("drag", source, { drop: "loot" });

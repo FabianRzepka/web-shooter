@@ -1,44 +1,118 @@
 export const exit = { x: 7, z: -36, r: 3.6 };
 export const start = { x: -1, z: 32 };
+const rad = Math.PI / 180;
+function profile(
+  name,
+  kind,
+  capacity,
+  rpm,
+  power,
+  spread,
+  bloom,
+  max,
+  kick,
+  load,
+  pace,
+  climb,
+  returnSpeed,
+) {
+  return {
+    name,
+    kind,
+    capacity,
+    rpm,
+    power,
+    delay: 60 / rpm,
+    spread: spread * rad,
+    bloom: bloom * rad,
+    max: max * rad,
+    kick: kick * rad,
+    riseCap: climb * rad,
+    returnSpeed,
+    load,
+    pace,
+    bursts: 1,
+    auto: kind === "Rifle",
+  };
+}
 export const arms = [
+  profile(
+    "Spark AR",
+    "Rifle",
+    30,
+    600,
+    23,
+    0.5,
+    0.15,
+    2.5,
+    0.35,
+    1.55,
+    400,
+    2.45,
+    10,
+  ),
+  profile(
+    "Kite P9",
+    "Pistol",
+    12,
+    400,
+    18,
+    0.8,
+    0.25,
+    3.5,
+    0.6,
+    1.15,
+    250,
+    1.2,
+    14,
+  ),
   {
-    name: "Spark AR",
-    kind: "Rifle",
-    capacity: 30,
-    delay: 0.116,
-    power: 25,
-    spread: 0.012,
-    load: 1.55,
-    kick: 0.016,
-    bursts: 1,
+    ...profile(
+      "Ridge S1",
+      "Single-shot sniper",
+      1,
+      45,
+      90,
+      4,
+      0,
+      4,
+      2.5,
+      60 / 45,
+      700,
+      3.5,
+      7,
+    ),
+    adsSpread: 0.05 * rad,
   },
-  {
-    name: "Kite P9",
-    kind: "Pistol",
-    capacity: 12,
-    delay: 0.22,
-    power: 21,
-    spread: 0.017,
-    load: 1.15,
-    kick: 0.018,
-    bursts: 1,
-  },
-  {
-    name: "Ridge S1",
-    kind: "Single-shot sniper",
-    capacity: 1,
-    delay: 0.84,
-    power: 110,
-    spread: 0.003,
-    load: 1.75,
-    kick: 0.053,
-    bursts: 1,
-  },
+  profile(
+    "Ember K7",
+    "Rifle",
+    30,
+    500,
+    28,
+    0.6,
+    0.2,
+    3,
+    0.5,
+    1.8,
+    350,
+    3.55,
+    8,
+  ),
 ];
-export const FISTS = 3;
-export const gunIds = ["spark", "kite", "summit"];
+export const FISTS = arms.length;
+export const gunIds = ["spark", "kite", "summit", "ak"];
+export const ammoPool = (i) => (arms[i]?.auto ? 0 : i);
 export const gunSlot = (i) => (i === 1 ? "sidearm" : "primary");
 export const items = {
+  ak: {
+    name: arms[3].name,
+    icon: "gun3",
+    grade: "blue",
+    width: 3,
+    gun: 3,
+    effect: "Primary • 3 cells",
+  },
   kite: {
     name: "Kite P9",
     gun: 1,
@@ -75,15 +149,16 @@ export const items = {
     icon: "helmet",
     grade: "blue",
     slot: "helmet",
-    effect: "Head −60%",
+    effect: "Head • 50 HP",
     durability: 100,
   },
   vest: {
+    durability: 100,
     name: "Vest",
     icon: "vest",
     grade: "green",
     slot: "vest",
-    effect: "Body −20%",
+    effect: "Body • 75 HP",
   },
   pack: {
     name: "Field pack",
@@ -97,8 +172,8 @@ export const items = {
     icon: "optic",
     grade: "green",
     slot: "optic",
-    effect: "Zoom ×1.65",
-    bonus: { zoom: 1.65 },
+    effect: "Zoom ×1.8",
+    bonus: { zoom: 1.8 },
   },
   scope: {
     name: "Scope ×2.0",
@@ -141,8 +216,20 @@ for (const durability of [75, 50, 25]) {
     name: "K-2 • " + durability + "%",
   };
 }
-export function durability(p) {
-  return items[p.worn.helmet]?.durability ?? 0;
+const plates = { helmet: 50, vest: 75 };
+for (const [slot, max] of Object.entries(plates)) {
+  for (let hp = 1; hp < max; hp++) {
+    const durability = Math.round((100 * hp) / max);
+    items[slot + "HP" + hp] = {
+      ...items[slot],
+      hp,
+      durability,
+      name: items[slot].name + " • " + durability + "%",
+    };
+  }
+}
+export function durability(p, slot = "helmet") {
+  return items[p.worn[slot]]?.durability ?? 0;
 }
 export function compatible(index, id) {
   const slot = items[id]?.slot;
@@ -177,8 +264,8 @@ export function fresh() {
   return {
     hp: 100,
     shield: 0,
-    ammo: [0, 0, 0],
-    issued: [false, false, false],
+    ammo: arms.map(() => 0),
+    issued: arms.map(() => false),
     primary: null,
     sidearm: null,
     stamina: 100,
@@ -189,9 +276,10 @@ export function fresh() {
     armor: 0,
     bag: [],
     worn: {},
-    mods: [{}, {}, {}],
+    mods: arms.map(() => ({})),
     index: FISTS,
     kills: 0,
+    xp: 0,
     time: 480,
     escape: 0,
   };
@@ -201,36 +289,52 @@ export const width = (id) => items[id]?.width || 1;
 export const used = (bag) => bag.reduce((sum, id) => sum + width(id), 0);
 
 // Canonical variants survive JSON storage and duplicate models can carry different kits.
-export function packedGun(i,mods){
- return [gunIds[i],...mounts.map(slot=>mods[slot]).filter(Boolean)].join("+");
+export function packedGun(i, mods) {
+  return [gunIds[i], ...mounts.map((slot) => mods[slot]).filter(Boolean)].join(
+    "+",
+  );
 }
-for(const [i,base] of gunIds.entries()){
- let variants=[{}];
- for(const slot of mounts){
- const choices=Object.keys(items).filter(id=>items[id].slot===slot&&compatible(i,id));
- variants=variants.flatMap(set=>[set,...choices.map(id=>({...set,[slot]:id}))]);
- }
- for(const mods of variants.slice(1)){
-   const effect=Object.values(mods).map(id=>items[id].name).join(" · ");
-   items[packedGun(i,mods)]={...items[base],base,mods,effect};
- }
+for (const [i, base] of gunIds.entries()) {
+  let variants = [{}];
+  for (const slot of mounts) {
+    const choices = Object.keys(items).filter(
+      (id) => items[id].slot === slot && compatible(i, id),
+    );
+    variants = variants.flatMap((set) => [
+      set,
+      ...choices.map((id) => ({ ...set, [slot]: id })),
+    ]);
+  }
+  for (const mods of variants.slice(1)) {
+    const effect = Object.values(mods)
+      .map((id) => items[id].name)
+      .join(" · ");
+    items[packedGun(i, mods)] = { ...items[base], base, mods, effect };
+  }
 }
-export function swapMod(p,from,to,slot){
- if(!mounts.includes(slot)||from===to||p[gunSlot(from)]!==from||p[gunSlot(to)]!==to)return false;
- const a=p.mods[from][slot],b=p.mods[to][slot];
- if(!a||!compatible(to,a)||(b&&!compatible(from,b)))return false;
- p.mods[to][slot]=a;
- if(b)p.mods[from][slot]=b;
- else delete p.mods[from][slot];
- return true;
+export function swapMod(p, from, to, slot) {
+  if (
+    !mounts.includes(slot) ||
+    from === to ||
+    p[gunSlot(from)] !== from ||
+    p[gunSlot(to)] !== to
+  )
+    return false;
+  const a = p.mods[from][slot],
+    b = p.mods[to][slot];
+  if (!a || !compatible(to, a) || (b && !compatible(from, b))) return false;
+  p.mods[to][slot] = a;
+  if (b) p.mods[from][slot] = b;
+  else delete p.mods[from][slot];
+  return true;
 }
 export function equipGun(p, list, i) {
   const gun = items[list[i]]?.gun;
   if (gun == null) return false;
   const slot = gunSlot(gun),
     old = p[slot];
-  const incoming=items[list[i]].mods;
-  const returned=old==null?[]:[packedGun(old,p.mods[old])];
+  const incoming = items[list[i]].mods;
+  const returned = old == null ? [] : [packedGun(old, p.mods[old])];
   if (
     list === p.bag &&
     used(list) - width(list[i]) + used(returned) > capacity(p)
@@ -238,7 +342,7 @@ export function equipGun(p, list, i) {
     return false;
   list.splice(i, 1, ...returned);
   if (old != null) p.mods[old] = {};
-  p.mods[gun]={...incoming};
+  p.mods[gun] = { ...incoming };
   p[slot] = p.index = gun;
   // One magazine with the first pickup, never refill by toggling slots.
   if (!p.issued[gun]) {
@@ -250,7 +354,7 @@ export function equipGun(p, list, i) {
 export function stowGun(p, slot, dst) {
   const gun = p[slot];
   if (!dst || gun == null || !gunIds[gun]) return false;
-  const returned=[packedGun(gun,p.mods[gun])];
+  const returned = [packedGun(gun, p.mods[gun])];
   if (dst === p.bag && used(dst) + used(returned) > capacity(p)) return false;
   dst.push(...returned);
   p.mods[gun] = {};
@@ -294,19 +398,26 @@ export function takeOff(p, slot, destination = p.bag) {
   return true;
 }
 export function protection(p, zone = "body") {
-  return zone === "head" ? (durability(p) > 0 ? 60 : 0) : p.worn.vest ? 20 : 0;
+  const slot = zone === "head" ? "helmet" : zone === "body" ? "vest" : null;
+  return slot
+    ? (items[p.worn[slot]]?.hp ??
+        Math.round((durability(p, slot) * plates[slot]) / 100))
+    : 0;
 }
+// The hit that breaks a plate is absorbed in full. Subsequent hits reach the shield.
 export function hurt(p, h, zone = "body") {
-  const before = durability(p);
-  const damage = Math.round(h * (1 - protection(p, zone) / 100));
-  if (before && zone === "head") {
-    if (before <= 25) delete p.worn.helmet;
-    else p.worn.helmet = "helmet" + (before - 25);
+  const before = protection(p, zone),
+    damage = Math.round(h);
+  if (before) {
+    const slot = zone === "head" ? "helmet" : "vest";
+    if (before <= damage) delete p.worn[slot];
+    else p.worn[slot] = slot + "HP" + (before - damage);
+    return { damage: Math.min(damage, before), broken: before <= damage, slot };
   }
   const shield = Math.min(damage, p.shield);
   p.shield -= shield;
   p.hp = Math.max(0, p.hp - (damage - shield));
-  return { damage, broken: before > 0 && !durability(p) };
+  return { damage, broken: false };
 }
 export function staminaStep(p, dt, wantsSprint) {
   if (wantsSprint && !p.exhausted && p.stamina > 0) {
@@ -343,6 +454,7 @@ export function value(p) {
 
 const kg = {
   spark: 3.2,
+  ak: 3.6,
   summit: 4.7,
   kite: 0.91,
   med: 0.45,
@@ -360,7 +472,11 @@ const kg = {
 };
 export function weight(p) {
   const equipment = [
-    ...p.bag.flatMap(id=>items[id].mods?[items[id].base,...Object.values(items[id].mods)]:[id]),
+    ...p.bag.flatMap((id) =>
+      items[id].mods
+        ? [items[id].base, ...Object.values(items[id].mods)]
+        : [id],
+    ),
     ...Object.values(p.worn),
     ...p.mods.flatMap((m) => Object.values(m)),
     gunIds[p.primary],
@@ -372,6 +488,7 @@ export function weight(p) {
       .reduce((sum, id) => sum + (kg[id] ?? kg[items[id].slot] ?? 0.22), 0) +
     p.med * kg.med +
     p.armor * kg.armor +
+    p.ammo[3] * 0.015 +
     p.reserve.reduce(
       (sum, n, i) => sum + (n + p.ammo[i]) * [0.015, 0.012, 0.03][i],
       0,

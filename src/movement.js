@@ -41,26 +41,67 @@ export function updateStance(pose, dt, onGround) {
   pose.shoulder = blend(pose.shoulder, pose.side, 12);
 }
 export function impulseState() {
-  return { rise: 0, yaw: 0, kick: 0, flash: 0, ready: 0, swap: 0, bloom: 0 };
+  return {
+    rise: 0,
+    recoil: 0,
+    lag: 0,
+    tap: 0,
+    hold: 0,
+    returnSpeed: 13,
+    yaw: 0,
+    kick: 0,
+    flash: 0,
+    ready: 0,
+    swap: 0,
+    bloom: 0,
+    wait: 0,
+    series: 0,
+  };
 }
 // A brief impulse with a smooth, frame-independent return.
-export function impulse(fx, power, ads, crouch, random = Math.random()) {
+export function impulse(
+  fx,
+  power,
+  ads,
+  crouch,
+  random = Math.random(),
+  gun = { spread: 0.00873, bloom: 0.00262, max: 0.04363 },
+) {
   const impact = power * (1 - 0.38 * ads) * (1 - 0.19 * crouch);
-  fx.rise = Math.min(0.063, fx.rise + impact * 0.61);
+  // Keep the climb between consecutive rounds, including a simulation tick of grace.
+  fx.hold = gun.auto ? gun.delay + 1 / 60 : 0;
+  fx.returnSpeed = gun.returnSpeed ?? 13;
+  const cap = (gun.riseCap ?? 0.063) * (1 - 0.24 * ads) * (1 - 0.16 * crouch);
+  fx.rise = Math.min(cap, fx.rise + impact);
+  // Ease the camera into each new angle without displacing the HUD.
+  fx.lag = fx.rise - fx.recoil;
+  // Let part of each kick relax immediately, even at the sustained climb limit.
+  fx.tap = gun.auto ? Math.min(fx.rise, impact * 0.32) : 0;
   fx.yaw = Math.max(
     -0.018,
     Math.min(0.018, fx.yaw + impact * (random - 0.5) * 0.23),
   );
-  fx.kick = Math.min(0.235, fx.kick + power * 4.25);
-  fx.bloom = Math.min(14, fx.bloom + 2.8 + power * 55);
+  fx.kick = Math.min(0.235, fx.kick + power * 7.5);
+  fx.series++;
+  fx.bloom = Math.min(gun.max - gun.spread, fx.bloom + gun.bloom);
+  fx.wait = 0.25;
   fx.flash = 0.055;
   fx.ready = 0.32;
 }
 export function recover(fx, dt) {
   fx.kick *= Math.exp(-17 * dt);
   fx.yaw *= Math.exp(-16 * dt);
-  fx.rise *= Math.exp(-13 * dt);
-  fx.bloom *= Math.exp(-4.3 * dt);
+  const returning = Math.max(0, dt - fx.hold);
+  fx.hold = Math.max(0, fx.hold - dt);
+  const sustained = (fx.rise - fx.tap) * Math.exp(-fx.returnSpeed * returning);
+  fx.tap *= Math.exp(-24 * dt);
+  fx.rise = sustained + fx.tap;
+  fx.lag *= Math.exp(-50 * dt);
+  fx.recoil = fx.rise - fx.lag;
+  const settle = Math.max(0, dt - fx.wait);
+  fx.wait = Math.max(0, fx.wait - dt);
+  if (!fx.bloom) fx.series = 0;
+  fx.bloom = Math.max(0, fx.bloom - (settle * Math.PI) / 30);
   for (const k of ["ready", "flash", "swap"]) fx[k] = Math.max(0, fx[k] - dt);
 }
 
@@ -84,11 +125,18 @@ export function footCycle(phase, run) {
 }
 // The reticle and the sampling disk share one angular radius.
 export function spreadRadius(gun, fx, speed, ads, crouch, air) {
+  const base = gun.adsSpread
+    ? gun.spread * (1 - ads) + ads * gun.adsSpread
+    : Math.min(
+        gun.max ?? 0,
+        gun.spread + fx.bloom * (fx.series < 3 ? 0.32 : 1),
+      ) *
+      (1 - 0.65 * ads);
   return (
-    gun.spread *
-    (0.67 + 0.125 * Math.min(speed, 8) + fx.bloom * 0.128 + (air ? 1.18 : 0)) *
-    (1 - 0.69 * ads) *
-    (1 - 0.19 * crouch)
+    base *
+    (1 + 0.8 * Math.min(speed / 7, 1)) *
+    (1 - 0.3 * crouch) *
+    (air ? 2.5 : 1)
   );
 }
 export function sampleDisk(radius, random = Math.random) {

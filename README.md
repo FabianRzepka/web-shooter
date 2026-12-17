@@ -1,6 +1,10 @@
-# Outpost 07 • Playtest 0.8
+# Outpost 07 • Playtest 0.11
 
 Open `dist/index.html` in a desktop browser with WebGL 2. The bundled game works offline and needs no server. Choose **Start mission → Outpost → Deploy**. Open **Global inventory** to prepare a kit or **Debug** to inspect the models first.
+
+## Firing range
+
+Choose **Firing range** in the main menu. Use **1** for Spark AR, **2** for Ember K7, **3** for Kite P9 and **4** for Ridge S1. Press **T** to toggle the reflex sight on compatible weapons, **R** to reload, **X** to return to the firing line and clear hits, or **Esc** to leave. Targets are marked at 10, 25 and 50 metres from the line. The range uses separate magazines, unlimited reserves and no raid timer. Your saved kit and stash stay unchanged.
 
 ## Your first raid
 
@@ -32,12 +36,13 @@ Mouse lock allows continuous rotation. If the browser blocks it, move the cursor
 
 - Sprint uses 16 stamina per second while moving. Recovery starts after 0.95 seconds at 22 points per second. After exhaustion you need 30 points to sprint again. Jumping and starting a sprint end crouch.
 - The rifle fires continuously while held. The pistol fires once per click. The single-shot sniper has a built-in 3.5× sight. It automatically reloads after each shot if reserve ammo is available. Click again to fire. Loot weapons in a raid or equip them from storage. Each weapon type grants a magazine on first equip per operator.
-- Bots roll a head hit on 22% of successful hits. A head hit has double base damage. The K-2 helmet reduces that damage by 60% before shields and loses 25 durability per head hit. Its last protected hit triggers an audible break and removes it. Moving a helmet between inventory and containers preserves its condition. A vest reduces body damage by 20%.
+- The helmet has 50 HP and the vest has 75 HP. Each absorbs the whole hit that breaks it. Further hits affect the shield and health. Head hits deal double damage, leg hits deal 80% and bypass the vest. Wear follows the item through storage. Some bots have no armor, others have one or both pieces.
+- Spark AR and Ember K7 share reserve ammunition and have independent magazines. Against 100 HP with no armor, they need 5 and 4 torso hits respectively at short range. Damage falls to 70% at 60 m and 50% at 100 m except for Ridge.
 - A medkit restores up to 50 health. A cell restores up to 50 shield. Items are never consumed at full health or shield.
 
 ## Combat feedback
 
-Player shots have flight time and drop. The game checks every segment of the path for contact. A red prohibition mark means cover blocks the shot and no ammo will be used. The four short lines move with spread. The thin circular meter shows reload progress. Gold and blue hit markers distinguish helmet and vest hits. A directional arc shows incoming damage. Enemy attacks still use the bot hit rolls described above.
+The game sweeps each player and bot projectile along its path. Four short lines show the spread of hip fire. A red prohibition mark indicates blocked aim. One tick per round shows the current magazine. During reload a continuous yellow arc fills in its place. Automatic fire lifts the reticle and the aim point. Spark AR settles faster than Ember K7. The reflex sight keeps the iron sight reticle and increases zoom to 1.8×. A white hit marker confirms a hit, gold indicates a headshot, and red signals a kill. A cracked icon marks an armor break. Each elimination grants 100 XP, saved at the end of the raid.
 
 ## Inventory
 
@@ -45,7 +50,7 @@ In **Global inventory**, the right panel holds stored items. Drag items to an eq
 
 The in-raid inventory pauses the simulation. Click an item or drag it to its slot. Click worn gear to remove it. Right-click items to move them between pockets and the current container. Take all fills compatible empty equipment slots first. A backpack unlocks the last two rows of three slots without moving the panels. Empty the extra slots before removing the pack.
 
-The header shows carried mass in kilograms, including ammunition. Weight is informational. Click an equipped weapon to inspect it on the right. Show loot returns to the container. Green values show improvements. Hover over a compatible attachment to see its relative change from the current configuration. Orange means the hovered item would reduce the benefit. Drag the 3D preview to rotate it. Double-click to reset the angle.
+Weight includes ammunition and attachments. Hover over a weapon to see its stats. Drop attachments directly onto the weapon card. Moving the weapon to a backpack or container keeps the mounted items with it.
 
 ## Debug viewer
 
@@ -58,6 +63,10 @@ Select **Debug** from the main menu. Preview changes are isolated from raid stat
 ## Physics
 
 Rapier simulates eleven linked bodies per defeated bot against the ground and wall colliders. Each ragdoll is released after six seconds. Field packs persist until the raid ends.
+
+## Model assets
+
+The Blender 5.3 scene in `Outpost.blend` contains four editable model collections. The game loads their baked geometry from `src/props.json`. The magazine has a separate mesh for animation. Three.js adds modular sights and other attachments. Running `blender --background --factory-startup --python scripts/props.py` regenerates both files from the script and overwrites manual edits. Keep a separate copy of a manually edited scene. Blender is only needed to regenerate the assets.
 
 ## Development
 
@@ -80,4 +89,4 @@ Run `npm run build` and deploy `dist/` to any static host. The generated HTML em
 
 1. **Controls and performance.** Save key bindings and settings. Compare frame times on a fixed route with twelve bots at different render scales.
 2. **Progression.** Add loadout presets and a way to spend extracted credits.
-3. **Map and AI.** Improve navigation, vary the loot and add another extraction route. The current map has five buildings, 16 chests, 10 lockers and one landing pad.
+3. **Map and AI.** Improve navigation, vary the loot and add another extraction route. The current map has six buildings, 20 chests, 10 lockers and one landing pad.

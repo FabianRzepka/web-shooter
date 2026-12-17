@@ -1,9 +1,21 @@
-import {daylight} from './daylight.js';
+import { rollSupply, patrolKit, scavenge, supplyTypes } from "./loot.js";
+import {
+  showMagazine,
+  crack,
+  reportHit,
+  clearCombat,
+  countXP,
+} from "./combatHud.js";
+import { traceBoards } from "./targets.js";
+import { createRange } from "./range.js";
+import { fresh, ammoPool } from "./rules.js";
+import { daylight } from "./daylight.js";
 import { createFalls } from "./falls.js";
-import { swapMod,equipGun, stowGun, gunSlot, FISTS } from "./rules.js";
+import { swapMod, equipGun, stowGun, gunSlot, FISTS } from "./rules.js";
 import { aimedShot, advance, zoneDamage } from "./flight.js";
 import { drawRegion } from "./region.js";
 import {
+  detachMods,
   rememberStorage,
   moveItem,
   starter,
@@ -96,8 +108,14 @@ const menu = lobby(
     soundEffect(name, { hurt: 0.29, break: 0.58, clear: 0.44 }[name]);
   },
 );
-const world = createWorld(scene),
-  actor = hero(scene),
+const raid = createWorld(scene);
+const scenery = scene.children.filter(
+  (n) => !n.isLight && n !== raid.sky && n.visible,
+);
+const rangeRoom = createRange(scene);
+let world = raid,
+  practice = false;
+const actor = hero(scene),
   drawMap = mapDraw(world.trees);
 
 let falls;
@@ -114,20 +132,25 @@ const spawnBots = [
   [4, -30],
   [23, 31],
   [-38, 19],
-  [36, -9],
-  [-30, -33],
+  [49, -37],
+  [-50, -30],
   [31, 34],
 ];
-const bots = spawnBots.map(([x, z], i) => ({ ...enemy(scene,i), x, z, i }));
+const guards = spawnBots.map(([x, z], i) => ({ ...enemy(scene, i), x, z, i }));
+let bots = guards;
 const staticCount = world.containers.length;
 for (const b of bots) {
   b.raider = b.i >= 8;
+  b.loose = b.gearModels.helmet.clone();
+  b.loose.visible = false;
+  scene.add(b.loose);
+  b.toss = new V();
   b.cache = b.pack.clone();
   b.cache.visible = false;
   b.cache.scale.setScalar(1.25);
   scene.add(b.cache);
 }
-const sunlight = daylight(scene,world.sun);
+const sunlight = daylight(scene, world.sun);
 let lastShadow = -Infinity;
 const keys = new Set(),
   clamp = T.MathUtils.clamp;
@@ -235,7 +258,9 @@ function beep(
 function resize() {
   resizeHud();
   menu.invalidate();
-  renderer.setPixelRatio(Math.min(quality, (1920 / innerWidth) * quality));
+  const scale =
+    quality >= 1 ? Math.max(quality, Math.min(devicePixelRatio, 1.5)) : quality;
+  renderer.setPixelRatio(Math.min(scale, (2240 / innerWidth) * quality));
   renderer.setSize(innerWidth, innerHeight, false);
   sunlight.quality(quality);
   renderer.shadowMap.needsUpdate = true;
@@ -264,6 +289,8 @@ function displayKit() {
 }
 function reset() {
   falls?.clear();
+  clearCombat();
+  hitstop = streak = comboWait = 0;
   flashPending = false;
   for (const wisp of smoke) wisp.age = 1;
   shots.length = 0;
@@ -283,20 +310,39 @@ function reset() {
     b.root.visible = b.shadow.visible = true;
     b.root.position.set(b.x, 0, b.z);
     b.root.rotation.y = pi + 0.12;
-    b.hp = 100;
+    illuminate(b, false);
+    Object.assign(b, {
+      hp: 100,
+      shield: 0,
+      flash: 0,
+      flinch: 0,
+      sideKick: 0,
+      duckTime: 0,
+      duck: 0,
+      duckAt: 2 + (b.i % 2),
+      strikes: 0,
+      engaged: 0,
+      cover: null,
+    });
+    b.loose.visible = false;
+    b.worn = {};
+    if (b.raider || b.i % 2) b.worn.helmet = "helmet";
+    if (b.raider || b.i % 4 >= 2) b.worn.vest = "vest";
+    if (b.raider) b.worn.pack = "pack";
+    const kit = patrolKit(b.weaponIndex, b.raider);
+    b.kit = {
+      worn: b.worn,
+      mods: { [b.weaponIndex]: kit.mods },
+      index: b.weaponIndex,
+    };
+    b.carried = kit.carried;
+    b.dress(b.kit);
     b.cache.visible = false;
     b.pack.visible = b.raider;
-    b.carried = [
-      "spark",
-      "vest",
-      "helmet",
-      "energy",
-      ...(b.raider ? ["pack", "med", "core"] : ["coin"]),
-    ];
     b.goal = null;
     b.turn = b.detour = 0;
     b.root.rotation.order = "YXZ";
-    b.wait = 1.65 + b.i * 0.16;
+    b.wait = 0.4 + Math.random() * 0.4;
     b.phase = b.i;
     b.alert = false;
     b.stagger = 0;
@@ -304,49 +350,11 @@ function reset() {
 
     b.root.rotation.x = 0;
   }
-  for (const [i, c] of world.containers.entries()) {
+  for (const c of world.containers) {
     c.fx.visible = true;
-    const roll = (a) => a[Math.floor(Math.random() * a.length)];
-    c.loot =
-      i === 0
-        ? [
-            "pack",
-            "helmet",
-            "vest",
-            "reflex",
-            "grip",
-            "silencer",
-            "energy",
-            "gear",
-            "med",
-          ]
-        : [
-            roll(
-              c.locker
-                ? ["armor", "helmet", "vest", "pack", "med", "pulse"]
-                : [
-                    "energy",
-                    "scope",
-                    "silencer",
-                    "reflex",
-                    "grip",
-                    "angle",
-                    "armor",
-                  ],
-            ),
-            roll(["gear", "coin", "core"]),
-            roll(["coin", "energy", "pulse", "ridge", "med"]),
-            i === 1
-              ? "scope"
-              : roll(["helmet", "pack", "vest", "angle", "grip", "scope"]),
-          ];
+    c.loot = rollSupply(c.type);
   }
   near = loot = null;
-  world.containers.forEach((c, i) => {
-    if (!c.locker)
-      c.loot.push(i % 2 ? "summit" : "spark", i % 2 ? "ridge" : "energy");
-    if (i === 0 || (c.locker && i % 2 === 0)) c.loot.push("kite", "pulse");
-  });
   for (const s of sparks) {
     s.life = 0;
     s.m.visible = false;
@@ -380,6 +388,11 @@ function wallDistance(a, d, max, pad = 0) {
   return max;
 }
 function move(v, dx, dz, r) {
+  if (practice) {
+    v.x = clamp(v.x + dx, -8, 8);
+    v.z = clamp(v.z + dz, 17.8, 24);
+    return;
+  }
   v.x = clamp(v.x + dx, -limit, limit);
   v.z = clamp(v.z + dz, -limit, limit);
   for (const w of world.walls) {
@@ -399,8 +412,12 @@ function move(v, dx, dz, r) {
     }
   }
 }
-function usingLens(){
- return ads>.69&&(p.index===2||p.mods[p.index]?.optic==="scope");
+function usingLens() {
+  return ads > 0.69 && (p.index === 2 || p.mods[p.index]?.optic === "scope");
+}
+// Camera, muzzle convergence and obstruction checks use one centred sight line.
+function sightRay(v, x = 0, y = 0) {
+  return v.set(x, y, -1).normalize().applyQuaternion(camera.quaternion);
 }
 function cameraStep() {
   front.set(Math.sin(yaw), 0, -Math.cos(yaw));
@@ -409,7 +426,7 @@ function cameraStep() {
   const focus = pos.clone();
   focus.y += 1.61 - 0.36 * stance.crouch - 0.045 * jump.landing;
   camera.rotation.set(
-    pitch + fx.rise + red * 0.009,
+    pitch + fx.recoil + red * 0.009,
     -yaw + fx.yaw,
     fx.yaw * 0.21 + red * 0.012 * Math.sin(time * 34),
     "YXZ",
@@ -434,7 +451,7 @@ function cameraStep() {
   camera.position.y = Math.max(0.24, camera.position.y);
   actor.body.visible = distance > 0.98 && !usingLens();
   const zoom = weapon(p.index, p.mods).zoom;
-  camera.fov = (56 + running * 3.1 + fx.kick * 1.4) / (1 + ads * (zoom - 1));
+  camera.fov = (56 + running * 3.1) / (1 + ads * (zoom - 1));
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   world.sky.position.copy(camera.position);
@@ -447,24 +464,56 @@ const shots = [],
   origin = new V(),
   shoulderPoint = new V();
 const zones = [
-  ["helmet", 1.48, 1.82, 0.169],
-  ["vest", 0.89, 1.48, 0.295],
-  ["body", 0.02, 0.89, 0.257],
+  ["head", 1.477, 1.81, 0.15],
+  ["body", 0.84, 1.477, 0.28],
+  ["legs", 0.02, 0.84, 0.195],
 ];
+function zoneHeight(y, duck) {
+  return y - duck * Math.min(y * 0.36, 0.36);
+}
+function playerTrace(a, dir, length) {
+  let dist = wallDistance(a, dir, length),
+    zone;
+  for (const [name, y0, y1, r] of zones) {
+    targetBox.min.set(
+      pos.x - r,
+      pos.y + zoneHeight(y0, stance.crouch),
+      pos.z - r,
+    );
+    targetBox.max.set(
+      pos.x + r,
+      pos.y + zoneHeight(y1, stance.crouch),
+      pos.z + r,
+    );
+    if (ray.intersectBox(targetBox, point) && a.distanceTo(point) < dist) {
+      dist = a.distanceTo(point);
+      zone = name;
+    }
+  }
+  return { dist, zone, contact: dist < length };
+}
 function trace(a, vec, limit = 150) {
   const ground =
     vec.y < -0.001 ? Math.max(0, (a.y - 0.015) / -vec.y) : Infinity;
   let dist = wallDistance(a, vec, Math.min(limit, ground)),
     bot = null,
     zone = null;
+  if (practice) return traceBoards(a, vec, dist, limit, ground);
   for (const b of bots) {
     if (b.hp <= 0) continue;
     const q = b.root.position;
     if (Math.abs(q.x - a.x) > dist + 0.45 || Math.abs(q.z - a.z) > dist + 0.45)
       continue;
     for (const [name, y0, y1, r] of zones) {
-      targetBox.min.set(q.x - r, q.y + y0, q.z - r);
-      targetBox.max.set(q.x + r, q.y + y1, q.z + r);
+      const duck = b.duck;
+      const low = zoneHeight(y0, duck);
+      const high = zoneHeight(y1, duck);
+      const lead =
+        name === "head" ? 0.19 * duck : name === "body" ? 0.06 * duck : 0;
+      const x = q.x - Math.sin(b.root.rotation.y) * lead,
+        z = q.z - Math.cos(b.root.rotation.y) * lead;
+      targetBox.min.set(x - r, q.y + low, z - r);
+      targetBox.max.set(x + r, q.y + high, z + r);
       if (ray.intersectBox(targetBox, point) && a.distanceTo(point) < dist) {
         dist = a.distanceTo(point);
         bot = b;
@@ -488,7 +537,7 @@ function obstructed() {
   )
     return true;
   // Projectile collision handles distant cover independently of the reticle.
-  camera.getWorldDirection(aimDirection);
+  sightRay(aimDirection);
   return wallDistance(origin, aimDirection, 0.22) < 0.22;
 }
 function radius(gun) {
@@ -521,32 +570,28 @@ function hud() {
   waypoint.style.top = (Math.abs(az) > 0.75 ? 38 : 27) + "%";
   $("distance").textContent =
     (az < -0.8 ? "‹ " : "") + Math.ceil(dist) + " m" + (az > 0.8 ? " ›" : "");
-  const scoped=usingLens();
-  if(scoped){
-   $("lens").classList.toggle("compact",p.index!==2);
-   $("lensPower").textContent=p.index===2?"3.5×":"2.0×";
+  const scoped = usingLens();
+  if (scoped) {
+    $("lens").classList.toggle("compact", p.index !== 2);
+    $("lensPower").textContent = p.index === 2 ? "3.5×" : "2.0×";
   }
   const blocked = reload <= 0 && fx.swap <= 0 && obstructed();
   $("blocked").hidden = !blocked;
-  $("cycle").hidden = reload <= 0;
-  if (reload > 0)
-    $("cycleProgress").style.strokeDashoffset =
-      (100 * reload) / arms[p.index].load;
+  showMagazine(p, reload);
   $("lens").hidden = !scoped;
   $("reticle").hidden = scoped || blocked;
   $("waypoint").hidden ||= scoped;
   $("hud").classList.toggle("scoped", scoped);
   $("reticle").className =
-    p.index===FISTS?"hands":ads>.7?p.mods[p.index]?.optic||"iron":"";
+    p.index === FISTS ? "hands" : ads > 0.7 ? "aimed" : "";
+  const projection =
+    innerHeight /
+    (2 *
+      Math.tan((camera.fov * pi) / 360) *
+      parseFloat(document.documentElement.style.getPropertyValue("--s")));
   $("reticle").style.setProperty(
     "--gap",
-    Math.max(
-      3,
-      (radius(weapon(p.index, p.mods)) * innerHeight) /
-        (2 *
-          Math.tan((camera.fov * pi) / 360) *
-          parseFloat(document.documentElement.style.getPropertyValue("--s"))),
-    ) + "px",
+    Math.max(3, radius(weapon(p.index, p.mods)) * projection) + "px",
   );
   $("stance").hidden = !stance.low;
   $("stance").textContent = stance.low ? "CROUCHED" : "";
@@ -555,7 +600,7 @@ function hud() {
 
   $("hit").style.opacity = hit > 0 ? 1 : 0;
   $("red").style.opacity = red;
-  if (frame % 3 === 0 || frame === 1) drawMap(pos.x, pos.z, yaw);
+  if (!practice && (frame % 3 === 0 || frame === 1)) drawMap(pos.x, pos.z, yaw);
   if (mode !== "play") return;
   let prompt = "";
   if (p.escape > 0)
@@ -569,13 +614,13 @@ function hud() {
       "<kbd>E</kbd> " +
       (near.loot.length
         ? "Search " +
-          (near.drop ? "field pack" : near.locker ? "locker" : "chest")
+          (near.drop ? "field pack" : supplyTypes[near.type][0].toLowerCase())
         : "Empty " +
           (near.drop ? "field pack" : near.locker ? "locker" : "chest"));
   else if (p.index === FISTS)
     prompt = "Unarmed · Search a chest with <kbd>E</kbd>";
   else if (!p.ammo[p.index])
-    prompt = p.reserve[p.index]
+    prompt = p.reserve[ammoPool(p.index)]
       ? "<kbd>R</kbd> Reload"
       : "Out of ammo • Switch weapon";
   if ($("action").innerHTML !== prompt) $("action").innerHTML = prompt;
@@ -590,16 +635,22 @@ function animate(ms) {
   }
   const dt = Math.min(0.1, (ms - last) / 1000 || 0.016);
   last = ms;
+  if (mode === "play" && hitstop > 0) {
+    hitstop = Math.max(0, hitstop - dt);
+    requestAnimationFrame(animate);
+    return;
+  }
   frame++;
   if (mode === "play") {
     const steps = Math.ceil(dt * 60);
-    for (let i = 0; i < steps; i++) step(dt / steps);
+    for (let i = 0; i < steps && hitstop <= 0; i++) step(dt / steps);
   }
   if (mode === "play") {
     time += dt;
+    countXP(p, dt);
     cameraStep();
     const speed = Math.min(1, travelSpeed / 4.15);
-    camera.getWorldDirection(aimDirection);
+    sightRay(aimDirection);
     focusPoint
       .copy(camera.position)
       .addScaledVector(
@@ -613,7 +664,7 @@ function animate(ms) {
       !jump.grounded,
       fx.kick,
       Math.sin((pi * reload) / weapon(p.index, p.mods).load),
-      pitch,
+      pitch + fx.recoil,
       ads,
       running,
       strafe,
@@ -647,12 +698,16 @@ function animate(ms) {
           0,
           dt,
           false,
-          0,
+          b.duck,
           1,
           0,
           0,
           b.stagger,
         );
+      if (b.hp > 0 && v.distanceToSquared(pos) < 55 * 55) {
+        b.rig.head.rotation.x += b.flinch * 0.35;
+        b.rig.chest.rotation.z += b.stagger * b.sideKick * 0.21;
+      }
     }
     actor.shadow.position.set(pos.x, 0.016, pos.z);
     for (const c of world.containers) {
@@ -694,14 +749,16 @@ function animate(ms) {
     actor.tip.getWorldPosition(flashLight.position);
     flashLight.intensity = light * 4.8;
     flash.scale.setScalar(
-      (p.mods[p.index]?.muzzle ? 0.28 : [0.83, 0.56, 1.24, 0][p.index]) *
+      (p.mods[p.index]?.muzzle
+        ? 0.28
+        : ([0.83, 0.56, 1.24, 0.92][p.index] ?? 0)) *
         (0.52 + fx.flash * 9),
     );
     flash.material.opacity = Math.min(1, fx.flash * 30);
     hud();
     if (ms - lastShadow >= (quality < 0.9 ? 60 : 0)) {
       renderer.shadowMap.needsUpdate = true;
-      sunlight.update(pos,ms);
+      sunlight.update(pos, ms);
       lastShadow = ms;
     }
     renderer.render(scene, camera);
@@ -709,7 +766,7 @@ function animate(ms) {
   requestAnimationFrame(animate);
 }
 
-const sparks = Array.from({ length: 42 }, () => {
+const sparks = Array.from({ length: 86 }, () => {
   const m = ball(scene, flat(0xffde6a), 0, 0, 0, 0.033);
   m.castShadow = m.visible = false;
   return { m, v: new V(), life: 0 };
@@ -740,10 +797,14 @@ function trail(from, to, color) {
   s.life = 0.074;
 }
 let sparkIndex = 0;
-function burst(at, color, n = 6) {
+function burst(at, color, n = 6, dir = null, kind = "spark") {
   for (let i = 0; i < n; i++) {
     const s = sparks[sparkIndex++ % sparks.length];
-    s.life = 0.19 + Math.random() * 0.17;
+    s.kind = kind;
+    s.life =
+      kind === "critical" || kind === "paint"
+        ? 0.4
+        : 0.19 + Math.random() * 0.17;
     s.m.visible = true;
     s.m.material.color.set(color);
     s.m.position.copy(at);
@@ -752,6 +813,11 @@ function burst(at, color, n = 6) {
       Math.random() * 3,
       (Math.random() - 0.5) * 4,
     );
+    if (dir)
+      s.v.addScaledVector(
+        dir,
+        kind === "critical" ? 4 : kind === "paint" ? 2.5 : 0.6,
+      );
   }
 }
 function message(text, duration = 1.5) {
@@ -767,6 +833,8 @@ function changeGun(i) {
 }
 function weaponChanged() {
   aim = false;
+  fx.lag = fx.recoil = fx.rise = fx.tap = fx.yaw = fx.hold = 0;
+  fx.bloom = fx.series = fx.wait = 0;
   fx.flash = 0;
   flashPending = false;
   reload = 0;
@@ -783,10 +851,13 @@ function recharge() {
   if (
     reload > 0 ||
     p.ammo[p.index] === arms[p.index].capacity ||
-    !p.reserve[p.index]
+    !p.reserve[ammoPool(p.index)]
   )
     return;
   reload = weapon(p.index, p.mods).load;
+  for (const b of bots)
+    if (b.hp > 0 && b.root.position.distanceToSquared(pos) <= 225)
+      b.alert = true;
   soundEffect("latch", 0.49, 0, 0.79);
 }
 function attack() {
@@ -811,6 +882,9 @@ function attack() {
     return;
   }
   if (p.ammo[p.index] === 0) {
+    soundEffect("empty", 0.4);
+    cool = 0.26;
+    shotQueued = 0;
     recharge();
     return;
   }
@@ -820,7 +894,8 @@ function attack() {
     return;
   }
   p.ammo[p.index]--;
-  cool = gun.delay;
+  if (practice) rangeRoom.fired();
+  cool = gun.delay + Math.min(0, cool);
   if (p.index === 2) recharge();
   shotQueued = 0;
   const cone = radius(gun);
@@ -829,7 +904,9 @@ function attack() {
   wisp.age = 0;
   wisp.puff.position.copy(origin);
   star.rotation.z = Math.random() * pi;
-  impulse(fx, gun.kick, ads, stance.crouch);
+  const [sx, sy] = sampleDisk(cone);
+  const direction = sightRay(new V(), sx, sy);
+  impulse(fx, gun.kick, ads, stance.crouch, Math.random(), gun);
   fx.flash = 0.082;
   playShot(p.index, gun.noise, stance.side * 0.065);
   for (const b of bots)
@@ -839,12 +916,8 @@ function attack() {
     )
       b.alert = true;
 
-  const [sx, sy] = sampleDisk(cone);
-  const direction = new V(sx, sy, -1)
-    .normalize()
-    .applyQuaternion(camera.quaternion);
   // Converge on the reticle plane. Close cover still intercepts the real projectile.
-  const range=trace(camera.position,direction).dist;
+  const range = trace(camera.position, direction).dist;
   const destination = direction
     .multiplyScalar(
       Math.max(
@@ -853,107 +926,285 @@ function attack() {
       ),
     )
     .add(camera.position);
-  shots.push(aimedShot(p.index,origin,destination,gun.power));
+  shots.push(aimedShot(p.index, origin, destination, gun.power));
   gear(p);
 }
 function updateShots(dt) {
   for (let i = shots.length - 1; i >= 0; i--) {
     const shot = shots[i],
       prev = shot.position.clone();
-    const { done, contact, bot, zone } = advance(shot, dt, trace);
+    const { done, contact, bot, zone, board } = advance(
+      shot,
+      dt,
+      shot.enemy ? playerTrace : trace,
+    );
     const at = shot.position;
     // Only the luminous tail is drawn. The sweep still covers every segment.
-    const length=prev.distanceTo(at);
-    if(shot.travelled>=1.6 && length>.01)
-      trail(prev.lerp(at,Math.max(.45,1-1.4/length)),at,0xffe8b5);
+    const length = prev.distanceTo(at);
+    if (shot.travelled >= 1.6 && length > 0.01)
+      trail(
+        prev.clone().lerp(at, Math.max(0.45, 1 - 1.4 / length)),
+        at,
+        shot.enemy ? 0xff9465 : 0xffe8b5,
+      );
+    if (shot.enemy && !shot.heard && !zone) {
+      const near = new T.Line3(prev, at).closestPointToPoint(
+        pos.clone().add(new V(0, 1.6 - 0.36 * stance.crouch, 0)),
+        true,
+        new V(),
+      );
+      near.sub(pos);
+      near.y -= 1.6 - 0.36 * stance.crouch;
+      if (near.length() < 1.25) {
+        shot.heard = true;
+        soundEffect("whiz", 0.39, near.dot(right));
+      }
+    }
+    if (!shot.enemy) {
+      const path = new T.Line3(prev, at);
+      for (const b of bots)
+        if (b.hp > 0 && !b.alert) {
+          const center = b.root.position.clone();
+          center.y += 1.2;
+          if (
+            path
+              .closestPointToPoint(center, true, new V())
+              .distanceToSquared(center) < 6.25
+          )
+            b.alert = true;
+        }
+    }
     if (!done) continue;
     shots.splice(i, 1);
-    if (!bot) {
-      if (contact) burst(at, 0xffe899, 4);
+    if (board) {
+      rangeRoom.record(board, at);
+      $("hit").style.setProperty("--impact", board.bull ? "#ffc139" : "#fff");
+      hit = 0.15;
+      soundEffect("hit", 0.3, 0, board.bull ? 1.26 : 1);
+      burst(at, 0xffbb4a, 4);
       continue;
     }
-    damageBot(bot, zone, at, shot.power, shot.velocity);
+    if (!bot) {
+      if (shot.enemy && zone) hurtPlayer(zone, shot.velocity);
+      else if (contact) {
+        const surface =
+          at.y < 0.04
+            ? "soil"
+            : world.walls.find((w) => w.bounds.distanceToPoint(at) < 0.015)
+                ?.surface;
+        burst(
+          at,
+          surface === "soil"
+            ? 0xbe9565
+            : surface === "wood"
+              ? 0xdfa76a
+              : 0xffbb4a,
+          8,
+          null,
+          surface ?? "spark",
+        );
+      }
+      continue;
+    }
+    damageBot(
+      bot,
+      zone,
+      at,
+      shot.power,
+      shot.velocity,
+      shot.travelled,
+      shot.type,
+    );
   }
   gear(p);
 }
-function damageBot(bot, zone, at, power, velocity) {
-  const amount = zoneDamage(power, zone),
-    total = Math.min(bot.hp, amount);
-  bot.hp -= amount;
+let hitstop = 0,
+  streak = 0,
+  comboWait = 0;
+const flashPaint = new T.MeshBasicMaterial({ color: 0xffcf9b });
+function illuminate(b, on) {
+  if (on === b.lit) return;
+  b.lit = on;
+  b.root.traverse((node) => {
+    if (!node.isMesh) return;
+    if (on) {
+      node.userData.basePaint = node.material;
+      node.material = flashPaint;
+    } else if (node.userData.basePaint) {
+      node.material = node.userData.basePaint;
+      delete node.userData.basePaint;
+    }
+  });
+}
+function breakPlate(slot, own = false) {
+  crack(slot, own);
+  soundEffect("break", 0.69, 0, slot === "helmet" ? 1.24 : 0.67);
+  soundEffect("ping", 0.34, 0, slot === "helmet" ? 1.2 : 0.69);
+}
+function hurtPlayer(zone, dir) {
+  const head = zone === "head";
+  const result = hurt(
+    p,
+    zoneDamage(7 + Math.floor(Math.random() * 4), zone),
+    zone,
+  );
+  const guarded = result.slot;
+  const hue = guarded ? (head ? "#ffd14a" : "#89e3ff") : "#ff6046";
+  $("damageArc").style.setProperty("--danger", hue);
+  $("damageArc").style.transform =
+    "translate(-50%,-50%) rotate(" + (Math.atan2(-dir.x, dir.z) - yaw) + "rad)";
+  $("damageArc").animate(
+    [{ opacity: 1 }, { opacity: 0.9, offset: 0.36 }, { opacity: 0 }],
+    { duration: 790 },
+  );
+  $("red").style.setProperty(
+    "--wound",
+    guarded ? (head ? "#ffbe3f8f" : "#55bde489") : "#d82412b0",
+  );
+  if (result.broken) {
+    actor.dress(p);
+    breakPlate(result.slot, true);
+  }
+  red = guarded ? 0.63 : 0.9;
+  soundEffect(guarded ? "ping" : "hurt", 0.29);
+  gear(p);
+}
+function damageBot(bot, zone, at, power, velocity, distance = 0, type = 0) {
+  const head = zone === "head";
+  const amount = zoneDamage(power, zone, distance, type);
+  const event = hurt(bot, amount, zone);
+  const dir = velocity.clone().normalize();
   bot.alert = true;
   bot.stagger = 1;
+  bot.flinch = head ? 1 : 0;
+  bot.sideKick =
+    Math.sin(bot.root.rotation.y) * dir.z -
+    Math.cos(bot.root.rotation.y) * dir.x;
+  bot.flash = 0.08;
+  illuminate(bot, true);
+  if (++bot.strikes >= bot.duckAt) {
+    bot.strikes = 0;
+    bot.duckTime = 1.65;
+    bot.cover = seekCover(bot);
+  }
   const kill = bot.hp <= 0;
-  const color =
-    zone === "helmet" ? 0xffc635 : zone === "vest" ? 0x76e1ff : 0xfff6d4;
-  burst(at, color, zone === "helmet" ? 12 : 7);
-  const feedbackColor = "#" + color.toString(16);
-  $("hit").style.setProperty("--impact", feedbackColor);
-
-  if (zone !== "body")
-    soundEffect("latch", 0.19, 0, zone === "helmet" ? 1.75 : 0.66);
+  if (event.slot) {
+    burst(at, 0xffac39, 6 + Math.floor(Math.random() * 5), dir, "spark");
+    soundEffect("ping", 0.43);
+    if (event.broken) {
+      if (head) {
+        const hat = bot.gearModels.helmet;
+        hat.getWorldPosition(bot.loose.position);
+        hat.getWorldQuaternion(bot.loose.quaternion);
+        hat.getWorldScale(bot.loose.scale);
+        bot.loose.visible = true;
+        bot.toss.copy(dir).multiplyScalar(2.3);
+        bot.toss.y = 2.4;
+      }
+      bot.dress(bot.kit);
+      burst(at, head ? 0x747a51 : 0x416275, 10, dir, "shard");
+      breakPlate(event.slot);
+    }
+  } else {
+    burst(
+      at,
+      0xcd3432,
+      (head ? 16 : 8) + Math.floor(Math.random() * (head ? 9 : 7)),
+      dir,
+      head ? "critical" : "paint",
+    );
+    soundEffect("hurt", 0.24, 0, 0.81);
+  }
+  hit = 0.17;
+  streak = comboWait > 0 ? Math.min(streak + 1, 7) : 0;
+  comboWait = 0.45;
+  soundEffect("hit", 0.31, 0, 1 + 0.07 * streak);
+  reportHit(head, kill, event.damage, at, camera, p);
   if (kill) {
+    hitstop = 0.04;
+    soundEffect("clear", 0.52);
     falls.drop(bot, velocity);
     bot.pack.visible = false;
     const { x, z } = bot.root.position;
     bot.cache.position.set(x, 0, z);
     bot.cache.rotation.y = bot.root.rotation.y;
     bot.cache.visible = true;
-    world.containers.push({ x, z, h: 0.6, drop: true, loot: bot.carried });
+    world.containers.push({
+      x,
+      z,
+      h: 0.6,
+      drop: true,
+      loot: [...bot.carried, ...Object.values(bot.worn)],
+    });
     p.kills++;
-    burst(at, color, 15);
-    const mark = $("elimination");
-    mark.getAnimations().forEach((a) => a.cancel());
-    mark.animate(
-      [
-        { opacity: 0, transform: "translate(-50%,10px) scale(.5)" },
-        {
-          opacity: 1,
-          transform: "translate(-50%,0) scale(1.13)",
-          offset: 0.15,
-        },
-        {
-          opacity: 1,
-          transform: "translate(-50%,0) scale(1)",
-          offset: 0.65,
-        },
-        { opacity: 0, transform: "translate(-50%,-12px) scale(.96)" },
-      ],
-      { duration: 1060 },
-    );
   }
-  hit = 0.19;
-  message(
-    kill
-      ? "ELIMINATED"
-      : (zone === "body" ? "" : zone.toUpperCase() + "  ") + total,
-    kill ? 1.17 : 0.42,
-  );
-  $("feedback").style.color = feedbackColor;
-  $("hit").classList.toggle("confirmed", kill);
-  soundEffect(kill ? "clear" : "hit", kill ? 0.44 : 0.37);
-  $("feedback").animate(
-    [
-      { opacity: 1, translate: "0 5px" },
-      { opacity: 1, offset: 0.71 },
-      { opacity: 0, translate: "0 -11px" },
-    ],
-    { duration: kill ? 1150 : 380 },
-  );
   gear(p);
 }
+function seekCover(b) {
+  const from = b.root.position;
+  let best = 8,
+    target = null;
+  for (const w of world.walls) {
+    if (w.y > 0 || w.h < 1 || Math.hypot(w.x - from.x, w.z - from.z) > 7)
+      continue;
+    const away = new V(w.x - pos.x, 0, w.z - pos.z).normalize();
+    const gap =
+      Math.min(
+        w.w / Math.max(0.001, Math.abs(away.x)),
+        w.d / Math.max(0.001, Math.abs(away.z)),
+      ) * 0.5;
+    const end = new V(w.x, 0, w.z).addScaledVector(away, gap + 0.75);
+    const length = end.distanceTo(from);
+    if (length >= best) continue;
+    const eye = pos.clone().add(new V(0, 1.4, 0));
+    const delta = end
+      .clone()
+      .add(new V(0, 0.91, 0))
+      .sub(eye);
+    const distance = delta.length();
+    if (wallDistance(eye, delta.normalize(), distance) < distance - 0.1) {
+      best = length;
+      target = end;
+    }
+  }
+  return target;
+}
+function botEffects(b, dt) {
+  b.flash -= dt;
+  if (b.flash <= 0 && b.lit) illuminate(b, false);
+  if (b.loose.visible && b.loose.position.y > 0.085) {
+    b.toss.y -= 12 * dt;
+    b.loose.position.addScaledVector(b.toss, dt);
+    b.loose.position.y = Math.max(0.085, b.loose.position.y);
+    b.loose.rotateX(dt * 7);
+    b.loose.rotateZ(dt * 3);
+  }
+}
 function botStep(b, dt) {
+  botEffects(b, dt);
   if (b.hp <= 0) return;
+  b.duckTime = Math.max(0, b.duckTime - dt);
+  b.duck = T.MathUtils.damp(b.duck, b.duckTime > 0 ? 1 : 0, 11, dt);
+  b.flinch *= Math.exp(-14 * dt);
+  if (b.cover && b.duckTime > 0) {
+    const delta = b.cover.clone().sub(b.root.position);
+    if (delta.length() > 0.19) {
+      delta.normalize();
+      move(b.root.position, delta.x * dt * 3.1, delta.z * dt * 3.1, 0.41);
+      b.phase += dt * 7;
+    }
+  }
   b.stagger *= Math.exp(-14 * dt);
   b.fire *= Math.exp(-18 * dt);
   const q = b.root.position;
   const dir = pos.clone().sub(q),
     dist = dir.length();
   const sight = dir.clone();
-  sight.y -= stance.crouch * 0.48;
+  sight.y += b.duck * 0.36 - stance.crouch * 0.36;
   const visible =
     dist < (b.alert ? 33 : 22) &&
     wallDistance(
-      q.clone().add(new V(0, 1.35, 0)),
+      q.clone().add(new V(0, 1.35 - 0.36 * b.duck, 0)),
       sight.clone().normalize(),
       sight.length(),
     ) >=
@@ -961,6 +1212,7 @@ function botStep(b, dt) {
   if (visible) {
     b.alert = true;
     b.root.rotation.y = Math.atan2(-dir.x, -dir.z);
+    b.engaged += dt;
     b.wait -= dt;
     if (b.wait <= 0) {
       b.wait = 1.17 + Math.random() * 0.68;
@@ -978,49 +1230,23 @@ function botStep(b, dt) {
         -right.dot(dir) / Math.max(1, dist),
         0.77,
       );
-      const hitPlayer = Math.random() < (dist < 7 ? 0.72 : 0.49);
-      const head = hitPlayer && Math.random() < 0.22;
-      const endpoint = pos
-        .clone()
-        .add(
-          new V(
-            hitPlayer ? 0 : 1.04,
-            hitPlayer ? (head ? 1.64 : 1.12) - 0.41 * stance.crouch : 0.45,
-            0,
-          ),
+      const accurate =
+        Math.random() <
+        Math.min(0.8, (dist < 7 ? 0.48 : 0.24) + 0.055 * b.engaged);
+      const y = accurate ? (Math.random() < 0.22 ? 1.64 : 1.12) : 1.57;
+      const from = q.clone().add(new V(0, 1.35 - 0.36 * b.duck, 0));
+      const endpoint = pos.clone().add(new V(0, y - 0.36 * stance.crouch, 0));
+      if (!accurate)
+        endpoint.addScaledVector(
+          new V(-dir.z, 0, dir.x).normalize(),
+          Math.random() < 0.5 ? -0.82 : 0.82,
         );
-      trail(q.clone().add(new V(0, 1.26, 0)), endpoint, 0xff7148);
-      if (hitPlayer) {
-        const guarded = head ? !!p.worn.helmet : !!p.worn.vest;
-        const hue = guarded ? (head ? "#ffd14a" : "#89e3ff") : "#ff6046";
-        $("damageArc").style.setProperty("--danger", hue);
-        $("damageArc").style.transform =
-          "translate(-50%,-50%) rotate(" +
-          (Math.atan2(-dir.x, dir.z) - yaw) +
-          "rad)";
-        $("damageArc").animate(
-          [{ opacity: 1 }, { opacity: 0.9, offset: 0.36 }, { opacity: 0 }],
-          { duration: 790 },
-        );
-        $("red").style.setProperty(
-          "--wound",
-          guarded ? (head ? "#ffbe3f8f" : "#55bde489") : "#d82412b0",
-        );
-        const result = hurt(
-          p,
-          (head ? 2 : 1) * (7 + Math.floor(Math.random() * 4)),
-          head ? "head" : "body",
-        );
-        if (result.broken) {
-          actor.dress(p);
-          soundEffect("break", 0.58);
-          notify("HELMET BROKEN");
-        }
-        gear(p);
-        red = guarded ? 0.63 : 0.9;
-        soundEffect("hurt", 0.29);
-      }
+      shots.push({
+        ...aimedShot(b.weaponIndex, from, endpoint, 8),
+        enemy: true,
+      });
     }
+    if (b.cover && b.duckTime > 0) return;
     dir.y = 0;
     dir.normalize();
     const offset = b.raider
@@ -1035,10 +1261,13 @@ function botStep(b, dt) {
     );
     b.phase += dt * 6;
   } else {
-    b.wait = Math.max(0.78, b.wait);
+    if (b.engaged > 0) b.wait = 0.4 + Math.random() * 0.4;
+    b.engaged = 0;
+    if (b.cover && b.duckTime > 0) return;
     if (b.raider) {
       if (!b.goal || time > b.turn) {
-        b.goal = world.containers[Math.floor(Math.random() * staticCount)];
+        b.goal =
+          world.containers[1 + Math.floor(Math.random() * (staticCount - 1))];
         b.turn = time + 5 + Math.random() * 6;
       }
       const x = b.goal.x - q.x,
@@ -1054,8 +1283,7 @@ function botStep(b, dt) {
           ) >=
             d - 0.95)
       ) {
-        const id = b.goal.loot.pop();
-        if (id) b.carried.push(id);
+        scavenge(b.carried, b.goal.loot);
         b.goal = null;
         return;
       }
@@ -1181,8 +1409,9 @@ function step(dt) {
   if (jump.grounded) walk += gaitAdvance(travel, running, stance.crouch);
   if (!vy && Math.floor(walk / pi) !== Math.floor(oldWalk / pi))
     soundEffect("step", stance.low ? 0.051 : 0.134, Math.cos(walk) * 0.16);
-  cool = Math.max(0, cool - dt);
+  cool = cool > 0 ? cool - dt : 0;
   recover(fx, dt);
+  comboWait -= dt;
   hit -= dt;
   red = Math.max(0, red - dt * 1.94);
   feedback -= dt;
@@ -1195,13 +1424,13 @@ function step(dt) {
     reload = Math.max(0, reload - dt);
     if (!reload) {
       const i = p.index,
-        n = Math.min(p.reserve[i], arms[i].capacity - p.ammo[i]);
-      p.reserve[i] -= n;
+        n = Math.min(p.reserve[ammoPool(i)], arms[i].capacity - p.ammo[i]);
+      p.reserve[ammoPool(i)] -= n;
       p.ammo[i] += n;
       soundEffect("latch", 0.48, 0, 1.31);
     }
   }
-  if ((trigger && p.index === 0) || shotQueued > 0) attack();
+  if ((trigger && arms[p.index]?.auto) || shotQueued > 0) attack();
   shotQueued = Math.max(0, shotQueued - dt);
   updateShots(dt);
   falls.step(dt);
@@ -1218,7 +1447,13 @@ function step(dt) {
       s.v.y -= dt * 8;
       s.m.position.addScaledVector(s.v, dt);
       s.m.visible = s.life > 0;
-      s.m.scale.setScalar(0.038 * (s.life * 3 + 0.4));
+      const size = (s.kind === "shard" ? 0.061 : 0.027) * (s.life * 3 + 0.19);
+      s.m.scale.set(
+        size,
+        s.kind === "wood" || s.kind === "spark" ? size * 2.7 : size,
+        size,
+      );
+      s.m.rotation.z += dt * 8;
     }
   near = null;
   let closest = 2.67;
@@ -1233,6 +1468,7 @@ function step(dt) {
     near = c;
     closest = d;
   }
+  if (practice) return;
   const next = tick(p, dt, Math.hypot(pos.x - exit.x, pos.z - exit.z));
   if (next !== "play") finish(next);
 }
@@ -1284,10 +1520,10 @@ function enableAudio() {
 function playShot(index, noise, pan = 0) {
   const quiet = noise < 1;
   soundEffect(
-    quiet ? "quiet" : ["spark", "pistol", "pulse"][index],
+    quiet ? "quiet" : ["spark", "pistol", "pulse", "spark"][index],
     quiet ? 0.55 : 0.87,
     pan,
-    [1, 1.22, quiet ? 0.79 : 0.94][index],
+    [1, 1.22, quiet ? 0.79 : 0.94, 0.83][index],
   );
 }
 async function play() {
@@ -1342,6 +1578,12 @@ const row = (a, b) =>
   '<div class="row"><span>' + a + "</span><span>" + b + "</span></div>";
 function pause() {
   state("pause");
+  if (practice)
+    return ui(
+      "Firing range",
+      "<p>" + $("score").textContent + "</p>",
+      btn("play", "Resume", true) + btn("leaveRange", "Main menu"),
+    );
   ui(
     "Pause",
     "<p>Search containers and reach the green marker. Stay on the landing pad for 4 seconds before time runs out.</p>" +
@@ -1437,7 +1679,6 @@ function back() {
 }
 
 function bag(c) {
-
   loot = c;
   state("bag");
   renderBag();
@@ -1458,11 +1699,11 @@ function renderBag() {
   preview ??= studio(renderer, actor);
   preview(p);
 }
-function inventoryAction(a,i,slot,owner){
+function inventoryAction(a, i, slot, owner) {
   if (mode !== "bag") return;
-  const previous=p.index;
-  const target=owner??(a==="drag"?i.owner:undefined);
-  const view=target==null?p:{...p,index:Number(target)};
+  const previous = p.index;
+  const target = owner ?? (a === "drag" ? i.owner : undefined);
+  const view = target == null ? p : { ...p, index: Number(target) };
   if (
     (a === "take" || a === "bagItem") &&
     !compatible(view.index, (a === "take" ? loot.loot : p.bag)[i])
@@ -1474,15 +1715,17 @@ function inventoryAction(a,i,slot,owner){
     );
   const source = a === "take" ? loot?.loot : a === "bagItem" ? p.bag : null;
   const gun = items[source?.[i]]?.gun;
-  if(a==="swapMod"){if(!swapMod(p,i,owner,slot))return notify("Incompatible attachment");}
-  else if (a === "unstrap") {
+  if (a === "detach") {
+    if (!detachMods(p, loot?.loot, i, slot))
+      return notify("No room for attachments");
+  } else if (a === "swapMod") {
+    if (!swapMod(p, i, owner, slot)) return notify("Incompatible attachment");
+  } else if (a === "unstrap") {
     const name = slot;
     const dest = p.bag;
-    if (!stowGun(p, name, dest))
-      return notify("Make room for the weapon");
+    if (!stowGun(p, name, dest)) return notify("Make room for the weapon");
   } else if (gun != null) {
-    if (!equipGun(p, source, i))
-      return notify("Make room for the weapon");
+    if (!equipGun(p, source, i)) return notify("Make room for the weapon");
   } else if (a === "sell" && loot?.global) {
     account.credits += value({ bag: account.stash });
     for (let j = account.stash.length - 1; j >= 0; j--)
@@ -1492,11 +1735,10 @@ function inventoryAction(a,i,slot,owner){
   } else if (a === "drag") {
     if (!moveItem(view, loot?.loot, i, slot))
       return notify("Choose a free slot or open a container");
-    if(view!==p)p.cells=view.cells;
+    if (view !== p) p.cells = view.cells;
   } else if (a === "gun") {
     if (i < 0) return notify("Drag a rifle or sniper here");
     p.index = i;
-
   } else if (a === "med" || a === "armor") {
     if (loot?.global) {
       if (!p[a]) return notify("No supplies in this slot");
@@ -1539,7 +1781,7 @@ function inventoryAction(a,i,slot,owner){
   beep(724, 0.061, 0.04, "triangle", 355);
   renderBag();
 }
-bindInventory(modal, () => ({ p }), inventoryAction, notify);
+bindInventory(modal, () => ({ p, loot }), inventoryAction, notify);
 function consume(id) {
   if (use(p, id)) {
     beep(542, 0.16, 0.069, "sine", 900);
@@ -1569,6 +1811,7 @@ function finish(result) {
         : "Carried gear lost. Stored items are safe.") +
       "</p>" +
       row("Eliminations", p.kills) +
+      row("Experience", "+" + p.xp + " XP • " + account.xp + " total") +
       row("Loot value", win ? value(p) : 0) +
       row("Local balance", saved ? bank + " cr" : "Storage unavailable"),
     btn("retry", "New raid", true) + btn("home", "Menu"),
@@ -1587,6 +1830,56 @@ function leaveBag() {
   displayKit();
   state("menu");
 }
+const rangeGuns = [0, 3, 1, 2];
+function practiceGun(i) {
+  p.index = i;
+  p[gunSlot(i)] = i;
+  weaponChanged();
+  $("weaponKeys").innerHTML = rangeGuns
+    .map(
+      (g, n) =>
+        '<span class="' +
+        (g === i ? "current" : "") +
+        '"><kbd>' +
+        (n + 1) +
+        "</kbd> " +
+        arms[g].name +
+        "</span>",
+    )
+    .join("");
+}
+function resetPractice() {
+  rangeRoom.reset();
+  p.ammo = arms.map((g) => g.capacity);
+  shots.length = 0;
+  jump = jumpState();
+  stance = newStance();
+  fx = impulseState();
+  velocity.set(0, 0, 0);
+  yaw = pitch = vy = turnX = turnY = ads = hit = 0;
+  pos.set(0, 0, 20);
+  practiceGun(p.index);
+  cameraStep();
+}
+function setPractice(on) {
+  practice = rangeRoom.root.visible = on;
+  document.body.classList.toggle("practice", on);
+  for (const n of scenery) n.visible = !on;
+  for (const b of guards) b.root.visible = b.shadow.visible = !on;
+  bots = on ? [] : guards;
+  world = on ? { ...raid, walls: rangeRoom.walls, containers: [] } : raid;
+  raid.sun.shadow.needsUpdate = true;
+}
+$("training").onclick = () => {
+  if (mode !== "menu") return;
+  reset();
+  setPractice(true);
+  p = fresh();
+  p.reserve.fill(Infinity);
+  p.index = 0;
+  resetPractice();
+  play();
+};
 $("start").onclick = missionMap;
 $("storage").onclick = () => bag({ global: true, loot: account.stash });
 $("leaveMap").onclick = () => state("menu");
@@ -1617,6 +1910,11 @@ modal.onclick = (e) => {
   const a = b.dataset.act,
     i = +b.dataset.i;
   if (a === "play") return mode === "bag" ? leaveBag() : play();
+  if (a === "leaveRange" && practice) {
+    setPractice(false);
+    reset();
+    return state("menu");
+  }
   if (a === "home" || a === "retry") {
     if (mode === "quit") {
       settle(account, p, false);
@@ -1641,7 +1939,7 @@ modal.onclick = (e) => {
     menuOrigin = "pause";
     return a === "guide" ? guide() : settings();
   }
-  inventoryAction(a,i,b.dataset.slot,b.dataset.owner);
+  inventoryAction(a, i, b.dataset.slot, b.dataset.owner);
 };
 window.onkeydown = (e) => {
   const k = e.code;
@@ -1655,6 +1953,7 @@ window.onkeydown = (e) => {
   if (mode === "play" || mode === "bag") e.preventDefault();
   if (e.repeat) return;
   if (k === "Escape") {
+    if ($("partsMenu")) return $("partsMenu").remove();
     if (mode === "menu" && menu.debug) {
       menu.close();
       return;
@@ -1679,6 +1978,19 @@ window.onkeydown = (e) => {
   }
   if (mode !== "play") return;
   keys.add(k);
+  if (practice) {
+    if (k === "Tab" || k === "KeyE") return;
+    if (/^Digit[1-4]$/.test(k)) return practiceGun(rangeGuns[+k.at(-1) - 1]);
+    if (k === "KeyX") return resetPractice();
+    if (k === "KeyT") {
+      if (!compatible(p.index, "reflex")) return message("Fixed scope", 0.8);
+      const mod = p.mods[p.index];
+      if (mod.optic) delete mod.optic;
+      else mod.optic = "reflex";
+      actor.dress(p);
+      return message(mod.optic ? "Reflex · 1.8×" : "Iron sights · 1.44×", 0.8);
+    }
+  }
   if (k === "Space" || k === "KeyQ") {
     queueJump(jump);
     stance.low = false;
@@ -1761,6 +2073,7 @@ if (__DEV__)
       return {
         p,
         account,
+        practice,
         mode,
         pos,
         near,
@@ -1768,6 +2081,7 @@ if (__DEV__)
         pitch,
         frame,
         bots,
+        world,
         actor,
         jump,
         stance,

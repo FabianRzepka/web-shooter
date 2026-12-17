@@ -36,7 +36,7 @@ test("Projectiles travel over time, follow an arc and converge at different tick
         new Vector3(0, 0, -1),
         20,
       );
-      for (let n = 0; n < rate / 4; n++) advance(shot, 1 / rate, empty);
+      for (let n = 0; n < rate / 6; n++) advance(shot, 1 / rate, empty);
       return shot.position;
     }
     const a = run(60);
@@ -46,7 +46,7 @@ test("Projectiles travel over time, follow an arc and converge at different tick
 test("A moving target can leave a shot's path before it arrives", () => {
   let inLane = true;
   const trace = (origin, dir, length) => {
-    const gap = 20 - origin.x;
+    const gap = 30 - origin.x;
     return inLane && gap >= 0 && gap <= length
       ? { dist: gap, contact: true }
       : empty(origin, dir, length);
@@ -55,14 +55,14 @@ test("A moving target can leave a shot's path before it arrives", () => {
   assert.equal(advance(shot, 0.05, trace).done, false);
   inLane = false;
   assert.equal(advance(shot, 0.1, trace).done, false);
-  assert.ok(shot.position.x > 20);
+  assert.ok(shot.position.x > 30);
 });
 test("Swept contact stops at a thin obstacle even when it fits inside one time step", () => {
   const shot = projectile(2, new Vector3(), new Vector3(0, 0, -1), 20);
   const event = advance(shot, 0.016, () => ({ dist: 0.12, contact: true }));
   assert.equal(event.done, true);
   assert.ok(Math.abs(shot.position.length() - 0.12) < 1e-6);
-  assert.ok(zoneDamage(20, "helmet") > zoneDamage(20, "vest"));
+  assert.ok(zoneDamage(20, "head") > zoneDamage(20, "body"));
 });
 test("Movement and sustained bursts widen the reticle, recovery shrinks it", () => {
   const fx = impulseState();
@@ -220,11 +220,14 @@ test("Stash lanes and reserve supplies survive a reload", async () => {
   assert.equal(operator(loaded).reserve[2], 4);
 });
 
-test("The sight stays centred from either camera shoulder",()=>{
- for(const type of [0,1,2])for(const side of [-1,1])for(const depth of [2,10,40]){
-   const origin=new Vector3(side*.43,1.34,0), point=new Vector3(0,1.59,-depth);
-   const shot=aimedShot(type,origin,point,20);
-   advance(shot,-depth/shot.velocity.z,empty);
-   assert.ok(shot.position.distanceTo(point)<.015);
- }
+test("The sight stays centred from either camera shoulder", () => {
+  for (const type of [0, 1, 2])
+    for (const side of [-1, 1])
+      for (const depth of [2, 10, 40]) {
+        const origin = new Vector3(side * 0.43, 1.34, 0),
+          point = new Vector3(0, 1.59, -depth);
+        const shot = aimedShot(type, origin, point, 20);
+        advance(shot, -depth / shot.velocity.z, empty);
+        assert.ok(shot.position.distanceTo(point) < 0.015);
+      }
 });

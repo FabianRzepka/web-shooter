@@ -78,11 +78,12 @@ export function branches(parent, x, z, height, phase, detailed) {
   };
   for (let i = 0; i < tiers; i++) {
     const t = i / tiers;
-    const leaf = new T.Color().setHSL(
-      0.405 + 0.019 * Math.cos(phase),
-      0.32,
-      0.161 + 0.15 * t,
-    );
+    const leaf = new T.Color(0x20503e)
+      .lerp(
+        new T.Color(0x698e4c),
+        0.12 + 0.49 * t + 0.14 * Math.sin(phase * 1.6),
+      )
+      .multiplyScalar(0.82 + 0.28 * t);
     for (let j = 0; j < count; j++) {
       const a = (j / count) * Math.PI * 2 + i * 2.4 + phase;
       const radius = (0.235 - 0.184 * t) * (1 + 0.27 * Math.sin(a * 7 + i * 2));
@@ -95,7 +96,12 @@ export function branches(parent, x, z, height, phase, detailed) {
         const flank = p(a + s * 0.42, radius * 0.61, y - 0.052);
         add(base, ridge, flank, leaf, 0.92);
         add(ridge, tip, flank, leaf, 1.25);
-        if (detailed)
+        if (detailed) {
+          const fork = p(a + s * 0.26, radius * 0.92, y - 0.102 + 0.05 * t);
+          const inner = p(a + s * 0.096, radius * 0.78, y - 0.022);
+          add(ridge, inner, fork, leaf, 1.06);
+          add(ridge, fork, flank, leaf, 0.92);
+          add(inner, tip, fork, leaf, 1.16);
           add(
             base,
             flank,
@@ -103,6 +109,7 @@ export function branches(parent, x, z, height, phase, detailed) {
             leaf,
             0.69,
           );
+        }
       }
     }
   }
@@ -120,6 +127,57 @@ const leafMaterial = new T.MeshLambertMaterial({
   vertexColors: true,
   side: T.DoubleSide,
 });
+
+// Clear close camera occluders only in the colour pass. Keep the shadow silhouette.
+leafMaterial.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <clipping_planes_fragment>",
+    `
+ #include <clipping_planes_fragment>
+ float distanceToEye=1./gl_FragCoord.w;
+ if(distanceToEye<2.2){
+  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+  if(noise>smoothstep(.85,2.2,distanceToEye))discard;
+ }`,
+  );
+};
+// Low leafy clusters share the pine batches. Bent blades catch sun at the
+// tip while the base stays dark against the soil.
+export function undergrowth(parent, x, z, size, phase) {
+  const verts = [],
+    colors = [];
+  const tint = new T.Color(0x356345).lerp(
+    new T.Color(0xa6aa45),
+    0.4 + 0.34 * Math.cos(phase),
+  );
+  for (let i = 0; i < 32; i++) {
+    const angle = phase + i * 2.39996,
+      reach = 0.23 + 0.56 * (i / 32);
+    const cx = Math.cos(angle),
+      sz = Math.sin(angle);
+    const h = 1.04 - reach * 0.85 + 0.13 * Math.cos(i * 13.7);
+    const point = (r, w, y) => [cx * r - sz * w, y, sz * r + cx * w];
+    const base = point(reach * 0.17, 0, 0.005),
+      mid = point(reach * 0.62, 0, h * 0.84),
+      tip = point(reach, 0, h * 0.92);
+    for (const sign of [-1, 1]) {
+      const edge = point(
+        reach * 0.64,
+        sign * (0.056 + 0.035 * Math.sin(i)),
+        h * 0.72,
+      );
+      verts.push(...base, ...mid, ...edge, ...edge, ...mid, ...tip);
+      for (const k of [0.29, 0.98, 0.69, 0.69, 0.98, 1.43])
+        colors.push(tint.r * k, tint.g * k, tint.b * k);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  const shrub = mesh(parent, geo, leafMaterial, x, 0, z);
+  shrub.scale.setScalar(size);
+  return shrub;
+}
 
 // Merge foliage in spatial cells while preserving its baked color gradient.
 export function forest(scene, trees) {
@@ -177,7 +235,8 @@ export function ridges(scene) {
         Math.sin(a * 16 + 1.5 * layer) * 3.2 +
         rough;
       const radius =
-        (layer ? 69 : 90) -
+        (layer ? 79 : 102) /
+          Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) -
         j * 3 +
         1.5 * Math.sin(26 * a + 0.15 * j) +
         0.47 * rough;

@@ -85,7 +85,7 @@ export function drawRegion(canvas, trees) {
   }
   c.save();
   c.translate(600, 470);
-  c.scale(6.1,6.1);
+  c.scale(6.1, 6.1);
   for (const [x, z] of trees) {
     c.fillStyle = "#193c37a8";
     c.beginPath();
@@ -107,19 +107,19 @@ export function drawRegion(canvas, trees) {
       [37, -76],
     ],
     [
-      [-51,2],
+      [-51, 2],
       [-68, 0],
       [-76, -13],
       [-91, -12],
     ],
     [
-      [51,-7],
+      [51, -7],
       [50, -8],
       [61, -19],
       [83, -27],
     ],
     [
-      [51,24],
+      [51, 24],
       [55, 30],
       [63, 53],
     ],

@@ -1,4 +1,5 @@
-import { buildings, roads,limit } from "./world.js";
+import { FISTS, ammoPool } from "./rules.js";
+import { buildings, roads, limit } from "./world.js";
 import { exit, arms, durability } from "./rules.js";
 export const $ = (id) => document.getElementById(id);
 const shapes = {
@@ -33,6 +34,7 @@ const shapes = {
   med: '<rect x="1" y="8" width="30" height="21" rx="4" fill="#ff5750"/><path d="M9 9V4H23V9H20V7H12V9ZM13 11H19V15H23V21H19V25H13V21H9V15H13Z"/>',
   pack: '<path fill-rule="evenodd" d="M9 6V3Q9 1 11 1H21Q23 1 23 3V6Q29 7 29 14V27Q29 31 25 31H7Q3 31 3 27V14Q3 7 9 6ZM12 6H20V4H12ZM7 18V28H9V21H23V28H25V18ZM10 11V14H22V11Z"/>',
   fist: '<path d="M6 17V9Q9 6 12 9V6Q15 3 18 6V7Q21 4 24 8V10Q29 7 29 13V20L24 25V30H10V26L3 18Q1 13 6 14Z"/><path fill="#243548" d="M10 15H21L17 18H10Z"/>',
+  gun3: '<path d="M1 12L17 9H28V7H51V9H55L57 13H72V16H53V18H39Q41 23 47 25L43 30Q35 26 33 18H26L22 26H16L19 17H14L3 22H1Z"/>',
   gun0: '<path d="M1 12L15 10H23V8H25V10H50V8H53V10H57V13H66V12H72V16H57V18H39L42 25L36 27L32 18H27L23 25H18L21 17H13L4 22H1Z"/>',
   helmet:
     '<path fill-rule="evenodd" d="M2 19Q2 3 16 3T30 19H22L19 28H7L5 21H2ZM6 15V17H26V15ZM9 20L11 25H16L17 20Z"/>',
@@ -93,12 +95,20 @@ export function gear(p) {
   $("lifeNum").textContent = p.hp;
   $("armorNum").textContent = p.shield;
   $("count").textContent = p.ammo[p.index] ?? "";
-  $("stock").textContent = p.index === 3 ? "" : "/ " + p.reserve[p.index];
+  $("stock").textContent =
+    p.index === FISTS
+      ? ""
+      : "/ " +
+        (p.reserve[ammoPool(p.index)] === Infinity
+          ? "∞"
+          : p.reserve[ammoPool(p.index)]);
   $("gunName").textContent = arms[p.index]?.name ?? "Fists";
   $("staminaNum").textContent = Math.ceil(p.stamina);
   $("stamina").style.width = p.stamina + "%";
   $("stamina").classList.toggle("tired", p.exhausted);
   $("helmetStatus").hidden = !p.worn.helmet;
+  $("vestStatus").hidden = !p.worn.vest;
+  $("vestCondition").textContent = durability(p, "vest") + "%";
   $("condition").textContent = durability(p) + "%";
   $("condition").style.color = durability(p) <= 25 ? "#ff996a" : "#fff";
   const key = [p.index, p.primary, p.sidearm, p.med, p.armor].join();
@@ -113,7 +123,7 @@ export function gear(p) {
     .map(
       (name, i) =>
         '<div class="slot ' +
-        (i === (p.index === 1 || p.index === 3 ? 1 : 0) ? "active" : "") +
+        (i === (p.index === 1 || p.index === FISTS ? 1 : 0) ? "active" : "") +
         '"><span>' +
         ["1", "2", "3", "4"][i] +
         "</span>" +
@@ -130,8 +140,8 @@ export function mapDraw(trees) {
   t.fillStyle = "#648953";
   t.fillRect(0, 0, 380, 380);
   t.translate(190, 190);
-  const span=2*(limit+5);
-  t.scale(380/span,380/span);
+  const span = 2 * (limit + 5);
+  t.scale(380 / span, 380 / span);
   for (let i = 0; i < 450; i++) {
     t.fillStyle = ["#a6bd604b", "#416e4b46", "#53804280"][i % 3];
     t.beginPath();
@@ -168,21 +178,23 @@ export function mapDraw(trees) {
   }
   t.lineWidth = 0.25;
   t.strokeStyle = "#efffd84a";
-  for (let i = -54; i <= 54; i += 18) {
+  const edge = span / 2;
+  for (let i = -edge; i <= edge; i += span / 6) {
     t.beginPath();
-    t.moveTo(i, -54);
-    t.lineTo(i, 54);
-    t.moveTo(-54,i);
-    t.lineTo(54,i);
+    t.moveTo(i, -edge);
+    t.lineTo(i, edge);
+    t.moveTo(-edge, i);
+    t.lineTo(edge, i);
     t.stroke();
   }
   const c = $("map").getContext("2d");
   return function (x, z, yaw) {
-    c.drawImage(tex, 0, 0);
+    c.fillStyle = "#182a2c";
+    c.fillRect(0, 0, 380, 380);
     c.save();
-    c.translate(190,169);
-    c.scale(332/span,332/span);
-    c.drawImage(tex,-span/2,-span/2,span,span);
+    c.translate(190, 169);
+    c.scale(332 / span, 332 / span);
+    c.drawImage(tex, -span / 2, -span / 2, span, span);
     c.strokeStyle = "#b9ffdf";
     c.lineWidth = 0.57;
     c.setLineDash([1.5, 1.6]);
@@ -224,13 +236,21 @@ export function mapDraw(trees) {
     c.fillStyle = "white";
     c.fillText("N", 17, 42);
     const region =
-      z < -37 && x < -5?"NORTH DEPOT":z > 18
-        ? "SOUTH BASE"
-        : z > -9
-          ? "WATCHTOWER"
-          : z > -28
-            ? "WAREHOUSES"
-            : "LANDING PAD";
+      x < -41 && z < -22
+        ? "FIELD CLINIC"
+        : x > 40 && z < -9
+          ? "WATERWORKS"
+          : z > 46
+            ? "TIMBER YARD"
+            : z < -37 && x < -5
+              ? "NORTH DEPOT"
+              : z > 18
+                ? "SOUTH BASE"
+                : z > -9
+                  ? "WATCHTOWER"
+                  : z > -28
+                    ? "WAREHOUSES"
+                    : "LANDING PAD";
     if ($("place").textContent !== region) $("place").textContent = region;
   };
 }

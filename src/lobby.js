@@ -1,7 +1,7 @@
 import * as T from "three";
 import { hero } from "./hero.js";
 import { rifle } from "./models.js";
-import { arms, items, fresh, compatible } from "./rules.js";
+import { FISTS, arms, items, fresh, compatible } from "./rules.js";
 import { $ } from "./hud.js";
 
 function contours(canvas, w, h) {
@@ -119,8 +119,8 @@ export function lobby(renderer, previewSound, previewEffect) {
     lastWidth,
     lastHeight;
   const defaults = () => {
-    angle = profile ? -Math.PI / 2 : Math.PI - 0.41;
-    tilt = profile ? 0.09 : 0.115;
+    angle = profile ? -1.155 : Math.PI - 0.41;
+    tilt = profile ? 0.2 : 0.115;
     zoom = 1;
     pan = 0;
     dirty = true;
@@ -131,10 +131,11 @@ export function lobby(renderer, previewSound, previewEffect) {
     profiles.forEach((g, i) => {
       g.root.visible = profile && i === kit.index;
       g.root.position.z =
-        [0.249, 0.116, 0.374][i] + (kit.mods[i].muzzle ? 0.095 : 0);
+        [0.249, 0.116, 0.374, 0.249][i] +
+        (kit.mods[i].muzzle ? 0.095 : 0);
       g.update(kit.mods[i]);
     });
-    operator.body.scale.x=-Math.abs(operator.body.scale.x);
+    operator.body.scale.x = -Math.abs(operator.body.scale.x);
     operator.root.visible =
       operator.shadow.visible =
       platform.visible =
@@ -171,7 +172,9 @@ export function lobby(renderer, previewSound, previewEffect) {
       option(
         "weaponView",
         "Weapon",
-        arms.map((a, i) => [i, a.name]),
+        arms
+          .map((a, i) => [i, a.name])
+          .concat(profile ? [] : [[FISTS, "Unarmed"]]),
         kit.index,
       ) +
       (profile
@@ -203,6 +206,7 @@ export function lobby(renderer, previewSound, previewEffect) {
       Object.entries(labels)
         .filter(
           ([slot]) =>
+            kit.index !== FISTS &&
             !(kit.index === 1 && slot === "grip") &&
             !(kit.index === 2 && slot === "optic"),
         )
@@ -266,6 +270,7 @@ export function lobby(renderer, previewSound, previewEffect) {
     if (b.id === "freeze") paused = !paused;
     if (b.dataset.mode) {
       profile = b.dataset.mode === "gun";
+      if (profile && kit.index === FISTS) kit.index = 0;
       defaults();
     }
     const id = b.dataset.wear;
@@ -382,7 +387,7 @@ export function lobby(renderer, previewSound, previewEffect) {
           ? 1.95
           : 2.35
         : profile
-          ? Math.max(0.82, [2.7, 1.32, 3.3][kit.index] / aspect)
+          ? Math.max(0.82, [2.7, 1.32, 3.3, 2.7][kit.index] / aspect)
           : motion === 5
             ? 2.98
             : 2.28) /
@@ -398,8 +403,11 @@ export function lobby(renderer, previewSound, previewEffect) {
     camera.updateProjectionMatrix();
     renderer.setClearColor(0, 0);
     const shadows = renderer.shadowMap.enabled;
-    renderer.shadowMap.enabled = !profile;
-    renderer.shadowMap.needsUpdate = !profile;
+    main.position.set(profile ? -0.95 : -3, profile ? 2.45 : 4, 4);
+    main.intensity = profile ? 3.35 : 2.52;
+    rim.intensity = profile ? 2.1 : 3.8;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
     renderer.shadowMap.enabled = shadows;
     if (debug)

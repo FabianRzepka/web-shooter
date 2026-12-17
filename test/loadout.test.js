@@ -6,7 +6,8 @@ import {
   stowGun,
   weight,
   FISTS,
-  compatible,swapMod,
+  compatible,
+  swapMod,
 } from "../src/rules.js";
 import {
   starter,
@@ -17,16 +18,19 @@ import {
   readProfile,
 } from "../src/profile.js";
 
-test("Empty kit has no free supplies, weapons or armor", () => {
+test("A new operator gets just the pistol, one magazine and no reserve", () => {
   const a = starter(),
     p = operator(a);
-  assert.equal(p.index, FISTS);
-  assert.equal(compatible(p.index, "reflex"), false);
+  assert.equal(p.index, 1);
+  assert.equal(compatible(p.index, "grip"), false);
   assert.deepEqual(a.stash, []);
-  assert.equal(weight(p), 0);
+  assert.deepEqual(p.ammo, [0, 12, 0, 0]);
+  assert.deepEqual(p.reserve, [0, 0, 0]);
+  assert.deepEqual(p.worn, {});
+  assert.deepEqual(p.bag, []);
   assert.equal(p.shield, 0);
   assert.equal(p.primary, null);
-  assert.equal(p.sidearm, null);
+  assert.equal(p.sidearm, 1);
 });
 test("A primary exchange returns the old gun and mods without cloning ammo", () => {
   const p = fresh(),
@@ -35,7 +39,7 @@ test("A primary exchange returns the old gun and mods without cloning ammo", () 
   p.mods[0].optic = "reflex";
   p.ammo[0] = 7;
   equipGun(p, loot, 0);
-  assert.deepEqual(loot, ["spark+reflex","kite"]);
+  assert.deepEqual(loot, ["spark+reflex", "kite"]);
   assert.deepEqual(p.mods[0], {});
   equipGun(p, loot, 1);
   assert.equal(p.sidearm, 1);
@@ -52,7 +56,8 @@ test("A full bag can swap an attached weapon without taking extra space", () => 
   equipGun(p, ["spark"], 0);
   p.mods[0].grip = "grip";
   p.bag = ["summit", "gear", "gear", "gear"];
-  assert.ok(equipGun(p,p.bag,0));assert.equal(p.bag[0],"spark+grip");
+  assert.ok(equipGun(p, p.bag, 0));
+  assert.equal(p.bag[0], "spark+grip");
 });
 test("Death resets weapons, extraction retains remaining rounds", () => {
   const a = starter(),
@@ -66,7 +71,8 @@ test("Death resets weapons, extraction retains remaining rounds", () => {
   assert.equal(restored.ammo[1], 5);
   deploy(a);
   settle(a, restored, false);
-  assert.equal(operator(a).index, FISTS);
+  assert.equal(operator(a).index, 1);
+  assert.equal(operator(a).ammo[1], 12);
 });
 
 test("Equipped weapons move to the requested lane without losing attachments", async () => {
@@ -81,20 +87,26 @@ test("Equipped weapons move to the requested lane without losing attachments", a
   assert.equal(p.index, FISTS);
 });
 
-test("Same-model variants keep their own mods and weight across storage and reload",()=>{
- const a=starter(),p=operator(a);
- a.stash=["spark","spark+scope+grip","kite"];
- equipGun(p,a.stash,0);p.mods[0].optic="reflex";
- const before=weight(p);
- stowGun(p,"primary",p.bag);
- assert.equal(weight(p),before);
- deploy(a);settle(a,p,true);
- const restored=readProfile({getItem:()=>JSON.stringify(a)});
- const kit=operator(restored),list=restored.stash;
- equipGun(kit,list,0);assert.deepEqual(kit.mods[0],{optic:"scope",grip:"grip"});
- equipGun(kit,list,1);assert.deepEqual(kit.mods[0],{optic:"reflex"});
- assert.equal(list[1],"spark+scope+grip");
- equipGun(kit,list,0);
- assert.ok(swapMod(kit,0,1,"optic"));
- assert.equal(kit.mods[1].optic,"reflex");
+test("Same-model variants keep their own mods and weight across storage and reload", () => {
+  const a = starter(),
+    p = operator(a);
+  a.stash = ["spark", "spark+scope+grip", "kite"];
+  equipGun(p, a.stash, 0);
+  p.mods[0].optic = "reflex";
+  const before = weight(p);
+  stowGun(p, "primary", p.bag);
+  assert.equal(weight(p), before);
+  deploy(a);
+  settle(a, p, true);
+  const restored = readProfile({ getItem: () => JSON.stringify(a) });
+  const kit = operator(restored),
+    list = restored.stash;
+  equipGun(kit, list, 0);
+  assert.deepEqual(kit.mods[0], { optic: "scope", grip: "grip" });
+  equipGun(kit, list, 1);
+  assert.deepEqual(kit.mods[0], { optic: "reflex" });
+  assert.equal(list[1], "spark+scope+grip");
+  equipGun(kit, list, 0);
+  assert.ok(swapMod(kit, 0, 1, "optic"));
+  assert.equal(kit.mods[1].optic, "reflex");
 });

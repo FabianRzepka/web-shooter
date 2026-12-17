@@ -76,24 +76,34 @@ function detailMap(fabric) {
     for (let x = 0; x < n; x++) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       const grain = seed / 4294967296;
-      const u=x*2*Math.PI/n,v=y*2*Math.PI/n;
-      const fleck=Math.sin(6*u+2*Math.cos(v*3))+Math.cos(5*v+Math.sin(4*u));
-      const thread=Math.cos(64*u+.85*Math.sin(32*v)) * Math.cos(64*v+.4*Math.sin(32*u));
-      const level=fabric?217+16*thread+7*fleck+7*grain:218+grain*21+5*fleck+6*Math.sin(14*v+3*Math.sin(u));
-      pixels.set([level,level,level,255], 4 * (x + y * n));
+      const u = (x * 2 * Math.PI) / n,
+        v = (y * 2 * Math.PI) / n;
+      const fleck =
+        Math.sin(6 * u + 2 * Math.cos(v * 3)) +
+        Math.cos(5 * v + Math.sin(4 * u));
+      const thread =
+        Math.cos(64 * u + 0.85 * Math.sin(32 * v)) *
+        Math.cos(64 * v + 0.4 * Math.sin(32 * u));
+      const level = fabric
+        ? 215 + 22 * thread + 4 * fleck + 9 * grain + 5 * Math.sin(32 * (u - v))
+        : 218 + grain * 21 + 5 * fleck + 6 * Math.sin(14 * v + 3 * Math.sin(u));
+      pixels.set([level, level, level, 255], 4 * (x + y * n));
     }
   const map = new T.DataTexture(pixels, n, n);
   map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.generateMipmaps=true;map.anisotropy=4;
+  map.generateMipmaps = true;
+  map.anisotropy = 4;
   map.magFilter = T.LinearFilter;
   map.minFilter = T.LinearMipmapLinearFilter;
   map.needsUpdate = true;
   return map;
 }
-const weaveMap=detailMap(true);
+const weaveMap = detailMap(true);
 export const fabric = new T.MeshStandardMaterial({
   vertexColors: true,
-  map:weaveMap,bumpMap:weaveMap,bumpScale:.0018,
+  map: weaveMap,
+  bumpMap: weaveMap,
+  bumpScale: 0.0026,
   roughness: 0.8,
 });
 // Soft cool rim keeps the character readable against shaded scenery.
@@ -103,22 +113,48 @@ fabric.onBeforeCompile = (shader) => {
     "float rim = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0); outgoingLight += vec3(.059,.088,.106)*rim;\n#include <opaque_fragment>",
   );
 };
-const knit=fabric.clone();
-const shell=fabric.clone();
-knit.onBeforeCompile=shader=>{
- fabric.onBeforeCompile(shader);
- shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",
- "#include <map_fragment>\nfloat rib = cos(vMapUv.x*205.0); float aa=1.-smoothstep(.004,.016,fwidth(vMapUv.x)); diffuseColor.rgb *= 1.+rib*aa*.19;");
+const knit = fabric.clone();
+const shell = fabric.clone();
+knit.onBeforeCompile = (shader) => {
+  fabric.onBeforeCompile(shader);
+  shader.vertexShader =
+    "attribute vec2 wale; varying vec2 vWale;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvWale=wale;",
+    );
+  shader.fragmentShader = "varying vec2 vWale;\n" + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <map_fragment>",
+    `#include <map_fragment>
+    // The azimuth wraps at the centre back. Filter the direction before atan.
+    vec2 around=normalize(vWale+vec2(.0001));
+    float ribAA=1.-smoothstep(.016,.052,length(fwidth(around)));
+    float phase=atan(around.x,around.y)*72.+.28*sin(vMapUv.y*66.);
+    float rib=cos(phase);
+    diffuseColor.rgb *= 1.+ribAA*(.23*rib-.072*cos(2.*phase));
+    `,
+  );
 };
-shell.onBeforeCompile=fabric.onBeforeCompile;
-shell.roughness=.54;
-shell.metalness=.22;
-export function knitted(geo){projectTexture(geo,1.52);return knit;}
-export function weave(root,kind) {
+shell.onBeforeCompile = fabric.onBeforeCompile;
+shell.roughness = 0.54;
+shell.metalness = 0.22;
+export function knitted(geo, segments) {
+  const count = geo.attributes.position.count;
+  const direction = new T.BufferAttribute(new Float32Array(count * 2), 2);
+  for (let i = 0; i < count; i++) {
+    const angle = (((i % segments) + 0.5) * 2 * pi) / segments;
+    direction.setXY(i, Math.sin(angle), Math.cos(angle));
+  }
+  geo.setAttribute("wale", direction);
+  projectTexture(geo, 1.52);
+  return knit;
+}
+export function weave(root, kind) {
   for (const child of root.children)
     if (child.isMesh && child.material === smooth) {
-      child.material = kind==='shell'?shell:fabric;
-      projectTexture(child.geometry,1.52);
+      child.material = kind === "shell" ? shell : fabric;
+      projectTexture(child.geometry, 1.52);
     }
 }
 function projectTexture(g, scale) {

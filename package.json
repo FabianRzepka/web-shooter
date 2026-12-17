@@ -2,7 +2,7 @@
   "name": "dzika-gran",
   "private": true,
   "type": "module",
-  "version": "0.8.0",
+  "version": "0.12.0",
   "scripts": {
     "dev": "vite",
     "build": "node build.mjs",
