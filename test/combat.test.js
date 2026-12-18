@@ -35,25 +35,26 @@ test("Bare and plated torso hit counts match the balance sheet", () => {
       let n = 0,
         broken = 0;
       while (b.hp > 0 && n < 20) {
-        if (hurt(b, zoneDamage(gun.power, "body", 10, index)).broken) broken++;
+        if (
+          hurt(b, zoneDamage(gun.power, "body", 10, index), "body", index)
+            .broken
+        )
+          broken++;
         n++;
       }
-      assert.equal(
-        n,
-        [5, 6, 2, 4][index] + (armor ? Math.ceil(75 / gun.power) : 0),
-      );
+      assert.equal(n, [5, 6, 2, 4][index] + (armor && index !== 2 ? 3 : 0));
       assert.equal(broken, Number(armor));
     }
   }
 });
-test("A destroyed helmet fully absorbs the last impact, legs bypass the vest", () => {
+test("A depleted helmet passes excess damage through, legs bypass the vest", () => {
   const b = fresh();
-  b.worn = { helmet: "helmet", vest: "vest" };
-  assert.equal(hurt(b, 66, "head").broken, true);
-  assert.equal(b.hp, 100);
-  hurt(b, zoneDamage(20, "head"), "head");
+  b.worn = { helmet: "helmetHP10", vest: "vest" };
+  assert.equal(hurt(b, 30, "head").broken, true);
+  assert.equal(b.hp, 50);
+  hurt(b, zoneDamage(10, "head"), "head");
   hurt(b, zoneDamage(20, "legs"), "legs");
-  assert.equal(b.hp, 44);
+  assert.equal(b.hp, 20);
   assert.equal(protection(b), 75);
   hurt(b, 23);
   takeOff(b, "vest");
@@ -61,7 +62,7 @@ test("A destroyed helmet fully absorbs the last impact, legs bypass the vest", (
   save.kit = kitOf(b);
   const next = operator(readProfile({ getItem: () => JSON.stringify(save) }));
   equip(next, 0);
-  assert.equal(protection(next), 52);
+  assert.equal(protection(next), 50);
 });
 test("Distance curve hits each control point and Ridge stays flat", () => {
   for (const [m, d] of [
@@ -128,4 +129,62 @@ test("Experience is banked once when the raid ends", () => {
   settle(save, p, true);
   settle(save, p, true);
   assert.equal(save.xp, 200);
+});
+
+function hitsToKill(type, zone, distance, worn) {
+  const target = fresh();
+  target.worn = { ...worn };
+  const power = zoneDamage(arms[type].power, zone, distance, type);
+  let hits = 0;
+  while (target.hp && hits < 100) {
+    hurt(target, power, zone, type);
+    hits++;
+  }
+  return hits;
+}
+
+test("Every full helmet tier changes close rifle headshot counts", () => {
+  for (const [type, counts] of [
+    [0, [3, 4, 5]],
+    [3, [2, 3, 4]],
+  ]) {
+    for (const distance of [0, 25]) {
+      assert.deepEqual(
+        ["lightHelmet", "helmet", "heavyHelmet"].map((helmet) =>
+          hitsToKill(type, "head", distance, { helmet }),
+        ),
+        counts,
+      );
+    }
+  }
+});
+
+test("Leg hits cannot beat a fully plated torso, and K-3 still rewards headshots", () => {
+  for (const type of [0, 1, 3]) {
+    for (let d = 0; d <= 100; d += 0.1) {
+      const body = hitsToKill(type, "body", d, { vest: "vest" });
+      assert.ok(
+        hitsToKill(type, "legs", d, {}) >= body,
+        arms[type].name + " at " + d,
+      );
+      assert.ok(hitsToKill(type, "head", d, { helmet: "heavyHelmet" }) < body);
+    }
+  }
+  assert.equal(zoneDamage(90, "legs", 100, 2), 72);
+});
+
+test("Ember has higher damage and a wider cone from first shot through sustained fire", () => {
+  const spark = arms[0],
+    ember = arms[3];
+  assert.ok(ember.power > spark.power);
+  const states = [impulseState(), impulseState()];
+  for (let i = 0; i < 20; i++) {
+    for (const ads of [0, 1])
+      assert.ok(
+        spreadRadius(ember, states[1], 0, ads, 0, false) >
+          spreadRadius(spark, states[0], 0, ads, 0, false),
+      );
+    for (const [j, g] of [spark, ember].entries())
+      impulse(states[j], g.kick, 0, 0, 0.5, g);
+  }
 });

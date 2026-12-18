@@ -28,7 +28,7 @@ test("A new operator gets just the pistol, one magazine and no reserve", () => {
   assert.deepEqual(p.reserve, [0, 0, 0]);
   assert.deepEqual(p.worn, {});
   assert.deepEqual(p.bag, []);
-  assert.equal(p.shield, 0);
+  assert.equal(p.armor, 0);
   assert.equal(p.primary, null);
   assert.equal(p.sidearm, 1);
 });

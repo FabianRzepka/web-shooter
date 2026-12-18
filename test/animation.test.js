@@ -1,0 +1,187 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Group, Vector3 } from "three";
+import { fitPelvis, placeLeg } from "../src/legIK.js";
+import { footwork } from "../src/footwork.js";
+import { magazineMotion } from "../src/magazine.js";
+import {
+  advanceGait,
+  footCycle,
+  landingPose,
+  newGait,
+  reloadPose,
+  shotPose,
+  latchTime,
+  stepLength,
+  supportFraction,
+} from "../src/movement.js";
+
+test("A planted boot tracks the ground across paces and directions", () => {
+  for (const [speed, run, low, lateral] of [
+    [1, 0, 0, 0],
+    [4.13, 0, 0, 0],
+    [6.45, 1, 0, 0],
+    [2.4, 0, 1, 0],
+    [4.13, 0, 0, 1],
+    [4.13, 0, 0, -Math.SQRT1_2],
+  ]) {
+    const length = stepLength(run, low, speed, lateral);
+    const contact = supportFraction(length, run, lateral);
+    const g = newGait();
+    const dx = (speed * lateral) / 120;
+    const dz = (-speed * Math.sqrt(1 - lateral ** 2)) / 120;
+    Object.assign(g, { speed, lateral: dx * 120, forward: -dz * 120 });
+    for (let frame = 1; frame < 100; frame++) {
+      advanceGait(g, dx, dz, 0, 1 / 120, run, low);
+      if (g.phase >= 2 * Math.PI * contact) break;
+      const step = footCycle(g.phase, run, contact);
+      assert.equal(step.lift, 0);
+      const retreat = length * contact * (1 - step.reach);
+      assert.ok(Math.abs(retreat - (frame * speed) / 120) < 1e-8);
+    }
+  }
+});
+
+test("A sprint stop transfers support in two stages and settles even in mirrored previews", () => {
+  for (const scale of [0.746, -0.746]) {
+    const legs = [-1, 1].map((s) => ({
+      target: new Vector3(0.19 * s, 0.093, 0),
+      yaw: 0,
+      toe: 0,
+    }));
+    const adjust = footwork(legs, new Vector3(scale, 1, 0.816));
+    const g = newGait();
+    const dt = 1 / 60;
+    for (let i = 0; i < 60; i++) advanceGait(g, 0, -6.45 * dt, 0, dt, 1, 0);
+    legs[1].target.y = 0.19;
+    adjust(g, 1, false, dt);
+    for (let i = 0; i < 90; i++) {
+      advanceGait(g, 0, 0, 0, dt, 0, 0);
+      legs.forEach(({ target }, index) =>
+        target.set(index ? 0.16 : -0.16, 0.093, 0),
+      );
+      adjust(g, 0, false, dt);
+      if (i === 4) {
+        assert.ok(g.brake > 0.6 && legs[1].target.y > 0.14);
+        assert.ok(Math.abs(legs[0].target.y - 0.093) < 1e-8);
+      }
+      if (i === 14) {
+        assert.ok(legs[0].target.y > 0.12);
+        assert.ok(Math.abs(legs[1].target.y - 0.093) < 1e-8);
+      }
+    }
+    assert.equal(g.stopId, 1);
+    assert.ok(g.brake < 0.005);
+    assert.ok(legs.every((l) => l.target.y === 0.093));
+  }
+});
+
+test("Changing direction banks into the turn and keeps the boots apart", () => {
+  for (const sign of [-1, 1]) {
+    const g = newGait();
+    for (let i = 0; i < 60; i++) advanceGait(g, 0, -0.1, 0, 1 / 60, 1, 0);
+    advanceGait(g, sign * 0.1, 0, 0, 1 / 60, 1, 0);
+    assert.ok(sign * g.cut > 0.2 && g.brake > 0.2);
+    const legs = [0.093, 0.19].map((y) => ({
+      target: new Vector3(0, y, 0),
+      yaw: 0,
+      toe: 0,
+    }));
+    footwork(legs, new Vector3(1, 1, 1))(g, 1, false, 1 / 60);
+    assert.equal(legs[0].target.x, 0);
+    assert.ok(legs[1].target.x > 0.16);
+  }
+});
+
+test("Pelvis rotation and extension limits preserve the ankle target and level sole", () => {
+  const pelvis = new Group(),
+    hip = new Group(),
+    knee = new Group(),
+    foot = new Group();
+  pelvis.add(hip);
+  hip.add(knee);
+  knee.add(foot);
+  hip.position.x = -0.11;
+  knee.position.y = -0.428;
+  foot.position.y = -0.4;
+  for (const yaw of [-0.62, 0, 0.62]) {
+    pelvis.rotation.set(0, yaw, 0.05);
+    pelvis.position.set(0.03, 0.91, 0.04);
+    const target = new Vector3(-0.2, 0.093, -0.32);
+    const leg = { hip, knee, foot, target, yaw, toe: 0 };
+    fitPelvis(leg, pelvis);
+    placeLeg(leg, pelvis);
+    assert.ok(foot.getWorldPosition(new Vector3()).distanceTo(target) < 1e-8);
+    assert.ok(foot.localToWorld(new Vector3(0, 1, 0)).sub(target).y > 0.99999);
+    assert.ok(knee.rotation.x < 0);
+  }
+});
+
+test("Stopping at a wall, turning across pi and jumping do not generate footsteps", () => {
+  const g = newGait(2.4);
+  const tick = (angle, grounded = true) =>
+    advanceGait(g, 0, 0, angle, 1 / 60, 0, 0, grounded);
+  tick(3.13);
+  assert.equal(tick(-3.13), false);
+  assert.ok(Math.abs(g.turn) < 0.03);
+  tick(-2.6);
+  assert.ok(g.pivot > 0);
+  for (let i = 0; i < 30; i++) tick(-2.6);
+  assert.equal(g.turn, 0);
+  assert.equal(g.phase, 2.4);
+  assert.equal(advanceGait(g, 0, -0.1, 0, 1 / 60, 0, 0, false), false);
+  assert.equal(g.phase, 2.4);
+  assert.equal(tick(0), false);
+  assert.equal(g.phase, Math.PI);
+  assert.equal(landingPose(0), 0);
+  assert.ok(landingPose(0.08) > 0.9);
+  assert.equal(landingPose(0.3), 0);
+});
+
+test("A fresh magazine rises from the belt and seats on the latch on either shoulder", () => {
+  for (const side of [-1, 1])
+    for (let index = 0; index < 4; index++) {
+      const chest = new Group(),
+        hold = new Group();
+      hold.position.set(side * 0.1, 0.42, -0.37);
+      hold.rotation.z = -side * 0.7;
+      hold.scale.setScalar(0.81);
+      const update = magazineMotion(chest, hold);
+      const gun = { magazine: new Group() };
+      const step = (p) => update(gun, index, p, reloadPose(p), side, 1.55);
+      step(0.19);
+      assert.ok(!gun.magazine.visible && chest.children[0].visible);
+      const hand = step(0.32);
+      assert.ok(gun.magazine.visible);
+      assert.ok(hold.localToWorld(hand).y < 0.12);
+      step(0.59);
+      assert.ok(gun.magazine.position.y < -0.1);
+      step(latchTime);
+      assert.equal(gun.magazine.position.length(), 0);
+      assert.equal(reloadPose(latchTime).seat, 1);
+      step(0.4);
+      step(0);
+      assert.ok(!chest.children[0].visible && gun.magazine.visible);
+      assert.equal(gun.magazine.position.length(), 0);
+    }
+  assert.equal(reloadPose(1).grip, 0);
+  assert.equal(reloadPose(1).roll, 0);
+  assert.equal(reloadPose(1).insert, 1);
+});
+
+test("The shoulder follows the initial kick and successive rounds overlap", () => {
+  for (const fps of [30, 60, 120]) {
+    const round = () => ({ age: 0, power: 0.1, bias: -0.2 });
+    const shots = [round()];
+    const first = shotPose(shots, 0);
+    assert.equal(first.shoulder, 0);
+    assert.ok(first.yaw < 0);
+    for (let i = 0; i < fps / 10; i++) shotPose(shots, 1 / fps);
+    const delayed = shotPose(shots, 0);
+    assert.ok(delayed.shoulder > 0.08 && delayed.recoil < 0.01);
+    shots.push(round());
+    assert.ok(shotPose(shots, 0).recoil > 0.09);
+    for (let i = 0; i < fps; i++) shotPose(shots, 1 / fps);
+    assert.equal(shots.length, 0);
+  }
+});

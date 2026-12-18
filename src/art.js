@@ -1,3 +1,4 @@
+import { scenery, camouflage } from "./surfaces.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 export const V = T.Vector3,
@@ -30,7 +31,11 @@ const cube = new T.BoxGeometry(),
   stone = [new T.DodecahedronGeometry(1), new T.IcosahedronGeometry(1, 1)];
 export function box(p, c, x, y, z, w, h, d, r = 0) {
   // Tiny bevels have subpixel coverage in the game camera.
-  if (p.userData.simple || (r <= 0.007 && Math.min(w, h, d) < 0.03)) r = 0;
+  if (
+    (p.userData.simple && r < 0.016) ||
+    (r <= 0.007 && Math.min(w, h, d) < 0.03)
+  )
+    r = 0;
   const m = mesh(
     p,
     r ? new RoundedBoxGeometry(w, h, d, p.userData.tailored ? 3 : 1, r) : cube,
@@ -50,6 +55,7 @@ export function ball(p, c, x, y, z, w, h = w, d = w, detail = 0) {
 const cones = new Map();
 export function cyl(p, c, x, y, z, r, b, h, n = 10) {
   if (p.userData.tailored) n = Math.max(n, 24);
+  else if (!p.userData.simple && n >= 8 && b > 0.095) n = Math.max(n, 16);
   if (r === 0 || r === b) {
     const id = r === 0 ? n : -n;
     if (!cones.has(id))
@@ -68,7 +74,7 @@ export function rod(p, c, a, b, r, r2 = r, n = 8) {
   return m;
 }
 // Mipmapped detail maps use local coordinates so the weave moves with each joint.
-function detailMap(fabric) {
+function detailMap() {
   const n = 256,
     pixels = new Uint8Array(n * n * 4);
   let seed = 391;
@@ -84,9 +90,8 @@ function detailMap(fabric) {
       const thread =
         Math.cos(64 * u + 0.85 * Math.sin(32 * v)) *
         Math.cos(64 * v + 0.4 * Math.sin(32 * u));
-      const level = fabric
-        ? 215 + 22 * thread + 4 * fleck + 9 * grain + 5 * Math.sin(32 * (u - v))
-        : 218 + grain * 21 + 5 * fleck + 6 * Math.sin(14 * v + 3 * Math.sin(u));
+      const level =
+        215 + 22 * thread + 4 * fleck + 9 * grain + 5 * Math.sin(32 * (u - v));
       pixels.set([level, level, level, 255], 4 * (x + y * n));
     }
   const map = new T.DataTexture(pixels, n, n);
@@ -98,7 +103,7 @@ function detailMap(fabric) {
   map.needsUpdate = true;
   return map;
 }
-const weaveMap = detailMap(true);
+const weaveMap = detailMap();
 export const fabric = new T.MeshStandardMaterial({
   vertexColors: true,
   map: weaveMap,
@@ -112,6 +117,11 @@ fabric.onBeforeCompile = (shader) => {
     "#include <opaque_fragment>",
     "float rim = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0); outgoingLight += vec3(.059,.088,.106)*rim;\n#include <opaque_fragment>",
   );
+};
+export const fieldFabric = fabric.clone();
+fieldFabric.onBeforeCompile = (shader) => {
+  fabric.onBeforeCompile(shader);
+  camouflage(shader);
 };
 const knit = fabric.clone();
 const shell = fabric.clone();
@@ -153,7 +163,12 @@ export function knitted(geo, segments) {
 export function weave(root, kind) {
   for (const child of root.children)
     if (child.isMesh && child.material === smooth) {
-      child.material = kind === "shell" ? shell : fabric;
+      child.material =
+        kind === "shell"
+          ? shell
+          : child.geometry.hasAttribute("printMask")
+            ? fieldFabric
+            : fabric;
       projectTexture(child.geometry, 1.52);
     }
 }
@@ -170,11 +185,7 @@ function projectTexture(g, scale) {
   g.setAttribute("uv", new T.BufferAttribute(uv, 2));
 }
 const smooth = new T.MeshLambertMaterial({ vertexColors: true });
-const colored = new T.MeshLambertMaterial({
-  vertexColors: true,
-  flatShading: true,
-  map: detailMap(false),
-});
+
 // Fold static geometry into a single draw per spatial cell. Dynamic joints stay independent.
 const templates = new WeakMap();
 export function bake(root, cell = 0) {
@@ -213,10 +224,27 @@ export function bake(root, cell = 0) {
     const geometry = new T.BufferGeometry(),
       positions = new Float32Array(size),
       normals = new Float32Array(size),
-      colors = new Float32Array(size);
+      colors = new Float32Array(size),
+      finishes = cell ? new Uint8Array(size / 3) : null;
+    const print =
+      !cell && list.some(({ o }) => o.userData.print)
+        ? new Uint8Array(size / 3)
+        : null;
     let offset = 0;
     for (const { o, g, trans } of list) {
       normalMatrix.getNormalMatrix(trans);
+      if (print && o.userData.print)
+        print.fill(
+          Math.round(255 * o.userData.print),
+          offset / 3,
+          offset / 3 + g.attributes.position.count,
+        );
+      if (cell && o.userData.finish)
+        finishes.fill(
+          o.userData.finish,
+          offset / 3,
+          offset / 3 + g.attributes.position.count,
+        );
       for (let i = 0; i < g.attributes.position.count; i++) {
         point
           .fromBufferAttribute(g.attributes.position, i)
@@ -234,8 +262,11 @@ export function bake(root, cell = 0) {
     geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
     geometry.setAttribute("normal", new T.BufferAttribute(normals, 3));
     geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
-    if (cell) projectTexture(geometry, 1.35);
-    mesh(root, geometry, cell ? colored : smooth, 0, 0, 0);
+    if (print)
+      geometry.setAttribute("printMask", new T.BufferAttribute(print, 1, true));
+    if (cell)
+      geometry.setAttribute("finishId", new T.BufferAttribute(finishes, 1));
+    mesh(root, geometry, cell ? scenery : smooth, 0, 0, 0);
   }
 }
 export function shadeTexture() {

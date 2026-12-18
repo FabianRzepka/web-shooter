@@ -1,27 +1,17 @@
+import { careModel } from "./fieldCare.js";
 import * as T from "three";
 import { box, cyl, ball, bake } from "./art.js";
 import { items } from "./rules.js";
 
 function supplies(id) {
+  if (id === "bandage" || id === "repair") return careModel(id);
   const g = new T.Group();
   const ink = 0x202838,
     metal = 0x8795a1,
     gold = 0xf5bd50;
   const block = (color, x, y, z, w, h, d) =>
     box(g, color, x, y, z, w, h, d, 0.025);
-  if (id === "med") {
-    block(ink, 0, 0.4, 0, 0.42, 0.18, 0.12);
-    block(0xb93138, 0, 0, 0, 1.15, 0.78, 0.46);
-    block(0xea4e42, 0, 0.22, 0, 1.18, 0.27, 0.48);
-    for (const s of [-1, 1]) block(ink, s * 0.4, 0, 0, 0.09, 0.8, 0.5);
-    block(0xffeed9, 0, 0, 0.25, 0.13, 0.43, 0.045);
-    block(0xffeed9, 0, 0, 0.25, 0.43, 0.13, 0.045);
-  } else if (id === "armor") {
-    cyl(g, 0x378fde, 0, 0, 0, 0.29, 0.29, 0.86, 24);
-    for (const y of [-0.42, 0.42]) cyl(g, metal, 0, y, 0, 0.32, 0.32, 0.15, 24);
-    for (const y of [-0.24, 0, 0.24])
-      block(0x9efdff, 0, y, 0.29, 0.24, 0.064, 0.03);
-  } else if (id === "core") {
+  if (id === "core") {
     g.add(
       new T.Mesh(
         new T.OctahedronGeometry(0.56),
@@ -47,16 +37,81 @@ function supplies(id) {
       for (const s of [-1, 1])
         block(gold, 0.36 * s, i * 0.09, 0.07, 0.17, 0.047, 0.05);
   } else {
-    const c = { energy: 0x4a6686, pulse: 0xb45034, ridge: 0x708052 }[id];
-    block(c, 0, 0, 0, 1, 0.46, 0.64);
-    block(ink, 0, 0.16, 0, 1.04, 0.046, 0.68);
-    block(0xe4d6ab, 0, 0, 0, 0.48, 0.48, 0.67);
-    for (let i = -1; i <= 1; i++)
-      block(c, i * 0.105, 0, 0.342, 0.065, 0.16, 0.03);
-    for (let i = 0; i < 3; i++) {
-      cyl(g, gold, -0.43 + i * 0.135, -0.06, 0.43, 0.059, 0.059, 0.29, 12);
-      cyl(g, 0xde8f55, -0.43 + i * 0.135, 0.15, 0.43, 0.014, 0.056, 0.13, 12);
+    // Side profile with a bowed rifle body, straight pistol tube or short box.
+    const rifle = id === "energy",
+      pistol = id === "pulse";
+    const w = rifle ? 0.54 : pistol ? 0.34 : 0.78,
+      h = rifle ? 1.32 : pistol ? 1.1 : 0.7,
+      d = pistol ? 0.21 : 0.31;
+    const finish = rifle ? 0x394859 : pistol ? 0x69717d : 0x626449;
+    const curve = (x) => (rifle ? 0.31 * x * x : 0);
+    const body = block(finish, 0, 0, 0, w, h, d);
+    if (rifle) {
+      const geo = new T.BoxGeometry(w, h, d, 1, 16, 1),
+        v = geo.attributes.position;
+      for (let i = 0; i < v.count; i++)
+        v.setX(i, v.getX(i) + curve(0.5 - v.getY(i) / h));
+      geo.computeVertexNormals();
+      body.geometry = geo;
     }
+    for (const t of [0, 0.12, 0.87, 1]) {
+      const lip = block(
+        t === 0.87 ? finish : ink,
+        curve(t),
+        (0.5 - t) * h,
+        0,
+        w + (t === 1 ? 0.1 : 0.035),
+        t === 1 ? 0.105 : 0.045,
+        d + 0.035,
+      );
+      lip.rotation.z = rifle ? 0.42 * t : 0;
+    }
+    for (const sign of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        const x = (j - 1) * w * 0.255;
+        if (pistol) {
+          for (let k = 0; k < 6; k++)
+            if (j === 1)
+              block(
+                ink,
+                x,
+                0.3 - k * 0.12,
+                sign * (d / 2),
+                0.052,
+                0.052,
+                0.022,
+              );
+        } else
+          for (let k = 0; k < 8; k++) {
+            const t = 0.2 + k * 0.08;
+            const rib = block(
+              ink,
+              curve(t) + x,
+              (0.5 - t) * h,
+              (sign * d) / 2,
+              0.055,
+              h * 0.09,
+              0.022,
+            );
+            rib.rotation.z = rifle ? 0.42 * t : 0;
+          }
+      }
+      block(ink, 0, h / 2 + 0.03, sign * d * 0.41, w * 0.73, 0.084, 0.048);
+    }
+    const y = h / 2 + 0.07;
+    cyl(g, gold, -0.035, y, 0, 0.065, 0.065, w * 0.86, 16).rotation.z =
+      -Math.PI / 2;
+    cyl(g, 0xe68b42, w * 0.43, y, 0, 0.012, 0.065, 0.14, 16).rotation.z =
+      -Math.PI / 2;
+    block(
+      rifle ? 0x72b6dd : pistol ? 0xeb7041 : gold,
+      curve(0.91),
+      -0.41 * h,
+      d / 2 + 0.01,
+      w * 0.7,
+      0.044,
+      0.023,
+    );
   }
   bake(g);
   return g;
@@ -74,6 +129,7 @@ export function thumbnails(renderer, model, guns) {
   const cache = new Map(),
     targets = new Map();
   function render(id, mods) {
+    id = items[id].stackBase ?? id;
     const gun = items[id].gun;
     if (gun != null) guns[gun].update(mods ?? {});
     const source = guns[gun]?.root ?? model.gearModels[id] ?? guns[0].parts[id];
@@ -89,10 +145,14 @@ export function thumbnails(renderer, model, guns) {
         ? 1.38
         : items[id].bonus
           ? 1.04
-          : id === "vest" || id === "helmet"
+          : items[id].plates || items[id].slot === "helmet"
             ? 2.57
             : -0.49,
-      gun != null ? -0.04 : -0.14,
+      gun != null
+        ? -0.04
+        : ["pulse", "ridge", "energy"].includes(id)
+          ? -0.44
+          : -0.14,
     );
     scene.add(mesh);
     mesh.updateMatrixWorld(true);
@@ -139,18 +199,21 @@ export function thumbnails(renderer, model, guns) {
       );
     return canvas.toDataURL();
   }
-  return (p) => {
+  return (p, skins) => {
     for (const holder of document.querySelectorAll(
-      ".workshop [data-item] > i",
+      ".workshop [data-item] > i, .stockCard > i",
     )) {
-      const id = holder.parentElement.dataset.item.replace(
-        /^(helmet|vest)(?:HP)?\d+$/,
-        "$1",
-      );
+      const { item, product } = holder.parentElement.dataset;
+      const raw = item ?? product;
+      const data = items[raw];
+      const id = data.slot === "helmet" || data.plates ? data.base : raw;
       const mods = holder.parentElement.classList.contains("carry")
         ? p.mods[items[id].gun]
         : (items[id].mods ?? null);
-      const key = id + JSON.stringify(mods);
+      const gun = items[id].gun;
+      const skin = skins?.[gun];
+      if (gun != null) guns[gun].setSkin(skin);
+      const key = id + JSON.stringify([mods,skin]);
       if (!cache.has(key)) cache.set(key, render(id, mods));
       const img = new Image();
       img.draggable = false;

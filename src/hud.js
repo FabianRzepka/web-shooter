@@ -1,8 +1,12 @@
-import { FISTS, ammoPool } from "./rules.js";
+import { FISTS, spare, plateHP, items } from "./rules.js";
 import { buildings, roads, limit } from "./world.js";
 import { exit, arms, durability } from "./rules.js";
 export const $ = (id) => document.getElementById(id);
 const shapes = {
+  shield:
+    '<path fill-rule="evenodd" d="M16 1L29 6V14Q29 24 16 31Q3 24 3 14V6ZM16 5L7 9V14Q7 21 16 26Z"/>',
+  plate:
+    '<path fill-rule="evenodd" d="M5 8L10 2H22L27 8V28Q27 30 25 30H7Q5 30 5 28ZM10 10V13H22V10ZM10 22V24H22V22Z"/>',
   play: '<path d="M6 4Q6 1 9 3L29 15Q30 16 29 17L9 29Q6 31 6 28Z"/>',
   bot: '<path d="M6 15Q6 4 16 4T26 15L29 19H3ZM7 20H25L22 26L16 29L10 26Z"/>',
   cube: '<path fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.3" d="M16 2L29 9V23L16 30 3 23V9ZM3 9L16 16L29 9M16 16V30M9 5.7L22 12.7"/>',
@@ -20,7 +24,6 @@ const shapes = {
     '<circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><path d="M15 7H18V15L24 19 22 22 15 17Z"/>',
   skull:
     '<path fill-rule="evenodd" d="M4 20V12Q4 2 16 2T28 12V20L23 22V29H19V25H17V29H14V25H12V29H9V22ZM8 12V18H14V14ZM24 12V18H18V14Z"/>',
-  shield: '<path d="M3 5L16 1 29 5V15Q28 24 16 31Q4 24 3 15Z"/>',
   plus: '<path d="M11 2H21V11H30V21H21V30H11V21H2V11H11Z"/>',
   exit: '<path d="M14 2H3V30H14V26H7V6H14ZM19 5L30 16 19 27 16 24 22 18H10V14H22L16 8Z"/>',
   settings:
@@ -31,6 +34,10 @@ const shapes = {
   keys: '<rect x="1" y="5" width="30" height="22" rx="3" stroke="currentColor" stroke-width="2" fill="none"/><path stroke="currentColor" stroke-width="3" stroke-dasharray="3 2" d="M5 11H28M5 16H28"/><path d="M9 20H23V23H9Z"/>',
   go: '<path d="M0 3H8L17 16 8 29H0L9 16ZM14 3H22L31 16 22 29H14L23 16Z"/>',
   ammo: '<path d="M4 27V10L7 4 10 10V27ZM13 27V7L16 1 19 7V27ZM22 27V10L25 4 28 10V27ZM4 28H28V31H4Z"/>',
+  bandage:
+    '<g transform="rotate(-45 16 16)"><rect x="1" y="9" width="30" height="14" rx="6" fill="#ffe1b3"/><rect x="10" y="10" width="12" height="12" rx="2" fill="#fff"/><path fill="#dc4141" d="M15 12h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></g>',
+  repair:
+    '<path fill="#ffc15a" d="M2 25l13-13a9 9 0 0 1 11-11l-6 6 5 5 6-6a9 9 0 0 1-11 11L7 30z"/><circle cx="7" cy="25" r="2" fill="#343742"/>',
   med: '<rect x="1" y="8" width="30" height="21" rx="4" fill="#ff5750"/><path d="M9 9V4H23V9H20V7H12V9ZM13 11H19V15H23V21H19V25H13V21H9V15H13Z"/>',
   pack: '<path fill-rule="evenodd" d="M9 6V3Q9 1 11 1H21Q23 1 23 3V6Q29 7 29 14V27Q29 31 25 31H7Q3 31 3 27V14Q3 7 9 6ZM12 6H20V4H12ZM7 18V28H9V21H23V28H25V18ZM10 11V14H22V11Z"/>',
   fist: '<path d="M6 17V9Q9 6 12 9V6Q15 3 18 6V7Q21 4 24 8V10Q29 7 29 13V20L24 25V30H10V26L3 18Q1 13 6 14Z"/><path fill="#243548" d="M10 15H21L17 18H10Z"/>',
@@ -85,50 +92,78 @@ export function resizeHud() {
   const s = Math.min(1.25, innerWidth / 1230, innerHeight / 710);
   document.documentElement.style.setProperty("--s", s);
 }
+export function plateMeter(vest) {
+  const segments = Array.from({ length: vest.plates }, (_, i) => {
+    const fill = Number(i < vest.hp / plateHP);
+    return '<span><u style="width:' + fill * 100 + '%"></u></span>';
+  }).join("");
+  return (
+    '<em class="plateMeter" aria-label="' +
+    vest.hp / plateHP +
+    " / " +
+    vest.plates +
+    ' plates">' +
+    segments +
+    "</em>"
+  );
+}
 export function gear(p) {
   $("timer").textContent = [Math.floor(p.time / 60), Math.floor(p.time % 60)]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
   $("kills").textContent = p.kills;
   $("life").style.width = p.hp + "%";
-  $("armor").style.width = p.shield * 2 + "%";
+  const vest = items[p.worn.vest],
+    bar = $("armor");
+  if (bar.dataset.id !== (p.worn.vest ?? "")) {
+    bar.dataset.id = p.worn.vest ?? "";
+    bar.innerHTML = vest ? plateMeter(vest) : "";
+    $("vestCondition").textContent = vest ? vest.durability + "%" : "";
+    $("armorNum").textContent = (vest?.hp ?? 0) / plateHP;
+  }
+  const quickItems = p.quickSlots;
+  $("bleeding").hidden = !p.bleeding;
+  if (p.bleeding)
+    $("bleeding").textContent =
+      "BLEEDING · [" + (quickItems.indexOf("bandage") + 3) + "] Bandage";
   $("lifeNum").textContent = p.hp;
-  $("armorNum").textContent = p.shield;
   $("count").textContent = p.ammo[p.index] ?? "";
   $("stock").textContent =
-    p.index === FISTS
-      ? ""
-      : "/ " +
-        (p.reserve[ammoPool(p.index)] === Infinity
-          ? "∞"
-          : p.reserve[ammoPool(p.index)]);
+    p.index === FISTS ? "" : "/ " + (spare(p) === Infinity ? "∞" : spare(p));
   $("gunName").textContent = arms[p.index]?.name ?? "Fists";
   $("staminaNum").textContent = Math.ceil(p.stamina);
   $("stamina").style.width = p.stamina + "%";
   $("stamina").classList.toggle("tired", p.exhausted);
   $("helmetStatus").hidden = !p.worn.helmet;
   $("vestStatus").hidden = !p.worn.vest;
-  $("vestCondition").textContent = durability(p, "vest") + "%";
   $("condition").textContent = durability(p) + "%";
   $("condition").style.color = durability(p) <= 25 ? "#ff996a" : "#fff";
-  const key = [p.index, p.primary, p.sidearm, p.med, p.armor].join();
+  const key = [
+    p.index,
+    p.primary,
+    p.sidearm,
+    ...quickItems,
+    ...quickItems.map((id) => p[id]),
+  ].join();
   if ($("slots").dataset.key === key) return;
   $("slots").dataset.key = key;
   $("slots").innerHTML = [
-    p.primary == null ? "lock" : "gun" + p.primary,
-    p.sidearm == null ? "fist" : "gun1",
-    "med",
-    "shield",
+    p.primary == null ? "gun0" : "gun" + p.primary,
+    "gun1",
+    ...quickItems.map((id) => items[id].icon),
   ]
     .map(
       (name, i) =>
         '<div class="slot ' +
+        ((i === 0 && p.primary == null) || (i === 1 && p.sidearm == null)
+          ? "emptyWeapon "
+          : "") +
         (i === (p.index === 1 || p.index === FISTS ? 1 : 0) ? "active" : "") +
         '"><span>' +
-        ["1", "2", "3", "4"][i] +
+        (i + 1) +
         "</span>" +
         icon(name) +
-        (i >= 2 ? "<b>" + (i === 2 ? p.med : p.armor) + "</b>" : "") +
+        (i >= 2 ? "<b>" + p[quickItems[i - 2]] + "</b>" : "") +
         "</div>",
     )
     .join("");

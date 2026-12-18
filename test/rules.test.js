@@ -22,22 +22,22 @@ const fresh = () => ({
   ...empty(),
   index: 0,
   primary: 0,
-  shield: 50,
   med: 2,
   armor: 1,
   reserve: [120, 48, 15],
 });
-test("Loot is transferred once and supplies use no bag slots", () => {
+test("Quick supplies bypass pockets while magazines take space", () => {
   const p = fresh(),
     loot = ["core", "med", "energy"];
   assert.equal(transfer(p, loot, 0), true);
   transfer(p, loot, 0);
   transfer(p, loot, 0);
   assert.equal(transfer(p, loot, 0), false);
-  assert.deepEqual(p.bag, ["core"]);
+  assert.deepEqual(p.bag, ["core", "energy"]);
   assert.equal(value(p), 400);
   assert.equal(p.med, 3);
-  assert.equal(p.reserve[0], 150);
+  assert.equal(p.reserve[0], 120);
+  assert.ok(p.bag.includes("energy"));
 });
 test("A full bag preserves the original item", () => {
   const p = fresh(),
@@ -53,7 +53,7 @@ test("An empty kit uses pockets, a full pack cannot be taken off", () => {
   assert.deepEqual(p.worn, {});
   assert.equal(capacity(p), 6);
   for (let i = 0; i < 3; i++) assert.equal(equip(p, 0, loot), true);
-  assert.equal(capacity(p), 12);
+  assert.equal(capacity(p), 24);
   assert.equal(protection(p), 75);
   p.bag = Array(7).fill("gear");
   assert.equal(takeOff(p, "pack"), false);
@@ -63,10 +63,9 @@ test("An empty kit uses pockets, a full pack cannot be taken off", () => {
   assert.equal(takeOff(p, "pack", loot), true);
   assert.deepEqual(loot, ["pack"]);
   assert.equal(capacity(p), 6);
-  p.shield = 0;
   hurt(p, 10);
   assert.equal(p.hp, 100);
-  assert.equal(protection(p), 65);
+  assert.equal(protection(p), 50);
 });
 test("Attachments are isolated per weapon and swapping keeps the old item", () => {
   const p = fresh();
@@ -90,10 +89,9 @@ test("Healing at full health does not consume an item", () => {
   assert.equal(use(p, "med"), false);
   assert.equal(p.med, 2);
   hurt(p, 63);
-  assert.equal(p.hp, 87);
-  assert.equal(p.shield, 0);
+  assert.equal(p.hp, 37);
   assert.equal(use(p, "med"), true);
-  assert.equal(p.hp, 100);
+  assert.equal(p.hp, 87);
   assert.equal(p.med, 1);
 });
 test("Leaving the zone resets the extraction countdown", () => {
@@ -117,24 +115,23 @@ test("Helmet wear survives removal and swaps, with one break event when depleted
   const loot = ["helmet", "helmet", "vest"];
   equip(p, 0, loot);
   equip(p, 1, loot);
-  assert.equal(hurt(p, 10).damage, 10);
+  hurt(p, 10);
   assert.equal(durability(p), 100);
-  assert.equal(hurt(p, 20, "head").damage, 20);
-  assert.equal(durability(p), 60);
-  assert.equal(p.shield, 50);
+  assert.equal(hurt(p, 16, "head").damage, 22);
+  assert.equal(protection(p, "head"), 57);
+  assert.equal(p.hp, 78);
   takeOff(p, "helmet");
   equip(p, 0, loot);
   assert.equal(durability(p), 100);
   equip(p, 0);
-  assert.equal(durability(p), 60);
+  assert.equal(durability(p), 76);
   assert.deepEqual(p.bag, ["helmet"]);
-  for (const remaining of [20, 0]) {
-    const event = hurt(p, 20, "head");
-    assert.equal(event.broken, remaining === 0);
-    assert.equal(event.damage, remaining ? 20 : 10);
-    assert.equal(durability(p), remaining);
+  for (const hp of [39, 21, 3, 0]) {
+    const event = hurt(p, 16, "head");
+    assert.equal(event.broken, hp === 0);
+    assert.equal(protection(p, "head"), hp);
   }
-  assert.deepEqual(hurt(p, 20, "head"), { damage: 20, broken: false });
+  assert.deepEqual(hurt(p, 20, "head"), { damage: 40, broken: false });
   assert.ok(!p.worn.helmet);
 });
 test("Sprint exhaustion has a recovery delay and cannot flicker on and off", () => {
@@ -167,4 +164,20 @@ test("Single-shot and pistol profiles reject incompatible items without losing t
   assert.deepEqual(p.bag, ["scope"]);
   assert.equal(p.mods[1].optic, "reflex");
   assert.equal(p.mods[2].grip, "grip");
+});
+
+test("Scout and Field packs swap without stranding cargo", () => {
+  const p = fresh(),
+    loot = ["scout", "pack"];
+  assert.ok(equip(p, 0, loot));
+  assert.equal(capacity(p), 12);
+  assert.ok(equip(p, 0, loot));
+  assert.equal(capacity(p), 24);
+  p.bag = Array(13).fill("gear");
+  assert.equal(equip(p, 0, loot), false);
+  assert.equal(p.worn.pack, "pack");
+  assert.deepEqual(loot, ["scout"]);
+  p.bag.pop();
+  assert.ok(equip(p, 0, loot));
+  assert.equal(capacity(p), 12);
 });

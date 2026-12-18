@@ -1,4 +1,5 @@
 import * as T from "three";
+import { finish } from "./surfaces.js";
 import { mesh } from "./art.js";
 
 // Tileable cloud density, generated once and sampled on the sky dome.
@@ -51,7 +52,7 @@ void main(){
  float h=max(.0,d.y);
  vec3 sun=normalize(vec3(-.395,.315,-.92));
  float glow=max(.0,dot(d,sun));
- vec3 sky=mix(vec3(.94,.78,.55),vec3(.16,.405,.68),smoothstep(.0,.49,h));
+ vec3 sky=mix(vec3(1.,.79,.52),vec3(.081,.32,.61),smoothstep(.0,.41,h));
  sky=mix(sky,vec3(.045,.157,.37),smoothstep(.36,1.,h));
  vec2 uv=d.xz/(h+.105)*.16+vec2(.31,.77);
  vec2 density=texture2D(clouds,uv).rg*.77+texture2D(clouds,uv*2.35).rg*.23;
@@ -59,162 +60,63 @@ void main(){
  vec3 cloud=mix(vec3(1.,.945,.84),vec3(.36,.45,.59),smoothstep(.39,.91,density.g));
  cloud+=vec3(.75,.55,.31)*max(.0,density.r-density.g);
  sky=mix(sky,cloud,edge*.92);
- sky+=vec3(1.,.61,.28)*(.32*pow(glow,9.)+.68*pow(glow,54.)+1.85*pow(glow,490.));
- sky=mix(sky,vec3(1.,.96,.79),smoothstep(.9992,.9996,glow));
+ sky+=vec3(1.,.61,.28)*(.32*pow(glow,9.)+.68*pow(glow,54.)+1.04*pow(glow,490.));
+ sky=mix(sky,vec3(2.,1.62,1.31),smoothstep(.9992,.9996,glow));
  gl_FragColor=vec4(sky,1.);
  #include <colorspace_fragment>
 }`;
 
-// A canopy uses a single set of folded, tapered silhouettes per tree.
-export function branches(parent, x, z, height, phase, detailed) {
-  const verts = [],
-    colors = [];
-  const tiers = detailed ? 8 : 5,
-    count = detailed ? 9 : 6;
-  const add = (a, b, c, color, light) => {
-    verts.push(...a, ...b, ...c);
-    for (const factor of [0.65, light, 1.08])
-      colors.push(color.r * factor, color.g * factor, color.b * factor);
-  };
-  for (let i = 0; i < tiers; i++) {
-    const t = i / tiers;
-    const leaf = new T.Color(0x20503e)
-      .lerp(
-        new T.Color(0x698e4c),
-        0.12 + 0.49 * t + 0.14 * Math.sin(phase * 1.6),
-      )
-      .multiplyScalar(0.82 + 0.28 * t);
-    for (let j = 0; j < count; j++) {
-      const a = (j / count) * Math.PI * 2 + i * 2.4 + phase;
-      const radius = (0.235 - 0.184 * t) * (1 + 0.27 * Math.sin(a * 7 + i * 2));
-      const y = 0.32 + 0.657 * t + 0.021 * Math.sin(a * 5);
-      const p = (angle, r, h) => [Math.cos(angle) * r, h, Math.sin(angle) * r];
-      const base = p(a, 0.012, y + 0.084),
-        tip = p(a, radius, y - 0.097 + 0.052 * t);
-      const ridge = p(a, radius * 0.7, y + 0.018);
-      for (const s of [-1, 1]) {
-        const flank = p(a + s * 0.42, radius * 0.61, y - 0.052);
-        add(base, ridge, flank, leaf, 0.92);
-        add(ridge, tip, flank, leaf, 1.25);
-        if (detailed) {
-          const fork = p(a + s * 0.26, radius * 0.92, y - 0.102 + 0.05 * t);
-          const inner = p(a + s * 0.096, radius * 0.78, y - 0.022);
-          add(ridge, inner, fork, leaf, 1.06);
-          add(ridge, fork, flank, leaf, 0.92);
-          add(inner, tip, fork, leaf, 1.16);
-          add(
-            base,
-            flank,
-            p(a + s * 0.25, radius * 0.49, y - 0.086),
-            leaf,
-            0.69,
-          );
-        }
-      }
-    }
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
-  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const tree = mesh(parent, geo, leafMaterial, x, 0, z);
-  tree.scale.setScalar(height);
-  tree.castShadow = detailed;
-  tree.receiveShadow = true;
-  return tree;
-}
-const leafMaterial = new T.MeshLambertMaterial({
-  vertexColors: true,
-  side: T.DoubleSide,
-});
-
-// Clear close camera occluders only in the colour pass. Keep the shadow silhouette.
-leafMaterial.onBeforeCompile = (shader) => {
-  shader.fragmentShader = shader.fragmentShader.replace(
-    "#include <clipping_planes_fragment>",
-    `
- #include <clipping_planes_fragment>
- float distanceToEye=1./gl_FragCoord.w;
- if(distanceToEye<2.2){
-  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-  if(noise>smoothstep(.85,2.2,distanceToEye))discard;
- }`,
-  );
-};
-// Low leafy clusters share the pine batches. Bent blades catch sun at the
-// tip while the base stays dark against the soil.
-export function undergrowth(parent, x, z, size, phase) {
-  const verts = [],
-    colors = [];
-  const tint = new T.Color(0x356345).lerp(
-    new T.Color(0xa6aa45),
-    0.4 + 0.34 * Math.cos(phase),
-  );
-  for (let i = 0; i < 32; i++) {
-    const angle = phase + i * 2.39996,
-      reach = 0.23 + 0.56 * (i / 32);
-    const cx = Math.cos(angle),
-      sz = Math.sin(angle);
-    const h = 1.04 - reach * 0.85 + 0.13 * Math.cos(i * 13.7);
-    const point = (r, w, y) => [cx * r - sz * w, y, sz * r + cx * w];
-    const base = point(reach * 0.17, 0, 0.005),
-      mid = point(reach * 0.62, 0, h * 0.84),
-      tip = point(reach, 0, h * 0.92);
-    for (const sign of [-1, 1]) {
-      const edge = point(
-        reach * 0.64,
-        sign * (0.056 + 0.035 * Math.sin(i)),
-        h * 0.72,
+// Weathered granite. Shared variants keep the boundary and cover inexpensive.
+const rocks = new Map();
+export function boulder(parent, x, z, w, h, d, close = false) {
+  const variant = Math.floor(Math.abs(13 * x + 29 * z)) % 7;
+  const key = variant + (close ? 7 : 0);
+  if (!rocks.has(key)) {
+    const geo = new T.IcosahedronGeometry(1, close ? 5 : 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const a = pos.getX(i),
+        b = pos.getY(i),
+        c = pos.getZ(i);
+      const r =
+        1 +
+        0.088 * Math.sin(a * 4 + b * 3 + variant) * Math.cos(c * 4 - b * 2) +
+        0.047 *
+          Math.sin(7 * c - 5 * a + variant * 3) *
+          Math.sin(7 * b + variant);
+      const shape = (v) => Math.sign(v) * Math.pow(Math.abs(v), 0.83);
+      pos.setXYZ(
+        i,
+        shape(a) * r + 0.085 * b,
+        shape(b) * r + 0.11 * a - 0.05 * c,
+        shape(c) * r,
       );
-      verts.push(...base, ...mid, ...edge, ...edge, ...mid, ...tip);
-      for (const k of [0.29, 0.98, 0.69, 0.69, 0.98, 1.43])
-        colors.push(tint.r * k, tint.g * k, tint.b * k);
     }
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
-  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  const shrub = mesh(parent, geo, leafMaterial, x, 0, z);
-  shrub.scale.setScalar(size);
-  return shrub;
-}
-
-// Merge foliage in spatial cells while preserving its baked color gradient.
-export function forest(scene, trees) {
-  const cells = new Map();
-  for (const tree of trees) {
-    const { x, z } = tree.position;
-    const id = [Math.floor(x / 25), Math.floor(z / 25)].join();
-    if (!cells.has(id)) cells.set(id, []);
-    cells.get(id).push(tree);
-  }
-  for (const group of cells.values()) {
-    const size = group.reduce(
-      (n, t) => n + t.geometry.attributes.position.array.length,
-      0,
-    );
-    const positions = new Float32Array(size),
-      colors = new Float32Array(size);
-    let index = 0;
-    for (const tree of group) {
-      const attrs = tree.geometry.attributes;
-      colors.set(attrs.color.array, index);
-      const src = attrs.position.array,
-        s = tree.scale.x;
-      for (let i = 0; i < src.length; i += 3) {
-        positions[index++] = src[i] * s + tree.position.x;
-        positions[index++] = src[i + 1] * s;
-        positions[index++] = src[i + 2] * s + tree.position.z;
-      }
-      tree.removeFromParent();
-    }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.BufferAttribute(positions, 3));
-    geo.setAttribute("color", new T.BufferAttribute(colors, 3));
+    // Blend face and radial normals, retaining the chipped planes.
+    const radial = geo.attributes.normal.clone();
     geo.computeVertexNormals();
-    const leaves = mesh(scene, geo, leafMaterial, 0, 0, 0);
-    leaves.castShadow = group.some((t) => t.castShadow);
+    const normal = geo.attributes.normal;
+    const v = new T.Vector3(),
+      n = new T.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(normal, i)
+        .lerp(n.fromBufferAttribute(radial, i), 0.74)
+        .normalize();
+      normal.setXYZ(i, v.x, v.y, v.z);
+    }
+    rocks.set(key, geo);
   }
+  const rock = mesh(
+    parent,
+    rocks.get(key),
+    close ? 0x85817b : 0x78838b,
+    x,
+    close ? 0.135 : 0,
+    z,
+  );
+  rock.userData.finish = finish.stone;
+  rock.scale.set(w, h, d);
+  rock.rotation.y = variant * 2.39;
 }
 
 // Distant layers use a continuous silhouette to avoid gaps between peaks.
@@ -222,13 +124,15 @@ export function ridges(scene) {
   for (let layer = 0; layer < 2; layer++) {
     const vertices = [],
       colors = [];
-    const divisions = 460;
+    const divisions = 1440;
     function sample(i, j) {
       const a = (2 * Math.PI * i) / divisions;
       const rough =
         Math.sin(47 * a + layer) * 1.5 +
         Math.sin(91 * a) * 0.69 +
-        Math.sin(123 * a + layer * 7) * 0.45;
+        Math.sin(123 * a + layer * 7) * 0.45 +
+        Math.sin(247 * a) * 0.31 +
+        Math.sin(525 * a) * 0.14;
       const top =
         (layer ? 14 : 22) +
         Math.sin(a * 7 + layer) * 4.7 +
@@ -250,12 +154,21 @@ export function ridges(scene) {
           b = sample(i + 1, j),
           c = sample(i, j + 1),
           d = sample(i + 1, j + 1);
-        const light =
-          0.9 + 0.21 * Math.sin(i * 3.1 + j * 0.31) + 0.17 * Math.sin(i * 0.48);
         for (const v of [a, b, c, c, b, d]) {
           vertices.push(...v);
-          const col = new T.Color(layer ? 0x4a615b : 0x495773);
-          if (!layer && v[1] > 23 + 2 * Math.cos(i * 0.8)) col.set(0xd8d7ce);
+          const angle = Math.atan2(v[0], v[2]);
+          const crease =
+            Math.sin(62 * angle + v[1] * 0.23) +
+            0.55 * Math.cos(151 * angle - v[1] * 0.32) +
+            0.33 * Math.sin(386 * angle + v[1]);
+          const light = 0.9 + 0.21 * crease + 0.12 * Math.sin(angle * 22);
+          const col = new T.Color(layer ? 0x415750 : 0x455475);
+          const snow = T.MathUtils.smoothstep(
+            v[1] + 1.9 * crease + 1.6 * Math.cos(33 * angle),
+            18,
+            23,
+          );
+          if (!layer) col.lerp(new T.Color(0xf1f1ef), snow);
           col.multiplyScalar(light).toArray(colors, colors.length);
         }
       }

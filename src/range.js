@@ -1,7 +1,14 @@
+import { finish } from "./surfaces.js";
 import * as T from "three";
 import { group, mesh, bake, box, flat, V } from "./art.js";
 
-import { lanes, radius } from "./targets.js";
+import { categories } from "./shop.js";
+import { items, plateHP } from "./rules.js";
+import { lanes, radius, testKits } from "./targets.js";
+
+export function dummyX(i) {
+  return 3.5 + 1.65 * i;
+}
 function decal(root, x, y, z, w, h, paint) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -26,7 +33,8 @@ export function createRange(scene) {
     walls = [];
   root.visible = false;
   const wall = (x, z, w, h, d) => {
-    box(solid, 0x344656, x, h / 2, z, w, h, d);
+    box(solid, 0x344656, x, h / 2, z, w, h, d, 0.07).userData.finish =
+      finish.siding;
     walls.push({
       x,
       z,
@@ -40,25 +48,47 @@ export function createRange(scene) {
       ),
     });
   };
-  box(solid, 0x737e81, 0, -0.12, -4, 34, 0.24, 72);
+  box(solid, 0x737e81, 0, -0.12, -4, 34, 0.24, 72).userData.finish =
+    finish.concrete;
   wall(0, -35, 26, 6, 1);
   wall(0, 28, 26, 5, 1);
   for (let i = -6; i <= 6; i++) {
-    box(solid, 0x45535d, i * 1.96, 2.95, -34.44, 1.9, 5.9, 0.15);
+    box(
+      solid,
+      0x45535d,
+      i * 1.96,
+      2.95,
+      -34.44,
+      1.9,
+      5.9,
+      0.15,
+      0.046,
+    ).userData.finish = finish.concrete;
     box(solid, 0xf6a335, i * 1.96, 4.9, -34.34, 1.9, 0.26, 0.12);
   }
   for (const s of [-1, 1]) {
     wall(12 * s, -3.5, 1, 4, 63);
     box(solid, 0xe39c3c, 11.44 * s, 2.84, -3.5, 0.13, 0.24, 63);
     for (let z = -34; z < 28; z += 4) {
-      box(solid, 0x1d303f, 11.37 * s, 2, z, 0.36, 4.3, 0.24);
+      box(solid, 0x1d303f, 11.37 * s, 2, z, 0.36, 4.3, 0.24, 0.048);
       box(solid, 0xabb5af, 11.37 * s, 4.12, z, 0.48, 0.12, 3.98);
-      box(solid, 0x273b4d, 11.42 * s, 0.52, z + 2, 0.28, 1, 3.7);
+      box(
+        solid,
+        0x273b4d,
+        11.42 * s,
+        0.52,
+        z + 2,
+        0.28,
+        1,
+        3.7,
+        0.056,
+      ).userData.finish = finish.concrete;
     }
     for (const x of [2.4, 8.6])
       box(solid, 0xf3da99, x * s, 0.004, -7, 0.065, 0.008, 54);
   }
-  box(solid, 0x394857, 0, 0.005, 22.5, 22, 0.012, 10.8);
+  box(solid, 0x394857, 0, 0.005, 22.5, 22, 0.012, 10.8).userData.finish =
+    finish.concrete;
   for (let i = -16; i <= 15; i++)
     box(solid, 0xfdb444, i * 0.66, 0.014, 17.55, 0.42, 0.009, 0.32).rotation.y =
       -0.45;
@@ -100,6 +130,55 @@ export function createRange(scene) {
       c.fillText(m + " M", 256, h * 0.76);
     });
   }
+  testKits.forEach((kit, i) => {
+    const x = dummyX(i);
+    box(solid, 0x243546, x, 0.04, 10, 1.3, 0.08, 0.9, 0.03);
+    const color = [0xc39c68, 0x87a575, 0xf5a83b][i];
+    box(solid, color, x, 0.076, 10.45, 1.26, 0.04, 0.02);
+    decal(root, x, 2.25, 10, 1.42, 0.36, (c, h) => {
+      c.fillStyle = "#101e2c";
+      c.fillRect(0, 0, 512, h);
+      c.fillStyle = "#" + color.toString(16);
+      c.fillRect(0, 0, 12, h);
+      c.font = "bold 61px Arial";
+      c.textAlign = "center";
+      c.fillText(
+        "K-" +
+          (i + 1) +
+          "   /   " +
+          items[kit.vest].plates +
+          " PLATE" +
+          (i ? "S" : ""),
+        256,
+        h * 0.68,
+      );
+    });
+  });
+  const chest = {
+    x: -1.55,
+    z: 18.08,
+    h: 0.78,
+    type: "arms",
+    loot: [],
+    sparkles: [],
+    fx: group(root),
+  };
+  wall(chest.x, chest.z, 1.3, chest.h, 0.76);
+  const crate = group(solid, chest.x, 0, chest.z);
+  box(crate, 0x435244, 0, 0.4, 0, 1.34, 0.74, 0.8, 0.045);
+  box(crate, 0x202c31, 0, 0.7, 0, 1.4, 0.18, 0.86, 0.03);
+  for (const side of [-1, 1]) {
+    box(crate, 0xe8a02d, side * 0.49, 0.423, 0, 0.085, 0.77, 0.88, 0.01);
+    box(crate, 0x101923, side * 0.49, 0.59, 0.444, 0.12, 0.14, 0.03, 0.01);
+  }
+  decal(root, chest.x, 0.397, chest.z + 0.407, 0.82, 0.23, (c, h) => {
+    c.fillStyle = "#182435";
+    c.fillRect(0, 0, 512, h);
+    c.fillStyle = "#ffcc47";
+    c.font = "900 79px Arial";
+    c.textAlign = "center";
+    c.fillText("ARMORY", 256, h * 0.69);
+  });
   bake(solid, 16);
   const holes = new T.InstancedMesh(
     new T.RingGeometry(0.012, 0.036, 10),
@@ -123,6 +202,8 @@ export function createRange(scene) {
       (bulls === 1 ? " bullseye" : " bullseyes");
   }
   function reset() {
+    chest.loot = Object.values(categories).flat();
+    document.getElementById("dummyStats").textContent = "";
     shots = hits = bulls = 0;
     holes.count = 0;
     paint();
@@ -131,7 +212,28 @@ export function createRange(scene) {
   return {
     root,
     walls,
+    chest,
     reset,
+    hitDummy(bot, clock) {
+      hits++;
+      paint();
+      bot.firstHit ??= clock;
+      bot.hitCount++;
+      const vest = items[bot.worn.vest],
+        hat = items[bot.worn.helmet];
+      const result = bot.hp
+        ? bot.hp +
+          " HP · " +
+          (vest?.hp ?? 0) / plateHP +
+          " plates · K-" +
+          (bot.i + 1) +
+          " " +
+          (hat?.durability ?? 0) +
+          "%"
+        : "TTK " + Math.round((clock - bot.firstHit) * 1000) + " ms";
+      document.getElementById("dummyStats").textContent =
+        "Tier " + (bot.i + 1) + " · " + bot.hitCount + " hits · " + result;
+    },
     fired() {
       shots++;
       paint();

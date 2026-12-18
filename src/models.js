@@ -1,4 +1,5 @@
-import { prop, reflex, coat } from "./propMesh.js";
+import { prop, reflex, coat, weaponFinish } from "./propMesh.js";
+import { skinChoice } from "./skins.js";
 import * as T from "three";
 import { group, mesh, box, ball, rod, bake, pi } from "./art.js";
 
@@ -59,11 +60,45 @@ const ink = 0x141c25,
   slate = 0x38393d,
   steel = 0x727576,
   brass = 0xe0a963;
+// Cosmetic webbing and vented rail covers. Kept separate from functional mods.
+function fieldTrim(root, variant) {
+  const wrap = group(root),
+    covers = group(root);
+  const top = [0.074, 0, 0.085, 0.063][variant];
+  for (const z of [0.222, 0.249]) {
+    box(wrap, 0x353931, 0, top - 0.045, z, 0.096, 0.097, 0.025, 0.004);
+    box(wrap, 0x69674f, 0, top - 0.045, z, 0.098, 0.099, 0.017, 0.003);
+  }
+  for (const s of [-1, 1]) {
+    box(wrap, 0x272b27, s * 0.051, top - 0.042, 0.236, 0.009, 0.034, 0.056);
+    box(wrap, 0x958667, s * 0.056, top - 0.042, 0.236, 0.003, 0.014, 0.032);
+    const z = variant === 2 ? -0.474 : -0.389;
+    box(covers, 0x212528, s * 0.06, -0.005, z, 0.012, 0.042, 0.15);
+    for (let i = -3; i <= 3; i++)
+      box(
+        covers,
+        0x51534a,
+        s * 0.068,
+        -0.005,
+        z + i * 0.014,
+        0.005,
+        0.033,
+        0.009,
+      ).rotation.x = 0.29;
+    for (const d of [-0.063, 0.063])
+      ball(covers, 0x88816a, s * 0.067, -0.005, z + d, 0.003, 0.005, 0.005);
+  }
+  bake(wrap);
+  bake(covers);
+  return { wrap, covers };
+}
+
 export function rifle(parent, variant) {
   const root = group(parent),
     end = [-0.83, -0.286, -1.08, -0.83][variant];
-  prop(root, variant, 0);
+  const frame = prop(root, variant, 0);
   const magazine = prop(root, variant, 1);
+  let trim;
   const parts = {};
   for (const id of ["reflex", "scope", "grip", "angle", "silencer"]) {
     const part = (parts[id] = group(root));
@@ -175,10 +210,15 @@ export function rifle(parent, variant) {
     root,
     end,
     parts,
-    reload(t) {
-      magazine.position.y = -0.19 * t;
-      magazine.position.z = 0.044 * t;
-      magazine.rotation.x = -0.19 * t;
+    magazine,
+    setSkin(saved) {
+      const skin = skinChoice(saved);
+      frame.material = magazine.material = weaponFinish(skin);
+      if (variant !== 1 && skin.mask & 3) trim ??= fieldTrim(root, variant);
+      if (trim) {
+        trim.wrap.visible = !!(skin.mask & 1);
+        trim.covers.visible = !!(skin.mask & 2);
+      }
     },
     update(slots = {}) {
       for (const [name, node] of Object.entries(parts))

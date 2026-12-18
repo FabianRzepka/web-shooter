@@ -22,13 +22,45 @@ function cord(root, color, r, points, closed = false) {
   );
 }
 
+let marking;
+export function helmetMark(parent) {
+  if (!marking) {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 96;
+    const ctx = c.getContext("2d");
+    ctx.font = "900 82px Arial";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#e1e6e9";
+    ctx.fillText("K-3", 128, 78);
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    marking = new T.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+    });
+  }
+  const stamp = mesh(
+    parent,
+    new T.PlaneGeometry(0.115, 0.043),
+    marking,
+    0,
+    0.119,
+    0.2175,
+  );
+  stamp.castShadow = stamp.receiveShadow = false;
+}
+
 // A single curved lens with a raised bridge and a flexible perimeter seal.
-export function visor(parent) {
+export function visor(parent, mirrored = false) {
   const positions = [],
     faces = [],
     top = [],
     bottom = [];
-  const cols = 40;
+  const cols = 40,
+    rows = mirrored ? 10 : 1;
   for (let i = 0; i <= cols; i++) {
     const t = (i / cols) * 2 - 1;
     const z = -0.212 + 0.105 * t * t;
@@ -41,27 +73,45 @@ export function visor(parent) {
     ];
     top.push(a);
     bottom.push(b);
-    positions.push(...a, ...b);
-    const k = 2 * i;
-    if (i) faces.push(k - 2, k, k - 1, k - 1, k, k + 1);
+    for (let j = 0; j <= rows; j++) {
+      const v = j / rows;
+      positions.push(
+        a[0],
+        a[1] + (b[1] - a[1]) * v,
+        z + 0.009 * v - 0.017 * v * (1 - v),
+      );
+      const k = i * (rows + 1) + j,
+        prev = k - rows - 1;
+      if (i && j) faces.push(prev - 1, prev, k - 1, prev, k - 1, k);
+    }
   }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
   g.setIndex(faces);
   g.computeVertexNormals();
   const glass = new T.MeshStandardMaterial({
-    color: 0x101c25,
-    roughness: 0.27,
+    color: mirrored ? 0x071831 : 0x101c25,
+    roughness: mirrored ? 0.16 : 0.27,
     metalness: 0.34,
     side: T.DoubleSide,
   });
+  if (mirrored) glass.defines.K3_MIRROR = 1;
   glass.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <opaque_fragment>",
       `
     vec3 reflection = reflect(-normalize(vViewPosition), normal);
+    #ifdef K3_MIRROR
+    float horizon = reflection.y + .14 * reflection.x;
+    float edge = 1. - abs(dot(normal,normalize(vViewPosition)));
+    vec3 coating = mix(vec3(.015,.07,.29),vec3(.012,.5,.68),smoothstep(-.25,.25,horizon));
+    coating = mix(coating,vec3(.14,.06,.36),smoothstep(.12,.72,edge));
+    float glint = exp(-85. * pow(abs(horizon - .2),2.)) * smoothstep(-.85,.35,reflection.x);
+    outgoingLight += coating*(.34+.55*smoothstep(-.04,.4,horizon)) + vec3(.32,.68,.78)*glint;
+    #else
     float skyBand = smoothstep(-.18,.32,reflection.y + .22 * reflection.x);
     outgoingLight += vec3(.026,.066,.094)*skyBand + vec3(.038,.06,.076)*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+    #endif
     #include <opaque_fragment>`,
     );
   };
@@ -88,7 +138,17 @@ export function visor(parent) {
       0.009,
     ).rotation.y = s * 0.19;
     box(parent, 0x404646, s * 0.175, 0.041, -0.079, 0.018, 0.062, 0.032, 0.006);
-    box(parent, 0x53583d, s * 0.176, 0.13, 0.024, 0.021, 0.039, 0.159, 0.009);
+    box(
+      parent,
+      mirrored ? 0x222c36 : 0x53583d,
+      s * 0.176,
+      0.13,
+      0.024,
+      0.021,
+      0.039,
+      0.159,
+      0.009,
+    );
     for (const z of [-0.045, 0.081])
       ball(parent, 0x99977d, s * 0.19, 0.131, z, 0.006, 0.008, 0.008);
     for (const y of [0.117, 0.159])
@@ -207,7 +267,7 @@ export function foldedHood(chest) {
     [0.52, 0.174, 0.071, 0.122],
     [0.55, 0.14, 0.059, 0.106],
     [0.556, 0.096, 0.041, 0.092],
-  ]);
+  ]).userData.print = 1;
   cord(hood, 0x406562, 0.013, [
     [-0.161, 0.532, 0.108],
     [-0.126, 0.499, 0.188],

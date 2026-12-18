@@ -1,13 +1,8 @@
+import { vegetation } from "./vegetation.js";
+import { soil, finish } from "./surfaces.js";
 import { supplyTypes } from "./loot.js";
 import { outskirts } from "./outskirts.js";
-import {
-  skyShader,
-  cloudTexture,
-  branches,
-  undergrowth,
-  forest,
-  ridges,
-} from "./landscape.js";
+import { skyShader, cloudTexture, boulder, ridges } from "./landscape.js";
 import * as T from "three";
 import {
   V,
@@ -191,7 +186,7 @@ function terrain() {
     );
   }
   // Faded vehicle tracks follow the centre of each road.
-  c.setLineDash([0.085, 0.102]);
+  c.lineCap = "butt";
   for (const path of roads)
     for (const side of [-1, 1]) {
       c.beginPath();
@@ -204,11 +199,18 @@ function terrain() {
           z + side * 1.03 * Math.cos(heading),
         );
       }
-      c.lineWidth = 0.25;
-      c.strokeStyle = "#73523335";
+      c.setLineDash([]);
+      for (const width of [0.56, 0.38, 0.26]) {
+        c.lineWidth = width;
+        c.strokeStyle = "#76503019";
+        c.stroke();
+      }
+      c.setLineDash([0.074, 0.12]);
+      c.lineWidth = 0.27;
+      c.strokeStyle = "#67442b46";
       c.stroke();
       c.lineWidth = 0.086;
-      c.strokeStyle = "#73523325";
+      c.strokeStyle = "#f3d9a737";
       c.stroke();
     }
   c.setLineDash([]);
@@ -255,6 +257,7 @@ export function createWorld(scene) {
     ctx.scale(w / 2, d / 2);
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     g.addColorStop(0, "rgba(24,22,55," + a + ")");
+    g.addColorStop(0.42, "rgba(24,22,45," + a * 0.79 + ")");
     g.addColorStop(1, "rgba(24,22,55,0)");
     ctx.fillStyle = g;
     ctx.fillRect(-1, -1, 2, 2);
@@ -263,7 +266,7 @@ export function createWorld(scene) {
   const floor = mesh(
     scene,
     new T.PlaneGeometry(128, 128),
-    new T.MeshLambertMaterial({ map: ground }),
+    soil(ground),
     0,
     0,
     0,
@@ -272,31 +275,6 @@ export function createWorld(scene) {
   floor.castShadow = false;
   ground.anisotropy = 4;
 
-  // Fine gravel layer over the broad hand-painted road texture.
-  const grit = new Uint8Array(256 * 256 * 4);
-  let state = 705;
-  for (let i = 0; i < grit.length; i += 4) {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    const c = state >>> 24;
-    const k = c < 8 ? 155 : 216 + (c % 40);
-    grit.set([k, k, k, 255], i);
-  }
-  const gravel = new T.DataTexture(grit, 256, 256);
-  gravel.generateMipmaps = true;
-  gravel.wrapS = gravel.wrapT = T.RepeatWrapping;
-  gravel.minFilter = T.LinearMipmapLinearFilter;
-  gravel.magFilter = T.LinearFilter;
-  gravel.anisotropy = 4;
-  gravel.needsUpdate = true;
-  floor.material.onBeforeCompile = (shader) => {
-    shader.uniforms.gravel = { value: gravel };
-    shader.fragmentShader =
-      "uniform sampler2D gravel;\n" +
-      shader.fragmentShader.replace(
-        "#include <map_fragment>",
-        "#include <map_fragment>\n diffuseColor.rgb *= texture2D(gravel,vMapUv * 36.).rgb * 1.065;",
-      );
-  };
   seed = 173;
   const sky = mesh(
     scene,
@@ -314,10 +292,10 @@ export function createWorld(scene) {
     0,
   );
   sky.castShadow = false;
-  scene.fog = new T.FogExp2(0xb7d2df, 0.0097);
-  const hemi = new T.HemisphereLight(0xc6deff, 0xf3cda9, 1.64);
+  scene.fog = new T.FogExp2(0xaccadb, 0.0085);
+  const hemi = new T.HemisphereLight(0xc0dfff, 0xffd7b6, 1.53);
   scene.add(hemi);
-  const sun = new T.DirectionalLight(0xffe2b7, 3.55);
+  const sun = new T.DirectionalLight(0xffe3b6, 4.12);
   sun.position.set(-61, 69, -50);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
@@ -334,7 +312,7 @@ export function createWorld(scene) {
   sun.shadow.normalBias = 0.018;
   sun.shadow.radius = 1.45;
   scene.add(sun);
-  const fill = new T.DirectionalLight(0xe3f5ff, 1.02);
+  const fill = new T.DirectionalLight(0xe3f5ff, 0.86);
   fill.position.set(4, 2, 3);
   scene.add(fill);
   function label(text, x, y, z, w, h, bg = "#24353a", fg = "#fff3ce") {
@@ -361,15 +339,25 @@ export function createWorld(scene) {
     m.castShadow = false;
   }
   // Broken mountain ridges, distant clouds and wooded slopes.
-  const crowns = [];
+  const plants = vegetation(scene);
   ridges(scene);
   // Keep the remaining seeded scenery independent from mountain detail.
   for (let i = 0; i < 665; i++) rand();
   function pine(x, z, s, collision = true) {
     const phase = rand() * 6.28;
-    cyl(land, 0x684638, x, s * 0.406, z, s * 0.009, s * 0.037, s * 0.812, 8);
+    cyl(
+      land,
+      0x684638,
+      x,
+      s * 0.488,
+      z,
+      s * 0.003,
+      s * 0.032,
+      s * 0.976,
+      8,
+    ).userData.finish = finish.bark;
     for (let j = 0; j < 4; j++) rand();
-    crowns.push(branches(land, x, z, s, phase, collision));
+    plants.branches(x, z, s, phase, collision);
     if (collision) {
       block(x, z, 0.54, 0.54, s * 0.63, 0, "wood");
       trees.push([x, z]);
@@ -389,7 +377,7 @@ export function createWorld(scene) {
         [s * (limit + 3.5), i],
         [i, s * (limit + 3.5)],
       ])
-        ball(land, 0x6e7c88, x, 0, z, 3.22, 1 + rand() * 4, 3.07);
+        boulder(land, x, z, 3.22, 1 + rand() * 4, 3.07);
     }
   for (const p of [
     [-54, 40, 9],
@@ -471,7 +459,9 @@ export function createWorld(scene) {
     pine(x, z, 4.7 + rand() * 6);
   }
   function shrub(x, z, h) {
-    crowns.push(undergrowth(land, x, z, h, x * 0.94 + z * 0.48));
+    plants.tuft(x, z, h * 1.22, x * 0.94 + z * 0.48);
+    plants.tuft(x + h * 0.43, z + 0.12, h * 0.8, z * 0.37, true);
+    plants.tuft(x - h * 0.6, z - 0.12, h * 0.74, x * 0.21);
     shadow(x, z, 2 * h, 1.8 * h, 0.39);
   }
   for (const [x, z] of trees) {
@@ -512,11 +502,53 @@ export function createWorld(scene) {
       beam = 0xd8c6a9,
       metal = 0x304352;
     function wall(a, b, u, v) {
-      box(stat, c, a, y / 2, b, u, y, v);
+      box(stat, c, a, y / 2, b, u, y, v, 0.034).userData.finish = finish.siding;
       block(a, b, u, v, y);
-      box(stat, 0x58626a, a, 0.27, b, u + 0.084, 0.54, v + 0.084);
+      box(
+        stat,
+        0x58626a,
+        a,
+        0.27,
+        b,
+        u + 0.084,
+        0.54,
+        v + 0.084,
+        0.024,
+      ).userData.finish = finish.concrete;
     }
     shadow(x, f, w + 3, 3, 0.43);
+    // Deep soffit, tubular rain gutters and strapped downpipes.
+    for (const s of [-1, 1]) {
+      const X = x + s * (w * 0.5 + 0.29);
+      rod(
+        stat,
+        metal,
+        [X, 4.24, r - 0.39],
+        [X, 4.24, f + 0.41],
+        0.105,
+        0.105,
+        16,
+      );
+      const Z = f - 0.58;
+      cyl(stat, 0x829497, X, 2.13, Z, 0.086, 0.086, 4.2, 16);
+      for (const h of [0.26, 1.73, 3.87, 4.14])
+        cyl(stat, metal, X, h, Z, 0.105, 0.105, 0.068, 16);
+      // Louvred ventilation grille inset into each long elevation.
+      const vent = X - s * 0.087;
+      box(stat, metal, vent, 3.18, z, 0.13, 0.94, 2.28, 0.052);
+      box(stat, 0x172b33, vent + s * 0.07, 3.18, z, 0.02, 0.79, 2.09);
+      for (let j = 0; j < 6; j++)
+        box(
+          stat,
+          0x647981,
+          vent + s * 0.103,
+          2.89 + j * 0.12,
+          z,
+          0.086,
+          0.048,
+          2.08,
+        ).rotation.z = s * 0.48;
+    }
     for (const s of [-1, 1]) {
       shadow(x + (s * w) / 2, z, 3.8, d * 1.45, 0.56);
       shrub(x + s * (w / 2 + 0.63), f - 0.42, 0.81);
@@ -555,14 +587,14 @@ export function createWorld(scene) {
       ).rotation.x = 0.14;
       box(
         stat,
-        0x5e8295,
+        0x384f62,
         x + s * (w / 4 + 1),
         2.63,
         f + 0.286,
         1.88,
         0.569,
         0.015,
-      );
+      ).userData.finish = finish.glass;
       for (let j = 0; j < 9; j++)
         box(
           stat,
@@ -577,11 +609,21 @@ export function createWorld(scene) {
 
       for (let j = 0; j < 2; j++) {
         const a = x + s * (2.5 + j * (w / 2 - 3));
-        box(stat, beam, a, y / 2, f + 0.18, 0.135, y, 0.154);
+        box(stat, beam, a, y / 2, f + 0.18, 0.135, y, 0.154, 0.02);
       }
       const a = x + s * (w / 4 + 1);
-      box(stat, beam, a, 2.16, f + 0.169, 2.08, 1.72, 0.1);
-      box(stat, 0x28455d, a, 2.16, f + 0.234, 1.88, 1.53, 0.1);
+      box(stat, beam, a, 2.16, f + 0.169, 2.08, 1.72, 0.1, 0.035);
+      box(
+        stat,
+        0x19314a,
+        a,
+        2.16,
+        f + 0.234,
+        1.88,
+        1.53,
+        0.1,
+        0.032,
+      ).userData.finish = finish.glass;
       box(stat, 0x708d96, a, 2.15, f + 0.301, 0.076, 1.52, 0.05);
       box(stat, 0x708d96, a, 2.3, f + 0.301, 1.93, 0.083, 0.05);
       for (let j = 0; j < w / 2 - 2; j++)
@@ -607,7 +649,7 @@ export function createWorld(scene) {
         0.12,
       ).rotation.z = -s * 0.195;
     }
-    box(stat, c, x, 3.92, f, 4, 0.99, 0.25);
+    box(stat, c, x, 3.92, f, 4, 0.99, 0.25).userData.finish = finish.siding;
     block(x, f, 4, 0.25, 4.44, 3.43);
     box(stat, metal, x, 4.33, z, w, 0.16, d);
     block(x, z, w, d, 5.35, 4.25);
@@ -615,6 +657,52 @@ export function createWorld(scene) {
       box(stat, c, x, y + j * 0.178, f, w - 1.6 * j, 0.214, 0.22);
     box(stat, metal, x, 3.381, f + 0.484, 4.66, 0.136, 1.18);
     box(stat, 0xffc241, x, 3.311, f + 1.079, 4.65, 0.094, 0.04);
+    // Recessed strip lights, an illuminated entrance and a ribbed interior.
+    for (const s of [-1, 1]) {
+      box(stat, metal, x + s * 1.18, 3.264, f + 0.69, 1.31, 0.1, 0.26, 0.034);
+      box(
+        stat,
+        0xffdea1,
+        x + s * 1.18,
+        3.2,
+        f + 0.69,
+        1.16,
+        0.045,
+        0.155,
+        0.018,
+      );
+      box(
+        scene,
+        flat(0xffedc7),
+        x + s * 1.18,
+        3.2,
+        f + 0.771,
+        1.12,
+        0.039,
+        0.018,
+      ).castShadow = false;
+      glow(scene, x + s * 1.18, 3.18, f + 0.81, 1.16, 0xffce73, 0.085);
+      for (let j = 0; j < 4; j++) {
+        const Z = z + (j - 1.5) * d * 0.242;
+        box(
+          stat,
+          metal,
+          x + s * (w * 0.5 - 0.19),
+          2.1,
+          Z,
+          0.23,
+          4.2,
+          0.19,
+          0.021,
+        );
+        box(stat, metal, x + s * w * 0.25, 4.12, Z, w * 0.5, 0.27, 0.19);
+      }
+      box(stat, 0xd4973a, x + s * (w * 0.5 - 0.135), 1.27, z, 0.042, 0.14, d);
+      box(stat, metal, x + s * (w * 0.5 - 0.16), 1.14, z, 0.069, 0.094, d);
+      box(stat, 0xd4973a, x + s * 1.84, 0.084, z, 0.058, 0.007, d);
+    }
+    box(stat, 0xd4973a, x, 1.27, r + 0.14, w, 0.14, 0.05);
+    box(stat, metal, x, 1.14, r + 0.15, w, 0.088, 0.07);
     label("B – " + id, x, 4.073, f + 0.172, 3.21, 0.95);
     for (const s of [-1, 1]) {
       const X = x + s * (w / 4 + 1);
@@ -634,7 +722,17 @@ export function createWorld(scene) {
     }
 
     for (const s of [-1, 1]) {
-      box(stat, 0x243849, x + s * 1.964, 1.68, f + 0.16, 0.223, 3.34, 0.281);
+      box(
+        stat,
+        0x243849,
+        x + s * 1.964,
+        1.68,
+        f + 0.16,
+        0.223,
+        3.34,
+        0.281,
+        0.036,
+      );
       for (let j = 0; j < 4; j++)
         box(
           stat,
@@ -645,9 +743,11 @@ export function createWorld(scene) {
           0.24,
           0.254,
           0.293,
+          0.035,
         );
     }
-    box(stat, 0x747c84, x, 0.04, z, w, 0.08, d);
+    box(stat, 0x747c84, x, 0.04, z, w, 0.08, d).userData.finish =
+      finish.concrete;
     box(stat, metal, x - w * 0.26, 5.25, z, 1.13, 1.7, 0.87);
     box(stat, metal, x - w * 0.26, 6.14, z, 1.327, 0.17, 1.05);
   }
@@ -668,7 +768,8 @@ export function createWorld(scene) {
     box(stat, dark, x, 7.3, z, 5.65, 0.42, 5.58);
     block(x, z, 5.65, 5.58, 10.43, 7.1);
     box(stat, 0x9d4736, x, 7.98, z, 4.05, 1.08, 4.05);
-    box(stat, 0x25445d, x, 9.029, z, 3.92, 1.1, 3.92);
+    box(stat, 0x152d42, x, 9.029, z, 3.92, 1.1, 3.92, 0.1).userData.finish =
+      finish.glass;
     for (const s of [-1, 1])
       for (let i = -2; i <= 2; i++) {
         box(stat, 0xffca80, x + i, 9, z + s * 2, 0.087, 1.21, 0.086);
@@ -694,8 +795,9 @@ export function createWorld(scene) {
   function supply(x, z, w = 1.36, h = 1.33, d = w, base = 0) {
     const wood = 0xb8783f,
       trim = 0xe6a45b;
-    if (!base) shadow(x, z, w * 2, d * 2);
-    box(stat, wood, x, base + h / 2, z, w, h, d);
+    if (!base) shadow(x, z, w * 2.1, d * 2.1, 0.66);
+    box(stat, wood, x, base + h / 2, z, w, h, d, 0.036).userData.finish =
+      finish.wood;
     block(x, z, w, d, h + base, base, "wood");
     for (const side of [-1, 1]) {
       const front = z + side * (d / 2 + 0.011);
@@ -768,7 +870,8 @@ export function createWorld(scene) {
         w + 0.078,
         0.161,
         d + 0.066,
-      );
+        0.018,
+      ).userData.finish = finish.boards;
       box(
         stat,
         0x544642,
@@ -778,6 +881,7 @@ export function createWorld(scene) {
         0.091,
         h + 0.028,
         d + 0.08,
+        0.012,
       );
     }
   }
@@ -833,17 +937,7 @@ export function createWorld(scene) {
   ]) {
     const s = Math.sign(x);
     for (let i = 0; i < 3; i++) {
-      ball(
-        stat,
-        0x717777,
-        x + s * 1.12 * i,
-        0.135,
-        z,
-        1.12,
-        0.84 + i * 0.34,
-        1.06,
-        1,
-      );
+      boulder(stat, x + s * 1.12 * i, z, 1.12, 0.84 + i * 0.34, 1.06, true);
       block(x + s * 1.12 * i, z, 1.49, 1.58, 0.85 + i * 0.34);
       shadow(x + s * 1.12 * i, z, 3.55, 3.46);
     }
@@ -858,7 +952,17 @@ export function createWorld(scene) {
   ]) {
     const s = Math.sign(x);
     for (let j = 0; j <= n; j++)
-      box(stat, 0x794736, x + s * 2 * j, 0.71, z, 0.208, 1.42, 0.206);
+      box(
+        stat,
+        0x794736,
+        x + s * 2 * j,
+        0.71,
+        z,
+        0.208,
+        1.42,
+        0.206,
+        0.029,
+      ).userData.finish = finish.wood;
     for (let j = 0; j < 2; j++)
       box(
         stat,
@@ -869,7 +973,8 @@ export function createWorld(scene) {
         n * 2 + 0.4,
         0.198,
         0.142,
-      );
+        0.022,
+      ).userData.finish = finish.boards;
     block(x + s * n, z, 2 * n, 0.18, 1.21, 0, "wood");
   }
   let last;
@@ -882,7 +987,8 @@ export function createWorld(scene) {
     [11, -31],
     [10, -43],
   ]) {
-    box(stat, 0x744434, x, 3.6, z, 0.17, 7.2, 0.19);
+    box(stat, 0x744434, x, 3.6, z, 0.17, 7.2, 0.19, 0.037).userData.finish =
+      finish.wood;
     block(x, z, 0.22, 0.21, 7.2);
     box(stat, 0x584140, x, 6.746, z, 2.14, 0.161, 0.176);
     for (const s of [-1, 1]) {
@@ -923,8 +1029,8 @@ export function createWorld(scene) {
       box(p, dark, 0.31, 1, 0.399, 0.083, 0.32, 0.074);
       box(p, 0xf6be43, 0, 0.392, 0.367, 0.795, 0.12, 0.021);
     } else {
-      box(p, 0x61583b, 0, 0.4, 0, w + 0.022, 0.536, d + 0.014, 0.049);
-      box(p, trim, 0, 0.765, 0, w + 0.063, 0.274, d + 0.08, 0.042);
+      box(p, 0x555044, 0, 0.4, 0, w + 0.022, 0.536, d + 0.014, 0.049);
+      box(p, trim, 0, 0.765, 0, w + 0.063, 0.274, d + 0.08, 0.073);
       box(p, dark, 0, 0.148, 0, w + 0.04, 0.184, d + 0.051, 0.038);
       for (let i = -1; i <= 1; i += 2) {
         box(p, dark, 0.328 * i, 0.35, 0.467, 0.236, 0.156, 0.013, 0.004);
@@ -941,8 +1047,8 @@ export function createWorld(scene) {
           ).rotation.z = -0.49;
       }
       for (const s of [-1, 1]) {
-        box(p, dark, s * 0.59, h / 2, 0, 0.143, 0.938, d + 0.108, 0.019);
-        box(p, trim, s * 0.59, 0.497, 0.527, 0.101, 0.153, 0.036);
+        box(p, dark, s * 0.59, h / 2, 0, 0.143, 0.938, d + 0.108, 0.033);
+        box(p, trim, s * 0.59, 0.497, 0.527, 0.101, 0.153, 0.036, 0.016);
       }
       for (const x of [-0.75, 0.75]) {
         box(p, dark, x, 0.41, 0, 0.129, 0.56, 0.942, 0.014);
@@ -950,7 +1056,7 @@ export function createWorld(scene) {
           box(p, 0x687075, x, y, 0.482, 0.051, 0.041, 0.016);
       }
       for (let i = 0; i < 5; i++)
-        box(p, 0x7d6029, 0, 0.903, -0.29 + i * 0.14, 0.96, 0.033, 0.048);
+        box(p, 0xac803a, 0, 0.903, -0.29 + i * 0.14, 0.96, 0.033, 0.048, 0.013);
       for (const sign of [-1, 1]) {
         for (const y of [0.23, 0.58, 0.82]) {
           box(p, 0x192a3b, sign * 0.59, y, 0.508, 0.074, 0.058, 0.018, 0.006);
@@ -967,6 +1073,30 @@ export function createWorld(scene) {
             0.018,
             0.043,
             0.009,
+          );
+      }
+      // Recessed side grips, rubber bumpers and latch pins.
+      for (const s of [-1, 1]) {
+        box(p, dark, s * 0.815, 0.421, 0, 0.048, 0.29, 0.49, 0.022);
+        box(p, 0x172536, s * 0.844, 0.421, 0, 0.017, 0.19, 0.36);
+        rod(
+          p,
+          0x879099,
+          [s * 0.865, 0.432, -0.18],
+          [s * 0.865, 0.432, 0.18],
+          0.035,
+          0.035,
+          12,
+        );
+        for (const y of [0.425, 0.568])
+          rod(
+            p,
+            0x768088,
+            [s * 0.59 - 0.061, y, 0.545],
+            [s * 0.59 + 0.061, y, 0.545],
+            0.015,
+            0.015,
+            10,
           );
       }
       box(p, dark, 0, 0.558, 0.498, 0.319, 0.313, 0.094, 0.035);
@@ -992,8 +1122,8 @@ export function createWorld(scene) {
       0.052,
       0.026,
     );
-    glow(fx, 0, h * 0.72, 0.577, locker ? 0.849 : 1.94, 0xffae19, 0.36);
-    shadow(x, z, w * 1.65, d * 1.92);
+    glow(fx, 0, h * 0.72, 0.577, locker ? 0.849 : 1.94, 0xffbd36, 0.22);
+    shadow(x, z, w * 1.85, d * 2.1, 0.69);
     const sparkles = [];
     for (let i = 0; i < 6; i++)
       sparkles.push(
@@ -1131,70 +1261,39 @@ export function createWorld(scene) {
       )
     )
       continue;
-    for (let j = 0; j < 4; j++) {
-      const h = 0.116 + rand() * 0.296;
-      const m = cyl(
-        land,
-        [0x6e813b, 0x9ca64c, 0xceb963, 0x869548][j],
-        x + rand() * 0.41,
-        h * 0.42,
-        z + rand() * 0.33,
-        0,
-        0.018 + rand() * 0.025,
-        h,
-        3,
-      );
-      m.rotation.z = rand() - 0.5;
-    }
-    if (rand() < 0.115)
-      for (let k = 0; k < 4; k++)
-        ball(
-          land,
-          i % 3 ? 0xfbd776 : 0xfff8d7,
-          x + rand() * 0.651,
-          0.269 + rand() * 0.16,
-          z + rand() * 0.45,
-          0.072,
-          0.062,
-          0.07,
-        );
+    const h = 0.18 + rand() ** 1.6 * 0.36;
+    const flowers = rand() < 0.085;
+    plants.tuft(x, z, h, rand() * 6.28, flowers);
+    plants.tuft(x + 0.36, z + 0.21, h * 0.79, rand() * 6.28);
+    plants.tuft(x - 0.44, z - 0.36, 0.17 + rand() * 0.13, i * 3);
+    plants.tuft(x + 0.51, z - 0.24, 0.15 + rand() * 0.13, i * 0.37);
+    if (i % 3 === 0) plants.tuft(x - 0.39, z + 0.34, h * 0.95, i);
+    shadow(x + 0.1, z, 0.99, 0.92, 0.28);
   }
-  for (let j = 0; j < 480; j++) {
+  for (let j = 0; j < 830; j++) {
     const z = 24 + rand() * 12;
     const x = (j % 2 ? 1 : -1) * (2.68 + rand() * 4) + 0.48;
-    for (let k = 0; k < 4; k++) {
-      const h = 0.12 + rand() * 0.32;
-      cyl(
-        land,
-        k % 2 ? 0xb3af4d : 0x647430,
-        x + 0.25 * rand(),
-        0.43 * h,
-        z + rand() * 0.22,
-        0,
-        0.032,
-        h,
-        3,
-      ).rotation.z = rand() - 0.5;
-    }
-    if (j % 8 === 0) ball(land, 0xfada81, x, 0.32, z, 0.074, 0.061, 0.07);
+    plants.tuft(x, z, 0.18 + rand() ** 1.45 * 0.36, j * 2.39, j % 18 === 0);
+    shadow(x, z, 0.81, 0.76, 0.24);
   }
-  for (let i = 0; i < 124; i++) {
+  for (let i = 0; i < 210; i++) {
     const x = (rand() - 0.5) * 6.5,
       z = 16 + rand() * 19;
     ball(
       land,
-      i % 3 ? 0xc59055 : 0xf3cf88,
+      i % 3 ? 0x998267 : 0xc4ad8b,
       x,
       0.004,
       z,
-      0.04 + rand() * 0.097,
-      0.012 + rand() * 0.027,
-      0.06,
-      0,
-    );
+      0.024 + rand() * 0.058,
+      0.008 + rand() * 0.024,
+      0.043,
+      1,
+    ).rotation.y = i * 2.39;
+    shadow(x, z, 0.21, 0.15, 0.46);
   }
   bake(stat, 24);
-  forest(scene, crowns);
+  plants.build();
   bake(land, 27);
   return { walls, containers, trees, sky, sun };
 }

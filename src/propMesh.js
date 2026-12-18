@@ -1,6 +1,7 @@
 import * as T from "three";
 import props from "./props.json";
 import { mesh } from "./art.js";
+import { skinTile, paintChannel } from "./skins.js";
 
 // Shared Blender assets. Positions and normals use signed 16/8 bit values.
 const palette = props.colors.map((hex) => new T.Color("#" + hex));
@@ -50,6 +51,43 @@ coat.onBeforeCompile = (shader) => {
  #include <opaque_fragment>`,
   );
 };
+const finishes = new Map();
+export function weaponFinish({ name, mask }) {
+  const tile = skinTile(name);
+  if (!tile) return coat;
+  const key = name + mask;
+  if (!finishes.has(key)) {
+    const material = coat.clone();
+    material.onBeforeCompile = (shader) => {
+      coat.onBeforeCompile(shader);
+      shader.uniforms.skinMap = { value: tile };
+      shader.uniforms.zones = {
+        value: new T.Vector4(
+          ...[1, 2, 4, 8].map((bit) => Number(Boolean(mask & bit))),
+        ),
+      };
+      shader.vertexShader =
+        "attribute vec4 paintZone; uniform vec4 zones; varying float painted;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\n painted = dot(paintZone,zones);",
+        );
+      shader.fragmentShader =
+        "uniform sampler2D skinMap; varying float painted;\n" +
+        shader.fragmentShader.replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+        vec2 paintUV = vec2(localPos.z + .68*localPos.x, localPos.y + .47*localPos.x);
+        vec3 paint = texture2D(skinMap, paintUV * 2.25).rgb;
+        float tone = diffuseColor.g;
+        diffuseColor.rgb = mix(diffuseColor.rgb, paint * (.86 + .38*tone), step(.5,painted));`,
+        );
+    };
+    finishes.set(key, material);
+  }
+  return finishes.get(key);
+}
+
 const cache = new Map();
 export function prop(parent, id, part) {
   const stream = props.streams[id][part];
@@ -57,6 +95,7 @@ export function prop(parent, id, part) {
     const [count, data] = stream;
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
     const view = new DataView(bytes.buffer);
+    const zones = new Uint8Array(count * 4);
     const p = [],
       n = [],
       c = [];
@@ -66,6 +105,8 @@ export function prop(parent, id, part) {
         n.push(view.getInt8(i + 6 + j) / 127);
       }
       const col = palette[bytes[i + 9]];
+      const channel = paintChannel(id, part, bytes[i + 9], -p.at(-1), p.at(-2));
+      if (channel >= 0) zones[4 * (i / 10) + channel] = 1;
       const k =
         0.96 +
         0.16 * n[n.length - 2] +
@@ -73,6 +114,7 @@ export function prop(parent, id, part) {
       c.push(col.r * k, col.g * k, col.b * k);
     }
     const geo = new T.BufferGeometry();
+    geo.setAttribute("paintZone", new T.BufferAttribute(zones, 4));
     geo.setAttribute("position", new T.Float32BufferAttribute(p, 3));
     geo.setAttribute("color", new T.Float32BufferAttribute(c, 3));
     geo.setAttribute("normal", new T.Float32BufferAttribute(n, 3));

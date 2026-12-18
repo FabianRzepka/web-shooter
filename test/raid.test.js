@@ -62,7 +62,7 @@ test("Swept contact stops at a thin obstacle even when it fits inside one time s
   const event = advance(shot, 0.016, () => ({ dist: 0.12, contact: true }));
   assert.equal(event.done, true);
   assert.ok(Math.abs(shot.position.length() - 0.12) < 1e-6);
-  assert.ok(zoneDamage(20, "head") > zoneDamage(20, "body"));
+  assert.ok(zoneDamage(20, "head") === zoneDamage(20, "body"));
 });
 test("Movement and sustained bursts widen the reticle, recovery shrinks it", () => {
   const fx = impulseState();

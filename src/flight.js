@@ -42,7 +42,10 @@ export function zoneDamage(power, zone, distance = 0, type = 0) {
       : distance <= 60
         ? 1 - (0.3 * (distance - 25)) / 35
         : Math.max(0.5, 0.7 - (0.2 * (distance - 60)) / 40);
-  return Math.round(
-    power * drop * (zone === "head" ? 2 : zone === "legs" ? 0.8 : 1),
-  );
+  const legMultiplier = arms[type]?.penetration
+    ? 0.8
+    : arms[type]?.auto
+      ? 0.5
+      : 0.6;
+  return Math.round(power * drop * (zone === "legs" ? legMultiplier : 1));
 }

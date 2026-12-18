@@ -29,6 +29,7 @@
           <button id="storage">
             <i data-icon="pack"></i>Global inventory <b id="balance"></b>
           </button>
+          <button id="shop"><i data-icon="coin"></i>Shop</button>
           <button id="training"><i data-icon="optic"></i>Firing range</button>
           <button id="guide"><i data-icon="keys"></i>Controls</button>
           <button id="debug"><i data-icon="cube"></i>Debug</button>
@@ -53,6 +54,27 @@
       </div>
 
       <section id="studio" hidden></section>
+      <button id="customize" aria-label="Customize outfit and weapons" title="Customize outfit and weapons" aria-controls="uniform">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5z"/>
+          <path d="M11 12h4"/>
+        </svg>
+      </button>
+      <section id="uniform" hidden aria-label="Customize outfit and weapons">
+        <nav>
+          <button id="outfitTab" aria-pressed="true">Outfit</button>
+          <button id="weaponTab" aria-pressed="false">Weapons</button>
+        </nav>
+        <section id="skinPicker" hidden>
+          <select id="skinWeapon" aria-label="Weapon model"></select>
+          <section id="skinList" aria-label="Weapon skins"></section>
+          <section id="skinZones" aria-label="Painted parts" hidden></section>
+        </section>
+        <footer>
+          <button id="uniformReset">Reset colors</button>
+          <button id="uniformDone">Done</button>
+        </footer>
+      </section>
       <div id="turnHelp">
         <i data-icon="rotate"></i><span>Rotate character</span>
       </div>
@@ -103,7 +125,7 @@
       </div>
     </section>
     <div id="hud" hidden>
-      <section id="rangeHud"><strong>FIRING RANGE</strong><div id="score"></div><div id="weaponKeys"></div><div id="practiceHelp"><kbd>T</kbd> Sight　 <kbd>R</kbd> Reload　 <kbd>X</kbd> Reset　 <kbd>Esc</kbd> Menu</div></section>
+      <section id="rangeHud"><strong>FIRING RANGE</strong><div id="score"></div><div id="dummyStats"></div><div id="weaponKeys"></div><div id="practiceHelp"><kbd>E</kbd> Crate　<kbd>Tab</kbd> Kit　<kbd>T</kbd> Sight　 <kbd>R</kbd> Reload　 <kbd>X</kbd> Reset　 <kbd>Esc</kbd> Menu</div></section>
       <section id="brand">
         <div class="badge" data-icon="badge"></div>
         <div>
@@ -196,25 +218,30 @@
         <b id="arcLabel"></b>
       </div>
       <div id="hits"></div>
-      <div id="cracked"></div>
+      <div id="cracked" role="img"></div>
       <div id="blocked" hidden></div>
       <div id="damageArc"></div>
       <div id="hit"></div>
       <div id="elimination"></div>
       <div id="feedback"></div>
       <div id="action"></div>
+      <div id="supply" hidden>
+        <div class="supplyLabel"><i id="supplyIcon"></i><strong id="supplyName"></strong><span id="supplyTime"></span></div>
+        <div class="supplyTrack"><div id="supplyFill"></div></div>
+        <small><kbd>X</kbd> Cancel</small>
+      </div>
       <div id="vitals">
+        <b id="bleeding" hidden></b>
         <div id="helmetStatus" hidden>
           <i data-icon="helmet"></i><b id="condition"></b> <span>HELMET</span>
         </div>
-        <div id="vestStatus" hidden><i data-icon="vest"></i><b id="vestCondition"></b></div>
         <div class="line energy">
           <i data-icon="bolt"></i><strong id="staminaNum"></strong>
           <div><div id="stamina"></div></div>
         </div>
-        <div class="line">
-          <i data-icon="shield"></i><strong id="armorNum"></strong>
-          <div><div id="armor"></div></div>
+        <div class="line" id="vestStatus" hidden>
+          <i data-icon="plate"></i><strong id="armorNum"></strong>
+          <div id="armor"></div><small id="vestCondition"></small>
         </div>
         <div class="line">
           <i data-icon="plus"></i><strong id="lifeNum"></strong>

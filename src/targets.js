@@ -1,3 +1,8 @@
+export const testKits = [
+  { vest: "basicVest", helmet: "lightHelmet" },
+  { vest: "lightVest", helmet: "helmet" },
+  { vest: "vest", helmet: "heavyHelmet" },
+];
 export const lanes = [
   [-3.1, 10],
   [0.55, 25],

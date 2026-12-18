@@ -1,7 +1,20 @@
-import { carrier, visor, seams, foldedHood } from "./outfit.js";
-import { FISTS, arms as weapons } from "./rules.js";
+import { fieldCare } from "./fieldCare.js";
+import { uniformDye } from "./uniform.js";
+import { carrier, visor, helmetMark, seams, foldedHood } from "./outfit.js";
+import { FISTS, arms as weapons, items } from "./rules.js";
 import { sleeveMesh, drape, panel } from "./tailoring.js";
-import { footCycle } from "./movement.js";
+import { fitPelvis, placeLeg } from "./legIK.js";
+import { footwork } from "./footwork.js";
+import { magazineMotion } from "./magazine.js";
+import {
+  footCycle,
+  carryWeight,
+  newGait,
+  reloadPose,
+  shotPose,
+  stepLength,
+  supportFraction,
+} from "./movement.js";
 import * as T from "three";
 import { V, weave, box, ball, cyl, group, rod, bake, pi, blob } from "./art.js";
 import { knitted } from "./art.js";
@@ -206,8 +219,20 @@ function headModel(parent, isBot) {
   for (const side of sides)
     box(cut, hair, side * 0.122, 0.092, -0.041, 0.018, 0.084, 0.043, 0.008);
   bake(cut);
+  const helmets = {
+    lightHelmet: helmetModel(head, isBot, "lightHelmet"),
+    helmet: helmetModel(head, isBot, "helmet"),
+    heavyHelmet: helmetModel(head, isBot, "heavyHelmet"),
+  };
+  return { head, cut, helmets, fitHood };
+}
+
+function helmetModel(head, isBot, tier) {
   const helmet = group(head),
-    shell = isBot ? 0x733e34 : 0x5c6646;
+    light = tier === "lightHelmet",
+    heavy = tier === "heavyHelmet",
+    shell = heavy ? 0x15181c : light ? 0xc39c68 : isBot ? 0x733e34 : 0x5c6646;
+  helmet.visible = false;
   contour(
     helmet,
     shell,
@@ -223,17 +248,18 @@ function headModel(parent, isBot) {
   );
   contour(
     helmet,
-    0x212820,
+    heavy ? 0x090b0e : 0x212820,
     [
       [0.068, 0.177, 0.193, 0.015],
       [0.092, 0.181, 0.213, 0.006],
     ],
     18,
   );
-  if (!isBot) visor(helmet);
-  else box(helmet, black, 0, 0.044, -0.136, 0.281, 0.079, 0.087, 0.032);
+  if (heavy || (!light && !isBot)) visor(helmet, heavy);
+  if (!light && !heavy && isBot)
+    box(helmet, black, 0, 0.044, -0.136, 0.281, 0.079, 0.087, 0.032);
   for (const side of sides) {
-    if (isBot) {
+    if (!light && !heavy && isBot) {
       const lens = group(helmet, side * 0.068, 0.055, -0.155);
       lens.rotation.y = -side * 0.32;
       box(lens, 0x101a22, 0, 0, 0, 0.139, 0.071, 0.044, 0.016);
@@ -242,7 +268,7 @@ function headModel(parent, isBot) {
     }
     box(
       helmet,
-      0x242922,
+      heavy ? 0x101216 : 0x242922,
       side * 0.164,
       0.031,
       0.023,
@@ -256,7 +282,7 @@ function headModel(parent, isBot) {
     for (let k = 0; k < 4; k++)
       box(
         helmet,
-        0x676e5a,
+        heavy ? 0x42474d : 0x676e5a,
         side * 0.186,
         0.124,
         0.065 - k * 0.032,
@@ -272,17 +298,41 @@ function headModel(parent, isBot) {
       0.012,
     );
   }
-  box(helmet, 0x2e3627, 0, 0.136, -0.191, 0.094, 0.079, 0.025, 0.008);
-  box(helmet, 0x606950, 0, 0.143, -0.208, 0.057, 0.044, 0.014, 0.005);
+  if (!light) {
+    box(
+      helmet,
+      heavy ? 0x090b0e : 0x2e3627,
+      0,
+      0.136,
+      -0.191,
+      0.094,
+      0.079,
+      0.025,
+      0.008,
+    );
+    box(
+      helmet,
+      heavy ? 0x30353b : 0x606950,
+      0,
+      0.143,
+      -0.208,
+      0.057,
+      0.044,
+      0.014,
+      0.005,
+    );
+  }
   box(helmet, charcoal, 0, 0.119, 0.205, 0.152, 0.064, 0.023, 0.008);
-  box(helmet, isBot ? 0xee5731 : trim, 0, 0.116, 0.218, 0.088, 0.014, 0.005);
+  if (heavy) helmetMark(helmet);
+  else
+    box(helmet, isBot ? 0xee5731 : trim, 0, 0.116, 0.218, 0.088, 0.014, 0.005);
   if (!isBot) {
     for (const side of sides) {
       for (let j = 0; j < 5; j++) {
         const a = side * (0.42 + 0.18 * j);
         box(
           helmet,
-          0x292f26,
+          heavy ? 0x101215 : 0x292f26,
           0.17 * Math.sin(a),
           0.149,
           0.192 * Math.cos(a) + 0.008,
@@ -310,7 +360,52 @@ function headModel(parent, isBot) {
   }
   bake(helmet);
   if (!isBot) weave(helmet, "shell");
-  return { head, cut, helmet, fitHood };
+  return helmet;
+}
+function supplyModels(chest) {
+  const armor = group(chest),
+    med = group(chest);
+  // A beveled insert with clipped corners and a woven pull tab.
+  const shape = new T.Shape();
+  shape.moveTo(-0.122, -0.145);
+  shape.lineTo(0.122, -0.145);
+  shape.lineTo(0.122, 0.09);
+  shape.lineTo(0.074, 0.15);
+  shape.lineTo(-0.074, 0.15);
+  shape.lineTo(-0.122, 0.09);
+  shape.closePath();
+  const slab = new T.ExtrudeGeometry(shape, {
+    depth: 0.021,
+    bevelSize: 0.007,
+    bevelThickness: 0.006,
+    bevelSegments: 2,
+  });
+  const shell = new T.Mesh(
+    slab,
+    new T.MeshStandardMaterial({ color: 0x414951, roughness: 0.73 }),
+  );
+  shell.position.z = -0.01;
+  armor.add(shell);
+  for (const s of sides) {
+    box(armor, 0x1d242b, 0, 0.062, s * 0.018, 0.192, 0.054, 0.007, 0.003);
+    box(armor, 0xe6b45e, 0, 0.062, s * 0.023, 0.113, 0.011, 0.005);
+    box(armor, 0x89918c, 0, -0.099, s * 0.018, 0.19, 0.012, 0.005);
+    box(armor, 0x232934, s * 0.094, -0.021, 0.018, 0.012, 0.085, 0.006);
+  }
+  box(armor, 0x2d302c, 0, 0.149, 0, 0.082, 0.041, 0.016, 0.005);
+  box(armor, 0x97805b, 0, 0.156, 0, 0.06, 0.008, 0.018);
+  box(med, 0x282d37, 0, 0.08, 0, 0.084, 0.036, 0.024, 0.004);
+  box(med, 0xbf333e, 0, 0, 0, 0.23, 0.156, 0.092, 0.012);
+  box(med, 0xea4e42, 0, 0.044, 0, 0.236, 0.054, 0.096, 0.008);
+  for (const s of sides) {
+    box(med, 0x212735, s * 0.08, 0, 0, 0.018, 0.16, 0.1);
+    box(med, 0xffeed9, 0, 0, s * 0.05, 0.026, 0.086, 0.009);
+    box(med, 0xffeed9, 0, 0, s * 0.05, 0.086, 0.026, 0.009);
+  }
+  bake(med);
+  bake(armor);
+  armor.visible = med.visible = false;
+  return { armor, med };
 }
 function apparel(chest) {
   const vest = group(chest);
@@ -369,6 +464,74 @@ function apparel(chest) {
   }
   bake(vest);
   if (!chest.userData.simple) weave(vest);
+  const basicVest = group(chest);
+  for (const side of sides) {
+    box(basicVest, 0x806344, side * 0.145, 0.47, 0, 0.06, 0.105, 0.35, 0.018);
+    box(basicVest, 0x584633, side * 0.214, 0.267, 0, 0.052, 0.084, 0.29, 0.014);
+    box(
+      basicVest,
+      0x967954,
+      0,
+      0.315,
+      side * 0.177,
+      0.356,
+      0.308,
+      0.074,
+      0.032,
+    );
+    for (let i = 0; i < 3; i++)
+      box(
+        basicVest,
+        0x694e37,
+        0,
+        0.229 + i * 0.065,
+        side * 0.214,
+        0.31,
+        0.024,
+        0.012,
+        0.004,
+      );
+  }
+  bake(basicVest);
+  if (!chest.userData.simple) weave(basicVest);
+  const lightVest = group(chest);
+  contour(lightVest, 0x454738, [
+    [0.126, 0.221, 0.162],
+    [0.26, 0.246, 0.18],
+    [0.43, 0.256, 0.192],
+    [0.48, 0.199, 0.15],
+  ]);
+  for (const s of sides) {
+    box(lightVest, 0x53543d, s * 0.158, 0.47, 0, 0.073, 0.12, 0.333, 0.028);
+    box(lightVest, black, s * 0.15, 0.417, -0.158, 0.065, 0.044, 0.032, 0.006);
+    box(lightVest, 0x696b50, 0, 0.305, s * 0.174, 0.35, 0.306, 0.068, 0.024);
+    for (let n = 0; n < 3; n++)
+      box(
+        lightVest,
+        0x363b32,
+        0,
+        0.21 + n * 0.047,
+        s * 0.214,
+        0.318,
+        0.023,
+        0.014,
+        0.003,
+      );
+    box(lightVest, 0x2c3129, 0, 0.383, s * 0.215, 0.171, 0.061, 0.012);
+    for (const x of sides)
+      box(
+        lightVest,
+        0xd3b16b,
+        0.029 * x,
+        0.383,
+        s * 0.223,
+        0.042,
+        0.011,
+        0.006,
+      );
+  }
+  bake(lightVest);
+  if (!chest.userData.simple) weave(lightVest);
   const pack = group(chest);
   panel(pack, 0x1b2025, 0, 0.302, 0.219, 0.37, 0.474, 0.196);
   panel(pack, 0x303338, 0, 0.285, 0.268, 0.372, 0.43, 0.207);
@@ -486,7 +649,23 @@ function apparel(chest) {
   if (!chest.userData.simple) seams(pack);
   bake(pack);
   if (!chest.userData.simple) weave(pack);
-  return { vest, pack };
+  const scout = group(chest);
+  panel(scout, 0x353931, 0, 0.32, 0.196, 0.31, 0.375, 0.145);
+  panel(scout, 0x7d8052, 0, 0.32, 0.232, 0.305, 0.36, 0.15);
+  panel(scout, 0x393e34, 0, 0.25, 0.302, 0.272, 0.186, 0.06);
+  panel(scout, 0x666d42, 0, 0.242, 0.313, 0.265, 0.158, 0.062);
+  panel(scout, 0x939363, 0, 0.428, 0.264, 0.316, 0.145, 0.12);
+  for (const sign of [-1, 1]) {
+    box(scout, 0x292f29, 0.091 * sign, 0.332, 0.34, 0.028, 0.287, 0.02, 0.005);
+    box(scout, 0x171f20, 0.091 * sign, 0.358, 0.355, 0.043, 0.05, 0.024, 0.005);
+    box(scout, 0xd3a24d, 0.091 * sign, 0.358, 0.369, 0.029, 0.012, 0.008);
+    box(scout, 0x373a32, 0.15 * sign, 0.32, 0.227, 0.029, 0.032, 0.17);
+  }
+  box(scout, 0x32322a, 0, 0.43, 0.328, 0.093, 0.055, 0.01);
+  box(scout, 0xffb345, 0, 0.43, 0.335, 0.06, 0.016, 0.006);
+  bake(scout);
+  if (!chest.userData.simple) weave(scout);
+  return { vest, basicVest, lightVest, pack, scout };
 }
 function armModel(parent, s, isBot) {
   const upper = group(parent),
@@ -502,7 +681,7 @@ function armModel(parent, s, isBot) {
       [0.012, 0.094, 0.102],
       [0.061, 0.077, 0.079],
       [0.088, 0.039, 0.058],
-    ]);
+    ]).userData.print = 0.56;
     contour(
       upper,
       isBot ? 0x65573f : 0x2d4647,
@@ -514,7 +693,8 @@ function armModel(parent, s, isBot) {
       ],
       14,
     );
-    ball(upper, sleeve, 0, -0.025, 0, 0.106, 0.118, 0.112, 1);
+    ball(upper, sleeve, 0, -0.025, 0, 0.106, 0.118, 0.112, 1).userData.print =
+      0.56;
   }
   if (isBot) cyl(upper, 0xff5124, 0, -0.116, 0, 0.109, 0.108, 0.024, 24);
   if (!isBot) {
@@ -622,15 +802,13 @@ function armModel(parent, s, isBot) {
   }
   bake(upper);
   bake(lower);
-  if (!isBot) {
-    weave(upper);
-    weave(lower);
-  }
+  weave(upper);
+  if (!isBot) weave(lower);
   return { upper, lower, sleeve: isBot ? null : sleeveMesh(parent, s) };
 }
 function legModel(root, s) {
   const hip = group(root, s * 0.11, 0, 0);
-  if (!root.userData.simple) hip.scale.set(0.91, 1, 0.95);
+  // Keep joint scales uniform so knee rotation preserves the shin length.
   const thigh = contour(hip, pants, [
     [-0.477, 0.076, 0.085],
     [-0.434, 0.09, 0.092],
@@ -643,6 +821,7 @@ function legModel(root, s) {
     [-0.082, 0.127, 0.137],
     [0.044, 0.117, 0.127],
   ]);
+  thigh.userData.print = 0.73;
   if (!root.userData.simple)
     drape(thigh, [
       [-0.366, 0.026, 0.008, 0.014],
@@ -675,9 +854,11 @@ function legModel(root, s) {
       box(hip, 0x483e30, s * 0.148, -0.192, z, 0.009, 0.108, 0.008);
   }
   bake(hip);
-  if (!root.userData.simple) weave(hip);
+  if (!root.userData.simple)
+    for (const mesh of hip.children) mesh.scale.set(0.91, 1, 0.95);
+  weave(hip);
   const knee = group(hip, 0, -0.428, 0);
-  ball(knee, pants, 0, 0, 0.002, 0.091, 0.096, 0.098, 1);
+  ball(knee, pants, 0, 0, 0.002, 0.091, 0.096, 0.098, 1).userData.print = 0.73;
   const shin = contour(knee, pants, [
     [-0.369, 0.074, 0.083],
     [-0.257, 0.082, 0.09, 0.017],
@@ -688,6 +869,7 @@ function legModel(root, s) {
     [-0.086, 0.096, 0.114, 0.019],
     [0.034, 0.093, 0.104],
   ]);
+  shin.userData.print = 0.73;
   if (!root.userData.simple)
     drape(shin, [
       [-0.185, 0.018, 0.009, 0.014],
@@ -750,7 +932,7 @@ function legModel(root, s) {
   ]);
   cyl(knee, 0x745a42, 0, -0.294, 0, 0.083, 0.086, 0.016, 12).scale.z = 1.1;
   bake(knee);
-  if (!root.userData.simple) weave(knee);
+  weave(knee);
   const foot = group(knee, 0, -0.4, 0);
   contour(
     foot,
@@ -831,7 +1013,7 @@ function legModel(root, s) {
     panel(foot, 0x413b32, 0, -0.038, -0.163, 0.139, 0.043, 0.098);
   }
   bake(foot);
-  return { hip, knee, foot };
+  return { hip, knee, foot, target: new V(), yaw: 0, toe: 0 };
 }
 // Bend both arm segments towards the moving hand target in chest space.
 const down = new V(0, -1, 0),
@@ -839,12 +1021,12 @@ const down = new V(0, -1, 0),
   bend = new V(),
   hand = new V(),
   elbow = new V();
-function reach({ upper, lower, sleeve }, s, target) {
-  upper.position.set(0.224 * s, 0.441, -0.017);
+function reach({ upper, lower, sleeve }, s, target, impact = 0, flare = 0) {
+  upper.position.set(0.224 * s, 0.441 + impact * 0.12, -0.017 + impact * 0.29);
   dir.subVectors(target, upper.position);
   const length = dir.length();
   dir.normalize();
-  bend.set(s * 0.46, -1, 0.49);
+  bend.set(s * (0.46 + flare), -1, 0.49);
   bend.addScaledVector(dir, -bend.dot(dir)).normalize();
   elbow
     .copy(upper.position)
@@ -877,7 +1059,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     [-0.128, 0.179, 0.124, 0.019],
     [-0.046, 0.224, 0.158, 0.014],
     [0.092, 0.194, 0.134],
-  ]);
+  ]).userData.print = 0.73;
   contour(pelvis, black, [
     [0.016, 0.226, 0.166],
     [0.087, 0.219, 0.155],
@@ -923,7 +1105,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     }
   }
   bake(pelvis);
-  if (!isBot) weave(pelvis);
+  weave(pelvis);
   const jacket = contour(
     chest,
     isBot ? 0x72392f : 0x385452,
@@ -1146,13 +1328,18 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     for (let j = 0; j < 15; j++)
       box(chest, 0x8c806a, 0, 0.341 + j * 0.009, -0.18, 0.013, 0.003, 0.005);
   }
+  jacket.userData.print = isBot ? 0.56 : 1;
   bake(chest);
-  if (!isBot) weave(chest);
-  const { head, cut, helmet, fitHood } = headModel(chest, isBot);
-  const { vest, pack } = apparel(chest);
+  weave(chest);
+  const { head, cut, helmets, fitHood } = headModel(chest, isBot);
+  const { vest, basicVest, lightVest, pack, scout } = apparel(chest);
+  const supplies = isBot ? null : supplyModels(chest);
   const hood = !isBot && foldedHood(chest);
   const legs = sides.map((s) => legModel(pelvis, s)),
     arms = sides.map((s) => armModel(chest, s, isBot));
+  const care = isBot ? null : fieldCare(chest, head, arms, reach);
+  const adjustFeet = footwork(legs, body.scale);
+  const dye = isBot ? null : uniformDye(body);
   const hold = group(chest),
     guns = isBot ? [] : weapons.map((_, i) => rifle(hold, i));
   if (isBot) guns[weaponIndex] = rifle(hold, weaponIndex);
@@ -1167,25 +1354,41 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   }
   hold.scale.setScalar(0.81);
   const tip = group(hold);
+  const magazine = !isBot && magazineMotion(chest, hold);
+  const shots = [];
+  function resetShot() {
+    shots.length = 0;
+  }
+  function fireShot(kick) {
+    const power = Math.min(0.225, 0.047 + kick * 5.7);
+    shots.push({ age: 0, power, bias: Math.random() * 0.46 - 0.23 });
+  }
   let airBlend = 0,
-    travel = 0,
+    lead = 1,
     gripped = false;
   function dress(p) {
     const kit = p.worn;
     pistol = p.index === 1;
     unarmed = p.index === FISTS;
+    if (activeGun !== guns[p.index]) resetShot();
     activeGun = guns[p.index];
+    weaponIndex = p.index;
     if (unarmed) {
       gripped = false;
       punchTime = 0;
     }
     cut.visible = isBot && !kit.helmet;
-    helmet.visible = !!kit.helmet;
-    vest.visible = !!kit.vest;
-    pack.visible = !!kit.pack;
-    if (hood) hood.visible = !pack.visible;
+    const tier = items[kit.helmet]?.base ?? (kit.helmet && "helmet");
+    for (const id in helmets) helmets[id].visible = id === tier;
+    lightVest.visible = String(kit.vest).startsWith("lightVest");
+    basicVest.visible = items[kit.vest]?.base === "basicVest";
+    vest.visible = !!kit.vest && !lightVest.visible && !basicVest.visible;
+    scout.visible = kit.pack === "scout";
+    scout.position.z = kit.vest ? 0.056 : 0;
+    pack.visible = !!kit.pack && !scout.visible;
+    if (hood) hood.visible = !kit.pack;
     pack.scale.set(0.97, 0.94, 0.93);
-    pack.position.z = vest.visible ? 0.056 : 0;
+    pack.position.z = kit.vest ? 0.056 : 0;
     guns.forEach((g, i) => {
       g.root.visible = i === p.index;
       g.update(p.mods[i]);
@@ -1198,157 +1401,257 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   const targetLocal = new V();
   function animate(
     t,
-    stride,
-    speed,
-    air,
-    recoil,
-    load,
-    pitch,
-    ads = 0,
-    sprint = 0,
-    strafe = 0,
-    landing = 0,
-    vy = 0,
-    dt = 0.016,
-    backward = false,
-    crouch = 0,
-    side = 1,
-    rest = 0,
-    swap = 0,
-    stagger = 0,
-    aimPoint = null,
+    gait,
+    {
+      air = false,
+      runningJump = false,
+      reload = 0,
+      pitch = 0,
+      ads = 0,
+      run = 0,
+      landing = 0,
+      vy = 0,
+      dt = 0.016,
+      crouch = 0,
+      side = 1,
+      rest = 0,
+      swap = 0,
+      stagger = 0,
+      aimPoint = null,
+      supply = null,
+    } = {},
   ) {
-    airBlend = T.MathUtils.damp(airBlend, air ? 1 : 0, 17, dt);
-    travel = T.MathUtils.damp(travel, speed, 14, dt);
+    const { phase, speed } = gait;
+    const forward = gait.forward / Math.max(0.1, speed);
+    const lateral = gait.lateral / Math.max(0.1, speed);
+    const pace = T.MathUtils.smoothstep(speed, 1.2, 4.2);
+    const travel = T.MathUtils.smoothstep(speed, 0.06, 1.53);
+    const { brake, cut } = gait;
+    const compression = brake * (1 - 0.55 * crouch);
+    if (!air && airBlend < 0.01) lead = Math.cos(phase) > 0 ? -1 : 1;
+    airBlend = T.MathUtils.damp(airBlend, air ? 1 : 0, air ? 15 : 32, dt);
     const weight = travel * (1 - airBlend);
-    const phase = stride;
-    const breath = Math.sin(t * 2.7),
-      twist = Math.cos(phase - 0.4) * weight;
-    const bounce = -Math.sin(phase * 2) * weight;
+    const sprint = run * pace * travel;
+    const carry = carryWeight(gait);
+    const ready = gait.brace * (1 - carry);
+    const plant = ready * (1 - airBlend);
+    // Draw the stock in before lifting it to the cheek.
+    const draw = 4 * carry * (1 - carry) * gait.brace;
+    const strafe = lateral * weight;
+    const drive = T.MathUtils.clamp((gait.forward - gait.drive) / 2.4, -1, 1);
+    const bank = T.MathUtils.clamp((gait.lateral - gait.bank) / 2.4, -1, 1);
+    const length = stepLength(run, crouch, speed, lateral, gait.brace);
+    const contact = supportFraction(length, run, lateral);
+    const support = phase - pi * contact;
+    const breathing = t * 2.27 + 0.34 * Math.sin(t * 0.83);
+    const breath = Math.sin(breathing) + 0.19 * Math.sin(2 * breathing - 0.7);
+    const twist = Math.cos(phase + 0.28) * weight * forward;
+    const shoulders = Math.cos(phase - 0.21 + 0.07 * breath) * weight * forward;
+    const bounce = -Math.cos(support * 2) * weight * (1 - 0.53 * plant);
     const low = crouch * (1 - airBlend);
     const handed = side >= 0 ? 1 : -1;
     const cross = 1 - Math.abs(side);
-    const height =
-      0.914 -
-      0.042 * weight +
-      (0.019 + 0.022 * sprint) * bounce -
-      0.091 * landing -
-      0.062 * airBlend -
-      0.336 * low -
-      0.011 * rest;
-    chest.position.z = pelvis.position.z = 0.086 * low;
-    pelvis.position.x = -0.028 * Math.sin(phase + 0.19) * weight;
-    chest.position.x = pelvis.position.x * 0.66;
     const brace = (1 - weight) * (1 - airBlend);
-    const shift = brace * (0.012 * Math.sin(1.48 * t) + 0.024 * rest);
-    pelvis.position.x += shift;
-    chest.position.x += 0.6 * shift + 0.038 * strafe;
-    chest.position.y = height + 0.004 * breath * brace;
-    chest.position.z += recoil * 0.128;
+    const turn = gait.turn * brace;
+    const lag = turn * (1 - gait.pivot * 0.5);
+    const shift =
+      brace *
+      (0.021 * Math.sin(0.94 * t) + 0.009 * Math.sin(1.77 * t) + 0.024 * rest);
+    const pose = reloadPose(reload);
+    const { roll: load, grip, seat } = pose;
+    const align = grip * Math.sin(pi * pose.lift);
+    const shot = shotPose(shots, dt);
+    const damp = (1 - 0.38 * ads) * (1 - 0.19 * low);
+    const recoil = shot.recoil * damp;
+    const impact = shot.shoulder * damp;
+    const swayGun = shot.yaw * damp;
     const action = load + swap * 0.82;
     const downward = T.MathUtils.smoothstep(-pitch, 0.13, 1.04);
+    const height =
+      0.905 -
+      (0.041 + 0.026 * pace + 0.018 * sprint) * weight +
+      (0.016 + 0.015 * pace + 0.013 * sprint) * bounce * (1 - 0.64 * low) -
+      0.136 * landing -
+      0.047 * airBlend -
+      (0.33 - 0.05 * weight) * low -
+      0.011 * rest -
+      0.025 * Math.abs(drive) -
+      0.079 * compression -
+      0.029 * Math.abs(cut) -
+      0.049 * plant * (1 - low);
+    const sway = -Math.cos(support) * weight * (1 - 0.42 * plant);
+    pelvis.position.set(
+      (0.051 - 0.018 * sprint) * sway + shift - 0.033 * bank,
+      height,
+      0.086 * low + 0.042 * landing - 0.068 * drive * brake + 0.029 * plant,
+    );
+    chest.position.set(
+      0.61 * pelvis.position.x + 0.032 * strafe + 0.047 * bank,
+      height + 0.006 * breath * brace + 0.008 * Math.sin(2 * support) * weight,
+      pelvis.position.z + impact * 0.23 - 0.026 * drive - 0.054 * plant,
+    );
     const lean =
       -0.054 -
-      0.17 * sprint -
-      0.09 * landing +
+      0.066 * weight * forward -
+      0.16 * sprint -
+      0.147 * landing -
+      0.119 * drive * (1 - 0.76 * gait.brace) -
+      0.095 * compression +
       0.012 * breath -
       0.24 * low -
-      0.06 * ads +
+      0.06 * ads -
+      0.055 * plant +
       pitch * (0.36 - 0.16 * low);
-
-    pelvis.position.y = height;
     pelvis.rotation.y =
-      (0.095 + 0.08 * sprint) * twist * (backward ? -1 : 1) -
-      0.56 * strafe * (backward ? -1 : 1) -
-      side * brace * (0.08 + 0.1 * ads);
-    pelvis.rotation.z = -0.035 * Math.sin(phase) * weight;
+      (0.14 + 0.08 * sprint) * twist * (1 - 0.46 * plant) -
+      0.46 * strafe -
+      side * brace * (0.08 + 0.1 * ads) +
+      0.84 * lag +
+      0.21 * cut;
+    pelvis.rotation.z = -0.047 * sway;
     chest.rotation.set(
-      lean + recoil * 0.28 + stagger * 0.12,
+      lean + impact * 0.42 + stagger * 0.12 - 0.087 * grip + 0.047 * seat,
       side * (-0.315 + 0.125 * ads + 0.197 * rest + 0.105 * downward) -
-        (0.07 + 0.064 * sprint) * twist * (backward ? -1 : 1),
-      -0.085 * strafe -
-        0.024 * twist -
+        (0.092 + 0.093 * sprint) * shoulders * (1 - 0.65 * ready) +
+        side * (0.155 * grip - 0.39 * impact) +
+        0.19 * lag -
+        0.105 * cut,
+      -0.091 * strafe -
+        0.131 * bank -
+        0.042 * sway -
         shift * 0.78 +
         stagger * 0.12 +
-        0.049 * action,
+        side * 0.067 * action,
       "YXZ",
     );
     head.rotation.set(
-      pitch * 0.86 - chest.rotation.x * 0.72,
-      -chest.rotation.y + 0.04 * Math.sin(t * 1.7),
-      -0.033 * ads * side + 0.032 * rest * Math.sin(t * 1.6),
+      pitch * 0.86 -
+        chest.rotation.x * 0.76 -
+        (0.32 - 0.17 * pose.lift) * grip -
+        0.088 * landing +
+        0.18 * shot.settle,
+      -chest.rotation.y -
+        side * 0.115 * grip +
+        (0.04 * Math.sin(t * 1.7) + 0.09 * rest * Math.sin(t * 0.81)) * brace,
+      -0.033 * ads * side -
+        side * 0.043 * ready +
+        0.032 * rest * Math.sin(t * 1.6) -
+        0.56 * chest.rotation.z,
     );
-    legs.forEach(({ hip, knee, foot }, i) => {
-      const s = sides[i],
-        wave = phase + i * pi;
-      const step = footCycle(wave, sprint);
-      const swing = step.reach * weight * (0.309 + 0.08 * sprint - 0.094 * low);
-      const forward =
-        (backward ? -1 : 1) * swing * (1 - 0.45 * Math.abs(strafe)) +
-        s * (0.088 + 0.108 * low + 0.032 * rest + 0.045 * ads) * (1 - weight) +
-        0.07 * low +
-        airBlend * (i ? 0.229 : -0.173);
-      const h =
-        height -
-        0.094 -
-        step.lift * weight * (1 - 0.25 * low) -
-        airBlend * (i ? 0.192 : 0.064) +
-        s * 0.116 * pelvis.rotation.z;
-      const r = Math.min(0.827, Math.hypot(h, forward));
-      const flex = Math.acos(
-        T.MathUtils.clamp(
-          (r * r - 0.428 ** 2 - 0.4 ** 2) / (0.856 * 0.4),
-          -1,
-          1,
-        ),
-      );
-      hip.rotation.x =
-        Math.atan2(forward, h) +
-        Math.atan2(0.4 * Math.sin(flex), 0.428 + 0.4 * Math.cos(flex));
-      hip.rotation.z =
-        s * (0.05 + 0.143 * low + 0.041 * rest + 0.057 * ads) +
-        strafe * swing * 0.82;
-      knee.rotation.x = -flex;
-      foot.rotation.x =
-        flex -
-        hip.rotation.x -
-        step.toe * weight * (backward ? -0.45 : 1) -
-        airBlend * (0.3 + 0.16 * T.MathUtils.clamp(vy / 7, -1, 1));
-      foot.rotation.z = -hip.rotation.z - pelvis.rotation.z;
+    // The straps constrain the pack, with a small delayed rise on each step.
+    const bag = scout.visible ? scout : pack;
+    bag.position.y =
+      -0.015 * weight * Math.cos(2 * support - 0.91) +
+      0.023 * landing +
+      0.023 * compression;
+    bag.rotation.z = 0.039 * shoulders + 0.035 * bank + side * 0.13 * impact;
 
-      foot.rotation.y = -s * 0.094;
+    const tuck = runningJump
+      ? 0.57 * T.MathUtils.smoothstep(vy, -3.8, 0.4)
+      : T.MathUtils.smoothstep(vy, -6.4, -0.2);
+    legs.forEach((limb, i) => {
+      const s = sides[i];
+      const step = footCycle(phase + i * pi, sprint, contact, low, pace);
+      const swing = step.reach * weight * contact * length;
+      const leading = s === lead;
+      const width =
+        0.153 +
+        0.075 * low +
+        0.026 * rest +
+        0.055 * plant +
+        0.18 * Math.abs(strafe) -
+        0.044 * weight;
+      const stance =
+        -s *
+        side *
+        ((0.077 + 0.096 * low + 0.028 * rest) * brace +
+          0.068 * plant * (1 - 0.75 * weight));
+      limb.toe =
+        -step.toe * weight * forward * (1 - 0.32 * plant) -
+        airBlend * ((leading ? 0.09 : 0.51) * tuck + 0.095);
+      limb.yaw = -s * (0.103 + 0.19 * low + 0.12 * plant) - 0.34 * strafe;
+      limb.target.set(
+        s * width + (lateral * swing) / body.scale.x,
+        0.093 +
+          step.lift * weight * (1 - 0.32 * plant) +
+          airBlend * (0.045 + (leading ? 0.305 : 0.13) * tuck),
+        (-forward * swing) / body.scale.z -
+          stance +
+          0.024 * low +
+          s * 0.085 * strafe +
+          airBlend * (leading ? -0.12 - 0.18 * tuck : 0.09 + 0.14 * tuck),
+      );
+      if (turn) {
+        const progress = T.MathUtils.smoothstep(
+          gait.pivot - (i === gait.first ? 0 : 1),
+          0,
+          1,
+        );
+        const offset = turn * (1 - progress);
+        const x = limb.target.x * body.scale.x,
+          z = limb.target.z * body.scale.z;
+        limb.target.x =
+          (x * Math.cos(offset) + z * Math.sin(offset)) / body.scale.x;
+        limb.target.z =
+          (z * Math.cos(offset) - x * Math.sin(offset)) / body.scale.z;
+        limb.target.y += 0.079 * brace * Math.sin(pi * progress);
+        limb.yaw += offset;
+      }
     });
+    adjustFeet(gait, weight, air, dt);
+    for (const leg of legs) fitPelvis(leg, pelvis);
+    chest.position.y += pelvis.position.y - height;
+    for (const leg of legs) placeLeg(leg, pelvis);
+    const pump = Math.sin(phase - 0.65) * carry * weight;
     hold.position.set(
-      side * (0.156 + 0.038 * ads - 0.046 * rest) + twist * 0.019,
+      side * (0.156 + 0.038 * ads - 0.046 * rest) +
+        twist * 0.019 * (1 - ready) +
+        0.048 * pump -
+        0.036 * cut +
+        swayGun * 0.54 -
+        side * 0.088 * load,
       0.393 +
-        0.092 * ads -
+        0.061 * ads +
+        0.031 * ready -
         0.036 * downward -
-        0.086 * sprint +
-        0.009 * bounce +
+        0.086 * carry +
+        0.033 * pump -
+        0.014 * bounce -
+        0.04 * landing -
+        0.041 * compression +
+        0.039 * seat +
+        0.064 * load +
+        recoil * 0.115 +
         0.005 * breath -
         0.089 * cross -
         0.11 * swap -
         0.029 * rest,
       (pistol ? -0.485 : -0.311) +
-        0.106 * sprint +
-        recoil * 0.46 +
-        0.074 * action +
+        0.106 * carry +
+        0.049 * draw +
+        0.052 * pump +
+        recoil * 0.54 -
+        0.051 * load +
+        0.047 * align +
+        0.062 * swap +
         0.032 * low,
     );
     hold.rotation.set(
       pitch * 0.88 -
         0.158 * (1 - ads) +
         recoil -
-        0.55 * sprint -
-        0.42 * action +
-        0.04 * twist -
+        0.55 * carry -
+        0.42 * swap +
+        0.33 * load +
+        0.04 * twist +
+        0.071 * pump -
         lean -
         0.29 * rest -
         0.27 * cross,
       side *
-        (0.049 + 0.57 * sprint + 0.149 * ads + 0.89 * rest + 0.16 * action) +
+        (0.049 + 0.57 * carry + 0.149 * ads + 0.89 * rest + 0.16 * action) +
         0.038 * twist,
-      side * (0.052 + 0.25 * sprint + 0.81 * load + 0.18 * swap),
+      side * (0.052 + 0.25 * carry - 0.73 * load + 0.18 * swap),
       "YXZ",
     );
     if (aimPoint) {
@@ -1366,22 +1669,36 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         0.98,
       );
       hold.rotation.set(pitchLocal, yawLocal, 0, "YXZ");
-      const tilt = (0.043 * sprint + 0.013) * twist * (1 - ads);
+      const tilt = (0.043 * carry + 0.013) * twist * (1 - ready);
 
       hold.rotateX(
         recoil * 0.67 +
-          tilt -
-          0.36 * action -
-          0.34 * sprint -
+          tilt +
+          0.071 * pump -
+          0.36 * swap +
+          0.34 * load -
+          0.34 * carry -
           0.14 * cross -
           0.11 * airBlend * (1 - ads),
       );
       hold.rotateY(
-        side * (0.22 * sprint + 0.12 * action) + 0.025 * twist * sprint,
+        side * (0.22 * carry + 0.12 * action) + 0.025 * twist * carry,
       );
-      hold.rotateZ(side * (0.035 + 0.27 * sprint + 0.78 * load + 0.22 * swap));
+      hold.rotateZ(side * (0.035 + 0.27 * carry - 0.73 * load + 0.22 * swap));
     }
-    if (!isBot) activeGun?.reload(load);
+    hold.rotateY(swayGun + side * 0.09 * shot.settle);
+    hold.rotateZ(side * (0.23 * recoil - 0.07 * seat - 0.17 * align) + swayGun);
+    hold.rotateX(0.064 * seat - 0.105 * align + (pistol ? 0.37 * recoil : 0));
+    const magHand =
+      !isBot &&
+      magazine(
+        activeGun,
+        weaponIndex,
+        reload,
+        pose,
+        side,
+        weapons[weaponIndex]?.load,
+      );
     punchTime = Math.max(0, punchTime - dt);
     const jab = Math.sin(Math.PI * Math.pow(1 - punchTime / 0.36, 0.62));
     if (unarmed) {
@@ -1390,12 +1707,61 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       head.rotation.y =
         -chest.rotation.y * 0.8 + 0.06 * Math.sin(t * 1.1) * rest;
     }
+    const phaseUse = supply ? supply.elapsed / supply.duration : 0;
+    const treating = !!supply && !!supplies;
+    const plate = supply?.id === "armor";
+    const prop = treating ? supplies[supply.id] : null;
+    if (supplies) {
+      hold.visible = !treating;
+      for (const model of Object.values(supplies))
+        model.visible = model === prop;
+    }
+    if (care?.(supply?.id, phaseUse, handed)) {
+      fitHood?.();
+      return;
+    }
+    if (treating) {
+      const lift = T.MathUtils.smoothstep(phaseUse, 0, 0.39);
+      const seat = T.MathUtils.smoothstep(phaseUse, 0.54, 0.93);
+      const leanIn = Math.sin(Math.PI * phaseUse);
+      const wrap = Math.sin(phaseUse * 6 * pi);
+      head.rotation.x -= 0.4 * leanIn;
+      chest.rotation.x -= 0.1 * leanIn;
+      prop.position.set(
+        handed *
+          (plate ? 0.18 * (1 - lift) : (0.18 + 0.012 * wrap) * (1 - seat)),
+        -0.033 + lift * (plate ? 0.59 : 0.42) - seat * (plate ? 0.29 : 0.32),
+        -0.25 - 0.128 * lift + (plate ? 0.202 : 0.11) * seat,
+      );
+      prop.rotation.set(
+        plate ? -0.38 * (1 - seat) : 0.31 + 0.16 * wrap,
+        0,
+        0.48 * (1 - lift) + (plate ? 0 : 0.1 * wrap),
+      );
+    }
     fitHood?.();
     arms.forEach((limb, i) => {
+      if (treating) {
+        const s = sides[i],
+          wind = phaseUse * 6 * pi;
+        hand.set(s * 0.139, plate ? 0.075 : s * 0.035, -0.026);
+        if (!plate && s === handed) {
+          hand.x -= handed * (0.08 + 0.066 * Math.sin(wind));
+          hand.y += 0.057 * Math.cos(wind);
+          hand.z -= 0.067;
+        }
+        hand.applyQuaternion(prop.quaternion).add(prop.position);
+        hand.lerp(
+          targetLocal.set(0.235 * s, 0.063, -0.2),
+          T.MathUtils.smoothstep(phaseUse, 0.87, 1),
+        );
+        reach(limb, s, hand);
+        return;
+      }
       if (unarmed) {
         const sign = sides[i],
           extend = sign === punchSide ? jab : 0;
-        const sway = sign * twist * (backward ? -1 : 1);
+        const sway = sign * twist;
         hand.set(
           sign * (0.282 - 0.14 * extend - 0.065 * low),
           -0.137 +
@@ -1418,25 +1784,36 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         reach(limb, sign, hand);
         return;
       }
-      const dominant = sides[i] === handed;
-      hand.set(
-        0,
-        dominant ? -0.101 : gripped ? -0.107 : -0.071,
-        dominant ? 0.009 : pistol ? -0.054 : -0.305,
+      // Transfer the grip continuously as the weapon crosses the chest.
+      const supportHand =
+        1 - T.MathUtils.smoothstep(sides[i] * side, -0.36, 0.36);
+      hand.set(0, -0.101, 0.009);
+      targetLocal.set(
+        pistol ? -side * 0.061 : 0,
+        gripped ? -0.107 : -0.071,
+        pistol ? -0.054 : -0.305,
       );
-      if (pistol && !dominant) hand.x = -side * 0.061;
-      // Follow the magazine through the same rotation as the weapon.
-      if (!dominant && load > 0) {
-        const magZ = pistol ? 0.008 : -0.18;
-        hand.z += (magZ + 0.044 * load - hand.z) * load;
-        hand.y += ((pistol ? -0.17 : -0.116) - hand.y) * load - 0.19 * load;
+      if (magHand) {
+        targetLocal.lerp(magHand, grip);
+        targetLocal.x -= side * 0.11 * Math.sin(pi * grip);
       }
+      hand.lerp(targetLocal, supportHand);
+      hand.x += sides[i] * cross * 0.082;
       hand
         .multiplyScalar(hold.scale.x)
         .applyQuaternion(hold.quaternion)
         .add(hold.position);
 
-      reach(limb, sides[i], hand);
+      reach(
+        limb,
+        sides[i],
+        hand,
+        impact * (1 - 0.6 * supportHand),
+        impact +
+          supportHand * (0.34 * grip + 0.12 * pose.release) +
+          0.032 * breath +
+          0.081 * shoulders * sides[i],
+      );
     });
   }
   if (isBot) {
@@ -1445,12 +1822,22 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       mods: { [weaponIndex]: {} },
       index: weaponIndex,
     });
-    animate(0, 0, 0, false, 0, 0, 0);
+    animate(0, newGait());
   }
   return {
-    gearModels: { helmet, vest, pack },
+    gearModels: {
+      ...helmets,
+      vest,
+      basicVest,
+      lightVest,
+      pack,
+      scout,
+      ...supplies,
+    },
     rig: { pelvis, chest, head, arms, legs },
     punch,
+    fireShot,
+    resetShot,
     root,
     body,
     pack,
@@ -1459,6 +1846,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     hold,
     guns,
     dress,
+    dye,
     animate,
   };
 }
@@ -1471,7 +1859,7 @@ const uniforms = [
 ];
 const sharedBotMeshes = [];
 export function enemy(world, index = 0) {
-  const weaponIndex = index % 3 === 2 || index === 9 ? 3 : 0;
+  const weaponIndex = index === 8 ? 2 : index % 3 === 2 || index === 9 ? 3 : 0;
   const bot = hero(world, true, weaponIndex);
   bot.weaponIndex = weaponIndex;
   const meshes = [];

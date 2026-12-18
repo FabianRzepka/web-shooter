@@ -1,5 +1,5 @@
 import * as T from "three";
-import { fabric } from "./art.js";
+import { fieldFabric } from "./art.js";
 
 // A single tube follows the bent arm. Both segments share the elbow rings,
 // so no cut face is exposed as the hands move from rest to an aiming pose.
@@ -44,6 +44,7 @@ export function sleeveMesh(parent, side) {
   ];
   const indices = [],
     colors = [],
+    print = [],
     uv = [],
     rings = [];
   const base = new T.Color(0x45675f),
@@ -67,6 +68,7 @@ export function sleeveMesh(parent, side) {
       const edge = i === 6 || i === 18 ? 0.83 : 1;
       const shade = light * edge * (1 + 0.055 * Math.sin(a * 3 + 9 * t));
       colors.push(tint.r * shade, tint.g * shade, tint.b * shade);
+      print.push(tint === base ? 1 : 0);
       uv.push(i / steps, t * 0.58);
       if (j) {
         const k = (j - 1) * steps + i,
@@ -85,7 +87,9 @@ export function sleeveMesh(parent, side) {
   geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   geometry.setIndex(indices);
-  const mesh = new T.Mesh(geometry, fabric);
+  geometry.setAttribute("printMask", new T.Float32BufferAttribute(print, 1));
+  const mesh = new T.Mesh(geometry, fieldFabric);
+  geometry.userData.sleeve = true;
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   parent.add(mesh);

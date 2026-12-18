@@ -1,3 +1,4 @@
+import { finish } from "./surfaces.js";
 import { box, cyl, rod, group, pi } from "./art.js";
 
 // Static props share the existing world batches, ground shadows and collision list.
@@ -14,7 +15,8 @@ export function outskirts(stat, { block, shadow, label }) {
   shadow(x, z, 11, 10, 0.5);
   for (const a of [-2, 2])
     for (const b of [-2, 2]) {
-      box(tank, 0x848786, a, 0.34, b, 0.88, 0.68, 0.88, 0.055);
+      box(tank, 0x848786, a, 0.34, b, 0.88, 0.68, 0.88, 0.055).userData.finish =
+        finish.concrete;
       box(tank, steel, a, 3.8, b, 0.32, 7.2, 0.32);
       block(x + a, z + b, 0.76, 0.76, 7.4);
       for (const h of [0.84, 1.22, 5.8])
@@ -23,11 +25,11 @@ export function outskirts(stat, { block, shadow, label }) {
       pole([a, 2.45, b], [a, 6.85, -b]);
     }
   cyl(tank, steel, 0, 7.05, 0, 3.35, 3.35, 0.3, 32);
-  cyl(tank, enamel, 0, 9.21, 0, 2.82, 2.82, 4.1, 32);
-  cyl(tank, cream, 0, 9.34, 0, 2.85, 2.85, 1.3, 32);
+  cyl(tank, enamel, 0, 9.21, 0, 2.82, 2.82, 4.1, 64);
+  cyl(tank, cream, 0, 9.34, 0, 2.85, 2.85, 1.3, 64);
   for (const h of [7.28, 8.52, 10.15, 11.19])
-    cyl(tank, steel, 0, h, 0, 2.92, 2.92, 0.1, 32);
-  cyl(tank, 0xa04d33, 0, 11.77, 0, 0.62, 3.18, 1.1, 32);
+    cyl(tank, steel, 0, h, 0, 2.92, 2.92, 0.1, 64);
+  cyl(tank, 0xa04d33, 0, 11.77, 0, 0.62, 3.18, 1.1, 64);
   cyl(tank, steel, 0, 12.41, 0, 0.45, 0.45, 0.35, 16);
   for (let i = 0; i < 24; i++) {
     const point = (k, h) => [
@@ -62,8 +64,9 @@ export function outskirts(stat, { block, shadow, label }) {
         const X = (j - (n - i - 1) * 0.5) * 0.51,
           Y = 0.26 + i * 0.444;
         const length = 4.5 + 0.34 * Math.sin(i * 8 + j * 4 + u);
-        cyl(logs, 0x704732, X, Y, 0, 0.25, 0.25, length, 10).rotation.x =
-          pi / 2;
+        const log = cyl(logs, 0x704732, X, Y, 0, 0.25, 0.25, length, 16);
+        log.rotation.x = pi / 2;
+        log.userData.finish = finish.boards;
         for (const s of [-1, 1]) {
           cyl(
             logs,
@@ -74,7 +77,7 @@ export function outskirts(stat, { block, shadow, label }) {
             0.207,
             0.207,
             0.025,
-            10,
+            16,
           ).rotation.x = pi / 2;
           cyl(
             logs,
@@ -85,7 +88,7 @@ export function outskirts(stat, { block, shadow, label }) {
             0.113,
             0.113,
             0.016,
-            9,
+            16,
           ).rotation.x = pi / 2;
         }
       }

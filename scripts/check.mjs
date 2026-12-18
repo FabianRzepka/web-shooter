@@ -104,6 +104,61 @@ try {
     () => debugGame.state.practice && !debugGame.state.fx.swap,
   );
   await snap("range");
+  // Use the same input handlers and simulation ticks as play, moving along
+  // the firing line so the forward range boundary cannot stop the jump.
+  const movement = await run(() => {
+    const key = (code, down) =>
+      window.dispatchEvent(
+        new KeyboardEvent(down ? "keydown" : "keyup", { code }),
+      );
+    function advance(frames) {
+      for (let i = 0; i < frames; i++) debugGame.step(1 / 60);
+      const { pos, velocity, p, running, gait } = debugGame.state;
+      return {
+        x: pos.x,
+        y: pos.y,
+        speed: velocity.length(),
+        running,
+        carry: gait.carry,
+        ammo: p.ammo[p.index],
+      };
+    }
+    function start(sprint) {
+      key("KeyX", true);
+      key("KeyX", false);
+      key("ShiftLeft", sprint);
+      key("KeyA", true);
+      advance(23);
+    }
+    function flight(sprint, shiftInAir) {
+      start(sprint);
+      key("Space", true);
+      advance(3);
+      key("Space", false);
+      key("ShiftLeft", shiftInAir);
+      return advance(11);
+    }
+    const walk = flight(false, false),
+      shifted = flight(false, true),
+      jump = flight(true, true);
+    start(true);
+    document
+      .querySelector("#game")
+      .dispatchEvent(new MouseEvent("mousedown", { button: 0 }));
+    window.dispatchEvent(new MouseEvent("mouseup", { button: 0 }));
+    const raising = advance(3),
+      fired = advance(14);
+    key("KeyA", false);
+    key("ShiftLeft", false);
+    key("KeyX", true);
+    key("KeyX", false);
+    return { walk, shifted, jump, raising, fired };
+  });
+  assert.deepEqual(movement.shifted, movement.walk);
+  assert.ok(movement.jump.y > 0.5 && movement.jump.speed > 6);
+  assert.ok(movement.raising.carry > 0 && movement.raising.ammo === 30);
+  assert.ok(movement.fired.carry === 0 && movement.fired.ammo === 29);
+  await page.waitForFunction(() => !debugGame.state.fx.swap);
   await page.keyboard.press("t");
   await run(() => {
     debugGame.look(0, 0);
@@ -132,6 +187,14 @@ try {
   );
   await page.keyboard.press("r");
   await page.waitForSelector("#ammoArc.loading #loadFill");
+  assert.ok(
+    await run(
+      () =>
+        document.querySelector("#arcLabel").hidden &&
+        getComputedStyle(document.querySelector("#loadFill")).stroke ===
+          "rgb(255, 255, 255)",
+    ),
+  );
   await snap("range-reload");
   await page.waitForFunction(() => debugGame.state.p.ammo[0] === 30);
   for (const [key, n] of [
@@ -149,6 +212,14 @@ try {
     await page.waitForFunction(
       (cap) => document.querySelectorAll("#rounds i.lit").length === cap,
       n,
+    );
+    assert.equal(
+      await run(() =>
+        getComputedStyle(document.querySelector("#rounds i"))
+          .getPropertyValue("--round-size")
+          .trim(),
+      ),
+      n === 1 ? "5px" : n === 12 ? "2px" : "3px",
     );
   }
   await page.keyboard.press("x");
@@ -179,6 +250,52 @@ try {
     debugGame.look(0.05, 0.02);
   });
   await snap("clinic");
+  await run(() => {
+    const { p, actor, bots } = debugGame.state;
+    for (const b of bots) b.wait = 30;
+    p.hp = 42;
+    p.armor = 2;
+    p.worn.vest = "lightVestHP25";
+    p.bag = ["med"];
+    actor.dress(p);
+  });
+  await page.keyboard.press("4");
+  await page.waitForSelector("#supply:not([hidden])");
+  await run(() => debugGame.step(0.32));
+  await snap("plating");
+  assert.equal(await page.locator("#armor .plateMeter>span").count(), 2);
+  await page.keyboard.press("x");
+  assert.deepEqual(
+    await run(() => {
+      const { p, supply } = debugGame.state;
+      return [p.worn.vest, p.armor, supply];
+    }),
+    ["lightVestHP25", 2, null],
+  );
+  await page.keyboard.press("4");
+  await page.waitForFunction(() => debugGame.state.p.armor === 1);
+  assert.equal(await run(() => debugGame.state.p.worn.vest), "lightVest");
+  await page.keyboard.press("Tab");
+  await page.locator(".bagGrid [data-item=med]").click({ button: "right" });
+  await click("[data-cmd=useOne]");
+  await page.waitForSelector("#supply.healing:not([hidden])");
+  await run(() => debugGame.step(0.7));
+  await snap("healing");
+  await page.keyboard.press("Tab");
+  assert.deepEqual(
+    await run(() => [debugGame.state.p.hp, debugGame.state.p.bag]),
+    [42, ["med"]],
+  );
+  await click(".bagGrid [data-item=med]");
+  await page.keyboard.press("3");
+  await page.waitForFunction(() => debugGame.state.p.hp === 92);
+  assert.equal(await run(() => debugGame.state.p.med), 0);
+  await run(() => {
+    const { p, actor } = debugGame.state;
+    delete p.worn.vest;
+    p.hp = 100;
+    actor.dress(p);
+  });
   await run(() => {
     const s = debugGame.state;
     debugGame.look(0, -0.115);
@@ -225,6 +342,19 @@ try {
   await page.locator(".carry[data-slot=primary]").hover();
   await page.waitForSelector("#weaponStats:not([hidden])");
   await snap("ui");
+  await page
+    .locator('.bagGrid [data-item="energy~2"]')
+    .click({ button: "right" });
+  await click('[data-cmd="split"]');
+  assert.equal(await page.locator(".bagGrid [data-item=energy]").count(), 2);
+  await click('[data-dest="bag"]');
+  assert.equal(
+    await page.locator('.bagGrid [data-item="energy~2"]').count(),
+    1,
+  );
+  await page.mouse.move(15, 15);
+  await snap("inventory");
+  assert.equal(await page.locator(".gearSlot .plateMeter>span").count(), 3);
   const rifle = page.locator('.mount[data-owner="0"][data-slot=optic]');
   const pistol = page.locator('.mount[data-owner="1"][data-slot=optic]');
   await rifle.dragTo(pistol);
@@ -287,6 +417,7 @@ try {
     const state = debugGame.state,
       b = state.bots[1],
       q = b.root.position;
+    b.worn.helmet = "helmetHP15";
     q.set(1, 0, 23);
     b.wait = 10;
     state.shots.push({
@@ -301,10 +432,11 @@ try {
       b.hp,
       b.loose.visible,
       !!b.worn.helmet,
-      document.querySelector("#cracked").textContent,
+      document.querySelector("#cracked svg")?.parentElement.parentElement
+        .dataset.slot,
     ];
   });
-  assert.deepEqual(broken, [100, true, false, "HELMET BROKEN"]);
+  assert.deepEqual(broken, [55, true, false, "helmet"]);
   await snap("break");
   await run(() => {
     debugGame.state.bots[1].wait = 20;
@@ -342,10 +474,23 @@ try {
     window.dispatchEvent(new MouseEvent("mouseup", { button: 2 })),
   );
   await page.keyboard.press("r");
-  await page.waitForSelector("#ammoArc.loading #arcLabel");
+  await page.waitForSelector("#ammoArc.loading #loadFill");
   await snap("reload");
   await page.waitForFunction(() => debugGame.state.p.ammo[0] === 30);
-  assert.equal(await run(() => debugGame.state.p.reserve[0]), 58);
+  assert.equal(await run(() => debugGame.state.p.bag.includes("energy")), true);
+  await page.keyboard.press("Tab");
+  await page
+    .locator(".bagGrid [data-item=gear]")
+    .dragTo(page.locator("#veil"), { targetPosition: { x: 12, y: 12 } });
+  assert.equal(await run(() => debugGame.state.p.bag.includes("gear")), false);
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => debugGame.state.near?.ground);
+  await page.keyboard.press("e");
+  await page
+    .locator(".lootList [data-item=gear]")
+    .click({ modifiers: ["Control"] });
+  assert.ok(await run(() => debugGame.state.p.bag.includes("gear")));
+  await page.keyboard.press("Tab");
   await page.keyboard.press("c");
   await run(() => {
     const s = debugGame.state;
@@ -392,7 +537,10 @@ try {
   });
   await page.locator(".carry[data-slot=primary]").click({ button: "right" });
   await click('[data-part="grip"]');
-  assert.deepEqual(await run(() => debugGame.state.p.bag), ["grip"]);
+  assert.deepEqual(
+    await run(() => debugGame.state.p.bag.includes("grip")),
+    true,
+  );
   await page
     .locator(".carry[data-slot=primary]")
     .dragTo(page.locator('.lootList [data-cell="6"]'));
@@ -407,6 +555,35 @@ try {
       ),
     ),
   );
+  await page
+    .locator(".bagGrid [data-item=grip]")
+    .dragTo(page.locator(".lootList [data-item=spark]"));
+  assert.equal(
+    await page.locator('.lootList [data-item="spark+grip"]').count(),
+    1,
+  );
+  await page.keyboard.press("Escape");
+  await run(() =>
+    debugGame.state.account.stash.push(
+      "scout",
+      "pulse~3",
+      "energy~4",
+      "ridge~2",
+      "lightVest",
+      "lightVestHP25",
+      "vestHP0",
+      "armor~3",
+    ),
+  );
+  await click("#storage");
+  await click(".lootList [data-item=scout]");
+  await page.mouse.move(10, 10);
+  assert.equal(await page.locator(".bagGrid .locked").count(), 12);
+  await snap("scout");
+  await click(".lootList [data-item=pack]");
+  assert.equal(await page.locator(".bagGrid .locked").count(), 0);
+  await page.mouse.move(10, 10);
+  await snap("loadout");
   await page.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
   await page.waitForTimeout(800);
   await click("#storage");

@@ -1,4 +1,12 @@
 import * as T from "three";
+import {
+  advanceGait,
+  landingPose,
+  newGait,
+  updateCarry,
+  carryWeight,
+  raiseTime,
+} from "./movement.js";
 import { hero } from "./hero.js";
 import { rifle } from "./models.js";
 import { FISTS, arms, items, fresh, compatible } from "./rules.js";
@@ -42,6 +50,13 @@ const motionNames = [
   "Aim",
   "Fire",
   "Reload",
+  "Strafe",
+  "Backpedal",
+  "Sprint & stop",
+  "Turn in place",
+  "Change direction",
+  "Running hop",
+  "Sprint to aim & fire",
 ];
 const labels = { optic: "Sight", muzzle: "Suppressor", grip: "Grip" };
 export function lobby(renderer, previewSound, previewEffect) {
@@ -110,6 +125,7 @@ export function lobby(renderer, previewSound, previewEffect) {
     paused = false,
     motion = 0,
     clock = 0,
+    gait = newGait(),
     angle = 0,
     tilt = 0,
     zoom = 1,
@@ -131,8 +147,7 @@ export function lobby(renderer, previewSound, previewEffect) {
     profiles.forEach((g, i) => {
       g.root.visible = profile && i === kit.index;
       g.root.position.z =
-        [0.249, 0.116, 0.374, 0.249][i] +
-        (kit.mods[i].muzzle ? 0.095 : 0);
+        [0.249, 0.116, 0.374, 0.249][i] + (kit.mods[i].muzzle ? 0.095 : 0);
       g.update(kit.mods[i]);
     });
     operator.body.scale.x = -Math.abs(operator.body.scale.x);
@@ -239,6 +254,8 @@ export function lobby(renderer, previewSound, previewEffect) {
       val = e.target.value;
     if (id === "motion") {
       motion = +val;
+      operator.resetShot();
+      gait = newGait();
       paused = false;
       clock = 0;
       panel();
@@ -287,7 +304,9 @@ export function lobby(renderer, previewSound, previewEffect) {
     paused = false;
     motion = 0;
     clock = 0;
+    gait = newGait();
     viewer.hidden = !debug;
+    $("customize").hidden = debug;
     $("startbar").hidden = debug;
     $("turnHelp").lastElementChild.textContent = debug
       ? "Drag to rotate • Scroll to zoom • Right-drag to pan"
@@ -317,7 +336,8 @@ export function lobby(renderer, previewSound, previewEffect) {
       pan = T.MathUtils.clamp(pan - (dy * 2) / (zoom * innerHeight), -1, 1);
     else {
       angle += dx * 0.011;
-      if (debug) tilt = T.MathUtils.clamp(tilt + dy * 0.008, -1.28, 1.28);
+      if (debug || profile)
+        tilt = T.MathUtils.clamp(tilt + dy * 0.008, -1.28, 1.28);
     }
     drag[0] = e.clientX;
     drag[1] = e.clientY;
@@ -352,49 +372,124 @@ export function lobby(renderer, previewSound, previewEffect) {
     lastRender = ms;
     dirty = false;
     if (!paused) clock += dt;
-    const jump = motion === 5 ? Math.max(0, Math.sin(clock * 4)) : 0;
-    const load = motion === 8 ? Math.max(0, Math.sin(clock * 2)) : 0;
-    const kick = motion === 7 ? 0.13 * Math.exp(-(clock % 0.33) * 21) : 0;
-    const moving = [1, 2, 4].includes(motion);
-    operator.root.position.y = -0.91 + jump * 0.4;
-    operator.animate(
-      clock,
-      clock * (motion === 2 ? 12.6 : motion === 4 ? 7.2 : 8.6),
-      moving ? (motion === 2 ? 1 : 0.72) : 0,
-      jump > 0.03,
-      kick,
-      load,
-      0,
-      motion === 6 ? 1 : 0,
-      motion === 2 ? 1 : 0,
-      0,
-      0,
-      0,
-      paused ? 0 : dt,
-      false,
-      motion === 3 || motion === 4 ? 1 : 0,
-      1,
-      !debug || motion === 0 ? 1 : 0,
-    );
+    const hop = motion === 14;
+    const jumpTime = hop
+      ? (clock % 2) - 0.75
+      : motion === 5
+        ? clock % 1.65
+        : -1;
+    const flight = hop ? 4.65 / 9 : 0.77;
+    const air = jumpTime >= 0 && jumpTime < flight;
+    const transition = motion === 15;
+    const sinceBrake = (clock % 3.2) - 1.4;
+    const engaging = transition && sinceBrake >= 0;
+    const run = transition
+      ? Math.exp(-11 * Math.max(0, sinceBrake))
+      : motion === 2 || motion === 11 || hop
+        ? 1
+        : 0;
+    const crouch = motion === 3 || motion === 4 ? 1 : 0;
+    const sidestep = Math.tanh(7 * Math.sin(clock * 2.7));
+    const forward = transition
+      ? 6.45 * Math.exp(-18 * Math.max(0, sinceBrake))
+      : motion === 13
+        ? 4.13 * sidestep
+        : run
+          ? 6.45 *
+            (motion === 11
+              ? Math.exp(-18 * Math.max(0, (clock % 2.4) - 1.45))
+              : 1)
+          : motion === 1
+            ? 2.77
+            : motion === 4
+              ? 2.4
+              : motion === 10
+                ? -3.4
+                : 0;
+    const lateral =
+      motion === 13
+        ? 3.6 * (1 - sidestep ** 2)
+        : motion === 9
+          ? 3.4 * Math.tanh(6 * Math.sin(clock * 2.5))
+          : 0;
+    const turn = motion === 12 ? 1.24 * Math.sin(clock * 1.6) : 0;
+    operator.root.rotation.y = turn;
+    if (!paused) {
+      updateCarry(
+        gait,
+        dt,
+        run > 0 && forward > 2.8 && !air,
+        engaging || motion === 6 || motion === 7,
+      );
+      advanceGait(
+        gait,
+        lateral * dt,
+        -forward * dt,
+        turn,
+        dt,
+        run,
+        crouch,
+        !air,
+      );
+    }
+    operator.root.position.y =
+      -0.91 + (air ? (hop ? 9 : 3.35) * jumpTime * (flight - jumpTime) : 0);
+    const gun = arms[kit.index];
+    if (!paused && engaging && gun) {
+      const fireTime = sinceBrake - raiseTime - 0.09;
+      if (
+        fireTime >= 0 &&
+        fireTime < (gun.auto ? 3 : 1) * gun.delay &&
+        fireTime % gun.delay < dt
+      )
+        operator.fireShot(gun.kick);
+    }
+    if (!paused && motion === 7 && gun) {
+      const interval = gun.auto ? gun.delay : Math.max(0.52, gun.delay);
+      const cycle = clock % (gun.auto ? 1.28 : interval);
+      if (cycle % interval < dt && (!gun.auto || cycle < interval * 3))
+        operator.fireShot(gun.kick);
+    }
+    operator.animate(clock, gait, {
+      air,
+      runningJump: hop,
+      vy: air ? 9 * flight - 18 * jumpTime : 0,
+      landing: landingPose(jumpTime - flight, hop ? 0.65 : 1),
+      reload:
+        motion === 8 && gun
+          ? Math.min(1, (clock % (gun.load + 0.65)) / gun.load)
+          : 0,
+      ads: engaging ? 1 - carryWeight(gait) : motion === 6 ? 1 : 0,
+      run,
+      dt: paused ? 0 : dt,
+      crouch,
+      rest: !debug || motion === 0 ? 1 : 0,
+    });
     rig.rotation.set(tilt, angle, 0, "XYZ");
     operator.shadow.rotation.x = -Math.PI / 2;
     platform.rotation.x = tilt;
     platform.position.set(0, -0.915 * Math.cos(tilt), -0.915 * Math.sin(tilt));
     const aspect = w / h;
     const height =
-      ((mobile
-        ? profile
-          ? 1.95
-          : 2.35
-        : profile
-          ? Math.max(0.82, [2.7, 1.32, 3.3, 2.7][kit.index] / aspect)
-          : motion === 5
-            ? 2.98
-            : 2.28) /
-        zoom) *
-      (mobile ? 2.06 : 1);
+      profile && !debug
+        ? Math.max(
+            mobile ? 1.32 : 0.77,
+            [1.65, 0.68, 1.98, 1.65][kit.index] /
+              (aspect * (mobile ? 0.95 : 0.51)),
+          )
+        : ((mobile
+            ? profile
+              ? 1.95
+              : 2.35
+            : profile
+              ? Math.max(0.82, [2.7, 1.32, 3.3, 2.7][kit.index] / aspect)
+              : motion === 5 || hop
+                ? 2.98
+                : 2.28) /
+            zoom) *
+          (mobile ? 2.06 : 1);
     const cx = mobile ? 0.5 : debug ? 0.677 : w <= 1000 ? 0.73 : 0.71;
-    const cy = mobile ? (debug ? 0.255 : 0.463) : 0.48;
+    const cy = mobile ? (debug || !$("uniform").hidden ? 0.255 : 0.463) : 0.48;
     camera.top = cy * height;
     camera.bottom = camera.top - height;
     camera.left = -cx * aspect * height;
@@ -419,6 +514,21 @@ export function lobby(renderer, previewSound, previewEffect) {
   }
   return {
     draw,
+    dye: operator.dye,
+    setSkin(index, name) {
+      profiles[index].setSkin(name);
+      operator.guns[index].setSkin(name);
+      dirty = true;
+    },
+    inspectGun(index) {
+      profile = index != null;
+      kit.index = index ?? equipped.index;
+      $("turnHelp").lastElementChild.textContent = profile
+        ? "Rotate weapon"
+        : "Rotate character";
+      defaults();
+      refresh();
+    },
     equip(p) {
       equipped = JSON.parse(JSON.stringify(p));
       if (!debug) {
