@@ -1,4 +1,5 @@
 import * as T from "three";
+import { elevation } from "./terrain.js";
 
 // Draw fine silhouettes once. Keep texture space local to each spray so
 // the branches turn with the tree and cast the same cutout into the shadows.
@@ -155,10 +156,23 @@ export function vegetation(scene) {
   const pine = cutout(spruce),
     grass = cutout(meadow),
     cells = new Map();
+  // Sink individual clumps before hiding their whole batch at 55 m.
+  const prepareGrass = grass.onBeforeCompile;
+  grass.customProgramCacheKey = () => "meadow-distance";
+  grass.onBeforeCompile = (shader, renderer) => {
+    prepareGrass(shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `
+      #include <begin_vertex>
+      transformed.y -= 1.6*smoothstep(35.,54.,distance(cameraPosition,position));
+    `,
+    );
+  };
   function batch(x, z, material, shadow) {
     const key = [
-      Math.floor(x / 20),
-      Math.floor(z / 20),
+      Math.floor(x / 28),
+      Math.floor(z / 28),
       material.id,
       shadow,
     ].join();
@@ -174,10 +188,10 @@ export function vegetation(scene) {
       });
     return cells.get(key);
   }
-  function branches(x, z, height, phase, detailed) {
+  function branches(x, z, height, phase, detailed, base = 0) {
     const cell = batch(x, z, pine, detailed);
-    const tiers = detailed ? 14 : 11,
-      count = detailed ? 9 : 7;
+    const tiers = detailed ? 12 : 8,
+      count = detailed ? 8 : 6;
     for (let i = 0; i < tiers; i++) {
       const t = i / tiers;
       for (let j = 0; j < count; j++) {
@@ -199,7 +213,7 @@ export function vegetation(scene) {
             const reach = f * len;
             cell.position.push(
               x + cos * reach - sin * w,
-              y - f * dip - Math.abs(w) * 0.61,
+              base + y - f * dip - Math.abs(w) * 0.61,
               z + sin * reach + cos * w,
             );
             cell.uv.push(f, (s + 1) * 0.5);
@@ -237,7 +251,7 @@ export function vegetation(scene) {
           const offset = h * (0.16 + 0.27 * f);
           cell.position.push(
             x + u * w - v * offset,
-            f * h - 0.036,
+            elevation(x + u * w - v * offset, z + v * w + u * offset) + f * h - 0.036,
             z + v * w + u * offset,
           );
           const tile = flowers && j !== 1 ? 1 : 0;
@@ -251,6 +265,7 @@ export function vegetation(scene) {
     }
   }
   function build() {
+    const patches = [];
     for (const cell of cells.values()) {
       const geo = new T.BufferGeometry();
       for (const name of ["position", "color", "normal", "uv"])
@@ -262,9 +277,21 @@ export function vegetation(scene) {
       const leaves = new T.Mesh(geo, cell.material);
       leaves.receiveShadow = true;
       leaves.castShadow = cell.shadow;
+      leaves.matrixAutoUpdate = false;
+      if (cell.material === grass) {
+        geo.computeBoundingSphere();
+        patches.push(leaves);
+      }
       scene.add(leaves);
     }
     cells.clear();
+    return (camera) => {
+      for (const patch of patches) {
+        const { center, radius } = patch.geometry.boundingSphere;
+        patch.visible =
+          center.distanceToSquared(camera.position) < (55 + radius) ** 2;
+      }
+    };
   }
   return { branches, tuft, build };
 }

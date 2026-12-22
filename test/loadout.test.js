@@ -24,8 +24,8 @@ test("A new operator gets just the pistol, one magazine and no reserve", () => {
   assert.equal(p.index, 1);
   assert.equal(compatible(p.index, "grip"), false);
   assert.deepEqual(a.stash, []);
-  assert.deepEqual(p.ammo, [0, 12, 0, 0]);
-  assert.deepEqual(p.reserve, [0, 0, 0]);
+  assert.deepEqual(p.ammo, [0, 12, 0, 0, 0]);
+  assert.deepEqual(p.reserve, [0, 0, 0, 0]);
   assert.deepEqual(p.worn, {});
   assert.deepEqual(p.bag, []);
   assert.equal(p.armor, 0);
@@ -35,6 +35,7 @@ test("A new operator gets just the pistol, one magazine and no reserve", () => {
 test("A primary exchange returns the old gun and mods without cloning ammo", () => {
   const p = fresh(),
     loot = ["spark", "summit", "kite"];
+  p.worn.pack = "scout";
   equipGun(p, loot, 0);
   p.mods[0].optic = "reflex";
   p.ammo[0] = 7;
@@ -53,6 +54,7 @@ test("A primary exchange returns the old gun and mods without cloning ammo", () 
 });
 test("A full bag can swap an attached weapon without taking extra space", () => {
   const p = fresh();
+  p.worn.pack = "scout";
   equipGun(p, ["spark"], 0);
   p.mods[0].grip = "grip";
   p.bag = ["summit", "gear", "gear", "gear"];
@@ -78,11 +80,12 @@ test("Death resets weapons, extraction retains remaining rounds", () => {
 test("Equipped weapons move to the requested lane without losing attachments", async () => {
   const { moveItem, arrange } = await import("../src/profile.js");
   const p = fresh();
+  p.worn.pack = "scout";
   equipGun(p, ["spark"], 0);
   p.mods[0].optic = "reflex";
   const from = { act: "gun", slot: "primary", item: "spark" };
   assert.ok(moveItem(p, null, from, { drop: "bag", cell: 4 }));
-  assert.deepEqual(arrange(p).slice(3), [0, 0, 0]);
+  assert.deepEqual(arrange(p).slice(3), [0, 0, 0, -1, -1, -1, 0, 0, 0]);
   assert.deepEqual(p.bag, ["spark+reflex"]);
   assert.equal(p.index, FISTS);
 });
@@ -91,11 +94,12 @@ test("Same-model variants keep their own mods and weight across storage and relo
   const a = starter(),
     p = operator(a);
   a.stash = ["spark", "spark+scope+grip", "kite"];
+  p.worn.pack = "scout";
   equipGun(p, a.stash, 0);
   p.mods[0].optic = "reflex";
   const before = weight(p);
   stowGun(p, "primary", p.bag);
-  assert.equal(weight(p), before);
+  assert.ok(Math.abs(weight(p) - before) < 1e-9);
   deploy(a);
   settle(a, p, true);
   const restored = readProfile({ getItem: () => JSON.stringify(a) });

@@ -1,0 +1,151 @@
+{
+  "vest": {
+    "source": "assets/source/equipment/vest.blend",
+    "output": "assets/build/equipment/vest.glb",
+    "groups": {
+      "Player": 17176,
+      "Bot": 1388
+    }
+  },
+  "basicVest": {
+    "source": "assets/source/equipment/basicVest.blend",
+    "output": "assets/build/equipment/basicVest.glb",
+    "groups": {
+      "Player": 3600,
+      "Bot": 528
+    }
+  },
+  "lightVest": {
+    "source": "assets/source/equipment/lightVest.blend",
+    "output": "assets/build/equipment/lightVest.glb",
+    "groups": {
+      "Player": 4228,
+      "Bot": 692
+    }
+  },
+  "pack": {
+    "source": "assets/source/equipment/pack.blend",
+    "output": "assets/build/equipment/pack.glb",
+    "groups": {
+      "Player": 1426,
+      "Bot": 664
+    }
+  },
+  "militaryPack": {
+    "source": "assets/source/equipment/militaryPack.blend",
+    "output": "assets/build/equipment/militaryPack.glb",
+    "groups": {
+      "Player": 7620,
+      "Bot": 1764
+    }
+  },
+  "scout": {
+    "source": "assets/source/equipment/scout.blend",
+    "output": "assets/build/equipment/scout.glb",
+    "groups": {
+      "Player": 3300,
+      "Bot": 3300
+    }
+  },
+  "lightHelmet": {
+    "source": "assets/source/equipment/lightHelmet.blend",
+    "output": "assets/build/equipment/lightHelmet.glb",
+    "groups": {
+      "Player": 4768,
+      "Bot": 728
+    }
+  },
+  "helmet": {
+    "source": "assets/source/equipment/helmet.blend",
+    "output": "assets/build/equipment/helmet.glb",
+    "groups": {
+      "Player": 17544,
+      "Bot": 1124
+    }
+  },
+  "heavyHelmet": {
+    "source": "assets/source/equipment/heavyHelmet.blend",
+    "output": "assets/build/equipment/heavyHelmet.glb",
+    "groups": {
+      "Player": 18252,
+      "Bot": 5860
+    }
+  },
+  "harness": {
+    "source": "assets/source/equipment/harness.blend",
+    "output": "assets/build/equipment/harness.glb",
+    "groups": {
+      "Player": 2940
+    }
+  },
+  "crate": {
+    "source": "assets/source/environment/crate.blend",
+    "output": "assets/build/environment/crate.glb",
+    "groups": {
+      "Model": 2020
+    }
+  },
+  "medical": {
+    "source": "assets/source/environment/medical.blend",
+    "output": "assets/build/environment/medical.glb",
+    "groups": {
+      "Model": 2044
+    }
+  },
+  "locker": {
+    "source": "assets/source/environment/locker.blend",
+    "output": "assets/build/environment/locker.glb",
+    "groups": {
+      "Model": 204
+    }
+  },
+  "armory": {
+    "source": "assets/source/environment/armory.blend",
+    "output": "assets/build/environment/armory.glb",
+    "groups": {
+      "Model": 648
+    }
+  },
+  "humvee": {
+    "source": "assets/source/environment/humvee.blend",
+    "output": "assets/build/environment/humvee.glb",
+    "groups": {
+      "Model": 3272
+    }
+  },
+  "safe": {
+    "source": "assets/source/environment/safe.blend",
+    "output": "assets/build/environment/safe.glb",
+    "groups": {
+      "Frame": 456,
+      "Door": 552
+    }
+  },
+  "woodCrate": {
+    "source": "assets/source/environment/woodCrate.blend",
+    "output": "assets/build/environment/woodCrate.glb",
+    "groups": {
+      "Model": 36
+    }
+  },
+  "shippingContainer": {
+    "source": "assets/source/environment/shippingContainer.blend",
+    "output": "assets/build/environment/shippingContainer.glb",
+    "groups": {
+      "Model": 60
+    }
+  },
+  "freight": {
+    "source": "assets/source/environment/freight.blend",
+    "output": "assets/build/environment/freight.glb",
+    "groups": {
+      "Sealed": 1752,
+      "Through": 1968,
+      "Gangway": 204,
+      "Flight": 576,
+      "Sandbags": 3116,
+      "Hall": 8668,
+      "Canopy": 3612
+    }
+  }
+}

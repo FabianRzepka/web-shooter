@@ -52,11 +52,11 @@ void main(){
  float h=max(.0,d.y);
  vec3 sun=normalize(vec3(-.395,.315,-.92));
  float glow=max(.0,dot(d,sun));
- vec3 sky=mix(vec3(1.,.79,.52),vec3(.081,.32,.61),smoothstep(.0,.41,h));
- sky=mix(sky,vec3(.045,.157,.37),smoothstep(.36,1.,h));
+ vec3 sky=mix(vec3(.86,.74,.57),vec3(.17,.295,.375),smoothstep(.0,.41,h));
+ sky=mix(sky,vec3(.079,.143,.19),smoothstep(.36,1.,h));
  vec2 uv=d.xz/(h+.105)*.16+vec2(.31,.77);
  vec2 density=texture2D(clouds,uv).rg*.77+texture2D(clouds,uv*2.35).rg*.23;
- float edge=smoothstep(.35,.68,density.r);
+ float edge=smoothstep(.26,.65,density.r);
  vec3 cloud=mix(vec3(1.,.945,.84),vec3(.36,.45,.59),smoothstep(.39,.91,density.g));
  cloud+=vec3(.75,.55,.31)*max(.0,density.r-density.g);
  sky=mix(sky,cloud,edge*.92);
@@ -139,14 +139,16 @@ export function ridges(scene) {
         Math.sin(a * 16 + 1.5 * layer) * 3.2 +
         rough;
       const radius =
-        (layer ? 79 : 102) /
+        (layer ? 138 : 156) /
           Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) -
         j * 3 +
         1.5 * Math.sin(26 * a + 0.15 * j) +
         0.47 * rough;
       const y =
         top * (1 - j / 5) + Math.sin(62 * a + j * 0.9) * j * 0.12 - j * 0.54;
-      return [radius * Math.sin(a), y, radius * Math.cos(a)];
+      const x = radius * Math.sin(a),
+        z = radius * Math.cos(a);
+      return [x, y, z];
     }
     for (let i = 0; i < divisions; i++)
       for (let j = 0; j < 5; j++) {

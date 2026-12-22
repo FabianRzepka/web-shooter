@@ -1,27 +1,45 @@
 # Outpost 07 • Playtest 0.12
 
-Open `dist/index.html` in a desktop browser with WebGL 2. The bundled game works offline and needs no server. Choose **Start mission → Outpost → Deploy**. Open **Global inventory** to prepare a kit or **Debug** to inspect the models first.
+[Documentation](docs/README.md) · [Agent guide](docs/AGENT_GUIDE.md) · [Combat balance](docs/BALANCE.md) · [Economy](docs/ECONOMY.md) · [Blender](docs/BLENDER.md)
+
+Run `npm ci` once, then `npm run dev` and open [the local game](http://127.0.0.1:3000) in a desktop browser with WebGL 2. For offline play, run `npm run build:offline` and open `offline/index.html` directly. Choose **Start mission → Outpost → Deploy**. Open **Global inventory** to prepare a kit or **Debug** to inspect the models first.
 
 ## Firing range
 
-Choose **Firing range** in the main menu. Use **1** for Spark AR, **2** for Ember K7, **3** for Kite P9 and **4** for Ridge S1. Press **T** to toggle the reflex sight on compatible weapons, **R** to reload, **X** to return to the firing line and clear hits, or **Esc** to leave. Press **E** at the armory crate to take any item and **Tab** to change your kit. Three passive targets carry matching tiers of helmets and vests. The timer measures the first hit through the lethal hit, including pauses between shots during play. Targets respawn after 2.5 seconds. **X** also restores all targets and crate stock. Paper targets are marked at 10, 25 and 50 metres from the line. The range uses separate magazines, unlimited reserves and no raid timer. Your saved kit and stash stay unchanged.
+Choose **Firing range** in the main menu. Use **1** for Spark AR, **2** for Ember K7, **3** for Kite P9, **4** for SRR-200 and **5** for Honey Badger. All five start with Phantom mounted. Use **Tab** to remove it. Press **T** to cycle compatible sights, **R** to reload, **X** to return to the firing line and clear hits, or **Esc** to leave. Press **E** at the armory crate to take any item and **Tab** to change your kit. Three passive targets carry matching tiers of helmets and vests. The timer measures the first hit through the lethal hit, including pauses between shots during play. Targets respawn after 2.5 seconds. **X** also restores all targets and crate stock. Paper targets are marked at 10, 25 and 50 metres from the line. The range uses separate magazines, unlimited reserves and no raid timer. Your saved kit and stash stay unchanged.
+
+## Team deathmatch
+
+Choose **TDM 8 vs 8** in the main menu, pick a helmet and body armor, then a class with **1**, **2** or **3**. You and seven bots fight eight bots. The [freight hall](previews/freight-plan.jpg) has two screened docks and a split-level container yard. Four staircases lead to the [roof routes](previews/freight-deck.jpg). Cross on timber gangways, take the yellow tunnel overhead or cut underneath it on the floor. The first team to 75 eliminations wins, or the leader after ten minutes. The helmet and armor choice applies to everyone, bots included. Every class starts with a fully modified weapon: Spark AR or Ember K7 with a green dot, or Ridge S1 with its fixed scope. Ammunition is unlimited and backpacks are disabled. Hold **Tab** for the scoreboard. You respawn after 3.5 seconds and can switch class while waiting or from the pause menu. The **Rounds** mode in the same menu has no respawns: a round lasts up to two minutes, the last team standing (or the larger one on time) takes it, and five rounds win the match. After you are eliminated the camera follows a teammate; click to switch. The kill feed under the minimap shows the killer, the weapon, where the last bullet landed and the victim. Bots react faster and shoot more accurately than rival operators in a raid. Your saved kit and stash stay unchanged. Rules, classes, bot skill and the arena layout live in `src/tdm.js`.
 
 ## Your first raid
 
-Follow the green marker and stay on the landing pad for four seconds before the eight-minute timer expires. The gold chest on the right near spawn contains pistol ammo, a medkit, a bandage and one extra supply. Open it with **E**, select **Take all**, then press **Tab** to continue. You can extract without loot.
+Press **M** for the raid map. The HUD points to the nearer tunnel. Both east and west tunnels end at sealed gates. Hold the circle around either green flare for four seconds to extract before the eight-minute timer expires. The chest on the right near spawn contains pistol ammo, a medkit, a bandage and one extra supply. Open it with **E**, select **Take all**, then press **Tab** to continue. You can extract without loot.
 
-**Shop** unlocks each item permanently for four times its unit price (minimum 200 cr). The fee does not include a copy. Buy unlocked items individually for Global inventory. Sell valuables there to earn credits.
+For a quieter route, turn south from spawn. Follow the track to either abandoned cabin and enter from the south. Each weapon case holds a primary rifle with matching ammunition. Patrols do not visit the cabins. Use the concrete barriers and parked vehicles for cover when crossing the outpost. Approach the back of a Humvee and press **E** to search its three-cell trunk.
 
-**Extraction** keeps magazines and medical supplies in the kit and stores other pocket items in the stash. Reloading consumes one matching magazine and discards any rounds left in the old one. Sell valuables manually in Global inventory. Equipped gear, reserve ammunition and consumables carry over. Long weapons fill three cells. Drag one to slot 1 or click it to exchange it for your primary. Four roaming opponents collect loot and all twelve leave searchable field packs.
+**Shop** unlocks standard items permanently for four times its unit price (minimum 200 cr). The fee does not include a copy. Buy unlocked items individually for Global inventory. Sell valuables there to earn credits.
 
-**Failure, leaving or reloading a live raid** forfeits your carried loadout and loot. Stored items and credits stay safe. New and replacement operators start with only a Kite P9 in slot 2, one full magazine and no reserve. Look for red medical boxes at the clinic, equipment at the waterworks and green armory crates for weapons with matching ammunition. Patrols drop the weapon and attachments they used, scavenged items and surviving gear.
+**Extraction** keeps magazines and medical supplies in the kit and stores other pocket items in the stash. Reloading consumes one matching magazine and discards any rounds left in the old one. Sell valuables manually in Global inventory. Equipped gear, reserve ammunition and consumables carry over. Long weapons fill three cells. Drag one to slot 1 or click it to exchange it for your primary. Defeated opponents leave searchable field packs.
+
+**Opponents.** Nine mercenaries patrol the sector and share sightings with nearby allies. Three independent AI operators start at different positions chosen from seven screened perimeter spawns. The southern spawn is reserved for you. This is a single-player raid. The operators compete with each other, the mercenaries and you. They search containers, can use medicine behind cover and may leave through a tunnel after about three minutes. Their kills do not count towards your XP.
+
+Both groups look for cover, peek and try to flank. They turn towards a target before firing and search its last known position when they lose sight of it.
+
+**Failure, leaving or reloading a live raid** forfeits your carried loadout and loot. Stored items and credits stay safe. New and replacement operators start with only a Kite P9 in slot 2, one full magazine and no reserve. Look for red medical boxes at the clinic, equipment at the waterworks and green armory crates for weapons with matching ammunition. A bot’s field pack contains a matching magazine and at most one more magazine, medkit, bandage or armor plate.
+
+### Barracks safe
+
+Buy a **Golden key** in **Shop → Valuables** for 10,000 credits without an unlock fee. Move it from Global inventory to your backpack before deployment. Medical, maintenance, armory and supply crates each have a 1% chance of containing a key. A key found in the field works immediately.
+
+Carrying the key marks the safe on the HUD and map. Go northwest to **North Military Base**. Use the south gate beside the Humvee, the east gate by the tower or the breach in the western fence. The armory and aid tents flank the barracks. Enter **B–09** from the south and take the stairs to the upper floor. Turn right at the landing. Press **E** at the safe. Select a tooth with **← / →** and adjust its height with **↑ / ↓** to align its tip with the white line. Press **Enter** to turn the key or **Esc** to cancel. A correct fit consumes one key and triggers a 30-second alarm. Three reinforcements approach from separate directions. Return to the open safe and press **E** to collect its contents. Extract and sell the two gold bars for 6,000 credits each.
 
 Your profile is local to this browser and origin. Credits from earlier builds are imported on first use. Offline files and hosted versions may use different browser storage. If storage is unavailable, the profile lasts only for this session. Use one game tab at a time.
 
 | Input | Action |
 | --- | --- |
-| WASD, Shift | Move, sprint |
-| Space, Q or middle mouse | Jump, including during a sprint. While moving, tap for a low hop or hold for a full jump. |
+| WASD, Shift | Move, sprint (hold breath in the sniper scope) |
+| Space, Q or middle mouse | Jump while walking or sprinting. Tap for a low moving hop or hold for a full jump. Press again at least 0.45 seconds after landing. |
 | C, V | Toggle crouch, switch camera shoulder |
 | Mouse or arrows | Look around |
 | Left and right mouse buttons | Fire, aim |
@@ -29,6 +47,7 @@ Your profile is local to this browser and origin. Credits from earlier builds ar
 | 2 | Select the pistol or fists |
 | 3, 4, 5 | Use medkit, plate or bandage. Drag supplies to rearrange these slots. Press X to cancel. |
 | R | Reload |
+| M | Open or close the raid map. The raid pauses while the map is open. |
 | E, Tab | Search a container, open or close inventory |
 | Esc | Pause or leave the model viewer |
 
@@ -38,23 +57,23 @@ Mouse lock allows continuous rotation. If the browser blocks it, move the cursor
 
 - Sprint starts on the ground and uses 16 stamina per second. Jumping preserves momentum. Pressing Shift in the air cannot increase speed. Recovery starts after 0.95 seconds at 22 points per second. After exhaustion you need 30 points to sprint again. Jumping and starting a sprint end crouch.
 - Aiming or firing ends sprint. A quick trigger tap during a sprint fires once the weapon comes up, after at most 155 ms of animation.
-- The rifle fires continuously while held. The pistol fires once per click. The single-shot sniper has a built-in 3.5× sight. It automatically reloads after each shot if reserve ammo is available. Click again to fire. Loot weapons in a raid or equip them from storage. Each weapon type grants a magazine on first equip per operator.
+- The rifle fires continuously while held. The pistol fires once per click. The Ridge S1 sniper has a built-in 3.5× sight and a three-round magazine. You work the bolt after every shot, and an empty magazine reloads automatically if reserve ammo is available. The scope sways slightly; hold **Shift** while aiming to hold your breath for up to four seconds. Ridge S1 takes only a suppressor and the **Light bolt**, which shortens the time between shots from 1.9 to 1.55 seconds but adds 25% sway. Loot weapons in a raid or equip them from storage. Each weapon type grants a magazine on first equip per operator.
 - K-1, K-2 and K-3 helmets have 50, 75 and 100 HP and block 30%, 65% and 95% of the headshot bonus, capped by remaining helmet HP. Regular hits wear down the helmet by 1.1 times base damage, rounded to the nearest point. Exposed heads take double damage. A Ridge headshot destroys the helmet and deals 180 damage unless a K-3 has more than 50% remaining, in which case it deals 63. Click a looted helmet to swap.
 - Basic, light and heavy vests hold one, two and three plates. Each normal torso hit removes one whole plate and costs the vest 5% durability. Ridge strips all remaining plates and deals 65 damage through one plate or 63 through two or three. Replating preserves wear. At 0% the carrier breaks. Leg hits bypass armor and deal 50% for rifles, 60% for Kite and 80% for Ridge.
 - Spark AR and Ember K7 share reserve ammunition and have independent magazines. Spark deals 23 damage with 0.5° initial spread and a 2.5° cap. Ember deals 30 with 0.72° initial spread and a 3.8° cap. Against 100 HP with no armor, they need 5 and 4 torso hits respectively at short range. Damage falls to 70% at 60 m and 50% at 100 m except for Ridge.
-- Three or more hits costing at least 20 HP within four seconds cause bleeding. A Ridge hit to the torso or legs also triggers it. You lose 1 HP per second until you apply a bandage (2 seconds). Medkits only restore health. Look for bandages in the landing chest and medical crates.
-- Repair kits take two cells. Find one in a maintenance crate or buy one in the shop. During a raid, right-click it and select **Use** to fully restore a damaged equipped helmet in 4 seconds. Destroyed helmets are lost.
+- Three or more hits costing at least 20 HP within four seconds cause bleeding. A Ridge hit to the torso or legs also triggers it. You lose 1 HP per second until you apply a bandage (2 seconds). Bandages also restore up to 20 HP, even without bleeding. Medkits only restore health. Look for bandages in the starter chest and medical crates.
+- Repair kits take two cells. Find one in a maintenance crate or buy one in the shop. During a raid, drag it onto your equipped helmet or right-click it and select **Use** to fully restore a damaged helmet in 6 seconds. Destroyed helmets are lost.
 - A medkit restores up to 50 health in 3 seconds. One plate fills one slot in 1.6 seconds. Movement slows to 25% while using supplies. Items are consumed only on completion. Cancel with X, the same shortcut, sprint, jump, aim, fire, reload, switching weapons or opening the inventory. Using an item directly from a chest requires staying near it.
 
 ## Combat feedback
 
-The game sweeps each player and bot projectile along its path. Four short lines show the spread of hip fire. A red prohibition mark indicates blocked aim. One tick per round shows the current magazine. During reload a continuous white arc fills over a grey track. Automatic fire raises the camera while the reticle stays centred. Spark AR settles faster than Ember K7. The reflex sight keeps the iron sight reticle and increases zoom to 1.8×. A white hit marker confirms a hit, gold indicates a headshot, and red signals a kill. White numbers show body damage, gold shows headshots and red marks lethal hits. Blue numbers show helmet HP lost or the number of plates removed. A cracked icon marks an armor break. Each raid elimination grants 100 XP, saved at the end of the raid.
+The game sweeps each player and bot projectile along its path. Four short lines show the spread of hip fire. A red prohibition mark indicates blocked aim. One tick per round shows the current magazine. The large count in the corner turns amber at the last fifth of the magazine and red when it is empty. The stamina line appears only below 100, and the helmet icon turns amber at 60% durability and red at 25%. During reload a continuous white arc fills over a grey track. Automatic fire raises the camera while the reticle stays centred. Spark AR settles faster than Ember K7. The reflex sight keeps the iron sight reticle and increases zoom to 1.8×. A white hit marker confirms a hit, gold indicates a headshot, and red signals a kill. White numbers show body damage, gold shows headshots and red marks lethal hits. Blue numbers show helmet HP lost or the number of plates removed. A cracked icon marks an armor break. Eliminating a mercenary grants 15 XP and a rival operator grants 40 XP. A lethal headshot adds 10 XP.
 
 ## Inventory
 
 In **Global inventory**, the right panel holds stored items. Drag items to an equipment slot or a free pocket, or drag an equipped item back to storage. A drop onto an occupied pocket swaps the two items. **Store pockets** empties the pockets. Click a quick slot in the lobby to store one consumable. Click a stored consumable to return it to its quick slot. Loadout changes save automatically.
 
-The in-raid inventory pauses the simulation. Click an item or drag it to its slot. Click worn gear to remove it. Each colored dot represents an installed attachment. Right-click a modified weapon to detach one attachment or all of them, or to transfer the weapon. Ctrl-click to transfer between containers. Right-click for actions including use, split and drop. Drag outside the panels during a raid to drop a pack at your feet, then use E to recover it. Drag a part onto a compatible weapon with a free socket. You have six pockets. Scout pack raises capacity to 12 cells and Field pack to 24. Sort merges supplies into stacks of up to five. Weight over 35 kg is highlighted.
+The in-raid inventory pauses the simulation. Click an item or drag it to its slot. Click worn gear to remove it. Each colored dot represents an installed attachment. Right-click a modified weapon to detach one attachment or all of them, or to transfer the weapon. Ctrl-click to transfer between containers. Right-click for actions including use, split and drop. Drag outside the panels during a raid to drop a pack at your feet, then use E to recover it. Drag a part onto a compatible weapon with a free socket. You start with six pocket cells. The [Scout, Field and Military packs](previews/backpacks.jpg) increase capacity to 12, 24 and [42 cells](previews/military-pack-inventory.jpg) respectively. Sort merges supplies into stacks of up to five. Weight over 35 kg is highlighted.
 
 Weight includes ammunition and attachments. Hover over a weapon to see its stats. Drop attachments directly onto the weapon card. Moving the weapon to a backpack or container keeps the mounted items with it.
 
@@ -72,16 +91,61 @@ Rapier simulates eleven linked bodies per defeated bot against the ground and wa
 
 ## Model assets
 
-The Blender 5.3 scene in `Outpost.blend` contains four editable model collections. The game loads their baked geometry from `src/props.json`. The magazine has a separate mesh for animation. Three.js adds modular sights and other attachments. Running `blender --background --factory-startup --python scripts/props.py` regenerates both files from the script and overwrites manual edits. Keep a separate copy of a manually edited scene. Blender is only needed to regenerate the assets.
+### Operator
+
+Edit [operator.blend](assets/source/operator/operator.blend) in Blender 5.3.1. The Player and Bot collections overlap. Enable one at a time in the Outliner. Bot starts hidden. Arms use a neutral editing pose. The linked second sleeve previews the shared player mesh. The older operator-reference.blend is an archive of the original posed characters.
+
+Use Edit Mode. Keep the local joint origins, object scales, part properties, Tint point colors and Print masks. GameNormal stores the original split shading. Remove this attribute on a resculpted piece to export Blender vertex normals. Keep the order of the 32 vertices per sleeve ring, the rings property and the 48 vertices per mask ring. The game still computes sleeve bends, collar motion, waist weights, IK and ragdoll. The rig in `src/hero.js` drives all bot body segments as a single skinned mesh. Gear and hair remain detachable.
+
+Run `npm run assets:operator` after saving. For deliberate topology changes review the per-part triangle counts in `assets/operator-manifest.json`. The exporter validates a temporary file before publishing `assets/build/operator/operator.glb`. Commit source, manifest and GLB together. The standard build, validation and watcher commands also include the operator. Meshopt compression for the HTML preserves float values and index order.
+
+With Vite running, use `npm run test:operator -- --extended` to compare local transforms against `assets/operator-rig.json`, exercise poses and falls, check zoom restoration and measure 15 bots. Set `RAID_URL` when using a custom port. Preview PNGs go to `assets/.cache/operators`. Use `--snapshot --record-rig` only for intentional changes to the rig baseline.
+
+### Inventory art
+
+After changing a model, its colors, or inventory items, run `npm run assets:thumbs` after the GLB export. This requires local Chrome and Blender 5.3 (or set `BLENDER` to its executable). A private Vite session gathers the visible meshes, including procedural items. Blender Eevee renders a transparent sheet. Chrome encodes the inventory atlas, five HUD weapon images, compatible attachment layers and two empty-slot outlines. Commit the generated WebP files and JSON together under `assets/build/thumbnails`. The watcher does not regenerate them.
+
+The loading screen uses `src/assets/loading.webp`, a picture of the menu depot with the current operator. Run `npm run assets:loading` with Vite running after changing either one.
+
+Run `npm run build` to embed the files for offline play. Base items share the atlas. Custom finishes and modifications use a cached 3D preview only in inventory and shop views. HUD slots overlay cyan WebP layers for compatible attachments on the white base weapon. `src/style.css` turns them grey. The layer list lives in `assets/build/thumbnails/hud.json`. Regenerate the whole set after changing sockets or compatibility. Run `npm run test:browser -- --no-previews` with Vite running to check the atlas and HUD.
+
+### Equipment and scenery
+
+Edit one Blender 5.3.1 file in `assets/source/equipment` or `assets/source/environment`. Run `npm run assets:props` for incremental export without touching weapon files. The matching GLBs live under `assets/build`. Both Vite and the offline build embed them. `npm run assets:watch` monitors weapons, equipment, scenery and the operator.
+
+Keep the root transforms at identity. The equipment files use overlapping Player and Bot collections. Toggle visibility in the Outliner to edit the Bot version. The harness is player-only. Most scenery uses Model. The safe uses separate Frame and Door roots. The game positions the hinge and controls the lamp and gold bars. Keep attachment origins in metres. Edit the Principled BSDF base color and preserve object properties `role` (Part, Bevel or Lens), `tint`, `finish` and `order`. The current loader uses solid colors and the existing game shaders. Review counts in `assets/props-manifest.json` when intentionally changing topology. A failed validation leaves the previous GLB intact.
+
+The renderer builds reduced meshes on demand, reuses vertex attributes and changes draw ranges for static scenery. Run `node scripts/check-detail.mjs` with the dev server running to check equipment, zoom recovery, scenery and team deathmatch. The wider tests are `npm run test:browser -- --no-previews` and `node scripts/sector-check.mjs`. Set RAID_URL when using a non-default server address.
+
+### Weapons
+
+All five weapons use individual Blender 5.3.1 files in `assets/source/weapons`. Edit the model, save it and run `npm run assets:build`. Set `BLENDER` to the executable if needed. For repeated edits run `npm run assets:watch` alongside Vite. Each changed file is exported in the background. Three.js validates a temporary GLB before replacing the corresponding file in `assets/build/weapons`. Commit both source and output.
+
+Keep Body and Magazine at identity under the root named in `assets/manifest.json`. Preserve the Tint color layer and point attribute _paint (0 unpainted, 1 stock or pistol grip, 2 handguard or pistol frame, 3 receiver or slide, 4 magazine). The exporter creates _normal8 for precise shading. Meshes without custom normals export flat. Spark and Ember use custom normals, so they export as shaded in Blender. Their Body and Magazine also have the custom property cull_hidden, which drops faces buried inside other parts at export. Keep the variant IDs stable. Review intentional changes to triangle counts, magazine masks and socket positions in the manifest.
+
+- `npm run assets:validate` checks the exported files without Blender.
+- `npm run assets:compare` checks packed triangle counts against the manifest. Only unchanged models also use the historical geometry comparison. The previous versions are kept in `assets/archive/weapons`.
+- `npm run build` writes all five weapon models to hashed binary files under `dist/assets/`. `scripts/pack-weapons.mjs` first stores them as integers with lossless Meshopt compression, then applies gzip. Vite uses the same packer. The browser needs DecompressionStream and WebGL 2. Instances share geometry and have separate magazines, skins and attachments.
+
+The comparison script reads `src/props.json`. The original `Outpost.blend` remains in Git history. The historical generator writes to `assets/.cache/legacy`. See the [migration report](docs/BLENDER.md).
 
 ## Development
 
 Use Node.js 22 or 24 and npm. Run `npm ci`, then `npm run dev` and open http://127.0.0.1:3000. Vite reloads edits automatically. Only the development server exposes `window.debugGame` for testing. Run `npm test` for the rules, motion and synthesized audio tests.
 
-With Chrome installed and Vite running, use `npm run build` and `npm run test:browser` to check the raid loop and refresh screenshots under `previews/`. The browser test uses a disposable profile.
+With Chrome installed and Vite running, use `npm run build` and `npm run test:browser` to check the raid loop and refresh screenshots under `previews/`. The browser test uses a disposable profile. Run `node scripts/raid-bench.mjs` to sample three raid views at 960 × 600 in Chrome. It reports median frame intervals, draw calls, triangles and elapsed time for 240 simulation steps. Frame intervals can be limited by display refresh. Patrols stay active with shooting disabled during the measurements.
 
-Run `npm run build` and deploy `dist/` to any static host. The generated HTML embeds Rapier3D, Three.js, Barlow fonts, licenses, styles and game code. Edit `src/index.html` instead of the generated file.
+### Static hosting
 
+Run `npm run build` and upload the entire generated `dist/` directory. Serve it over HTTP or HTTPS at the site root or under a directory such as `/outpost/`. Run `npm run preview` to test locally and `npm run test:static` to check a subdirectory deployment in Chrome. Edit `src/index.html` and rebuild after changes.
+
+Revalidate `index.html` on each visit. Files under `assets/` have content hashes and can be cached for a year with `immutable`. Enable Brotli or gzip for JS, CSS and HTML when available. Model files use an internal gzip stream decoded by the game. Serve them as ordinary binary files without adding a Content-Encoding header for that internal stream. Keep `licenses.txt` with the release.
+
+Both `dist/` and the separate single-file `offline/` build are generated locally and excluded from Git.
+
+- `src/sector.js` defines the tunnel boundaries, reinforcement routes and lock rules. `src/structures.js` builds the barracks, `src/battlefield.js` creates vehicles, cover, cabins and the military compound, and `src/gateways.js` creates the tunnels and flares. Run `node scripts/sector-check.mjs` with the development server running to check the raid in Chrome.
+- `src/collision.js` indexes static walls for movement and short rays. `src/detail.js` shares lower-detail geometry across distant bots. Scenery batches keep close and distant variants in one buffer.
+- `src/navigation.js` builds a clearance grid and finds paths around cover. `src/ai.js` handles awareness, target selection, movement and tactics. Run `node scripts/ai-check.mjs` with the development server running to simulate 90 seconds of a raid in Chrome.
 - `src/game.js` handles simulation, input, camera, bots and game states.
 - `src/rules.js` contains equipment, loot, stamina, damage and extraction rules.
 - `src/hero.js`, `src/models.js`, `src/art.js` and `src/world.js` generate and animate the 3D scene.
@@ -95,4 +159,4 @@ Run `npm run build` and deploy `dist/` to any static host. The generated HTML em
 
 1. **Controls and performance.** Save key bindings and settings. Compare frame times on a fixed route with twelve bots at different render scales.
 2. **Progression.** Add loadout presets and a way to spend extracted credits.
-3. **Map and AI.** Improve navigation, vary the loot and add another extraction route. The current map has a 116 × 116 m playable area, eight buildings, 28 chests, 12 lockers and one landing pad.
+3. **Map and AI.** Playtest sight lines between the eight spawn positions. The main area covers 176 × 200 m with two 26 m extraction tunnels. There are 26 chests including two cabin cases, ten lockers, five vehicle trunks and one safe.

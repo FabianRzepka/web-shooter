@@ -1,6 +1,23 @@
-import { FISTS, spare, plateHP, items } from "./rules.js";
-import { buildings, roads, limit } from "./world.js";
-import { exit, arms, durability } from "./rules.js";
+import { FISTS, spare, plateHP, items, mounts } from "./rules.js";
+import { buildings, roads } from "./world.js";
+import { elevation } from "./terrain.js";
+import {
+  limit,
+  north,
+  south,
+  safeSpot,
+  tunnels,
+  fence,
+  gates,
+  breach,
+  tower,
+  barricades,
+  vehicles,
+  barracks,
+  cabins,
+  tents,
+} from "./sector.js";
+import { exits, nearestExit, arms, durability } from "./rules.js";
 export const $ = (id) => document.getElementById(id);
 const shapes = {
   shield:
@@ -39,6 +56,8 @@ const shapes = {
   repair:
     '<path fill="#ffc15a" d="M2 25l13-13a9 9 0 0 1 11-11l-6 6 5 5 6-6a9 9 0 0 1-11 11L7 30z"/><circle cx="7" cy="25" r="2" fill="#343742"/>',
   med: '<rect x="1" y="8" width="30" height="21" rx="4" fill="#ff5750"/><path d="M9 9V4H23V9H20V7H12V9ZM13 11H19V15H23V21H19V25H13V21H9V15H13Z"/>',
+  pouch:
+    '<path fill-rule="evenodd" d="M5 9H27V28Q27 30 25 30H7Q5 30 5 28ZM9 3H23V9H9ZM11 5V7H21V5ZM9 13V16H23V13Z"/>',
   pack: '<path fill-rule="evenodd" d="M9 6V3Q9 1 11 1H21Q23 1 23 3V6Q29 7 29 14V27Q29 31 25 31H7Q3 31 3 27V14Q3 7 9 6ZM12 6H20V4H12ZM7 18V28H9V21H23V28H25V18ZM10 11V14H22V11Z"/>',
   fist: '<path d="M6 17V9Q9 6 12 9V6Q15 3 18 6V7Q21 4 24 8V10Q29 7 29 13V20L24 25V30H10V26L3 18Q1 13 6 14Z"/><path fill="#243548" d="M10 15H21L17 18H10Z"/>',
   gun3: '<path d="M1 12L17 9H28V7H51V9H55L57 13H72V16H53V18H39Q41 23 47 25L43 30Q35 26 33 18H26L22 26H16L19 17H14L3 22H1Z"/>',
@@ -50,17 +69,29 @@ const shapes = {
     '<path fill-rule="evenodd" d="M5 23V12Q5 3 16 3T27 12V23ZM9 20H23V12Q23 7 16 7T9 12ZM3 25H29V30H3Z"/><circle cx="16" cy="14" r="2"/>',
   scope:
     '<path d="M1 9H8V11H14V8H19V11H23L30 7V22L23 18H19V23H23V26H10V23H14V18H8V20H1Z"/>',
+  phantom:
+    '<g transform="rotate(-32 16 16)"><path d="M0 12H32V20H0Z"/></g>',
   silencer:
     '<g transform="rotate(-32 16 16)"><path d="M1 11H5V21H1ZM7 10H25V22H7ZM26 10H30V22H26Z"/></g>',
   grip: '<path d="M6 3H26V8H6ZM9 10H23L21 15V25H23V29H9V25H11V15Z"/>',
+  stock:
+    '<path fill-rule="evenodd" d="M1 9H14L28 6H31V26H27L22 18H14V14H1ZM19 10V14H26V10Z"/>',
+  brake:
+    '<g transform="rotate(-32 16 16)"><path fill-rule="evenodd" d="M2 11H8V21H2ZM9 9H30V23H9ZM13 12V20H16V12ZM19 12V20H22V12ZM25 12V20H27V12Z"/></g>',
   angle:
     '<path fill-rule="evenodd" d="M1 6H31V12L25 24H16L5 14H1ZM13 13L19 20H22L25 13Z"/>',
+  boltPart:
+    '<path fill-rule="evenodd" d="M1 8H25V10H30V15H25V17H19L23 24A4 4 0 1 1 19 26L14 17H1ZM4 11V14H11V11Z"/>',
   bolt: '<path d="M18 1L4 18H14L11 31L28 12H18L22 1Z"/>',
+  gun4: '<path d="M1 12L15 10H23V8H25V10H43V8H46V10H50V13H55V12H60V16H50V18H39L41 29L35 30L32 18H27L23 25H18L21 17H13L4 22H1Z"/>',
   gun1: '<path d="M16 5H57V14H39L36 20H29L26 30H15L20 14H16ZM30 14L29 18H35L37 14Z" fill-rule="evenodd"/>',
   gun2: '<path d="M1 12H17L20 10H46V12H71V16H48L46 18H33V23H26V18H21L18 24H13L15 17L1 23ZM14 3H21V4H34V2H42V9H34V7H21V9H14Z"/>',
   chip: '<path fill-rule="evenodd" d="M4 4H28V28H4ZM9 9V23H23V9ZM12 12H20V20H12Z"/>',
   gem: '<path d="M2 12L9 4H23L30 12 16 30ZM9 14L16 25 23 14Z" fill-rule="evenodd"/>',
   coin: '<circle cx="16" cy="16" r="12" stroke="currentColor" fill="none" stroke-width="4"/><path d="M16 7L23 16 16 25 9 16Z"/>',
+  key: '<path fill-rule="evenodd" d="M19 14a9 9 0 1 0-5 5l11 11h5v-6h-4v-4h-3v-3zM7 10a3 3 0 1 1 6 0 3 3 0 1 1-6 0"/>',
+  bullion:
+    '<path d="M2 23l4-9h13l-4 9zm16-9 4-5h6l-6 5zm0 9 5-7 6-5 2 6-9 6zM7 12l6-5h8l-5 5z"/>',
 };
 export function icon(name) {
   return (
@@ -94,7 +125,7 @@ export function resizeHud() {
 }
 export function plateMeter(vest) {
   const segments = Array.from({ length: vest.plates }, (_, i) => {
-    const fill = Number(i < vest.hp / plateHP);
+    const fill = Math.min(1, Math.max(0, vest.hp / plateHP - i));
     return '<span><u style="width:' + fill * 100 + '%"></u></span>';
   }).join("");
   return (
@@ -107,19 +138,39 @@ export function plateMeter(vest) {
     "</em>"
   );
 }
-export function gear(p) {
+export function gear(p, supply) {
   $("timer").textContent = [Math.floor(p.time / 60), Math.floor(p.time % 60)]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
   $("kills").textContent = p.kills;
-  $("life").style.width = p.hp + "%";
+  const life = $("life"),
+    track = life.parentElement;
+  const hp = p.hp + "%";
+  const previous = track.style.getPropertyValue("--hp");
+  if (previous !== hp) {
+    track.classList.toggle("losingHealth", p.hp < parseFloat(previous));
+    track.style.setProperty("--hp", hp);
+    track.closest(".line").classList.toggle("lowHealth", p.hp <= 30);
+  }
+  const heal = items[supply?.id]?.heal ?? 0;
+  $("lifePreview").style.width = Math.min(100 - p.hp, heal) + "%";
+  const bleeding = p.bleeding && p.hp > 0,
+    wound = $("bleedEdges");
+  wound.hidden = !bleeding;
+  if (bleeding) {
+    wound.style.setProperty("--loss", (1 - p.hp / 100).toFixed(2));
+    // Every point lost to the wound lands as a heartbeat at the edges.
+    if (previous !== hp)
+      wound.firstElementChild.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 850,
+        easing: "ease-out",
+      });
+  }
   const vest = items[p.worn.vest],
     bar = $("armor");
   if (bar.dataset.id !== (p.worn.vest ?? "")) {
     bar.dataset.id = p.worn.vest ?? "";
     bar.innerHTML = vest ? plateMeter(vest) : "";
-    $("vestCondition").textContent = vest ? vest.durability + "%" : "";
-    $("armorNum").textContent = (vest?.hp ?? 0) / plateHP;
   }
   const quickItems = p.quickSlots;
   $("bleeding").hidden = !p.bleeding;
@@ -129,69 +180,151 @@ export function gear(p) {
   $("lifeNum").textContent = p.hp;
   $("count").textContent = p.ammo[p.index] ?? "";
   $("stock").textContent =
-    p.index === FISTS ? "" : "/ " + (spare(p) === Infinity ? "∞" : spare(p));
-  $("gunName").textContent = arms[p.index]?.name ?? "Fists";
-  $("staminaNum").textContent = Math.ceil(p.stamina);
+    p.index === FISTS ? "" : spare(p) === Infinity ? "∞" : spare(p);
+  const gun = arms[p.index],
+    rounds = p.ammo[p.index];
+  $("ammo").dataset.level = !gun
+    ? ""
+    : rounds === 0
+      ? "empty"
+      : rounds <= gun.capacity * 0.2
+        ? "low"
+        : "";
+  nameGun(gun?.name ?? "Fists");
   $("stamina").style.width = p.stamina + "%";
   $("stamina").classList.toggle("tired", p.exhausted);
+  $("stamina").closest(".line").classList.toggle("rested", p.stamina >= 100);
   $("helmetStatus").hidden = !p.worn.helmet;
   $("vestStatus").hidden = !p.worn.vest;
-  $("condition").textContent = durability(p) + "%";
-  $("condition").style.color = durability(p) <= 25 ? "#ff996a" : "#fff";
+  const helmet = durability(p);
+  $("helmetStatus").dataset.wear =
+    helmet <= 25 ? "bad" : helmet <= 60 ? "worn" : "";
+  $("helmetStatus").ariaLabel = "Helmet " + helmet + "%";
   const key = [
     p.index,
     p.primary,
     p.sidearm,
+    ...mounts.map(slot => p.mods?.[p.primary]?.[slot]),
+    ...mounts.map(slot => p.mods?.[p.sidearm]?.[slot]),
     ...quickItems,
     ...quickItems.map((id) => p[id]),
+    !!slotArt,
   ].join();
   if ($("slots").dataset.key === key) return;
   $("slots").dataset.key = key;
+  const active = p.index === 1 || p.index === FISTS ? 1 : 0;
   $("slots").innerHTML = [
-    p.primary == null ? "gun0" : "gun" + p.primary,
-    "gun1",
-    ...quickItems.map((id) => items[id].icon),
-  ]
-    .map(
-      (name, i) =>
-        '<div class="slot ' +
-        ((i === 0 && p.primary == null) || (i === 1 && p.sidearm == null)
-          ? "emptyWeapon "
-          : "") +
-        (i === (p.index === 1 || p.index === FISTS ? 1 : 0) ? "active" : "") +
-        '"><span>' +
-        (i + 1) +
+    weaponSlot(0, p.primary, active === 0, p.mods?.[p.primary]),
+    weaponSlot(1, p.sidearm, active === 1, p.mods?.[p.sidearm]),
+    ...quickItems.map(
+      (id, i) =>
+        '<div class="slot"><span>' +
+        (i + 3) +
         "</span>" +
-        icon(name) +
-        (i >= 2 ? "<b>" + p[quickItems[i - 2]] + "</b>" : "") +
-        "</div>",
-    )
-    .join("");
+        icon(items[id].icon) +
+        "<b>" +
+        p[id] +
+        "</b></div>",
+    ),
+  ].join("");
 }
+
+// The name shows for a moment after a swap, then leaves only the numbers.
+let nameTimer;
+function nameGun(name) {
+  const label = $("gunName");
+  if (label.textContent === name) return;
+  label.textContent = name;
+  label.classList.add("fresh");
+  clearTimeout(nameTimer);
+  nameTimer = setTimeout(() => label.classList.remove("fresh"), 2200);
+}
+
+// The white base and its mounted parts share a projection, independent of skins.
+let slotArt = null;
+export function useSlotArt(images) {
+  slotArt = images;
+  const slots = document.getElementById("slots");
+  if (slots) slots.dataset.key = "";
+}
+function weaponSlot(i, gun, active, mods) {
+  const empty = gun == null,
+    shown = gun ?? (i === 0 ? 0 : 1);
+  const classes =
+    "slot weapon " +
+    (i === 0 ? "main" : "side") +
+    (empty ? " emptyWeapon" : "") +
+    (active ? " active" : "");
+  const grade = empty ? "" : items[gunItem(shown)].grade;
+  return `<div class="${classes} ${grade}"><span>${i + 1}</span>${weaponArt(shown, mods, empty)}</div>`;
+}
+export function weaponArt(shown, mods, empty = false) {
+  const look = slotArt?.[shown];
+  if (!look) return icon("gun" + shown);
+  const layers = empty ? [] : mounts.map(slot => look.parts[mods?.[slot]]).filter(Boolean);
+  return (
+    '<img alt="" draggable="false" src="' +
+    (empty ? look.outline : look.art) +
+    '">' +
+    layers.map(src => '<img class="mounted" alt="" draggable="false" src="' + src + '">').join("")
+  );
+}
+const gunItem = (gun) => Object.keys(items).find((k) => items[k].gun === gun);
 export function mapDraw(trees) {
   const tex = document.createElement("canvas");
-  tex.width = tex.height = 380;
+  const width = 260,
+    height = 224,
+    left = -130,
+    top = -118,
+    pixels = 6;
+  tex.width = width * pixels;
+  tex.height = height * pixels;
   const t = tex.getContext("2d");
-  t.fillStyle = "#648953";
-  t.fillRect(0, 0, 380, 380);
-  t.translate(190, 190);
-  const span = 2 * (limit + 5);
-  t.scale(380 / span, 380 / span);
+  t.scale(pixels, pixels);
+  t.translate(-left, -top);
+  t.fillStyle = "#233d43";
+  t.fillRect(left, top, width, height);
+  t.beginPath();
+  t.rect(-limit, north, 2 * limit, south - north);
+  for (const area of tunnels)
+    t.rect(
+      area.west,
+      area.north,
+      area.east - area.west,
+      area.south - area.north,
+    );
+  t.fillStyle = "#536559";
+  t.fill();
+  t.lineWidth = 0.45;
+  t.strokeStyle = "#b9c9a1";
+  t.stroke();
+  t.clip();
   for (let i = 0; i < 450; i++) {
     t.fillStyle = ["#a6bd604b", "#416e4b46", "#53804280"][i % 3];
     t.beginPath();
     t.arc(
-      Math.sin(32 * i) * 45,
-      Math.sin(i * 8) * 46,
+      Math.sin(32 * i) * limit,
+      Math.sin(i * 8) * 100 - 6,
       3 + (i % 5),
       0,
       Math.PI * 2,
     );
     t.fill();
   }
+  // Shade the same slopes the player walks, under roads and landmarks.
+  for (let z = north; z < south; z++)
+    for (let x = -limit; x < limit; x++) {
+      const y = elevation(x, z);
+      if (!y) continue;
+      const light = y - elevation(x - 1, z - 1) + y * 0.08;
+      t.fillStyle = light > 0 ? "#ffe5a0" : "#122c34";
+      t.globalAlpha = Math.min(0.55, Math.abs(light) * 0.65);
+      t.fillRect(x, z, 1, 1);
+    }
+  t.globalAlpha = 1;
   t.lineCap = t.lineJoin = "round";
   for (const path of roads) {
-    t.strokeStyle = "#c9b57a";
+    t.strokeStyle = "#ae9f83";
     t.lineWidth = 3.4;
     t.beginPath();
     path.forEach(([x, z]) => t.lineTo(x, z));
@@ -211,44 +344,146 @@ export function mapDraw(trees) {
     t.fillStyle = "#8c8380";
     t.fillRect(x, z - d / 2, w / 2, d);
   }
-  t.lineWidth = 0.25;
-  t.strokeStyle = "#efffd84a";
-  const edge = span / 2;
-  for (let i = -edge; i <= edge; i += span / 6) {
+  t.fillStyle = "#333b37";
+  for (const [x, z, w, d] of barricades) t.fillRect(x - w / 2, z - d / 2, w, d);
+  for (const [x, z] of vehicles) t.fillRect(x - 1.25, z - 2.5, 2.5, 5);
+  t.fillStyle = "#433e36";
+  t.fillRect(tower[0] - 2.5, tower[1] - 2.5, 5, 5);
+  for (const [x, z, w, d] of tents) {
+    t.fillStyle = "#989763";
+    t.fillRect(x - w / 2, z - d / 2, w, d);
+    t.fillStyle = "#656a46";
+    t.fillRect(x, z - d / 2, w / 2, d);
+  }
+  for (const [x, z, X, Z] of fence) {
+    t.strokeStyle = "#ded3ad";
+    t.lineWidth = 0.9;
     t.beginPath();
-    t.moveTo(i, -edge);
-    t.lineTo(i, edge);
-    t.moveTo(-edge, i);
-    t.lineTo(edge, i);
+    t.moveTo(x, z);
+    t.lineTo(X, Z);
     t.stroke();
   }
-  const c = $("map").getContext("2d");
-  return function (x, z, yaw) {
-    c.fillStyle = "#182a2c";
-    c.fillRect(0, 0, 380, 380);
+  for (const tunnel of tunnels) {
+    t.fillStyle = "#304755";
+    t.fillRect(tunnel.west, tunnel.north, 26, 10);
+    t.fillStyle = "#84eacc";
+    for (const z of [tunnel.north, tunnel.south])
+      t.fillRect(tunnel.west, z, 26, 0.28);
+  }
+  t.lineWidth = 0.18;
+  t.strokeStyle = "#efffd84a";
+  for (let i = -120; i <= 120; i += 15) {
+    t.beginPath();
+    t.moveTo(i, top);
+    t.lineTo(i, top + height);
+    t.moveTo(left, i);
+    t.lineTo(left + width, i);
+    t.stroke();
+  }
+  const mini = $("map").getContext("2d");
+  return function (x, z, yaw, markSafe, canvas) {
+    const full = !!canvas,
+      c = full ? canvas.getContext("2d") : mini;
+    const exit = nearestExit({ x, z });
     c.save();
-    c.translate(190, 169);
-    c.scale(332 / span, 332 / span);
-    c.drawImage(tex, -span / 2, -span / 2, span, span);
+    if (full) {
+      c.scale(pixels, pixels);
+      c.translate(-left, -top);
+    } else {
+      c.fillStyle = "#233d43";
+      c.fillRect(0, 0, 380, 380);
+      c.translate(190, 166);
+      c.scale(3.2, 3.2);
+      c.translate(
+        -Math.max(-71, Math.min(x, 71)),
+        -Math.max(-66, Math.min(39, z)),
+      );
+    }
+    c.drawImage(tex, left, top, width, height);
     c.strokeStyle = "#b9ffdf";
-    c.lineWidth = 0.57;
+    c.lineWidth = 0.42;
     c.setLineDash([1.5, 1.6]);
     c.beginPath();
     c.moveTo(x, z);
+    if (Math.abs(x) < limit) c.lineTo(Math.sign(exit.x) * limit, exit.z);
     c.lineTo(exit.x, exit.z);
     c.stroke();
     c.setLineDash([]);
-    c.save();
-    c.translate(exit.x, exit.z);
-    c.rotate(Math.PI / 4);
-    c.fillStyle = "#194746";
-    c.fillRect(-3, -3, 6, 6);
-    c.strokeStyle = "#3dffb8";
-    c.lineWidth = 1;
-    c.strokeRect(-3, -3, 6, 6);
-    c.restore();
+    function tag(text, a, b, color = "#fff4d0") {
+      c.font = "700 5.2px barlow-condensed,sans-serif";
+      c.textAlign = "center";
+      const w = c.measureText(text).width + 3;
+      c.fillStyle = "#102536ed";
+      c.fillRect(a - w / 2, b - 4.7, w, 7.2);
+      c.fillStyle = color;
+      c.fillText(text, a, b + 0.3);
+    }
+    if (full) {
+      tag("NORTH MILITARY BASE", barracks[0], north - 5);
+      tag("FIELD CLINIC", -62, -40);
+      tag("WATERWORKS", 59, -47);
+      tag("OUTPOST 07", 0, 23);
+      for (const [cx] of cabins) tag("CABIN", cx, south - 3);
+      for (const t of tunnels) tag(t.name + " EXIT", t.x, t.z - 9, "#75ffce");
+      tag("N ↑", 112, north);
+      if (markSafe) tag("SAFE · 2F", -8, -95, "#ffd157");
+      c.strokeStyle = "#ffd157";
+      if (markSafe) {
+        c.beginPath();
+        c.moveTo(-20, -96);
+        c.lineTo(safeSpot.x, safeSpot.z);
+        c.stroke();
+      }
+      tag("BREACH", breach[0] - 21, breach[1] + 1, "#efb89a");
+      for (const [gx, gz, a] of [
+        [...gates[0].slice(0, 2), 0],
+        [...gates[1].slice(0, 2), -Math.PI / 2],
+        [...breach, Math.PI / 2],
+      ]) {
+        c.save();
+        c.translate(gx, gz);
+        c.rotate(a);
+        c.strokeStyle = gx === breach[0] ? "#efb89a" : "#f1e4c6";
+        c.lineWidth = 0.94;
+        c.beginPath();
+        c.moveTo(-2, 1.3);
+        c.lineTo(0, -1);
+        c.lineTo(2, 1.3);
+        c.stroke();
+        c.restore();
+      }
+    }
+    if (markSafe) {
+      c.save();
+      c.translate(safeSpot.x, safeSpot.z);
+      c.fillStyle = "#ffe082";
+      c.strokeStyle = "#462e17";
+      c.lineWidth = 0.64;
+      c.beginPath();
+      c.arc(0, 0, 3.2, 0, 7);
+      c.fill();
+      c.stroke();
+      c.fillStyle = "#462e17";
+      c.beginPath();
+      c.arc(0, -0.65, 1.05, 0, 7);
+      c.fill();
+      c.fillRect(-0.49, -0.42, 0.98, 2.18);
+      c.restore();
+    }
+    for (const point of exits) {
+      c.save();
+      c.translate(point.x, point.z);
+      c.rotate(Math.PI / 4);
+      c.fillStyle = "#194746";
+      c.fillRect(-3, -3, 6, 6);
+      c.strokeStyle = "#3dffb8";
+      c.lineWidth = 1;
+      c.strokeRect(-3, -3, 6, 6);
+      c.restore();
+    }
     c.translate(x, z);
     c.rotate(yaw);
+    if (full) c.scale(0.65, 0.65);
     c.fillStyle = "#ffffff47";
     c.beginPath();
     c.moveTo(0, 0);
@@ -257,7 +492,7 @@ export function mapDraw(trees) {
     c.fill();
     c.lineWidth = 1.5;
     c.strokeStyle = "#142034";
-    c.fillStyle = "#ffdc24";
+    c.fillStyle = "#f4ffff";
     c.beginPath();
     c.moveTo(0, -5);
     c.lineTo(3.9, 3.8);
@@ -267,25 +502,35 @@ export function mapDraw(trees) {
     c.stroke();
     c.fill();
     c.restore();
+    if (full) return;
     c.font = "italic 800 36px barlow-condensed";
     c.fillStyle = "white";
     c.fillText("N", 17, 42);
     const region =
-      x < -41 && z < -22
-        ? "FIELD CLINIC"
-        : x > 40 && z < -9
-          ? "WATERWORKS"
-          : z > 46
-            ? "TIMBER YARD"
-            : z < -37 && x < -5
-              ? "NORTH DEPOT"
-              : z > 18
-                ? "SOUTH BASE"
-                : z > -9
-                  ? "WATCHTOWER"
-                  : z > -28
-                    ? "WAREHOUSES"
-                    : "LANDING PAD";
+      Math.abs(x) >= limit - 10 && Math.abs(z - exit.z) < 5
+        ? exit.name + " TUNNEL"
+        : Math.abs(x - barracks[0]) < 6 && Math.abs(z - barracks[1]) < 6
+          ? "BARRACKS"
+          : (x < gates[1][0] && z < gates[0][1]) ||
+              (Math.abs(x - barracks[0]) < 8 && z < -56)
+            ? "NORTH MILITARY"
+            : z > 70
+              ? "CABINS"
+              : x < -54 && z < -29
+                ? "FIELD CLINIC"
+                : x > 52 && z < -12
+                  ? "WATERWORKS"
+                  : z > 60
+                    ? "TIMBER YARD"
+                    : z < -48 && x < -5
+                      ? "NORTH DEPOT"
+                      : z > 24
+                        ? "SOUTH BASE"
+                        : z > -12
+                          ? "WATCHTOWER"
+                          : z > -36
+                            ? "WAREHOUSES"
+                            : "NORTH ROAD";
     if ($("place").textContent !== region) $("place").textContent = region;
   };
 }

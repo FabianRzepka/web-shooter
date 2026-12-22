@@ -1,0 +1,90 @@
+{
+  "blender": "5.3.1",
+  "models": {
+    "spark": {
+      "redesigned": true,
+      "variant": 0,
+      "magazineMasks": [0, 4],
+      "source": "assets/source/weapons/spark.blend",
+      "output": "assets/build/weapons/spark.glb",
+      "root": "Spark_AR",
+      "parts": { "Body": 4830, "Magazine": 294 },
+      "sockets": {
+        "Socket_Muzzle": [0, 0.02, -0.94],
+        "Socket_Optic": [0, 0.101, -0.118],
+        "Socket_Grip": [0, -0.055, -0.41679],
+        "Socket_RightHand": [0, -0.101, 0.009],
+        "Socket_LeftHand": [0, -0.071, -0.31562],
+        "Socket_Magazine": [0, -0.193, -0.187]
+      }
+    },
+    "kite": {
+      "redesigned": true,
+      "variant": 1,
+      "magazineMasks": [4],
+      "source": "assets/source/weapons/kite.blend",
+      "output": "assets/build/weapons/kite.glb",
+      "root": "Kite",
+      "parts": { "Body": 1835, "Magazine": 66 },
+      "sockets": {
+        "Socket_Muzzle": [0, 0.02, -0.286],
+        "Socket_Optic": [0, 0.053, 0.00746],
+        "Socket_Grip": [0, -0.101, 0.009],
+        "Socket_RightHand": [0, -0.101, 0.009],
+        "Socket_LeftHand": [-0.061, -0.071, -0.054],
+        "Socket_Magazine": [0, -0.199, 0.045]
+      }
+    },
+    "ridge": {
+      "redesigned": true,
+      "variant": 2,
+      "magazineMasks": [4],
+      "source": "assets/source/weapons/ridge.blend",
+      "output": "assets/build/weapons/ridge.glb",
+      "root": "Ridge",
+      "parts": { "Body": 4068, "Magazine": 128 },
+      "sockets": {
+        "Socket_Muzzle": [0, 0.0435, -1.08],
+        "Socket_Optic": [0, 0.101, -0.118],
+        "Socket_Grip": [0, -0.055, -0.39127],
+        "Socket_RightHand": [0, -0.101, 0.009],
+        "Socket_LeftHand": [0, -0.017, -0.33],
+        "Socket_Magazine": [0, -0.119, -0.18]
+      }
+    },
+    "ember": {
+      "redesigned": true,
+      "variant": 3,
+      "magazineMasks": [0, 4],
+      "source": "assets/source/weapons/ember.blend",
+      "output": "assets/build/weapons/ember.glb",
+      "root": "Ember_K7",
+      "parts": { "Body": 3086, "Magazine": 1176 },
+      "sockets": {
+        "Socket_Muzzle": [0, 0.02, -0.83],
+        "Socket_Optic": [0, 0.101, -0.118],
+        "Socket_Grip": [0, -0.055, -0.39127],
+        "Socket_RightHand": [0, -0.101, 0.009],
+        "Socket_LeftHand": [0, -0.071, -0.305],
+        "Socket_Magazine": [0, -0.207, -0.208]
+      }
+    },
+    "badger": {
+      "redesigned": true,
+      "variant": 4,
+      "magazineMasks": [0, 4],
+      "source": "assets/source/weapons/badger.blend",
+      "output": "assets/build/weapons/badger.glb",
+      "root": "Honey_Badger",
+      "parts": { "Body": 4531, "Magazine": 294 },
+      "sockets": {
+        "Socket_Muzzle": [0, 0.02, -0.644],
+        "Socket_Optic": [0, 0.101, -0.118],
+        "Socket_Grip": [0, -0.055, -0.3905],
+        "Socket_RightHand": [0, -0.101, 0.009],
+        "Socket_LeftHand": [0, -0.071, -0.305],
+        "Socket_Magazine": [0, -0.2106, -0.1876]
+      }
+    }
+  }
+}

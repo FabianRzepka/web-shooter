@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from "three";
 
 // Grip points in the four imported weapon meshes, in weapon coordinates.
 const centers = [
-  new Vector3(0, -0.193, -0.187),
+  new Vector3(0, -0.193, -0.187), // Fallback for rigs without sockets.
   new Vector3(0, -0.199, 0.045),
   new Vector3(0, -0.119, -0.18),
   new Vector3(0, -0.207, -0.208),
@@ -23,7 +23,7 @@ export function magazineMotion(chest, hold) {
     if (!gun || !progress) falling = false;
     if (!gun) return;
     const mag = gun.magazine,
-      center = centers[index];
+      center = gun.sockets?.Magazine ?? centers[index];
     mag.visible = true;
     mag.rotation.set(0, 0, 0);
     mag.position.set(0, 0, 0);

@@ -4,42 +4,16 @@ import {
   landingPose,
   newGait,
   updateCarry,
+  updateAim,
   carryWeight,
   raiseTime,
 } from "./movement.js";
 import { hero } from "./hero.js";
+import { hangar } from "./hangar.js";
 import { rifle } from "./models.js";
-import { FISTS, arms, items, fresh, compatible } from "./rules.js";
+import { FISTS, arms, items, fresh, compatible, mountsFor } from "./rules.js";
 import { $ } from "./hud.js";
 
-function contours(canvas, w, h) {
-  canvas.width = w;
-  canvas.height = h;
-  const c = canvas.getContext("2d");
-  c.lineWidth = 0.9;
-  for (const [x, y, size] of [
-    [0.98, 1.08, 0.38],
-    [0.13, -0.31, 0.37],
-    [1.15, 0.06, 0.26],
-    [-0.07, 1.16, 0.27],
-  ]) {
-    for (let j = 0; j < 28; j++) {
-      c.strokeStyle = j % 5 === 0 ? "#99cbeb19" : "#a3c6e80d";
-      c.beginPath();
-      for (let i = 0; i < 241; i++) {
-        const a = (i / 240) * 2 * Math.PI;
-        const r =
-          (size - j * 0.01) *
-          (1 +
-            0.077 * Math.cos(4 * a + j * 0.047) +
-            0.047 * Math.sin(7 * a + j * 0.06) +
-            0.021 * Math.sin(a * 13));
-        c.lineTo((x + r * Math.cos(a)) * w, (y + 1.49 * r * Math.sin(a)) * h);
-      }
-      c.stroke();
-    }
-  }
-}
 const motionNames = [
   "Idle",
   "Walk",
@@ -57,68 +31,116 @@ const motionNames = [
   "Change direction",
   "Running hop",
   "Sprint to aim & fire",
+  "Hip to sights",
 ];
-const labels = { optic: "Sight", muzzle: "Suppressor", grip: "Grip" };
+const labels = {
+  optic: "Sight",
+  muzzle: "Muzzle",
+  grip: "Grip",
+  stock: "Stock",
+  bolt: "Bolt",
+};
+// Dust drifting through the light around the character.
+function motes() {
+  const count = 90,
+    seeds = new Float32Array(count * 4).map(() => Math.random());
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.BufferAttribute(new Float32Array(count * 3), 3));
+  geometry.setAttribute("seed", new T.BufferAttribute(seeds, 4));
+  const points = new T.Points(
+    geometry,
+    new T.ShaderMaterial({
+      uniforms: { time: { value: 0 }, scale: { value: 1 } },
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader: `attribute vec4 seed; uniform float time,scale; varying float glow;
+        void main(){
+          vec3 p=seed.xyz;
+          p.x=fract(p.x+time*(.004+.006*seed.w));
+          p.y=fract(p.y-time*(.003+.005*seed.x));
+          glow=smoothstep(0.,.15,p.y)*smoothstep(1.,.85,p.y)*(.35+.65*sin(time*.6+seed.w*40.));
+          p=vec3(p.x*4.4-2.6,p.y*2.5-.9,p.z*3.6-2.6);
+          p.x+=.07*sin(time*.35+seed.z*30.);
+          vec4 v=viewMatrix*vec4(p,1.);
+          gl_Position=projectionMatrix*v;
+          gl_PointSize=scale*(.006+.012*seed.w*seed.w)/-v.z;
+        }`,
+      fragmentShader: `varying float glow; void main(){
+        float d=length(gl_PointCoord-.5);
+        gl_FragColor=vec4(.62,.82,.95,max(0.,glow)*.3*smoothstep(.5,.05,d));
+      }`,
+    }),
+  );
+  points.frustumCulled = false;
+  return points;
+}
 export function lobby(renderer, previewSound, previewEffect) {
   const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 14);
+    camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 14),
+    stage = new T.PerspectiveCamera(40, 1, 0.1, 40);
+  const depot = hangar(renderer);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  // Camera distance from the character. Sets how much of the depot is seen.
+  const reach = 3.1,
+    ground = -0.915;
   const rig = new T.Group();
+  const sightTarget = new T.Vector3();
   scene.add(rig);
   const operator = hero(rig);
   const profiles = arms.map((_, i) => rifle(rig, i));
   const kit = fresh();
   let equipped = fresh();
-  const main = new T.DirectionalLight(0xffeddb, 2.52);
-  main.position.set(-3, 4, 4);
+  const main = new T.DirectionalLight(0xffffff, 1);
   main.castShadow = true;
   Object.assign(main.shadow.camera, {
-    left: -1.55,
-    right: 1.55,
-    bottom: -1.55,
-    top: 1.55,
+    left: -1.75,
+    right: 1.75,
+    bottom: -1.75,
+    top: 1.75,
     near: 0.1,
     far: 12,
   });
   main.shadow.mapSize.set(1024, 1024);
   main.shadow.normalBias = 0.006;
   main.shadow.bias = -0.00015;
-  const rim = new T.DirectionalLight(0x86d8ff, 3.8);
-  rim.position.set(1, 2, -2);
-  const warm = new T.DirectionalLight(0xffc079, 1.35);
-  warm.position.set(-2, 1, -2);
-  scene.add(main, rim, warm, new T.HemisphereLight(0xf1f7ff, 0xa7abcc, 1.75));
-  const platform = new T.Group();
-  scene.add(platform);
-  for (const [r, width, opacity] of [
-    [0.83, 0.004, 0.52],
-    [0.872, 0.002, 0.21],
-    [1.02, 0.002, 0.15],
-    [1.26, 0.002, 0.085],
-  ]) {
-    const ring = new T.Mesh(
-      new T.RingGeometry(r, r + width, 128),
-      new T.MeshBasicMaterial({
-        transparent: true,
-        opacity,
-        color: 0x9de3ff,
-        side: T.DoubleSide,
-        depthWrite: false,
-      }),
-    );
-    ring.rotation.x = -Math.PI * 0.5;
-    platform.add(ring);
+  const rim = new T.DirectionalLight(0xffffff, 1);
+  const warm = new T.DirectionalLight(0xffffff, 1);
+  const fill = new T.HemisphereLight(0xffffff, 0xffffff, 1);
+  scene.add(main, rim, warm, fill);
+  // Same four lights for both looks, so materials never recompile.
+  // Each row is color, intensity and direction.
+  const bench = [
+    [0xffeddb, 3.35, [-0.95, 2.45, 4]],
+    [0x86d8ff, 2.1, [1, 2, -2]],
+    [0xffc079, 1.35, [-2, 1, -2]],
+  ];
+  const night = [
+    [0xe2fff4, 3.5, [-1.5, 4.2, 2.7]],
+    [0x9df5dc, 5.4, [-0.9, 3.8, -2.4]],
+    [0xff6a48, 1.9, [2.8, 1.1, -2.1]],
+  ];
+  function relight(studio) {
+    (studio ? bench : night).forEach(([color, power, at], i) => {
+      const light = [main, rim, warm][i];
+      light.color.setHex(color);
+      light.intensity = power;
+      light.position.set(...at);
+    });
+    fill.color.setHex(studio ? 0xf1f7ff : 0x9fc9bf);
+    fill.groundColor.setHex(studio ? 0xa7abcc : 0x252e2c);
+    fill.intensity = studio ? 1.75 : 0.72;
   }
-  const shade = new T.Mesh(
-    new T.CircleGeometry(0.84, 80),
-    new T.MeshBasicMaterial({
-      color: 0x8edaff,
-      transparent: true,
-      opacity: 0.09,
-      depthWrite: false,
-    }),
+  // The character's shadow on the depot floor.
+  const platform = new T.Mesh(
+    new T.CircleGeometry(1.7, 48),
+    new T.ShadowMaterial({ opacity: 0.55, depthWrite: false }),
   );
-  shade.rotation.x = -Math.PI * 0.5;
-  platform.add(shade);
+  platform.rotation.x = -Math.PI * 0.5;
+  platform.receiveShadow = true;
+  scene.add(platform);
+  const dust = motes();
+  scene.add(dust);
   const viewer = $("studio");
   let debug = false,
     profile = false,
@@ -133,10 +155,12 @@ export function lobby(renderer, previewSound, previewEffect) {
     pan = 0,
     dirty = true,
     lastWidth,
-    lastHeight;
+    lastHeight,
+    exposed,
+    changed = 0;
   const defaults = () => {
     angle = profile ? -1.155 : Math.PI - 0.41;
-    tilt = profile ? 0.2 : 0.115;
+    tilt = profile ? 0.2 : debug ? 0.115 : 0;
     zoom = 1;
     pan = 0;
     dirty = true;
@@ -147,7 +171,7 @@ export function lobby(renderer, previewSound, previewEffect) {
     profiles.forEach((g, i) => {
       g.root.visible = profile && i === kit.index;
       g.root.position.z =
-        [0.249, 0.116, 0.374, 0.249][i] + (kit.mods[i].muzzle ? 0.095 : 0);
+        [0.304, 0.116, 0.374, 0.249, 0.18][i] + (kit.mods[i].muzzle ? 0.095 : 0);
       g.update(kit.mods[i]);
     });
     operator.body.scale.x = -Math.abs(operator.body.scale.x);
@@ -156,7 +180,6 @@ export function lobby(renderer, previewSound, previewEffect) {
       platform.visible =
         !profile;
     operator.root.position.y = -0.91;
-    platform.position.y = -0.915;
     operator.shadow.position.y = -0.905;
     dirty = true;
   }
@@ -221,9 +244,7 @@ export function lobby(renderer, previewSound, previewEffect) {
       Object.entries(labels)
         .filter(
           ([slot]) =>
-            kit.index !== FISTS &&
-            !(kit.index === 1 && slot === "grip") &&
-            !(kit.index === 2 && slot === "optic"),
+            kit.index !== FISTS && mountsFor(kit.index).includes(slot),
         )
         .map(([slot, label]) =>
           option(
@@ -361,9 +382,9 @@ export function lobby(renderer, previewSound, previewEffect) {
       h = innerHeight,
       mobile = w <= 750;
     if (w !== lastWidth || h !== lastHeight) {
-      contours($("terrainLines"), w, h);
       lastWidth = w;
       lastHeight = h;
+      changed = ms;
       dirty = true;
     }
     if (!dirty && (paused || profile || ms - lastRender < (debug ? 15 : 32)))
@@ -381,8 +402,14 @@ export function lobby(renderer, previewSound, previewEffect) {
     const flight = hop ? 4.65 / 9 : 0.77;
     const air = jumpTime >= 0 && jumpTime < flight;
     const transition = motion === 15;
-    const sinceBrake = (clock % 3.2) - 1.4;
+    const elapsed = transition
+      ? clock % 3.2
+      : motion === 11
+        ? clock % 2.4
+        : clock;
+    const sinceBrake = elapsed - 1.4;
     const engaging = transition && sinceBrake >= 0;
+    const sightCycle = motion === 16 && clock % 2.6 >= 0.75 && clock % 2.6 < 2;
     const run = transition
       ? Math.exp(-11 * Math.max(0, sinceBrake))
       : motion === 2 || motion === 11 || hop
@@ -390,12 +417,13 @@ export function lobby(renderer, previewSound, previewEffect) {
         : 0;
     const crouch = motion === 3 || motion === 4 ? 1 : 0;
     const sidestep = Math.tanh(7 * Math.sin(clock * 2.7));
+    const sprintSpeed = 6.45 * (1 - Math.exp(-10 * elapsed));
     const forward = transition
-      ? 6.45 * Math.exp(-18 * Math.max(0, sinceBrake))
+      ? sprintSpeed * Math.exp(-18 * Math.max(0, sinceBrake))
       : motion === 13
         ? 4.13 * sidestep
         : run
-          ? 6.45 *
+          ? sprintSpeed *
             (motion === 11
               ? Math.exp(-18 * Math.max(0, (clock % 2.4) - 1.45))
               : 1)
@@ -419,8 +447,9 @@ export function lobby(renderer, previewSound, previewEffect) {
         gait,
         dt,
         run > 0 && forward > 2.8 && !air,
-        engaging || motion === 6 || motion === 7,
+        engaging || motion === 6 || motion === 7 || sightCycle,
       );
+      updateAim(gait, dt, sightCycle);
       advanceGait(
         gait,
         lateral * dt,
@@ -451,15 +480,25 @@ export function lobby(renderer, previewSound, previewEffect) {
         operator.fireShot(gun.kick);
     }
     operator.animate(clock, gait, {
+      aimPoint:
+        motion === 16
+          ? operator.root.localToWorld(sightTarget.set(0, 1.61, -20))
+          : null,
       air,
       runningJump: hop,
       vy: air ? 9 * flight - 18 * jumpTime : 0,
       landing: landingPose(jumpTime - flight, hop ? 0.65 : 1),
       reload:
         motion === 8 && gun
-          ? Math.min(1, (clock % (gun.load + 0.65)) / gun.load)
+          ? Math.min(1, (clock % (gun.load + 0.65)) / (gun.load - (gun.bolt ?? 0)))
           : 0,
-      ads: engaging ? 1 - carryWeight(gait) : motion === 6 ? 1 : 0,
+      ads: engaging
+        ? 1 - carryWeight(gait)
+        : motion === 6
+          ? 1
+          : motion === 16
+            ? gait.ads
+            : 0,
       run,
       dt: paused ? 0 : dt,
       crouch,
@@ -467,14 +506,13 @@ export function lobby(renderer, previewSound, previewEffect) {
     });
     rig.rotation.set(tilt, angle, 0, "XYZ");
     operator.shadow.rotation.x = -Math.PI / 2;
-    platform.rotation.x = tilt;
-    platform.position.set(0, -0.915 * Math.cos(tilt), -0.915 * Math.sin(tilt));
+    platform.position.set(0, ground, 0);
     const aspect = w / h;
     const height =
       profile && !debug
         ? Math.max(
             mobile ? 1.32 : 0.77,
-            [1.65, 0.68, 1.98, 1.65][kit.index] /
+            [1.65, 0.68, 1.98, 1.65, 1.4][kit.index] /
               (aspect * (mobile ? 0.95 : 0.51)),
           )
         : ((mobile
@@ -482,7 +520,7 @@ export function lobby(renderer, previewSound, previewEffect) {
               ? 1.95
               : 2.35
             : profile
-              ? Math.max(0.82, [2.7, 1.32, 3.3, 2.7][kit.index] / aspect)
+              ? Math.max(0.82, [2.7, 1.32, 3.3, 2.7, 2.4][kit.index] / aspect)
               : motion === 5 || hop
                 ? 2.98
                 : 2.28) /
@@ -496,14 +534,42 @@ export function lobby(renderer, previewSound, previewEffect) {
     camera.right = camera.left + height * aspect;
     camera.position.set(0, -pan, 6);
     camera.updateProjectionMatrix();
+    // Off-centre view through the same window, so the character keeps its
+    // place in the layout and the depot's lane converges behind it.
+    const near = 0.1 / reach;
+    stage.position.set(0, 0, reach);
+    stage.projectionMatrix.makePerspective(
+      camera.left * near,
+      camera.right * near,
+      camera.top * near,
+      camera.bottom * near,
+      0.1,
+      40,
+    );
+    stage.projectionMatrixInverse.copy(stage.projectionMatrix).invert();
+    const picture = [w, h, renderer.getPixelRatio()].join();
+    // Wait for the end of a window drag before lighting the depot again.
+    if (!debug && !profile && picture !== exposed && (!exposed || ms - changed > 180)) {
+      depot.expose(stage, ground);
+      exposed = picture;
+    }
+    const studio = debug || profile;
+    relight(studio);
+    platform.visible = dust.visible = !studio;
+    operator.shadow.visible = debug && !profile;
+    dust.material.uniforms.time.value = calm.matches ? 0 : (ms * 0.001) % 3600;
+    dust.material.uniforms.scale.value =
+      h * renderer.getPixelRatio() * stage.projectionMatrix.elements[5] * 0.5;
     renderer.setClearColor(0, 0);
     const shadows = renderer.shadowMap.enabled;
-    main.position.set(profile ? -0.95 : -3, profile ? 2.45 : 4, 4);
-    main.intensity = profile ? 3.35 : 2.52;
-    rim.intensity = profile ? 2.1 : 3.8;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.needsUpdate = true;
-    renderer.render(scene, camera);
+    renderer.autoClear = false;
+    renderer.clear();
+    if (!debug)
+      depot.draw(ms * 0.001, { dim: profile ? 0.42 : 1, x: cx, still: calm.matches });
+    renderer.render(scene, studio ? camera : stage);
+    renderer.autoClear = true;
     renderer.shadowMap.enabled = shadows;
     if (debug)
       $("diag").textContent =

@@ -1,0 +1,53 @@
+# Outpost 07 · Agent guide
+
+[Task index](README.md) · [Combat balance](BALANCE.md) · [Economy](ECONOMY.md) · [Blender](BLENDER.md) · [Project README](../README.md)
+
+Outpost 07 is a desktop browser extraction shooter with raids, a firing range and team deathmatch. The project uses JavaScript modules, Three.js, Rapier and Vite. Support static hosting under any directory and a separate single-file offline build.
+
+## Before editing
+
+1. Read the user's current request, run `git status --short` and inspect the relevant diffs. Parallel work is common. Keep unrelated source, documents, models and generated artifacts intact.
+2. Use the [task index](README.md) to find the relevant guide, then read the current implementation and tests. The roadmap and old measurements are historical context. Verify any assumptions against the working tree.
+3. Communicate with Fabian in Polish unless requested otherwise. Use English for project documentation and follow the language of the surrounding code and game UI. Make routine implementation decisions independently within scope.
+4. Keep appearance changes separate from changes to damage, hitboxes, collisions, prices and animation timings unless requested. Avoid unrelated formatting or regeneration.
+
+## Code map
+
+Paths below are relative to `src/`. Prefer testable modules for rules and calculations. Keep browser integration in the game layer.
+
+| Area | Responsibilities |
+|---|---|
+| Integration | `game.js` initializes the scene and coordinates input, camera, simulation, bots and game states. `index.html` and `style.css` define the UI shell. |
+| Combat | `rules.js` owns stats, gear, damage and compatible parts. `flight.js` handles projectiles. `movement.js`, `breath.js`, `lens.js` and `suppression.js` handle stance, spread, aiming and feedback. |
+| Inventory and progression | `inventory.js` handles interactions, `loot.js` rolls supplies, `shop.js` handles purchases, `money.js` formats credits, `profile.js` persists and migrates saves. |
+| Interface and audio | `lobby.js`, `hud.js`, `combatHud.js`, `matchHud.js`, `debrief.js` and `sound.js`. Check both raid and TDM layouts when touching shared HUD elements. |
+| Raid world | `world.js`, `sector.js`, `structures.js`, `battlefield.js`, `gateways.js`, `landscape.js` and `region.js`. Check navigation, collision, spawns and extraction after moving cover or terrain. |
+| AI and modes | `ai.js`, `botAim.js`, `navigation.js` and `collision.js`. Range behavior lives in `range.js` and `targets.js`. TDM uses `tdm.js` and `arena.js`. |
+| Characters | `hero.js` controls poses. `assets/operator.js` loads geometry. `tailoring.js`, `waist.js`, `footwork.js`, `legIK.js` and `falls.js` control deformation, foot placement and ragdolls. |
+| Rendering | `assets/` contains model loaders. `models.js` handles weapons and attachments. `art.js`, `surfaces.js` and `detail.js` handle materials, batching and LOD. `inspect.js`, `thumbnails.js` and `skins.js` provide previews and finishes. `hangar.js` lights the menu depot once per window size and then draws it as a texture. |
+
+## Development
+
+Use Node.js 22 or 24 and npm from the repository root. In PowerShell, use `npm.cmd` if execution policy blocks `npm.ps1`. Run `npm ci` for a fresh checkout or after a lockfile change. Check [package.json](../package.json) for available commands.
+
+- Reuse an existing project server if available. Otherwise run `npm run dev` and open [local Vite](http://127.0.0.1:3000). Only development exposes `window.debugGame`.
+- If the port is occupied, use `npm run dev -- --port 3218` and set `$env:RAID_URL='http://127.0.0.1:3218'` in the PowerShell terminal running browser tests.
+- Edit source files and [build.mjs](../build.mjs) or [vite.config.js](../vite.config.js) as appropriate. Preserve the `/*css*/` and `/*js*/` placeholders in `src/index.html`, third-party licenses and the shared asset inputs for development and production. Run `npm run build` for static hosting and `npm run build:offline` for `offline/index.html`. Both output directories are ignored.
+- Follow the [Blender workflow](BLENDER.md) for asset changes. Use the narrowest applicable exporter. Keep the corresponding source, manifest and validated output together. Keep temporary work in `assets/.cache/`.
+
+## Verification
+
+- Start with a focused test, for example `node --test test/combat.test.js`. Add regression coverage when fixing a bug. Run `npm test` and `npm run build` for game changes.
+- For UI, rendering or gameplay changes, run `npm run test:browser -- --no-previews` with local Chrome, a running Vite server and a current build. It tests the static build under a subdirectory, rebuilds the offline file and checks offline play. Omitting `--no-previews` rewrites screenshots in `previews/`. Inspect the views affected by the change.
+- Use the [task index](README.md) for specialized tests. For performance claims run `node scripts/raid-bench.mjs --extended` and compare matching scenes, hardware, resolution and settings. Report frame median and P95 separately from draw calls, triangle counts and HTML bytes.
+- For documentation-only changes, check links, paths, commands and any affected generator. Leave the game build untouched.
+
+## Cross-feature contracts
+
+- Preserve `outpost.profile.v1` compatibility. Review [profile migrations](../src/profile.js) for changes to item IDs, weapon order, equipment indices or saved data. Test new and older profiles in an isolated browser context.
+- When prices, resale, loot, rewards or XP change, update [Economy](ECONOMY.md). For combat changes check [Combat balance](BALANCE.md) and its generator. Keep IDs consistent across saves, shop, rules, inventory, HUD, magazines, skins and models.
+- Keep procedural animation, joint axes, sleeve and mask ring order, and the [rig baseline](../assets/operator-rig.json) stable during geometry work. Investigate comparison failures before replacing baselines. Check scope detail and independent bot and player state.
+
+## Handoff
+
+Review the final diff and untracked files. Update the project README for workflow changes and the [Blender handoff](BLENDER.md) after migration work. Report the result, tests run, unresolved limitations and any decisions the user should verify. Separate measurements from estimates.

@@ -1,0 +1,144 @@
+# Blender migration history
+
+[Current workflow and next steps](BLENDER.md) · [Task index](README.md) · [Agent guide](AGENT_GUIDE.md)
+
+These are historical results from separate builds. Use the current manifests for production counts. Arrows and paired values show before and after within a stage. Spaces group thousands. Raid views appear in spawn, crossroads, south order. Patrol visibility varies. Unless stated otherwise, GPU memory, texture residency and scoped P95 were unmeasured.
+
+## 0. Baseline
+
+The pilot used Node 22.16.0 and Blender 5.3.1. The legacy lookup and import scripts recovered Spark from the original scene. All 120 tests passed before and after export. HTML was 7 135 860 B. The initial Chrome run at 960 × 600 collected only 14 frames per view.
+
+| View | Draw calls | Triangles | Median frame (ms) | 240 steps (ms) |
+|---|---:|---:|---:|---:|
+| spawn | 388 | 657 478 | 14 | 15 |
+| crossroads | 228 | 477 772 | 7 | 16 |
+| south | 117 | 341 924 | 7 | 14 |
+
+Initial triangle estimates per optimized instance were planning targets. Visual parity took priority during the pilot.
+
+| Part | LOD0 | LOD1 | LOD2 |
+|---|---:|---:|---:|
+| Operator | 15 000 | 7 500 | 2 500 |
+| Equipment | 6 000 | 3 000 | 800 |
+| Weapon with attachments | 12 000 | 4 000 | 800 |
+| Total | 33 000 | 14 500 | 4 100 |
+
+## 1. Spark AR pilot
+
+Spark retained 13 030 body and 860 magazine triangles. Geometry tolerance was 0.00002 m. Image differences covered 294–309 pixels with no mean RGB difference above 10. The early Meshopt experiment displaced vertices and was rejected. Embedded size went from 1 002 800 to 148 109 and then 197 480 B as packing evolved. HTML reached 6 975 184 and then 6 987 337 B. All 132 tests passed.
+
+Three extended runs per version used 45 warm-up frames and 300 samples per view. Median frame time was 7 ms throughout. P95 reached 14 ms once at spawn after integration and otherwise stayed at 7 ms.
+
+| View | Median draw calls | Median triangles |
+|---|---:|---:|
+| spawn | 367 / 367 | 633 058 / 633 142 |
+| crossroads | 210 / 186 | 451 692 / 432 898 |
+| south | 135 / 160 | 362 154 / 403 962 |
+
+## 2. Four original weapons
+
+The first four GLBs totaled 51 972 triangles. Lossless packing and `_normal8` retained shading. This snapshot predates redesigns and Honey Badger.
+
+| Model | Body triangles | Magazine triangles | Embedded GLB after gzip and base64 |
+|---|---:|---:|---:|
+| [Spark AR](../assets/source/weapons/spark.blend) | 13 030 | 860 | 213 416 B |
+| [Kite P9](../assets/source/weapons/kite.blend) | 3 774 | 60 | 60 948 B |
+| [Ridge S1](../assets/source/weapons/ridge.blend) | 18 822 | 60 | 301 740 B |
+| [Ember K7](../assets/source/weapons/ember.blend) | 12 126 | 3 240 | 258 008 B |
+
+HTML reached 6 333 887 B. All 132 tests passed. Eight offline views differed by 2–377 pixels with no mean RGB difference above 10. An incremental export changed only Kite. An invalid manifest blocked publication. P95 was 7–8 ms. One south run took 29 ms for 240 simulation steps.
+
+| View | Draw calls | Triangles | Median frame time | 240 simulation steps |
+|---|---:|---:|---:|---:|
+| spawn | 367 / 366 | 633 146 / 633 106 | 7 / 7 ms | 14 / 15 ms |
+| crossroads | 215 / 225 | 450 440 / 479 044 | 7 / 7 ms | 16 / 15 ms |
+| south | 177 / 117 | 431 134 / 341 452 | 7 / 7 ms | 17 / 14 ms |
+
+## 3. Equipment, scenery and LOD
+
+The first 15 props matched procedural colors with a maximum position error near 0.004 mm. The wooden crate and shipping container used TDM dimensions. The four weapon sources and exports retained their checksums during final LOD work. At that point Spark, Kite, Ridge and Ember had 5 124, 3 834, 18 882 and 4 262 triangles respectively.
+
+[Front](../previews/blender-equipment-gear.jpg) · [Back](../previews/blender-equipment-back.jpg)
+
+Triangle counts at normal zoom follow. At 60 m, 3.5× zoom restored full detail for all eight items. The debug player with gear and no weapon had roughly 102 000 triangles.
+
+| Bot equipment | 5 m | 30 m | 60 m |
+|---|---:|---:|---:|
+| Helmet K-1 | 728 | 596 | 400 |
+| Helmet K-2 | 1 124 | 880 | 568 |
+| Helmet K-3 with marking | 5 862 | 2 348 | 1 502 |
+| Basic vest | 528 | 424 | 336 |
+| Light vest | 692 | 636 | 388 |
+| Heavy vest | 1 388 | 1 244 | 732 |
+| Backpack scout | 3 300 | 2 708 | 1 308 |
+| Backpack pack | 5 636 | 3 998 | 2 128 |
+
+All 151 tests and 21 model validations passed. Browser checks included safe interaction, extraction and a TDM match with 15 bots, 4 vehicles, 12 crates and 18 containers. The 17 prop GLBs occupied 1 449 884 B embedded once each. Final LOD integration changed HTML from 7 165 832 to 7 169 873 B. Other weapon and TDM changes prevent comparison directly against stage 2.
+
+Three extended runs per version at 960 × 600 produced the following medians. P95 was 7 ms except for a 14 ms south result.
+
+| View | Draw calls | Triangles | Median frame time |
+|---|---:|---:|---:|
+| spawn | 394 / 365 | 586 458 / 559 034 | 7 / 7 ms |
+| crossroads | 210 / 186 | 408 826 / 394 240 | 7 / 7 ms |
+| south | 102 / 117 | 326 140 / 333 158 | 7 / 7 ms |
+
+## 4. Inventory and original HUD
+
+The 36-image atlas dropped from 312 310 B and 11.25 MiB RGBA at 256 px per cell to 207 412 B and 4.39 MiB at 160 px (1440 × 800). [Five white images and two outlines](../previews/blender-thumbs-hud.png) used 44 432 B and 1.06 MiB decoded. These estimates count pixels only. HTML grew from 7 347 560 to 7 684 759 B. Atlas decoding began during equipment loading.
+
+Chrome at 1440 × 900 opened each offline build on three fresh pages. Display time includes decoding and two frames. Some runs overlapped other tests. The empty stash displayed more slowly despite a faster click handler.
+
+| Stash and loadout | Click handler | Display time | WebGL readbacks |
+|---|---:|---:|---:|
+| Empty stash and Kite | 46.5 → 32.3 ms | 56.5 → 64.2 ms | 1 → 0 |
+| 20 items and Kite | 219.8 → 38.8 ms | 281.7 → 83.9 ms | 21 → 0 |
+
+All 167 tests passed. Browser checks covered dragging, attachment menus, offline images and distinct cached previews for Spark Forest Grid, its suppressed variant and Ember with a light stock. Base Ember used the atlas. The Spark tooltip test adopted 18 / 15 / 12 damage without changing gameplay. One raid run recorded 387 / 165 / 100 calls and 555 258 / 370 875 / 315 647 triangles. Median and P95 were 7 ms without a control run.
+
+## 5. Operator preparation
+
+The reference scene preserved 32 local transforms within 0.00000069 after axis conversion. Blender validated 96 214 player and 9 932 bot triangles. [Indexing](../src/operatorBuffers.js) retained distinct normals, colors, masks and weights. The bare player PNG stayed identical. The test kit contained helmet, vest, pack and Spark AR.
+
+| Visible at 5 m | Vertices | Attribute and index bytes | Draw calls | Triangles |
+|---|---:|---:|---:|---:|
+| Player | 276 660 → 56 125 | 14 363 460 → 3 497 720 | 17 | 96 326 |
+| Player with kit | 383 658 → 98 211 | 18 960 804 → 5 536 940 | 23 | 135 208 |
+| Bot | 29 940 → 6 994 | 1 273 380 → 354 256 | 14 | 9 980 |
+| Bot with kit | 43 362 → 15 404 | 1 810 716 → 726 304 | 18 | 17 628 |
+
+| Distance | Unequipped bot triangles | 15 equipped bots, triangles | Group draw calls |
+|---|---:|---:|---:|
+| 5 m | 9 980 → 9 980 | 264 420 → 264 420 | 270 |
+| 30 m | 9 980 → 7 516 | 258 180 → 187 770 | 270 |
+| 60 m | 6 802 → 5 490 | 195 810 → 121 935 | 270 |
+
+Zoom at 3.5× restored all five weapons at 60 m. After 20 warm-up frames and 100 samples, bot P95 at 5 / 30 / 60 m was 7.1 / 7.6 / 7.9 ms in one baseline run and 7.1–13.4 / 7.0–13.8 / 7.0–13.8 ms across three later runs. Concurrent tests limited interpretation. Raid medians stayed at 7 ms across two baseline and three later runs. Spawn P95 rose to 8 ms twice. Other views stayed at 7 ms. The build passed 169 tests and measured 7 685 998 B.
+
+## 5. Production operator and HUD attachments
+
+The [player](../previews/blender-operator-player.png) matched all seven original PNG checksums across bare, equipped, ADS, crouch, reload, run and fall views. The equipped player retained 23 calls, 135 208 triangles and 5 536 940 visible buffer bytes.
+
+Compare the [original bot](../previews/blender-operator-bot-before.png), [updated bot](../previews/blender-operator-bot-light.png) and [equipped bot](../previews/blender-operator-bot.png). Changes included face and neck coverings, headphones, long sleeves, gloves, pockets, knees and boots. Patrol and team colors remained intact. Skinning reduced calls from 14 to 2 bare and 18 to 6 equipped. At 5 m the equipped bot increased from 17 628 to 18 948 triangles and 726 304 to 976 312 visible buffer bytes. Shared buffers make per-bot multiplication unreliable for GPU memory estimates.
+
+Chrome at 960 × 600 measured 15 stationary equipped bots over three extended runs. The 100 m rows cover only the new version. Zoom changed LOD selection with camera framing held fixed.
+
+| Distance | Draw calls | Triangles | P95 frame time |
+|---|---:|---:|---:|
+| 5 m | 270 → 90 | 264 420 → 284 220 | 7.1 → 7.3 ms |
+| 30 m | 270 → 90 | 187 770 → 202 530 | 7.1 → 7.3 ms |
+| 60 m | 270 → 90 | 121 935 → 129 795 | 7.3 → 7.2 ms |
+| 100 m | 90 | 129 795 | 7.3 ms |
+| 100 m, 5× | 90 | 284 220 | 7.3 ms |
+
+Draw calls fell 66.7% in the group. Frame times did not establish an FPS gain. One zoomed 100 m run reached 13.4 ms P95. The extended raid recorded 268 / 151 / 105 calls with 7 ms median and P95.
+
+The operator GLB occupied 3 022 856 B, or 624 007 B after Meshopt and gzip before base64. The [HUD update](../previews/blender-hud-attachments.png) added 32 compatible weapon and attachment layers totaling 53 148 B. Combined HTML grew from 7 685 998 to 8 576 940 B. Three offline Chrome launches per build yielded median readiness of 4 992 → 3 531 ms, equipment preparation of 585 → 477 ms and operator creation of 1 243 → 416 ms. These timings cover complete loading steps.
+
+All 169 tests passed alongside lossless validation of 28 parts, HUD, falls, recovery, TDM, LOD, browser and offline checks. An incorrect `Player_chest` count in a test copy blocked publication and left the previous GLB byte-identical.
+
+## 2026-12-22 · Operator legs
+
+Reshaped the trousers, knee guards and boots in the Blender source. The equipped player went from 135,208 to 111,472 triangles at 23 draws and from 5,536,940 to 4,787,396 visible buffer bytes. The equipped bot at 5 m went from 18,948 to 18,684 triangles at 6 draws. The GLB shrank from 3,022,856 to 2,384,044 bytes. Local offline builds measured 9,073,617 and 9,022,392 bytes during concurrent build work.
+
+Chrome raid benchmark at 960 × 600, 45 warm-up frames and 300 samples per view. One baseline run measured 7 ms median and P95 in all views. Across three subsequent runs the median stayed at 7 ms. P95 was 7 ms except for one 14 ms spawn sample set. Median draw counts and triangles across runs were 270 and 609,527 at spawn, 143 and 469,528 at crossroads, and 105 and 419,911 facing south. Patrol visibility varies between runs. GPU time and total GPU memory were not measured.

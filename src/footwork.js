@@ -13,7 +13,7 @@ export function footwork(legs, scale) {
     f.z = gait.pathZ - s * x + c * z;
   }
 
-  return function adjust(gait, travelling, air, dt) {
+  return function adjust(gait, travelling, air, dt, stride = 0) {
     const c = Math.cos(gait.facing),
       s = Math.sin(gait.facing);
     if (current !== gait) {
@@ -34,36 +34,50 @@ export function footwork(legs, scale) {
       const limb = legs[i],
         f = feet[i],
         target = limb.target;
-      const planted = !air && travelling > 0.9 && target.y < 0.094;
+      const planted = !air && travelling > 0.12 && target.y < 0.097;
       if (!f.initialized || (planted && !f.planted)) {
-        remember(f, target, gait, c, s);
-        f.offsetX = f.offsetZ = 0;
+        // On a reversal, catch the descending foot where it already is
+        // instead of snapping it to the opposite end of the new stride.
+        if (f.initialized && f.lastY < (gait.brake > 0.2 ? 0.115 : 0.097)) {
+          f.x = f.lastX;
+          f.z = f.lastZ;
+        } else {
+          remember(f, target, gait, c, s);
+        }
+        f.heading = limb.yaw + gait.facing;
+        f.offsetX = f.offsetZ = f.offsetYaw = 0;
       }
       if (planted) {
         const dx = f.x - gait.pathX,
           dz = f.z - gait.pathZ;
-        // Release extreme offsets on abrupt camera flicks before the knees cross.
-        f.offsetX = MathUtils.clamp(
-          (dx * c - dz * s) / scale.x - target.x,
-          -0.085,
-          0.085,
-        );
-        f.offsetZ = MathUtils.clamp(
-          (dx * s + dz * c) / scale.z - target.z,
-          -0.12,
-          0.12,
-        );
+        // The support foot stays in world space even when the new stride
+        // points the other way. Lift it for a corrective step at full reach.
+        const x = (dx * c - dz * s) / scale.x;
+        const z = (dx * s + dz * c) / scale.z;
+        const reach = Math.hypot(x - (i ? 0.11 : -0.11), z);
+        const release = MathUtils.smoothstep(reach, 0.4, 0.56);
+        f.offsetX = (x - target.x) * (1 - release);
+        f.offsetZ = (z - target.z) * (1 - release);
+        target.y += 0.065 * release;
+        const turn = f.heading - gait.facing - limb.yaw;
+        f.offsetYaw = MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -0.4, 0.4);
       } else {
-        f.offsetX *= Math.exp(-25 * dt);
-        f.offsetZ *= Math.exp(-25 * dt);
+        const relax = Math.exp(-25 * dt);
+        f.offsetX *= relax;
+        f.offsetZ *= relax;
+        f.offsetYaw *= relax;
       }
       f.planted = planted;
       target.x += f.offsetX;
       target.z += f.offsetZ;
+      limb.yaw += f.offsetYaw;
 
       // Finish the free foot's step first. Only move the supporting foot
       // after weight has transferred, with a shorter recovery step.
-      if (f.stop && gait.stopTime < 0.34) {
+      // A landing during braking belongs to the stop, even if the previous
+      // stride still has full weight. Release it when accelerating away.
+      const resumed = planted && travelling > 0.9 && gait.stopPower < 0.38;
+      if (f.stop && gait.stopTime < 0.34 && !resumed) {
         const fixed = i === support;
         const t = MathUtils.smoothstep(
           gait.stopTime,
@@ -95,7 +109,7 @@ export function footwork(legs, scale) {
         limb.toe = MathUtils.lerp(limb.toe, f.stop.toe * (1 - flatten), mix);
         limb.yaw = MathUtils.lerp(limb.yaw, f.stop.yaw, mix);
       }
-      if (f.initialized && dt > 0 && gait.brake > 0.2) {
+      if (f.initialized && !planted && dt > 0 && gait.brake > 0.2) {
         // A reversal can flip the desired stride before the free leg has
         // passed the knee. Limit the return speed without delaying steering.
         const x = f.lastX - gait.pathX,
@@ -113,9 +127,13 @@ export function footwork(legs, scale) {
     const left = legs[0].target,
       right = legs[1].target;
     const width = Math.abs(scale.x);
-    const clearance = 0.162 - (right.x - left.x) * width;
+    // Staggered boots can pass closer on a diagonal than side by side.
+    const stagger = MathUtils.smoothstep(Math.abs(right.z - left.z) * Math.abs(scale.z), 0.08, 0.29);
+    const clearance = 0.162 - 0.033 * stride - 0.045 * stagger - (right.x - left.x) * width;
     if (clearance > 0) {
-      const transfer = MathUtils.smoothstep(right.y - left.y, -0.05, 0.05);
+      const transfer = feet[0].planted !== feet[1].planted
+        ? Number(feet[0].planted)
+        : MathUtils.smoothstep(right.y - left.y, -0.05, 0.05);
       left.x -= (clearance * (1 - transfer)) / width;
       right.x += (clearance * transfer) / width;
     }
@@ -132,5 +150,12 @@ export function footwork(legs, scale) {
       f.yaw = limb.yaw;
       f.initialized = true;
     }
+    // Shift onto the planted foot, then onto the recovering foot as it lands.
+    if (air || support == null || gait.stopTime >= 0.34) return 0;
+    const t = gait.stopTime;
+    const load = MathUtils.smoothstep(t, 0, 0.075) -
+      2 * MathUtils.smoothstep(t, 0.09, 0.22) +
+      MathUtils.smoothstep(t, 0.23, 0.34);
+    return (support ? 1 : -1) * load * gait.stopPower;
   };
 }

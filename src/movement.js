@@ -1,4 +1,5 @@
-// Store a press across the landing frame and briefly allow jumping off ledges.
+// Allow a late press off a ledge, but never buffer a second jump in flight.
+export const jumpRecovery = 0.45;
 export function jumpState() {
   return {
     grounded: true,
@@ -8,14 +9,17 @@ export function jumpState() {
     impact: 0,
     sinceImpact: 1,
     liftTime: 0,
-    boost: 0,
+    takeoffY: null,
+    recovery: 0,
     runningJump: false,
     takeoffSpeed: 0,
     cameraLag: 0,
   };
 }
 export function queueJump(j) {
+  if (j.recovery > 0 || (!j.grounded && j.grace <= 0)) return false;
   j.pending = 0.19;
+  return true;
 }
 export function vertical(
   j,
@@ -23,18 +27,17 @@ export function vertical(
   v,
   dt,
   floor,
-  sprint = false,
+  _sprint = false,
   moving = false,
   held = false,
 ) {
   if (j.pending > 0 && (j.grounded || j.grace > 0)) {
-    v = sprint ? 7.32 : 6.92;
-    // A tap launches immediately. Holding adds enough impulse over the
-    // next 120 ms after a short tap window to reach full jump height.
+    // One impulse at takeoff. Releasing early can shorten the arc, never
+    // add speed during the ascent.
+    v = 6.92;
+    j.takeoffY = y;
     j.runningJump = moving;
     j.liftTime = moving ? 0.19 : 0;
-    j.boost = sprint ? 31.7 : 35.6;
-    if (moving) v = sprint ? 4.65 : 3.95;
     j.grace = j.pending = 0;
     j.grounded = false;
   }
@@ -42,11 +45,14 @@ export function vertical(
   j.pending = Math.max(0, j.pending - dt);
   j.landing = Math.max(0, j.landing - dt * 5);
   j.sinceImpact += dt;
-  if (!held) j.liftTime = 0;
-  const remaining = Math.max(0, j.liftTime - dt);
-  const lifting = Math.min(0.12, j.liftTime) - Math.min(0.12, remaining);
-  v += j.boost * lifting;
-  j.liftTime = remaining;
+  j.recovery = Math.max(0, j.recovery - dt);
+  if (!held && j.liftTime > 0) {
+    const hold = 1 - Math.min(1, j.liftTime / 0.12);
+    const rise = 0.43 + 0.9 * hold;
+    v = Math.min(v, Math.sqrt(2 * 18 * Math.max(0, j.takeoffY + rise - y)));
+    j.liftTime = 0;
+  }
+  j.liftTime = Math.max(0, j.liftTime - dt);
   v -= 18 * dt;
   const previousY = y;
   y += v * dt;
@@ -54,6 +60,9 @@ export function vertical(
     if (!j.grounded) {
       j.impact = j.landing = Math.min(1, -v / 6);
       j.sinceImpact = 0;
+      if (j.takeoffY !== null) j.recovery = jumpRecovery;
+      j.takeoffY = null;
+      j.pending = 0;
     }
     y = floor;
     v = 0;
@@ -99,8 +108,12 @@ export function impulseState() {
     bloom: 0,
     wait: 0,
     series: 0,
+    side: 0,
+    step: 0,
   };
 }
+// Random share added to each round of a recoil pattern.
+export const patternJitter = 0.6;
 // A brief impulse with a smooth, frame-independent return.
 export function impulse(
   fx,
@@ -109,25 +122,51 @@ export function impulse(
   crouch,
   random = Math.random(),
   gun = { spread: 0.00873, bloom: 0.00262, max: 0.04363 },
+  random2 = random,
 ) {
   const impact = power * (1 - 0.38 * ads) * (1 - 0.19 * crouch);
   // Keep the climb between consecutive rounds, including a simulation tick of grace.
   fx.hold = gun.auto ? gun.delay + 1 / 60 : 0;
   fx.returnSpeed = gun.returnSpeed ?? 13;
-  const cap = (gun.riseCap ?? 0.063) * (1 - 0.24 * ads) * (1 - 0.16 * crouch);
-  fx.rise = Math.min(cap, fx.rise + impact);
+  const cap =
+    (gun.riseCap ?? 0.063) *
+    (gun.lift ?? 1) *
+    (1 - 0.24 * ads) *
+    (1 - 0.16 * crouch);
+  // Follow the weapon pattern with a small random wobble on top.
+  const pattern = gun.pattern;
+  const [h, v] = pattern
+    ? pattern[Math.min(fx.step, pattern.length - 1)]
+    : [0, 1];
+  const wobble = pattern ? (random - 0.5) * 2 * patternJitter : 0,
+    sway = pattern
+      ? (random2 - 0.5) * 2 * (patternJitter + (gun.shake ?? 0))
+      : 0;
+  const climb = impact * v * (1 + wobble) * (gun.lift ?? 1);
+  fx.rise = Math.min(cap, fx.rise + climb);
+  if (pattern) {
+    const sideCap = gun.sideCap * (1 - 0.24 * ads) * (1 - 0.16 * crouch);
+    fx.side = Math.max(
+      -sideCap,
+      Math.min(sideCap, fx.side + impact * (h + sway) * (gun.drift ?? 1)),
+    );
+  }
+  fx.step++;
   // Ease the camera into each new angle without displacing the HUD.
   fx.lag = fx.rise - fx.recoil;
   // Let part of each kick relax immediately, even at the sustained climb limit.
-  fx.tap = gun.auto ? Math.min(fx.rise, impact * 0.32) : 0;
+  fx.tap = gun.auto ? Math.min(fx.rise, climb * 0.32) : 0;
   fx.yaw = Math.max(
     -0.018,
     Math.min(0.018, fx.yaw + impact * (random - 0.5) * 0.23),
   );
   fx.kick = Math.min(0.235, fx.kick + power * 7.5);
   fx.series++;
-  fx.bloom = Math.min(gun.max - gun.spread, fx.bloom + gun.bloom);
-  fx.wait = 0.25;
+  // Recoil control parts also tighten the random spread of a long series.
+  const control = ((gun.lift ?? 1) + (gun.drift ?? 1)) / 2;
+  fx.bloom = Math.min(gun.max - gun.spread, fx.bloom + gun.bloom * control);
+  // Bloom holds and the pattern keeps going until the weapon's reset pause.
+  fx.wait = gun.reset ?? 0.25;
   fx.flash = 0.055;
   fx.ready = 0.32;
 }
@@ -139,10 +178,13 @@ export function recover(fx, dt) {
   const sustained = (fx.rise - fx.tap) * Math.exp(-fx.returnSpeed * returning);
   fx.tap *= Math.exp(-24 * dt);
   fx.rise = sustained + fx.tap;
+  fx.side *= Math.exp(-fx.returnSpeed * returning);
   fx.lag *= Math.exp(-50 * dt);
   fx.recoil = fx.rise - fx.lag;
   const settle = Math.max(0, dt - fx.wait);
   fx.wait = Math.max(0, fx.wait - dt);
+  // A pause in fire starts the pattern again from the first round.
+  if (!fx.wait) fx.step = 0;
   if (!fx.bloom) fx.series = 0;
   fx.bloom = Math.max(0, fx.bloom - (settle * Math.PI) / 30);
   for (const k of ["ready", "flash", "swap"]) fx[k] = Math.max(0, fx[k] - dt);
@@ -159,6 +201,9 @@ export function newGait(phase = 0) {
     airborne: false,
     facing: null,
     turn: 0,
+    hipLag: 0,
+    stairs: 0,
+    elevation: 0,
     pivot: 0,
     first: 0,
     brake: 0,
@@ -170,6 +215,10 @@ export function newGait(phase = 0) {
     pathZ: 0,
     carry: 0,
     brace: 0,
+    ads: 0,
+    releaseFrom: 0,
+    releaseBrace: 0,
+    releaseTime: 0,
   };
 }
 
@@ -177,11 +226,11 @@ export const raiseTime = 0.155;
 
 // Keep weapon travel independent of the stride. A quick trigger tap during a
 // sprint commits to finishing the raise, even if released before the shot.
-export function updateCarry(g, dt, sprint, engaging) {
+export function updateCarry(g, dt, sprint, engaging, raise = 1) {
   const target = sprint && !engaging ? 1 : 0;
   g.carry = target
     ? Math.min(1, g.carry + dt / 0.24)
-    : Math.max(0, g.carry - dt / (engaging ? raiseTime : 0.22));
+    : Math.max(0, g.carry - dt / (engaging ? raiseTime / raise : 0.22));
   const response = 1 - Math.exp(-(engaging ? 16 : 8) * dt);
   g.brace += ((engaging ? 1 : 0) - g.brace) * response;
 }
@@ -190,19 +239,43 @@ export function carryWeight(g) {
   return g.carry * g.carry * (3 - 2 * g.carry);
 }
 
+// Keep the fast raise, but start the return at rest. The camera and the
+// hands share the same progress, including on an interrupted aim.
+export function updateAim(g, dt, held, speed = 1) {
+  if (held) {
+    g.ads += (1 - carryWeight(g) - g.ads) * (1 - Math.exp(-18 * speed * dt));
+    g.releaseFrom = g.ads;
+    g.releaseBrace = Math.min(g.ads, g.brace);
+    g.releaseTime = 0;
+  } else if (g.ads > 0) {
+    g.releaseTime += dt;
+    const t = Math.min(1, g.releaseTime / 0.26);
+    const remaining = (1 - t) ** 2 * (1 + 2 * t);
+    g.ads = g.releaseFrom * remaining;
+    // Let the knees straighten with the stock. Releasing the brace first
+    // lifts the whole weapon for a few frames before it begins to lower.
+    g.brace = Math.max(g.brace, g.releaseBrace * remaining);
+  }
+  return g.ads;
+}
+
 // While standing, let the shoulders lead a turn. Step through it one boot
 // at a time, keeping the other planted until the first has taken the weight.
 function pivotStep(g, rotation, dt, grounded) {
-  const delta = (g.facing ?? rotation) - rotation;
+  const change = (g.facing ?? rotation) - rotation;
+  const delta = Math.atan2(Math.sin(change), Math.cos(change));
   g.facing = rotation;
+  // When running, the pelvis catches up to the gaze over the next step.
+  // Decay in local space and wrap yaw across the +/- pi boundary.
+  g.hipLag = Math.max(
+    -0.31,
+    Math.min(0.31, (g.hipLag + (grounded ? delta : 0)) * Math.exp(-10 * dt)),
+  );
   if (!grounded || g.speed > 0.96) {
     g.turn = g.pivot = 0;
     return;
   }
-  g.turn = Math.max(
-    -0.86,
-    Math.min(0.86, g.turn + Math.atan2(Math.sin(delta), Math.cos(delta))),
-  );
+  g.turn = Math.max(-0.86, Math.min(0.86, g.turn + delta));
   if (!g.pivot && Math.abs(g.turn) < 0.4) return;
   if (!g.pivot) g.first = g.turn > 0 ? 1 : 0;
   g.pivot += dt * (5 + 3 * Math.abs(g.turn));
@@ -210,12 +283,16 @@ function pivotStep(g, rotation, dt, grounded) {
 }
 
 // Step length in metres. Shorten the stride for a careful walk or a shuffle.
-export function stepLength(run, low, speed, lateral, brace = 0) {
-  return (
-    (0.53 + 0.154 * speed + 0.13 * run - 0.17 * low) *
+export function stepLength(run, low, speed, lateral, brace = 0, stairs = 0) {
+  const extension =
+    0.12 * Math.min(1, Math.max(0, speed - 3)) * (1 - low) * (1 - lateral ** 2);
+  const length =
+    (0.53 + 0.154 * speed + 0.13 * run + extension - 0.17 * low) *
     (1 - 0.17 * Math.abs(lateral)) *
-    (1 - 0.17 * brace)
-  );
+    (1 - 0.17 * brace);
+  // Stretch the step at arena speeds instead of speeding up the footfalls.
+  const climbing = Math.max(0.65 + 0.21 * run, speed / (3.65 + 0.55 * run));
+  return length + (Math.min(length, climbing) - length) * stairs;
 }
 export function gaitAdvance(
   distance,
@@ -224,8 +301,11 @@ export function gaitAdvance(
   speed = 4.13,
   lateral = 0,
   brace = 0,
+  stairs = 0,
 ) {
-  return (distance * Math.PI) / stepLength(run, low, speed, lateral, brace);
+  return (
+    (distance * Math.PI) / stepLength(run, low, speed, lateral, brace, stairs)
+  );
 }
 
 // Measure displacement after collisions, projected onto the character's axes.
@@ -299,37 +379,88 @@ export function advanceGait(
     g.speed,
     g.lateral / Math.max(0.1, g.speed),
     g.brace,
+    g.stairs,
   );
   return Math.floor(g.phase / Math.PI) !== previous;
 }
 
 // A support interval of 0.5 spans one step. Limit it to leg reach, then
 // match the sole's backwards speed to the ground over that entire interval.
-export function supportFraction(length, run, lateral) {
-  const reach = (0.29 + 0.038 * run) * (1 - 0.57 * lateral * lateral);
+export function supportFraction(length, run, lateral, pace = 1) {
+  const reach =
+    (0.29 - 0.072 * pace + 0.016 * run) * (1 - 0.44 * lateral * lateral);
   return Math.min(0.54, reach / length);
 }
-export function footCycle(phase, run, contact = 0.3, low = 0, pace = 1) {
+// Cubic Hermite segment. Slopes are derivatives with respect to the
+// airborne portion of the stride, including at the contact boundary.
+function swingArc(t, start, end, a, b, va, vb) {
+  const u = (t - start) / (end - start);
+  return (
+    a +
+    (b - a) * u * u * (3 - 2 * u) +
+    (end - start) * u * (1 - u) * ((1 - u) * va - u * vb)
+  );
+}
+
+export function footCycle(
+  phase,
+  run,
+  contact = 0.3,
+  low = 0,
+  pace = 1,
+  forward = 1,
+) {
   const cycle = phase / (2 * Math.PI);
   const t = cycle - Math.floor(cycle);
-  const swing = Math.max(0, (t - contact) / (1 - contact));
-  const reach =
-    t < contact
-      ? 1 - (2 * t) / contact
-      : -Math.cos(swing * Math.PI) - 0.14 * Math.sin(swing * 2 * Math.PI);
-  // Recover the heel early, then swing the knee through and extend for
-  // contact. Keep the stance interval linear so it matches displacement.
+  if (t <= contact) return { reach: 1 - (2 * t) / contact, lift: 0, toe: 0 };
+  const swing = (t - contact) / (1 - contact);
   const arc = Math.sin(Math.PI * swing);
-  const recovery = arc * (1 + (0.25 + 0.29 * run) * Math.cos(Math.PI * swing));
-  const lift = (0.083 + 0.097 * pace + 0.136 * run) * (1 - 0.52 * low);
+  // Keep the low walk and lateral shuffle compact. Blend into a running
+  // stride when there is time for both feet to leave the ground.
+  const blend = pace * (1 - low) * Math.max(0, forward) ** 2;
+  const velocity = (-2 * (1 - contact)) / contact;
+  // Roll off the trailing toe, then brake the heel before contact.
+  const roll = Math.min(0.13, 0.75 / -velocity);
+  const extent = 1 - velocity * roll * 0.36;
+  const walkReach =
+    swing < roll
+      ? swingArc(swing, 0, roll, -1, -extent, velocity, 0)
+      : swing > 1 - roll
+        ? swingArc(swing, 1 - roll, 1, extent, 1, 0, velocity)
+        : swingArc(swing, roll, 1 - roll, -extent, extent, 0, 0);
+  const walkLift =
+    (0.083 + 0.097 * pace + 0.055 * run) *
+    (1 - 0.52 * low) *
+    arc *
+    (1 + 0.25 * Math.cos(Math.PI * swing));
+  const walkToe =
+    (0.32 + 0.26 * pace) * (1 - 0.32 * low) * arc * Math.cos(2.5 * swing);
+
+  // The heel trails the hip, folds up behind the knee, then the shin
+  // unfolds and the foot sweeps back at ground speed before touchdown.
+  const trail = -1.32 - 0.42 * run;
+  const reach =
+    swing < 0.15
+      ? swingArc(swing, 0, 0.15, -1, trail, velocity, 0)
+      : swing < 0.89
+        ? swingArc(swing, 0.15, 0.89, trail, 1.18 + 0.16 * run, 0, 0)
+        : swingArc(swing, 0.89, 1, 1.18 + 0.16 * run, 1, 0, velocity);
+  const peak = 0.158 + 0.258 * run;
+  const lift =
+    swing < 0.35
+      ? swingArc(swing, 0, 0.35, 0, peak, 0.88 + run * 0.48, 0)
+      : swingArc(swing, 0.35, 1, peak, 0, 0, -0.46);
+  const pitch = 0.62 + 0.73 * run;
+  const toe =
+    swing < 0.32
+      ? swingArc(swing, 0, 0.32, 0, pitch, 4.1 + 2.2 * run, 0)
+      : swing < 0.85
+        ? swingArc(swing, 0.32, 0.85, pitch, -0.16, 0, 0)
+        : swingArc(swing, 0.85, 1, -0.16, 0, 0, 1.9);
   return {
-    reach,
-    lift: lift * recovery,
-    toe:
-      (0.32 + 0.26 * pace + 0.39 * run) *
-      (1 - 0.32 * low) *
-      arc *
-      Math.cos(2.5 * swing),
+    reach: walkReach + (reach - walkReach) * blend,
+    lift: walkLift + (lift - walkLift) * blend,
+    toe: walkToe + (toe - walkToe) * blend,
   };
 }
 
@@ -374,20 +505,37 @@ export function reloadPose(progress) {
     release: ease(0.73, 0.825) - ease(0.825, 0.96),
   };
 }
+// Trigger hand on the bolt: reach, lift, pull back, push home, let go.
+export const boltSounds = { boltOpen: 0.17, boltClose: 0.66 };
+export function boltPose(progress) {
+  const ease = (a, b) => {
+    const x = Math.max(0, Math.min(1, (progress - a) / (b - a)));
+    return x * x * (3 - 2 * x);
+  };
+  return {
+    reach: ease(0, 0.14) - ease(0.88, 1),
+    lift: ease(0.08, 0.2) - ease(0.76, 0.86),
+    pull: ease(0.2, 0.41) - ease(0.5, 0.74),
+  };
+}
 // The reticle and the sampling disk share one angular radius.
-export function spreadRadius(gun, fx, speed, ads, crouch, air) {
+// Hip fire suffers far more from running, jumping and fast turns than aimed
+// fire. turn is the view rotation speed in rad/s.
+export function spreadRadius(gun, fx, speed, ads, crouch, air, turn = 0) {
+  const hip = 1 - ads;
   const base = gun.adsSpread
     ? gun.spread * (1 - ads) + ads * gun.adsSpread
     : Math.min(
         gun.max ?? 0,
-        gun.spread + fx.bloom * (fx.series < 3 ? 0.32 : 1),
+        gun.spread + fx.bloom * (fx.series < 3 ? 0.45 : 1),
       ) *
-      (1 - 0.65 * ads);
+      (1 - 0.45 * ads);
   return (
     base *
-    (1 + 0.8 * Math.min(speed / 7, 1)) *
+    (1 + (0.8 + 1.4 * hip * (gun.hipMove ?? 1)) * Math.min(speed / 7, 1)) *
+    (1 + 0.9 * hip * Math.min(turn / 6, 1)) *
     (1 - 0.3 * crouch) *
-    (air ? 2.5 : 1)
+    (air ? 2.5 + 1.5 * hip : 1)
   );
 }
 export function sampleDisk(radius, random = Math.random) {

@@ -1,18 +1,98 @@
-// Original, synthesized game effects. Cache the transients and tails once per session.
+// Short, inharmonic resonances of a struck plate.
+function plate(t) {
+  if (t < 0) return 0;
+  const phase = 2 * Math.PI * t;
+  return (
+    (0.32 * Math.sin(phase * 318) + 0.21 * Math.sin(phase * 539)) *
+      Math.exp(-t * 74) +
+    (0.17 * Math.sin(phase * 1187) +
+      0.13 * Math.sin(phase * 1263) +
+      0.09 * Math.sin(phase * 2931)) *
+      Math.exp(-t * 49)
+  );
+}
+
+const footsteps = ["step", "stepGrass", "stepConcrete", "stepMetal"];
+const lengths = { break: 0.14, ownBreak: 0.32 };
+const loudShots = new Set(["m4", "spark", "pulse", "pistol", "ridgeShot"]);
+const db = (value) => 10 ** (value / 20);
+
+// Count distinct shooters, so one automatic rifle cannot crowd out distant cues.
+export function createBotShotGain() {
+  const recent = new Map();
+  return (distance, now, line, player) => {
+    const base = 0.38 / (1 + distance * 0.083);
+    if (!player || !line) return base;
+    for (const [shooter, time] of recent)
+      if (now - time > 0.25) recent.delete(shooter);
+    recent.set(line, now);
+    const far = Math.min(1, Math.max(0, (distance - 10) / 25));
+    const crowd = Math.min(1, Math.max(0, (recent.size - 2) / 4));
+    return base * db((line.team === player.team ? -5 : -2) - 6 * far * crowd);
+  };
+}
+
+// Overlapping cues use the strongest active reduction, never their sum.
+export function createShotDucker(loud, bots, quiet) {
+  const active = new Map();
+  return (name, now, delay) => {
+    const kind = name === "clear" || name === "break" ? name : "hit";
+    const duration = kind === "clear" ? 0.13 : kind === "break" ? 0.1 : 0.04;
+    active.set(kind, now + delay + duration);
+    const fracture = active.get("break") ?? 0;
+    const kill = active.get("clear") ?? 0;
+    const major = Math.max(fracture, kill);
+    const end = Math.max(major, active.get("hit") ?? 0);
+    for (const level of [loud, bots, quiet]) level.cancelScheduledValues(now);
+    loud.setTargetAtTime(db(fracture > now ? -9 : kill > now ? -8 : -6), now, 0.001);
+    bots.setTargetAtTime(db(major > now ? -4 : -2), now, 0.001);
+    if (fracture > now && kill > fracture)
+      loud.setTargetAtTime(db(-8), fracture, 0.01);
+    if (major > now && end > major) {
+      loud.setTargetAtTime(db(-6), major, 0.01);
+      bots.setTargetAtTime(db(-2), major, 0.01);
+    }
+    loud.setTargetAtTime(1, end, 0.015);
+    bots.setTargetAtTime(1, end, 0.015);
+    // Keep the original suppressed shot envelope.
+    quiet.setTargetAtTime(0.63, now, 0.001);
+    quiet.setTargetAtTime(1, now + 0.022, 0.01);
+  };
+}
+const markers = new Set(["vest", "helmet", "head", "flesh", "break", "clear"]);
+
+// The recorded markers were scaled down to fit 16-bit PCM.
+const markerGain = 1.25;
+export const feedbackGain = { break: 0.48, breakOnKill: 0.38, clear: markerGain };
+
+export function confirmHit(play, { slot, broken }, head, kill) {
+  if (broken) {
+    const volume = kill ? feedbackGain.breakOnKill : feedbackGain.break;
+    play("break", volume, 0, slot === "helmet" ? 1 : 0.8);
+  } else if (!kill) {
+    play(slot ?? (head ? "head" : "flesh"), markerGain);
+  }
+  // Let the fracture at 38 ms (48 ms for a vest) cut through before the bass.
+  if (kill) play("clear", feedbackGain.clear, 0, 1, broken ? 0.058 : 0);
+}
+
 export function synthesize(kind, rate = 44100, random = Math.random) {
   const heavy = kind === "pulse",
     soft = kind === "quiet",
+    rifle = kind === "m4",
     shot =
-      heavy || kind === "pistol" || soft || kind === "spark" || kind === "bot";
-  const duration = shot
-    ? heavy
-      ? 0.76
-      : soft
-        ? 0.28
-        : 0.49
-    : kind === "clear"
-      ? 0.33
-      : 0.17;
+      rifle || heavy || kind === "pistol" || soft || kind === "spark" || kind === "bot";
+  const walking = footsteps.includes(kind);
+  const duration = walking
+    ? 0.24
+    : shot
+      ? heavy
+        ? 0.76
+        : soft
+          ? 0.28
+          : 0.49
+      : (lengths[kind] ?? 0.17);
+  const toeDelay = walking ? 0.052 + random() * 0.025 : 0;
   const pcm = new Float32Array(Math.ceil(duration * rate));
   let low = 0,
     body = 0,
@@ -51,50 +131,112 @@ export function synthesize(kind, rate = 44100, random = Math.random) {
         (body + low) *
         (0.24 * tick(0.054, heavy ? 8 : 13) + 0.14 * tick(0.107, 14)) *
         (soft ? 0.16 : 1);
-      sample = snap + thump + texture + attack + click + decay;
+      // Keep the muzzle crack short and let a diffuse reflection bridge shots.
+      if (rifle) {
+        const reflection =
+          (body - 0.6 * low) * (1 - Math.exp(-t * 52)) * Math.exp(-t * 12);
+        sample =
+          0.36 * snap + 1.24 * attack + 0.94 * texture +
+          0.88 * thump + 0.18 * click + 0.98 * reflection + 0.62 * decay;
+      } else sample = snap + thump + texture + attack + click + decay;
       if (kind === "pistol")
         sample = (sample * 0.75 + snap * 0.21) * tick(0, 12);
       if (kind === "bot") sample = sample * 0.51 + body * tick(0, 22) * 0.46;
-    } else if (kind === "hit" || kind === "clear") {
-      const bright = kind === "clear";
+    } else if (kind === "hit") {
+      // Paper targets only.
       sample =
         (mid - low) * tick(0, 78) +
-        0.26 * Math.sin(t * tau * (bright ? 1230 : 985)) * tick(0.006, 71);
-      if (bright)
-        sample +=
-          0.16 * Math.sin(t * tau * 1760) * tick(0.049, 26) +
-          0.08 * Math.sin(t * tau * 2350) * tick(0.057, 29);
+        0.26 * Math.sin(t * tau * 985) * tick(0.006, 71);
     } else if (kind === "whiz") {
       sample =
         ((mid - low) * 0.44 +
           Math.sin(tau * (1660 * t - 2730 * t * t)) * 0.15) *
         Math.exp(-((t - 0.05) ** 2) / 0.0012);
+    } else if (kind === "snap") {
+      // Supersonic crack of a round passing within a metre or so.
+      sample =
+        (n - mid) * tick(0, 420) * 1.6 +
+        (mid - low) * tick(0.001, 160) * 0.9 +
+        0.18 * Math.sin(tau * 3100 * t) * tick(0, 300);
+    } else if (kind === "thud") {
+      // A round slapping into dirt or cover beside the player.
+      sample =
+        (low + body * 0.6) * tick(0, 34) * 1.7 +
+        (mid - body) * tick(0.002, 95) * 0.55 +
+        (n - mid) * tick(0.004, 140) * 0.22;
     } else if (kind === "empty") {
       sample =
         (n - mid) * tick(0, 250) * 0.76 +
         0.25 * Math.sin(tau * 1640 * t) * tick(0.004, 116);
     } else if (kind === "ping") {
       sample =
-        0.31 * Math.sin(tau * 2580 * t) * tick(0, 36) +
-        0.18 * Math.sin(tau * 1718 * t) * tick(0.01, 24);
+        plate(t) +
+        0.62 * (n - mid) * tick(0, 190) +
+        1.15 * (mid - low) * tick(0, 86) +
+        0.42 * plate(t - 0.013);
     } else if (kind === "hurt") {
       sample =
         (low + body * 0.5) * tick(0, 39) +
         0.32 * Math.sin(tau * (121 * t - 198 * t * t)) * tick(0.002, 25) +
         0.36 * (mid - body) * tick(0.011, 76);
-    } else if (kind === "break") {
+    } else if (kind === "break" || kind === "ownBreak") {
+      // Separate the fracture from the initial shot, then let fragments scatter.
+      const split = t - 0.038;
       sample =
-        (n - low) *
-          (0.53 * tick(0, 96) +
-            0.25 * tick(0.032, 103) +
-            0.21 * tick(0.076, 72)) +
-        0.19 * Math.sin(tau * 1358 * t) * tick(0.004, 39) +
-        0.14 * Math.sin(tau * 2417 * t) * tick(0.044, 31) +
-        0.46 * body * tick(0, 21);
-    } else if (kind === "step") {
-      sample =
-        (low + body * 0.28) * tick(0, 44) +
-        0.12 * (mid - body) * tick(0.018, 30);
+        plate(t) +
+        (mid - low) *
+          (1.55 * tick(0, 83) +
+            2.45 * tick(0.038, 41) +
+            1.28 * tick(0.078, 66)) +
+        (n - body) *
+          (0.85 * tick(0.038, 135) +
+            0.72 * tick(0.053, 164) +
+            0.44 * tick(0.078, 128) +
+            0.32 * tick(0.091, 110) +
+            0.14 * tick(0.154, 96)) +
+        0.62 *
+          Math.sin(tau * (188 * split - 390 * split ** 2)) *
+          tick(0.038, 32) +
+        0.79 * plate(split * 0.83) +
+        0.64 * plate((t - 0.091) * 1.53) +
+        0.23 * plate((t - 0.154) * 1.17);
+      // Keep the full warning for the player's own gear. Enemy debris fades early.
+      if (kind === "break") sample *= Math.exp(-Math.max(0, t - 0.052) * 48);
+    } else if (walking) {
+      // Heel, weight transfer to the toe, then a soft sole scuff.
+      const heel = tick(0, 48) - tick(0, 470);
+      const toe = tick(toeDelay, 36) - tick(toeDelay, 280);
+      const scuff = tick(toeDelay, 25) - tick(toeDelay, 95);
+      const weight =
+        (1.65 * low + 0.52 * body) * (heel + 0.63 * toe) +
+        0.22 * Math.sin(tau * (139 * t - 425 * t * t)) * heel;
+      const contact = tick(0, 155) + 0.58 * tick(toeDelay, 136);
+      if (kind === "stepGrass") {
+        const rustle = tick(0, 19) - tick(0, 95) + 0.85 * scuff;
+        sample =
+          0.65 * weight +
+          (0.49 * (mid - body) + 0.12 * (n - mid)) *
+            rustle *
+            (0.76 + 0.24 * Math.sin(t * 213) + 0.15 * Math.sin(t * 387));
+      } else if (kind === "stepConcrete") {
+        sample =
+          weight +
+          (0.92 * (mid - low) + 0.15 * (n - mid)) * contact +
+          0.32 * Math.sin(tau * 236 * t) * tick(0, 78);
+      } else if (kind === "stepMetal") {
+        sample =
+          0.76 * weight +
+          0.68 * (mid - low) * contact +
+          0.78 * plate(t * 0.7) +
+          0.46 * plate((t - toeDelay) * 0.7) +
+          (0.16 * Math.sin(tau * 192 * t) + 0.095 * Math.sin(tau * 461 * t)) *
+            tick(0, 19);
+      } else {
+        sample =
+          weight +
+          (mid - body) * (0.24 * heel + 0.31 * scuff) +
+          (n - mid) * 0.07 * scuff;
+      }
     } else {
       sample =
         (n - low) * (0.55 * tick(0, 166) + 0.29 * tick(0.024, 101)) +
@@ -105,7 +247,18 @@ export function synthesize(kind, rate = 44100, random = Math.random) {
   }
   return pcm;
 }
-export function mixer(ctx) {
+// Samples of a 16-bit mono WAV from a binary file or an offline data URL.
+export function readWav(url) {
+  const bytes = url instanceof Uint8Array ? url : Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), (c) =>
+    c.charCodeAt(0),
+  );
+  const view = new DataView(bytes.buffer);
+  const pcm = new Float32Array((bytes.length - 44) / 2);
+  for (let i = 0; i < pcm.length; i++)
+    pcm[i] = view.getInt16(44 + i * 2, true) / 32768;
+  return { pcm, rate: view.getUint32(24, true) };
+}
+export function mixer(ctx, recordings = {}) {
   const master = ctx.createGain(),
     limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -10;
@@ -113,7 +266,30 @@ export function mixer(ctx) {
   limiter.ratio.value = 5;
   limiter.attack.value = 0.002;
   limiter.release.value = 0.105;
-  master.connect(limiter).connect(ctx.destination);
+  // Low-pass that closes while the player is pinned down (muffled hearing).
+  const muffler = ctx.createBiquadFilter();
+  muffler.type = "lowpass";
+  muffler.frequency.value = 20000;
+  muffler.Q.value = 0.5;
+  master.connect(muffler).connect(limiter).connect(ctx.destination);
+  const loud = ctx.createGain();
+  const quiet = ctx.createGain();
+  const bots = ctx.createGain();
+  for (const bus of [loud, quiet, bots]) bus.connect(master);
+  const duck = createShotDucker(loud.gain, bots.gain, quiet.gain);
+  const voices = new Set();
+  function startMarker(source, gain, now) {
+    if (voices.size >= 3) {
+      const oldest = voices.values().next().value;
+      voices.delete(oldest);
+      oldest.gain.gain.setValueAtTime(oldest.gain.gain.value, now);
+      oldest.gain.gain.linearRampToValueAtTime(0, now + 0.003);
+      oldest.source.stop(now + 0.003);
+    }
+    const voice = { source, gain };
+    voices.add(voice);
+    source.onended = () => voices.delete(voice);
+  }
   const clips = new Map();
   for (const name of [
     "spark",
@@ -121,36 +297,82 @@ export function mixer(ctx) {
     "pistol",
     "hurt",
     "break",
+    "ownBreak",
     "quiet",
     "bot",
-    "step",
     "latch",
     "hit",
-    "clear",
     "empty",
     "ping",
     "whiz",
-  ]) {
+    "snap",
+    "thud",
+  ])
+    clips.set(name, makeClip(name));
+  for (const [name, url] of Object.entries(recordings)) {
+    const { pcm, rate } = readWav(url);
+    const buffer = ctx.createBuffer(1, pcm.length, rate);
+    buffer.copyToChannel(pcm, 0);
+    clips.set(name, buffer);
+  }
+  function makeClip(name) {
     const data = synthesize(name, ctx.sampleRate);
     const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
     buffer.copyToChannel(data, 0);
-    clips.set(name, buffer);
+    return buffer;
   }
+  const steps = new Map(
+    footsteps.map((name) => [
+      name,
+      Array.from({ length: 4 }, () => makeClip(name)),
+    ]),
+  );
+  const rifleShots = Array.from({ length: 5 }, () => makeClip("m4"));
+  let previousShot = 0;
+  let foot = 0;
   return {
     master,
-    play(name, volume = 1, pan = 0, rate = 1) {
+    // 0 = clear hearing, 1 = deeply muffled.
+    muffle(amount) {
+      const hz = 20000 * Math.pow(0.12, Math.min(1, Math.max(0, amount)));
+      muffler.frequency.setTargetAtTime(hz, ctx.currentTime, 0.06);
+    },
+    play(name, volume = 1, pan = 0, rate = 1, delay = 0) {
       const source = ctx.createBufferSource(),
         gain = ctx.createGain();
-      source.buffer = clips.get(name);
-      source.playbackRate.value = rate * (0.963 + 0.075 * Math.random());
-      gain.gain.value = volume;
+      const variants = steps.get(name);
+      if (name === "m4") {
+        const offset = 1 + Math.floor(Math.random() * (rifleShots.length - 1));
+        previousShot = (previousShot + offset) % rifleShots.length;
+        source.buffer = rifleShots[previousShot];
+      } else {
+        source.buffer = variants
+          ? variants[foot++ % variants.length]
+          : clips.get(name);
+      }
+      const now = ctx.currentTime;
+      let bus = master;
+      if (loudShots.has(name)) {
+        bus = loud;
+        volume *= db(-2);
+      } else if (name === "quiet" || name === "ridgeQuiet") bus = quiet;
+      else if (name === "bot") bus = bots;
+      if (markers.has(name)) {
+        source.playbackRate.value = rate * (0.96 + 0.08 * Math.random());
+        gain.gain.value = volume * (0.95 + 0.05 * Math.random());
+        startMarker(source, gain, now);
+        duck(name, now, delay);
+      } else {
+        source.playbackRate.value = rate * (0.963 + 0.075 * Math.random());
+        gain.gain.value = volume;
+      }
       source.connect(gain);
       if (pan && ctx.createStereoPanner) {
         const spatial = ctx.createStereoPanner();
         spatial.pan.value = Math.min(1, Math.max(-1, pan));
-        gain.connect(spatial).connect(master);
-      } else gain.connect(master);
-      source.start();
+        gain.connect(spatial).connect(bus);
+      } else gain.connect(bus);
+      source.start(now + delay);
     },
   };
 }

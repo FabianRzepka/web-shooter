@@ -1,0 +1,121 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { spawnPoints } from "../src/rules.js";
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: true,
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+  const errors = [];
+  page.on("pageerror", (e) => {
+    errors.push(e.message);
+    console.error(e);
+  });
+  await page.goto(process.env.RAID_URL ?? "http://127.0.0.1:3000");
+  await page.waitForFunction(
+    () => window.debugGame && !document.querySelector("#deploy").disabled,
+  );
+  await page.evaluate(() => {
+    let seed = 1782;
+    Math.random = () =>
+      (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  });
+  for (const id of ["start", "outpost", "deploy"])
+    await page.locator("#" + id).evaluate((el) => el.click());
+  await page.waitForFunction(() => debugGame.state.mode === "play");
+  const summary = await page.evaluate(async (spawns) => {
+    const s = debugGame.state,
+      active = s.bots.filter((b) => b.hp > 0);
+    const view = [s.yaw, s.pitch];
+    window.dispatchEvent(
+      new MouseEvent("mousemove", {
+        movementX: innerWidth,
+        movementY: -innerHeight,
+        clientX: innerWidth / 2,
+        clientY: innerHeight / 2,
+      }),
+    );
+    const steady =
+      debugGame.state.yaw === view[0] && debugGame.state.pitch === view[1];
+    const { navigation } = await import("/navigation.js");
+    const nav = navigation(s.world.walls);
+    const badSpawns = spawns
+      .slice(1)
+      .filter((p) => !nav.open(p.x, p.z) || !nav.route(p, { x: 0, z: 0 }));
+    const collisions = [
+      ...active,
+      ...spawns.map((p, i) => ({ ...p, i: "spawn-" + i })),
+    ]
+      .filter((b) =>
+        s.world.walls.some(
+          (w) =>
+            w.y < 1.91 &&
+            w.h > 0 &&
+            Math.abs(w.x - b.x) < w.w / 2 + 0.41 &&
+            Math.abs(w.z - b.z) < w.d / 2 + 0.41,
+        ),
+      )
+      .map((b) => b.i);
+    let maxTurn = 0,
+      stuck = 0,
+      shots = 0,
+      visited = 0;
+    const states = [new Set(), new Set()];
+    const tracks = active.map((b) => ({
+      yaw: b.root.rotation.y,
+      feet: b.root.position.clone(),
+      stopped: 0,
+    }));
+    for (let i = 0; i < 60 * 90; i++) {
+      debugGame.step(1 / 60);
+      if (s.shots.some((shot) => shot.by)) shots++;
+      for (const b of active) {
+        if (b.hp <= 0) continue;
+        const t = tracks[b.i];
+        const delta = b.root.rotation.y - t.yaw;
+        maxTurn = Math.max(maxTurn, Math.abs(delta));
+        t.yaw = b.root.rotation.y;
+        if (b.path.length && t.feet.distanceTo(b.root.position) < 0.1)
+          t.stopped++;
+        else {
+          t.stopped = 0;
+          t.feet.copy(b.root.position);
+        }
+        stuck = Math.max(stuck, t.stopped);
+        visited = Math.max(visited, b.visited.length);
+        states[+b.raider].add(b.order);
+      }
+    }
+    return {
+      steady,
+      badSpawns,
+      collisions,
+      maxTurn,
+      stuck,
+      visited,
+      shots,
+      orders: states.map((set) => [...set]),
+      hp: s.p.hp,
+      credit: [s.stats.hits, s.p.kills, s.p.xp],
+      rivals: active.filter((b) => b.raider).length,
+      active: active.length,
+      remaining: active.filter((b) => b.hp > 0).length,
+    };
+  }, spawnPoints);
+  console.log(summary);
+  assert.ok(summary.steady);
+  assert.equal(summary.active, 12);
+  assert.equal(summary.rivals, 3);
+  assert.deepEqual(summary.badSpawns, []);
+  assert.deepEqual(summary.collisions, []);
+  assert.ok(summary.maxTurn <= 3.71 / 60);
+  assert.ok(summary.stuck < 90);
+  assert.ok(summary.visited > 0);
+  assert.equal(summary.hp, 100);
+  assert.deepEqual(summary.credit, [0, 0, 0]);
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

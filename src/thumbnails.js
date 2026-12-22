@@ -1,7 +1,35 @@
+import { thumbnailArt } from "virtual:weapon-assets";
+import { skinChoice } from "./skins.js";
 import { careModel } from "./fieldCare.js";
 import * as T from "three";
 import { box, cyl, ball, bake } from "./art.js";
 import { items } from "./rules.js";
+import { stockModel } from "./models.js";
+
+// Warm the shared image alongside the GLBs. A short URL also keeps a large
+// base64 string out of the computed style of every inventory cell.
+export async function prepareAtlas() {
+  const atlas = thumbnailArt.atlas;
+  if (!atlas) return;
+  let url = new URL(atlas.url, document.baseURI).href;
+  if (url.startsWith("data:")) {
+    const bytes = Uint8Array.from(atob(url.split(",")[1]), c => c.charCodeAt(0));
+    url = URL.createObjectURL(new Blob([bytes], { type: "image/webp" }));
+  }
+  const image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+    document.documentElement.style.setProperty(
+      "--inventory-atlas",
+      "url(" + url + ")",
+    );
+  } catch (error) {
+    if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+    thumbnailArt.atlas = null;
+    console.warn("Inventory atlas unavailable, using model previews", error);
+  }
+}
 
 function supplies(id) {
   if (id === "bandage" || id === "repair") return careModel(id);
@@ -11,7 +39,21 @@ function supplies(id) {
     gold = 0xf5bd50;
   const block = (color, x, y, z, w, h, d) =>
     box(g, color, x, y, z, w, h, d, 0.025);
-  if (id === "core") {
+  if (id === "goldKey") {
+    g.add(
+      new T.Mesh(
+        new T.TorusGeometry(0.26, 0.08, 10, 32),
+        new T.MeshStandardMaterial({ color: gold }),
+      ),
+    );
+    block(gold, 0.75, 0, 0, 1, 0.14, 0.13);
+    for (const x of [0.83, 1.14]) block(gold, x, -0.13, 0, 0.14, 0.26, 0.13);
+    block(0xffed94, 0.74, 0.03, 0.07, 0.82, 0.03, 0.016);
+  } else if (id === "bullion") {
+    block(gold, 0, 0, 0, 1, 0.42, 0.43);
+    block(0xffed94, 0, 0.225, 0, 0.95, 0.04, 0.37);
+    block(0xba7b19, 0, 0, 0.22, 0.33, 0.16, 0.025);
+  } else if (id === "core") {
     g.add(
       new T.Mesh(
         new T.OctahedronGeometry(0.56),
@@ -29,6 +71,21 @@ function supplies(id) {
       cyl(g, 0xc68023, i * 0.025, i * 0.095 + 0.04, 0, 0.31, 0.31, 0.024, 24);
     }
     block(0xffeb9a, 0.1, 0.465, 0, 0.26, 0.04, 0.26);
+  } else if (id === "lightPouch" || id === "chestRig") {
+    // Front view of a nylon carrier with one open pouch per magazine slot.
+    const n = items[id].mags,
+      cloth = id === "chestRig" ? 0x4a5236 : 0x3d4a3a,
+      dark = 0x262b22,
+      span = n * 0.32;
+    block(cloth, 0, 0, 0, span + 0.14, 0.74, 0.12);
+    if (n > 2) block(dark, 0, 0.47, -0.02, span * 0.7, 0.2, 0.06);
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * 0.32;
+      block(cloth, x, -0.04, 0.11, 0.27, 0.58, 0.14);
+      block(0x394859, x, 0.32, 0.11, 0.17, 0.2, 0.09);
+      block(dark, x, 0.17, 0.19, 0.25, 0.06, 0.02);
+    }
+    block(dark, 0, -0.4, 0.02, span + 0.18, 0.06, 0.14);
   } else if (id === "gear") {
     block(0x358579, 0, 0, 0, 0.94, 0.76, 0.09);
     block(ink, 0, 0, 0.08, 0.51, 0.48, 0.12);
@@ -38,12 +95,20 @@ function supplies(id) {
         block(gold, 0.36 * s, i * 0.09, 0.07, 0.17, 0.047, 0.05);
   } else {
     // Side profile with a bowed rifle body, straight pistol tube or short box.
-    const rifle = id === "energy",
+    // The SMG mag is a longer, slimmer rifle mag.
+    const smg = id === "badgerMag",
+      rifle = id === "energy" || smg,
       pistol = id === "pulse";
-    const w = rifle ? 0.54 : pistol ? 0.34 : 0.78,
-      h = rifle ? 1.32 : pistol ? 1.1 : 0.7,
-      d = pistol ? 0.21 : 0.31;
-    const finish = rifle ? 0x394859 : pistol ? 0x69717d : 0x626449;
+    const w = smg ? 0.44 : rifle ? 0.54 : pistol ? 0.34 : 0.78,
+      h = smg ? 1.5 : rifle ? 1.32 : pistol ? 1.1 : 0.7,
+      d = pistol ? 0.21 : smg ? 0.28 : 0.31;
+    const finish = smg
+      ? 0x5c5244
+      : rifle
+        ? 0x394859
+        : pistol
+          ? 0x69717d
+          : 0x626449;
     const curve = (x) => (rifle ? 0.31 * x * x : 0);
     const body = block(finish, 0, 0, 0, w, h, d);
     if (rifle) {
@@ -118,7 +183,7 @@ function supplies(id) {
 }
 
 // Render one transparent thumbnail per item type. Reuse it across all grids.
-export function thumbnails(renderer, model, guns) {
+export function thumbnails(renderer, model, createGun) {
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 24);
   const light = new T.DirectionalLight(0xffefda, 3.8),
@@ -128,32 +193,13 @@ export function thumbnails(renderer, model, guns) {
   scene.add(light, rim, new T.HemisphereLight(0xe6f4ff, 0xc0ad9e, 2.8));
   const cache = new Map(),
     targets = new Map();
+  const guns = [];
   function render(id, mods) {
-    id = items[id].stackBase ?? id;
+    const mesh = thumbnailModel(id, model, guns, mods);
     const gun = items[id].gun;
-    if (gun != null) guns[gun].update(mods ?? {});
-    const source = guns[gun]?.root ?? model.gearModels[id] ?? guns[0].parts[id];
-    const mesh = source ? source.clone() : supplies(id);
-    mesh.visible = true;
-
     const long = gun != null && gun !== 1,
       w = long ? 500 : 180,
       h = long ? 166 : 144;
-    mesh.rotation.set(
-      0.31,
-      gun != null
-        ? 1.38
-        : items[id].bonus
-          ? 1.04
-          : items[id].plates || items[id].slot === "helmet"
-            ? 2.57
-            : -0.49,
-      gun != null
-        ? -0.04
-        : ["pulse", "ridge", "energy"].includes(id)
-          ? -0.44
-          : -0.14,
-    );
     scene.add(mesh);
     mesh.updateMatrixWorld(true);
     const bounds = new T.Box3().makeEmpty();
@@ -199,9 +245,9 @@ export function thumbnails(renderer, model, guns) {
       );
     return canvas.toDataURL();
   }
-  return (p, skins) => {
-    for (const holder of document.querySelectorAll(
-      ".workshop [data-item] > i, .stockCard > i",
+  return (p, skins, root = document) => {
+    for (const holder of root.querySelectorAll(
+      ".workshop [data-item] > i, [data-product] > i",
     )) {
       const { item, product } = holder.parentElement.dataset;
       const raw = item ?? product;
@@ -212,8 +258,20 @@ export function thumbnails(renderer, model, guns) {
         : (items[id].mods ?? null);
       const gun = items[id].gun;
       const skin = skins?.[gun];
+      const base = items[id].stackBase ?? items[id].magBase ?? id;
+      const frame = thumbnailArt.atlas?.frames[base];
+      if (
+        frame &&
+        (gun == null ||
+          (!skinChoice(skin).mask && !Object.values(mods ?? {}).some(Boolean)))
+      ) {
+        showFrame(holder, frame);
+        continue;
+      }
+      const variant = gun ?? 0;
+      guns[variant] ??= createGun(variant);
       if (gun != null) guns[gun].setSkin(skin);
-      const key = id + JSON.stringify([mods,skin]);
+      const key = id + JSON.stringify([mods, skin]);
       if (!cache.has(key)) cache.set(key, render(id, mods));
       const img = new Image();
       img.draggable = false;
@@ -223,4 +281,48 @@ export function thumbnails(renderer, model, guns) {
       holder.replaceChildren(img);
     }
   };
+}
+
+export function thumbnailModel(id, model, guns, mods) {
+  id = items[id].stackBase ?? items[id].magBase ?? id;
+  const gun = items[id].gun;
+  if (gun != null) guns[gun].update(mods ?? {});
+  const source =
+    guns[gun]?.root ??
+    model.gearModels[id] ??
+    (items[id].slot === "stock" ? stockModel(id) : guns[0].parts[id]);
+  const mesh = source ? source.clone() : supplies(id);
+  mesh.visible = true;
+
+  mesh.rotation.set(
+    0.31,
+    gun != null
+      ? 1.38
+      : items[id].bonus
+        ? 1.04
+        : items[id].plates || items[id].slot === "helmet"
+          ? 2.57
+          : -0.49,
+    gun != null
+      ? -0.04
+      : ["pulse", "ridge", "energy", "badgerMag"].includes(id)
+        ? -0.44
+        : -0.14,
+  );
+  return mesh;
+}
+
+function showFrame(holder, [x, y, w, h]) {
+  const { width, height } = thumbnailArt.atlas;
+  const wrapper = document.createElement("div");
+  wrapper.className = "thumbFrame";
+  const crop = document.createElement("div");
+  crop.style.width = "min(100cqw, " + (100 * w) / h + "cqh)";
+  crop.style.aspectRatio = w + "/" + h;
+  crop.style.backgroundSize =
+    (100 * width) / w + "% " + (100 * height) / h + "%";
+  crop.style.backgroundPosition =
+    (100 * x) / (width - w) + "% " + (100 * y) / (height - h) + "%";
+  wrapper.append(crop);
+  holder.replaceChildren(wrapper);
 }

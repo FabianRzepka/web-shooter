@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fresh, items, gunIds, stowGun, FISTS } from "../src/rules.js";
+import {
+  fresh,
+  items,
+  magazines,
+  quickItems,
+  stowGun,
+  FISTS,
+} from "../src/rules.js";
 import {
   arrange,
   starter,
@@ -39,26 +46,70 @@ test("Starter cache has pistol supplies only, specialized crates pair every weap
       }
       for (const id of guns)
         assert.ok(
-          list.includes(["energy", "pulse", "ridge", "energy"][items[id].gun]),
+          list.includes(
+            ["energy", "pulse", "ridge", "energy", "badgerMag"][items[id].gun],
+          ),
         );
     }
 });
-test("Raiders carry their real rifle and cannot duplicate loot by collecting it", () => {
-  for (const index of [0, 3]) {
-    const { carried, mods } = patrolKit(index, true, () => 0.14);
-    assert.equal(items[carried[0]].base, gunIds[index]);
-    assert.deepEqual(items[carried[0]].mods, mods);
-    const crate = ["ak", "coin"];
-    assert.ok(scavenge(carried, crate));
-    assert.deepEqual(crate, ["ak"]);
-    assert.ok(!scavenge(carried, crate));
-    assert.equal(carried.filter((id) => id === "coin").length, 1);
+test("One percent of lockers upgrade their Field pack to a Military pack", () => {
+  const locker = (slot, upgrade) => {
+    const rolls = [(slot + 0.5) / 12, upgrade];
+    return rollSupply("locker", () => rolls.shift() ?? 0.99);
+  };
+  assert.deepEqual(locker(2, 0.11999), ["militaryPack"]);
+  assert.deepEqual(locker(2, 0.12), ["pack"]);
+  let military = 0;
+  for (let slot = 0; slot < 12; slot++)
+    for (let roll = 0; roll < 100; roll++)
+      if (locker(slot, roll / 100).includes("militaryPack")) military++;
+  assert.equal(military, 12);
+});
+test("Bot packs contain one magazine and at most one other supply, even after scavenging", () => {
+  for (const [index, ammo] of [
+    "energy",
+    "pulse",
+    "ridge",
+    "energy",
+  ].entries()) {
+    for (const raider of [false, true]) {
+      for (const roll of [0, 0.2, 0.45, 0.95]) {
+        const { carried } = patrolKit(index, raider, () => roll);
+        assert.equal(carried[0], ammo);
+        const crate = [
+          "med",
+          "armor",
+          "ak",
+          "coin",
+          "vest",
+          "goldKey",
+          "repair",
+        ];
+        const before = carried.length;
+        assert.equal(scavenge(carried, crate), before === 1);
+        assert.equal(carried.length, 2);
+        assert.ok(!scavenge(carried, crate));
+        assert.ok(
+          carried.every((id) => [...magazines, ...quickItems].includes(id)),
+        );
+        assert.equal(crate.length, 7 + before - 2);
+        assert.ok(crate.includes("goldKey"));
+      }
+    }
+  }
+});
+test("Golden keys roll only in regular crates, with a 0.4% threshold", () => {
+  for (const type of Object.keys(supplyTypes)) {
+    const eligible = ["arms", "tools", "medical", "field"].includes(type);
+    assert.equal(rollSupply(type, () => 0.00399).includes("goldKey"), eligible);
+    assert.ok(!rollSupply(type, () => 0.004).includes("goldKey"));
   }
 });
 test("A second copy can move and lose one mod without displacing the first", () => {
   const p = fresh(),
     id = "spark+reflex+grip",
     list = [id, id, "gear"];
+  p.worn.pack = "scout";
   const from = { act: "take", item: id, i: 1 };
   assert.ok(moveItem(p, list, from, { drop: "loot", cell: 10 }));
   assert.equal(storageGrid(list)[9], 1);
@@ -97,16 +148,17 @@ test("A full pack rejects detach atomically or returns the parts to the open sto
 });
 test("A gun uses an available row before relocating existing items", () => {
   const p = fresh();
+  p.worn.pack = "scout";
   p.bag = ["coin"];
   arrange(p);
   p.bag.push("spark");
-  assert.deepEqual(arrange(p), [0, -1, -1, 1, 1, 1]);
+  assert.deepEqual(arrange(p), [0, 1, 1, 1, -1, -1, -1, 1, 1, 1, -1, -1]);
 });
 test("Moving identical items respects the selected source cell", () => {
   const p = fresh();
   p.bag = ["coin", "gear", "coin"];
   arrange(p);
-  const list = ["pack"];
+  const list = ["core"];
   assert.ok(
     moveItem(
       p,
@@ -115,5 +167,5 @@ test("Moving identical items respects the selected source cell", () => {
       { drop: "loot", cell: 0 },
     ),
   );
-  assert.deepEqual(p.cells.slice(0, 3), ["coin", "gear", "pack"]);
+  assert.deepEqual(p.cells.slice(0, 3), ["coin", "gear", "core"]);
 });

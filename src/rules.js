@@ -1,5 +1,24 @@
-export const exit = { x: 7, z: -36, r: 3.6 };
-export const start = { x: -1, z: 32 };
+export const exits = [
+  { x: 101, z: -9, r: 3.6, name: "EAST" },
+  { x: -101, z: 3, r: 3.6, name: "WEST" },
+];
+export const exit = exits[0];
+export function nearestExit({ x, z }) {
+  const dist = (e) => (e.x - x) ** 2 + (e.z - z) ** 2;
+  return dist(exits[0]) <= dist(exits[1]) ? exits[0] : exits[1];
+}
+// Yaw uses the player camera convention (zero is north).
+export const spawnPoints = [
+  { x: 0, z: 64, yaw: 0 },
+  { x: -81, z: 33, yaw: Math.PI / 2 },
+  { x: -81, z: -25, yaw: Math.PI / 2 },
+  { x: -5, z: -98, yaw: Math.PI },
+  { x: 40, z: -98, yaw: Math.PI },
+  { x: 81, z: -75, yaw: -Math.PI / 2 },
+  { x: 81, z: -25, yaw: -Math.PI / 2 },
+  { x: 81, z: 33, yaw: -Math.PI / 2 },
+];
+export const start = spawnPoints[0];
 const rad = Math.PI / 180;
 function profile(
   name,
@@ -32,7 +51,23 @@ function profile(
     load,
     pace,
     bursts: 1,
-    auto: kind === "Rifle",
+    auto: kind === "Rifle" || kind === "SMG",
+    // Pause that restarts the recoil pattern. Rifles need a real break, so
+    // quick bursts keep climbing instead of resetting to a perfect first shot.
+    reset: kind === "Rifle" || kind === "SMG" ? 0.32 : 0.25,
+    // Distance with full damage before falloff, and the damage share left at
+    // 60 m and from 100 m on.
+    fullRange: 25,
+    drop60: 0.7,
+    drop100: 0.5,
+    // Attachment multipliers: pattern climb, sideways drift, aim speed and
+    // the raise from a sprint.
+    lift: 1,
+    drift: 1,
+    adsSpeed: 1,
+    raise: 1,
+    // Spread penalty for firing on the move without aiming.
+    hipMove: 1,
   };
 }
 export const arms = [
@@ -41,14 +76,14 @@ export const arms = [
     "Rifle",
     30,
     600,
-    23,
-    0.5,
-    0.15,
-    2.5,
-    0.35,
+    18,
+    0.6,
+    0.12,
+    2.2,
+    0.48,
     1.55,
     400,
-    2.45,
+    3.2,
     10,
   ),
   profile(
@@ -56,32 +91,34 @@ export const arms = [
     "Pistol",
     12,
     400,
-    18,
+    14,
     0.8,
     0.25,
     3.5,
-    0.6,
+    0.75,
     1.15,
     250,
-    1.2,
+    1.55,
     14,
   ),
   {
     ...profile(
-      "Ridge S1",
-      "Single-shot sniper",
-      1,
-      45,
+      "SRR-200",
+      "Bolt-action sniper",
+      3,
+      32,
       90,
       4,
       0,
       4,
-      2.5,
-      60 / 45,
+      4.8,
+      3.6,
       700,
-      3.5,
-      7,
+      6.5,
+      3.4,
     ),
+    // Seconds to work the bolt. The reload time ends with one more cycle.
+    bolt: 1.5,
     penetration: 70,
     adsSpread: 0.05 * rad,
   },
@@ -90,22 +127,105 @@ export const arms = [
     "Rifle",
     30,
     500,
-    30,
-    0.72,
-    0.31,
-    3.8,
-    0.5,
+    23,
+    0.66,
+    0.18,
+    2.6,
+    0.62,
     1.8,
     350,
-    3.55,
+    4.4,
     8,
   ),
+  {
+    // Honey Badger: close-range SMG. Fast fire, own 35-round magazine and a
+    // steep damage falloff past 15 m. Light: quick to aim, raise and hip-fire.
+    ...profile(
+      "Honey Badger",
+      "SMG",
+      35,
+      750,
+      15,
+      0.7,
+      0.22,
+      3,
+      0.58,
+      1.5,
+      330,
+      4.4,
+      12,
+    ),
+    fullRange: 15,
+    drop60: 0.5,
+    drop100: 0.35,
+    adsSpeed: 1.15,
+    raise: 1.15,
+    hipMove: 0.75,
+    // Extra random sideways kick: pulling down alone cannot hold the spray.
+    shake: 0.5,
+    pool: 3,
+  },
 ];
+// Rifles own the middle distance: a gentle falloff to 85% at 60 m and 65% from
+// 100 m. The K7 hits harder for longer: full damage out to 40 m.
+for (const i of [0, 3])
+  Object.assign(arms[i], { fullRange: 35, drop60: 0.85, drop100: 0.65 });
+arms[3].fullRange = 40;
+// Fixed recoil patterns: [horizontal, vertical] per round of a series, as
+// multiples of the weapon kick. Positive horizontal drifts right. Rounds past
+// the end repeat the last entry. Ridge keeps its single-shot climb.
+const repeat = (n, step) => Array.from({ length: n }, () => step);
+const sway = (blocks, size, h, v) =>
+  Array.from({ length: blocks }, (_, i) =>
+    repeat(size, [i % 2 ? h : -h, v]),
+  ).flat();
+const recoil = [
+  {
+    // Spark: straight climb, gentle right drift, then a slow sway.
+    pattern: [
+      ...repeat(6, [0, 1]),
+      ...repeat(6, [0.35, 0.75]),
+      ...sway(5, 4, 0.45, 0.5),
+    ],
+    sideCap: 1.4,
+  },
+  {
+    // Kite: vertical with a small alternating flick.
+    pattern: sway(12, 1, 0.25, 1),
+    sideCap: 0.8,
+  },
+  null,
+  {
+    // Ember: hard climb, sharp left, right, then a zigzag.
+    pattern: [
+      ...repeat(4, [0, 1.15]),
+      ...repeat(3, [-0.95, 0.9]),
+      ...repeat(6, [0.75, 0.7]),
+      ...sway(6, 3, 0.65, 0.55),
+    ],
+    sideCap: 2.2,
+  },
+  {
+    // Honey Badger: a hard climb, then a small sway, with a random sideways
+    // kick on every round (shake).
+    pattern: [...repeat(10, [0, 1.35]), ...sway(6, 3, 0.22, 1)],
+    sideCap: 1.5,
+  },
+];
+recoil.forEach((r, i) => {
+  if (r)
+    Object.assign(arms[i], { pattern: r.pattern, sideCap: r.sideCap * rad });
+});
 export const FISTS = arms.length;
-export const gunIds = ["spark", "kite", "summit", "ak"];
-export const ammoPool = (i) => (arms[i]?.auto ? 0 : i);
+export const gunIds = ["spark", "kite", "summit", "ak", "badger"];
+// Magazine pool of a gun: rifles share 0, the Honey Badger has its own.
+export const ammoPool = (i) => arms[i]?.pool ?? (arms[i]?.auto ? 0 : i);
 export const gunSlot = (i) => (i === 1 ? "sidearm" : "primary");
-export const plateHP = 25;
+// One plate stops two ordinary hits: each hit spends half a plate.
+export const plateHP = 26;
+export const plateHit = plateHP / 2;
+// Share of an ordinary hit that still reaches the body through a plate.
+export const blunt = 0.3;
 function carrier(base, name, plates, grade) {
   const hp = plates * plateHP;
   return {
@@ -116,6 +236,8 @@ function carrier(base, name, plates, grade) {
     durability: 100,
     icon: "vest",
     slot: "vest",
+    width: 2,
+    height: 2,
     grade,
     effect: "Torso · " + plates + (plates === 1 ? " plate" : " plates"),
   };
@@ -129,6 +251,8 @@ function helmet(base, name, hp, reduction, grade) {
     grade,
     icon: "helmet",
     slot: "helmet",
+    width: 2,
+    height: 2,
     durability: 100,
     effect:
       "Head · " +
@@ -136,7 +260,7 @@ function helmet(base, name, hp, reduction, grade) {
       "% headshot bonus reduction · " +
       hp +
       " HP" +
-      (base === "heavyHelmet" ? " · Stops Ridge above 50%" : ""),
+      (base === "heavyHelmet" ? " · Stops SRR-200 above 50%" : ""),
   };
 }
 export const items = {
@@ -145,49 +269,84 @@ export const items = {
     icon: "gun3",
     grade: "blue",
     width: 3,
+    height: 2,
     gun: 3,
-    effect: "Primary • 3 cells",
+    effect: "Primary • 3×2 cells",
   },
   kite: {
     name: "Kite P9",
     gun: 1,
+    width: 2,
     icon: "gun1",
     grade: "green",
     effect: "Sidearm",
+  },
+  badger: {
+    name: arms[4].name,
+    icon: "gun4",
+    grade: "blue",
+    width: 2,
+    height: 2,
+    gun: 4,
+    effect: "Primary • 2×2 cells",
   },
   spark: {
     name: "Spark AR",
     icon: "gun0",
     grade: "blue",
     width: 3,
+    height: 2,
     gun: 0,
-    effect: "Primary • 3 cells",
+    effect: "Primary • 3×2 cells",
   },
   summit: {
-    name: "Ridge S1",
+    name: "SRR-200",
     icon: "gun2",
     grade: "violet",
-    width: 3,
+    width: 4,
+    height: 2,
     gun: 2,
-    effect: "Primary • 3 cells",
+    effect: "Primary • 4×2 cells",
   },
-  core: { name: "Aurora core", value: 400, icon: "gem", grade: "violet" },
-  gear: { name: "Microchip", value: 140, icon: "chip", grade: "blue" },
-  coin: { name: "Gold token", value: 80, icon: "coin", grade: "gold" },
+  core: { name: "Aurora core", value: 40000, icon: "gem", grade: "violet" },
+  goldKey: {
+    name: "Golden key",
+    icon: "key",
+    grade: "gold",
+    effect: "Marks the barracks safe. Single use.",
+  },
+  bullion: {
+    name: "Gold bar",
+    value: 150000,
+    icon: "bullion",
+    grade: "gold",
+    width: 2,
+    exclusive: true,
+  },
+  gear: { name: "Microchip", value: 9000, icon: "chip", grade: "blue" },
+  coin: { name: "Gold token", value: 5000, icon: "coin", grade: "gold" },
   bandage: {
     name: "Bandage",
-    effect: "Stops bleeding",
+    effect: "Stops bleeding and restores up to 20 health",
+    heal: 20,
     icon: "bandage",
     grade: "green",
   },
   repair: {
     name: "Repair kit",
-    effect: "Fully repairs equipped helmet · Right-click to use",
+    effect: "Drag onto equipped helmet to repair · Right-click to use",
     icon: "repair",
     grade: "blue",
     width: 2,
   },
-  med: { name: "Medkit", effect: "+50 health", icon: "med", grade: "green" },
+  med: {
+    name: "Medkit",
+    effect: "+50 health",
+    heal: 50,
+    width: 2,
+    icon: "med",
+    grade: "green",
+  },
   armor: {
     name: "Plate",
     effect: "Blocks one regular torso hit · Requires a vest",
@@ -202,11 +361,17 @@ export const items = {
   },
   ridge: {
     name: "Sniper mag",
-    effect: "Ridge S1",
+    effect: "SRR-200",
     icon: "ammo",
     grade: "blue",
   },
   pulse: { name: "Pistol mag", effect: "Kite P9", icon: "ammo", grade: "grey" },
+  badgerMag: {
+    name: "SMG mag",
+    effect: "Honey Badger · 35 rounds",
+    icon: "ammo",
+    grade: "grey",
+  },
   lightHelmet: helmet("lightHelmet", "K-1 helmet", 50, 30, "green"),
   helmet: helmet("helmet", "K-2 helmet", 75, 65, "blue"),
   heavyHelmet: helmet("heavyHelmet", "K-3 helmet", 100, 95, "violet"),
@@ -218,56 +383,139 @@ export const items = {
     icon: "pack",
     grade: "green",
     slot: "pack",
+    width: 2,
+    height: 2,
     cells: 12,
     effect: "+6 slots · 12 total",
   },
+  // Pouches only change how many magazines ride outside the backpack.
+  lightPouch: {
+    name: "Mag pouch",
+    icon: "pouch",
+    grade: "green",
+    slot: "pouch",
+    mags: 2,
+    width: 2,
+    effect: "2 magazine slots",
+  },
+  chestRig: {
+    name: "Chest rig",
+    icon: "pouch",
+    grade: "gold",
+    slot: "pouch",
+    mags: 4,
+    width: 2,
+    effect: "4 magazine slots",
+  },
   pack: {
     cells: 24,
+    width: 2,
+    height: 2,
     name: "Field pack",
     icon: "pack",
-    grade: "gold",
+    grade: "violet",
     slot: "pack",
     effect: "+18 slots · 24 total",
   },
+  militaryPack: {
+    cells: 42,
+    width: 2,
+    height: 2,
+    name: "Military pack",
+    icon: "pack",
+    grade: "gold",
+    slot: "pack",
+    effect: "+36 slots · 42 total",
+  },
+  // Attachments trade aim speed against recoil control, Tarkov style. The
+  // strongest parts are violet or gold and usually cost some handling.
   reflex: {
-    name: "Reflex sight",
+    name: "Red dot",
     icon: "optic",
     grade: "green",
     slot: "optic",
-    effect: "Zoom ×1.8",
-    bonus: { zoom: 1.8 },
+    effect: "Zoom ×1.35 · Aim +8% · Sprint to fire +5%",
+    bonus: { zoom: 1.35, adsSpeed: 1.08, raise: 1.05 },
+  },
+  greenDot: {
+    name: "Green dot",
+    icon: "optic",
+    grade: "gold",
+    slot: "optic",
+    effect: "Zoom ×1.4 · Aim +15% · Sprint to fire +12% · Spread −6%",
+    bonus: { zoom: 1.4, adsSpeed: 1.15, raise: 1.12, spread: 0.94 },
   },
   scope: {
     name: "Scope ×2.0",
     icon: "scope",
     grade: "violet",
     slot: "optic",
-    effect: "Zoom ×2.0",
-    bonus: { zoom: 2.0 },
+    effect: "Zoom ×2.0 · Aim −15% · Sprint to fire −10%",
+    bonus: { zoom: 2.0, adsSpeed: 0.85, raise: 0.9 },
   },
   silencer: {
     name: "Echo suppressor",
     icon: "silencer",
+    grade: "violet",
+    slot: "muzzle",
+    effect: "Noise −24% · Climb −5% · Aim −6%",
+    bonus: { noise: 0.76, lift: 0.95, adsSpeed: 0.94 },
+  },
+  phantom: {
+    name: "Phantom suppressor",
+    icon: "phantom",
+    grade: "gold",
+    slot: "muzzle",
+    effect: "Noise −44% · Climb −7% · Side drift −5% · Aim −10%",
+    bonus: { noise: 0.56, lift: 0.93, drift: 0.95, adsSpeed: 0.9 },
+  },
+  comp: {
+    name: "Muzzle brake",
+    icon: "brake",
     grade: "blue",
     slot: "muzzle",
-    effect: "Noise −24%",
-    bonus: { noise: 0.76 },
-  },
-  grip: {
-    name: "Vertical grip",
-    icon: "grip",
-    grade: "gold",
-    slot: "grip",
-    effect: "Recoil −12%",
-    bonus: { kick: 0.88 },
+    effect: "Side drift −25% · Climb −8% · Noise +15%",
+    bonus: { drift: 0.75, lift: 0.92, noise: 1.15 },
   },
   angle: {
     name: "Angled grip",
     icon: "angle",
     grade: "blue",
     slot: "grip",
-    effect: "Spread −10%",
-    bonus: { spread: 0.9 },
+    effect: "Side drift −15% · Aim +8%",
+    bonus: { drift: 0.85, adsSpeed: 1.08 },
+  },
+  grip: {
+    name: "Vertical grip",
+    icon: "grip",
+    grade: "violet",
+    slot: "grip",
+    effect: "Climb −15% · Recoil −4% · Aim −4%",
+    bonus: { lift: 0.85, kick: 0.96, adsSpeed: 0.96 },
+  },
+  lightStock: {
+    name: "Skeleton stock",
+    icon: "stock",
+    grade: "green",
+    slot: "stock",
+    effect: "Recovery +12% · Climb −5% · Aim +5%",
+    bonus: { returnSpeed: 1.12, lift: 0.95, adsSpeed: 1.05 },
+  },
+  heavyStock: {
+    name: "Tactical stock",
+    icon: "stock",
+    grade: "gold",
+    slot: "stock",
+    effect: "Recovery +30% · Climb −12% · Side drift −10% · Aim −5%",
+    bonus: { returnSpeed: 1.3, lift: 0.88, drift: 0.9, adsSpeed: 0.95 },
+  },
+  quickBolt: {
+    name: "Light bolt",
+    icon: "boltPart",
+    grade: "violet",
+    slot: "bolt",
+    effect: "SRR-200 · Fire rate +21% · Reload −9% · Scope sway +25%",
+    bonus: { delay: 0.827, bolt: 0.79, load: 0.9125, sway: 1.25 },
   },
 };
 // Keep ids self-contained so equipment retains wear through transfers and saves.
@@ -293,7 +541,7 @@ for (const durability of [75, 50, 25]) {
 export function vestId(base, hp, durability = 100) {
   const charge = Math.max(
     0,
-    Math.min(items[base].hp, Math.ceil(hp / plateHP) * plateHP),
+    Math.min(items[base].hp, Math.ceil(hp / plateHit) * plateHit),
   );
   const id =
     base +
@@ -303,7 +551,7 @@ export function vestId(base, hp, durability = 100) {
   return id;
 }
 for (const base of ["vest", "lightVest", "basicVest"]) {
-  for (let hp = 0; hp < items[base].hp; hp += plateHP) vestId(base, hp);
+  for (let hp = 0; hp < items[base].hp; hp += plateHit) vestId(base, hp);
 }
 // Recreate only the worn carriers present in the save.
 export function restoreVest(id) {
@@ -322,24 +570,39 @@ export function durability(p, slot = "helmet") {
 export function compatible(index, id) {
   const slot = items[id]?.slot;
   if (index === FISTS && mounts.includes(slot)) return false;
-  if (index === 1) return slot !== "grip" && id !== "scope";
-  if (index === 2) return slot !== "optic";
+  if (slot === "stock") return !!arms[index]?.auto;
+  if (slot === "bolt") return index === 2;
+  if (index === 1) return slot !== "grip" && id !== "scope" && id !== "comp";
+  // The sniper keeps its own scope and stock, and takes no grip or brake.
+  if (index === 2) return id === "silencer" || id === "phantom" || !mounts.includes(slot);
   return true;
 }
-export const clothing = ["helmet", "vest", "pack"];
-export const mounts = ["optic", "grip", "muzzle"];
+// Mount slots a weapon offers: a slot shows only if some part fits it.
+export function mountsFor(index) {
+  return mounts.filter((slot) =>
+    Object.keys(items).some(
+      (id) => items[id].slot === slot && compatible(index, id),
+    ),
+  );
+}
+export const clothing = ["helmet", "vest", "pack", "pouch"];
+export const mounts = ["optic", "grip", "muzzle", "stock", "bolt"];
 export const slotNames = {
   helmet: "Helmet",
   vest: "Vest",
   pack: "Backpack",
+  pouch: "Pouch",
   optic: "Sight",
   grip: "Grip",
-  muzzle: "Suppressor",
+  muzzle: "Muzzle",
+  stock: "Stock",
+  bolt: "Bolt",
 };
+export const alertRadius = (gun) => 32 * gun.noise;
 export function weapon(i, mods) {
   if (i === FISTS)
     return { name: "Fists", load: 1, spread: 0, zoom: 1, delay: 0.45 };
-  const stats = { ...arms[i], noise: 1, zoom: i === 2 ? 3.5 : 1.44 };
+  const stats = { ...arms[i], noise: 1, sway: 1, zoom: i === 2 ? 3.5 : 1.25 };
   for (const id of Object.values(mods[i])) {
     for (const [k, v] of Object.entries(items[id].bonus)) {
       if (k === "zoom") stats.zoom = v;
@@ -358,8 +621,9 @@ export function fresh() {
     stamina: 100,
     recovery: 0,
     exhausted: false,
-    reserve: [0, 0, 0],
+    reserve: [0, 0, 0, 0],
     bandage: 0,
+    mags: [],
     quickSlots: [...quickItems],
     recentHits: [],
     bleeding: false,
@@ -378,7 +642,56 @@ export function fresh() {
 }
 export const capacity = (p) => items[p.worn.pack]?.cells ?? 6;
 export const width = (id) => items[id]?.width || 1;
-export const used = (bag) => bag.reduce((sum, id) => sum + width(id), 0);
+export const height = (id) => items[id]?.height || 1;
+export const area = (id) => width(id) * height(id);
+export const used = (bag) => bag.reduce((sum, id) => sum + area(id), 0);
+// Storage is a grid six cells wide, filled row by row. An item sits at its
+// top-left cell and covers width × height cells.
+// The backpack and containers are six cells wide; the stash is wider. A grid's
+// slot array carries its width in `slots.cols`.
+export const COLUMNS = 6;
+export const STASH_COLUMNS = 9;
+const gridColumns = new WeakMap();
+export const columnsOf = (list) => gridColumns.get(list) ?? COLUMNS;
+export function setColumns(list, cols) {
+  gridColumns.set(list, cols);
+  return list;
+}
+export function footprint(cell, id, cols = COLUMNS) {
+  const out = [];
+  for (let r = 0; r < height(id); r++)
+    for (let c = 0; c < width(id); c++) out.push(cell + r * cols + c);
+  return out;
+}
+export function fitsAt(slots, cell, id, free = (v) => v === -1) {
+  const cols = slots.cols ?? COLUMNS;
+  if (cell < 0 || (cell % cols) + width(id) > cols) return false;
+  return footprint(cell, id, cols).every(
+    (k) => k < slots.length && free(slots[k]),
+  );
+}
+// Bigger items first, so the same greedy order is used for room checks and repacking.
+export const packOrder = (list) =>
+  [...list.keys()].sort(
+    (a, b) =>
+      area(list[b]) - area(list[a]) ||
+      height(list[b]) - height(list[a]) ||
+      a - b,
+  );
+export function pack(list, count, slots = Array(count).fill(-1)) {
+  for (const i of packOrder(list)) {
+    const cell = slots.findIndex((_, k) => fitsAt(slots, k, list[i]));
+    if (cell < 0) return null;
+    for (const k of footprint(cell, list[i])) slots[k] = i;
+  }
+  return slots;
+}
+// Whether `list` plus `extra` items can all be laid out in `limit` cells.
+export function room(list, extra = [], limit = Infinity) {
+  if (!Number.isFinite(limit)) return true;
+  const all = [...list, ...extra];
+  return used(all) <= limit && !!pack(all, limit);
+}
 
 // Canonical variants survive JSON storage and duplicate models can carry different kits.
 export function packedGun(i, mods) {
@@ -429,7 +742,11 @@ export function equipGun(p, list, i) {
   const returned = old == null ? [] : [packedGun(old, p.mods[old])];
   if (
     list === p.bag &&
-    used(list) - width(list[i]) + used(returned) > capacity(p)
+    !room(
+      list.filter((_, k) => k !== i),
+      returned,
+      capacity(p),
+    )
   )
     return false;
   list.splice(i, 1, ...returned);
@@ -443,20 +760,33 @@ export function equipGun(p, list, i) {
   }
   return true;
 }
+// Container capacity follows the item array through drag, split and quick transfer.
+const limits = new WeakMap();
+export function limitedCargo(list, cells) {
+  limits.set(list, cells);
+  return list;
+}
+export const cargoLimit = (list) => limits.get(list) ?? Infinity;
 export function stowGun(p, slot, dst) {
   const gun = p[slot];
   if (!dst || gun == null || !gunIds[gun]) return false;
   const returned = [packedGun(gun, p.mods[gun])];
-  if (dst === p.bag && used(dst) + used(returned) > capacity(p)) return false;
+  if (!room(dst, returned, dst === p.bag ? capacity(p) : cargoLimit(dst)))
+    return false;
   dst.push(...returned);
   p.mods[gun] = {};
   p[slot] = null;
   if (p.index === gun) p.index = p.sidearm ?? p.primary ?? FISTS;
   return true;
 }
-export const magazines = ["energy", "pulse", "ridge"];
+export const magazines = ["energy", "pulse", "ridge", "badgerMag"];
 export const stackLimit = 5;
 export const quickItems = ["med", "armor", "bandage"];
+// Each quick-use slot holds at most this many units; spares ride in the backpack
+// and have to be moved over by hand.
+export const quickLimit = 4;
+export const quickRoom = (p, id) =>
+  Math.max(0, quickLimit - (p[baseId(id)] ?? 0));
 export const baseId = (id) => items[id]?.stackBase ?? id;
 export const count = (id) => items[id]?.count ?? 1;
 export const stackId = (id, n) => (n === 1 ? baseId(id) : baseId(id) + "~" + n);
@@ -465,15 +795,67 @@ for (const id of [...magazines, ...quickItems]) {
   for (let n = 2; n <= stackLimit; n++)
     items[stackId(id, n)] = { ...items[id], count: n };
 }
+// Partly spent magazines come back from a reload as "energy@17" (17 rounds).
+// They never stack; drag one onto another or use "Combine magazines".
+export const partialId = (mag, n) => mag + "@" + n;
+export const magCap = (mag) =>
+  arms.find((_, i) => ammoPool(i) === magazines.indexOf(mag))?.capacity ?? 1;
+export const magOf = (id) =>
+  items[id]?.magBase ?? (magazines.includes(baseId(id)) ? baseId(id) : null);
+export const roundsIn = (id) =>
+  items[id]?.rounds ?? (magOf(id) ? count(id) * magCap(magOf(id)) : 0);
+for (const mag of magazines) {
+  const cap = magCap(mag);
+  for (let n = 1; n < cap; n++)
+    items[partialId(mag, n)] = {
+      ...items[mag],
+      stackBase: undefined,
+      magBase: mag,
+      rounds: n,
+      name: items[mag].name + " • " + n + "/" + cap,
+      effect: n + "/" + cap + " rounds · " + items[mag].effect,
+    };
+}
+// Pour the rounds of magazine `from` into `to` (same type). Returns the new
+// [to, from] ids, with null for an emptied magazine, or null if nothing moves.
+export function mergeMags(to, from) {
+  const mag = items[to]?.magBase;
+  if (!mag || items[from]?.magBase !== mag) return null;
+  const cap = magCap(mag),
+    total = items[to].rounds + items[from].rounds,
+    full = Math.min(cap, total),
+    left = total - full;
+  return [
+    full === cap ? mag : partialId(mag, full),
+    left ? partialId(mag, left) : null,
+  ];
+}
+// Repack every partial magazine in a list into as many full ones as possible.
+export function combineMags(list, mag = null) {
+  let changed = false;
+  for (const type of mag ? [mag] : magazines) {
+    const parts = list.filter((x) => items[x]?.magBase === type);
+    if (parts.length < 2) continue;
+    const cap = magCap(type),
+      total = parts.reduce((n, x) => n + items[x].rounds, 0);
+    for (let i = list.length; i--;)
+      if (items[list[i]]?.magBase === type) list.splice(i, 1);
+    for (let n = Math.floor(total / cap); n--;) addStack(list, type);
+    if (total % cap) list.push(partialId(type, total % cap));
+    changed = true;
+  }
+  return changed;
+}
 export function addStack(list, id, limit = Infinity) {
+  limit = Math.min(limit, cargoLimit(list));
   const base = baseId(id);
   let left = count(id);
   if (items[id].stackBase) {
-    const room = list.reduce(
+    const space = list.reduce(
       (n, x) => n + (baseId(x) === base ? stackLimit - count(x) : 0),
       0,
     );
-    if (room < left && used(list) >= limit) return false;
+    if (space < left && !room(list, [base], limit)) return false;
     for (let i = 0; i < list.length && left; i++) {
       if (baseId(list[i]) !== base) continue;
       const n = Math.min(left, stackLimit - count(list[i]));
@@ -482,7 +864,7 @@ export function addStack(list, id, limit = Infinity) {
     }
   }
   if (!left) return true;
-  if (used(list) + width(id) > limit) return false;
+  if (!room(list, [stackId(id, left)], limit)) return false;
   list.push(stackId(id, left));
   return true;
 }
@@ -496,28 +878,136 @@ export function spare(p, i = p.index) {
     id = magazines[pool];
   return (
     p.reserve[pool] +
-    p.bag.reduce(
-      (n, x) => n + (baseId(x) === id ? count(x) * arms[i].capacity : 0),
+    [...(p.mags ?? []), ...p.bag].reduce(
+      (n, x) =>
+        n +
+        (baseId(x) === id
+          ? count(x) * arms[i].capacity
+          : items[x]?.magBase === id
+            ? items[x].rounds
+            : 0),
       0,
     )
   );
 }
-export function reloadMagazine(p) {
+// Magazine slots next to the quick-use bar: one without a pouch, more with one.
+// Each slot holds a single magazine, full or partial, and only magazines.
+export const magSlots = (p) => items[p.worn?.pouch]?.mags ?? 1;
+export const isMag = (id) =>
+  !!items[id]?.magBase || (magazines.includes(baseId(id)) && count(id) === 1);
+// Put single magazines from `list[i]` into free slots. Returns how many moved.
+export function slotMags(p, list, i) {
+  const id = list[i];
+  if (!magOf(id)) return 0;
+  p.mags ??= [];
+  const n = items[id].magBase
+    ? Number(p.mags.length < magSlots(p))
+    : Math.min(count(id), magSlots(p) - p.mags.length);
+  if (n <= 0) return 0;
+  if (items[id].magBase) {
+    p.mags.push(id);
+    list.splice(i, 1);
+    return 1;
+  }
+  for (let k = 0; k < n; k++) p.mags.push(baseId(id));
+  if (n === count(id)) list.splice(i, 1);
+  else list[i] = stackId(id, count(id) - n);
+  return n;
+}
+// Magazines beyond the slot count (after a smaller pouch) go to the backpack.
+function spillMags(p) {
+  const extra = (p.mags ?? []).slice(magSlots(p));
+  if (!extra.length) return true;
+  const bag = [...p.bag];
+  for (const id of extra)
+    if (!(items[id].stackBase ? addStack(bag, id, capacity(p)) : room(bag, [id], capacity(p)) && bag.push(id)))
+      return false;
+  p.bag.splice(0, p.bag.length, ...bag);
+  p.mags.length = magSlots(p);
+  return true;
+}
+// The magazine a reload would take: a full one first (slots before backpack),
+// otherwise the fullest partial that holds more than the gun. null when none.
+function nextMag(p, i) {
+  const mag = magazines[ammoPool(i)],
+    sources = [p.mags ?? [], p.bag];
+  for (const list of sources) {
+    const j = list.findIndex((x) => baseId(x) === mag);
+    if (j >= 0) return { list, j };
+  }
+  let best = p.ammo[i],
+    pick = null;
+  for (const list of sources)
+    list.forEach((x, j) => {
+      if (items[x]?.magBase === mag && items[x].rounds > best) {
+        best = items[x].rounds;
+        pick = { list, j };
+      }
+    });
+  return pick;
+}
+export function canReload(p, i = p.index) {
+  if (!arms[i] || p.ammo[i] >= arms[i].capacity) return false;
+  return p.reserve[ammoPool(i)] > 0 || !!nextMag(p, i);
+}
+// Swap the magazine. The old one goes back to the backpack with whatever it
+// still holds; if there is no room it lands in `dropped` (the ground).
+export function reloadMagazine(p, dropped = null) {
   const i = p.index,
     pool = ammoPool(i),
-    cap = arms[i].capacity;
-  if (p.ammo[i] >= cap) return false;
-  const j = p.bag.findIndex((x) => baseId(x) === magazines[pool]);
-  if (j >= 0) {
-    removeUnit(p.bag, j);
+    mag = magazines[pool],
+    cap = arms[i].capacity,
+    have = p.ammo[i];
+  if (have >= cap) return false;
+  // Range ammo is free: top up without touching the backpack.
+  if (p.reserve[pool] === Infinity) {
     p.ammo[i] = cap;
     return true;
   }
-  // Range and leftover rounds from pre-magazine saves.
-  const n = Math.min(cap - p.ammo[i], p.reserve[pool]);
+  if (nextMag(p, i)) return loadGun(p, i, null, -1, dropped);
+  // Leftover rounds from pre-magazine saves.
+  const n = Math.min(cap - have, p.reserve[pool]);
   p.ammo[i] += n;
   p.reserve[pool] -= n;
   return n > 0;
+}
+// Put a magazine into gun `g`: the one at list[j] when given, otherwise the one
+// a reload would pick. The magazine that was in the gun goes back to a free
+// slot, else the backpack, else `dropped`.
+export function loadGun(p, g, list = null, j = -1, dropped = null) {
+  const cap = arms[g]?.capacity,
+    mag = magazines[ammoPool(g)],
+    have = p.ammo[g];
+  if (!cap || have >= cap) return false;
+  const pick = list && j >= 0 ? { list, j } : nextMag(p, g);
+  if (!pick || magOf(pick.list[pick.j]) !== mag) return false;
+  const id = pick.list[pick.j];
+  if ((items[id].rounds ?? cap) <= have) return false;
+  if (items[id].magBase) pick.list.splice(pick.j, 1);
+  else removeUnit(pick.list, pick.j);
+  p.ammo[g] = items[id].rounds ?? cap;
+  if (have > 0) stowMag(p, partialId(mag, have), dropped);
+  return true;
+}
+function stowMag(p, id, dropped = null) {
+  p.mags ??= [];
+  if (p.mags.length < magSlots(p)) p.mags.push(id);
+  else if (items[id].stackBase && addStack(p.bag, id, capacity(p))) return true;
+  else if (!items[id].stackBase && room(p.bag, [id], capacity(p))) p.bag.push(id);
+  else if (dropped) dropped.push(id);
+  else return false;
+  return true;
+}
+// Take the magazine out of gun `g`, keeping its rounds. Fails without room.
+export function unloadGun(p, g) {
+  const n = p.ammo[g],
+    pool = ammoPool(g);
+  if (!arms[g] || !(n > 0) || p.reserve[pool] === Infinity) return false;
+  const mag = magazines[pool];
+  if (!stowMag(p, n >= arms[g].capacity ? mag : partialId(mag, n)))
+    return false;
+  p.ammo[g] = 0;
+  return true;
 }
 export function assignQuick(p, id, target) {
   const slots = p.quickSlots,
@@ -531,8 +1021,23 @@ export function transfer(p, loot, i) {
   const id = loot[i],
     base = baseId(id);
   if (!items[id]) return false;
-  if (quickItems.includes(base)) p[base] += count(id);
-  else if (!addStack(p.bag, id, capacity(p))) return false;
+  if (quickItems.includes(base)) {
+    // Fill the quick slot up to its limit; the rest goes to the backpack.
+    const n = Math.min(count(id), quickRoom(p, base)),
+      left = count(id) - n;
+    p[base] += n;
+    if (!left) {
+      loot.splice(i, 1);
+      return true;
+    }
+    loot[i] = stackId(base, left);
+    if (loot === p.bag || !addStack(p.bag, loot[i], capacity(p))) return n > 0;
+  } else if (loot !== p.bag && magOf(id)) {
+    // Picked-up magazines fill free slots first; the rest goes to the backpack.
+    const n = slotMags(p, loot, i);
+    if (n === count(id)) return true;
+    if (!addStack(p.bag, loot[i], capacity(p))) return n > 0;
+  } else if (!addStack(p.bag, id, capacity(p))) return false;
   loot.splice(i, 1);
   return true;
 }
@@ -545,18 +1050,39 @@ export function equip(p, i, source = p.bag) {
   if (!slot || !compatible(p.index, id)) return false;
   const set = loadout(p, slot),
     previous = set[slot];
-  if (slot === "pack" && used(p.bag) > items[id].cells) return false;
+  // The source must still fit once the old piece takes the new one's place.
+  const rest = source.filter((_, k) => k !== i);
+  if (previous) rest.push(previous);
+  const bag = source === p.bag ? rest : p.bag;
+  if (slot === "pack" && !room(bag, [], items[id].cells)) return false;
+  if (source === p.bag && slot !== "pack" && !room(rest, [], capacity(p)))
+    return false;
+  if (source !== p.bag && !room(rest, [], cargoLimit(source))) return false;
   set[slot] = id;
   source.splice(i, 1, ...(previous ? [previous] : []));
+  if (slot === "pouch" && !spillMags(p)) {
+    source.splice(i, previous ? 1 : 0, id);
+    if (previous) set[slot] = previous;
+    else delete set[slot];
+    return false;
+  }
   return true;
 }
 export function takeOff(p, slot, destination = p.bag) {
   const set = loadout(p, slot);
   if (!set[slot]) return false;
   const limit = slot === "pack" ? 6 : capacity(p);
-  if (used(p.bag) + Number(destination === p.bag) > limit) return false;
-  destination.push(set[slot]);
+  const item = set[slot];
+  if (!room(p.bag, destination === p.bag ? [item] : [], limit)) return false;
+  if (destination !== p.bag && !room(destination, [item], cargoLimit(destination)))
+    return false;
+  destination.push(item);
   delete set[slot];
+  if (slot === "pouch" && !spillMags(p)) {
+    set[slot] = item;
+    destination.pop();
+    return false;
+  }
   return true;
 }
 export function protection(p, zone = "body") {
@@ -597,9 +1123,9 @@ export function hurt(p, h, zone = "body", type = 0) {
     const vest = items[p.worn.vest];
     const absorbed = penetration
       ? Math.min(vest.hp, Math.round((power * (100 - penetration)) / 100))
-      : power;
+      : power - Math.round(power * blunt);
     damage -= absorbed;
-    const hp = penetration ? 0 : vest.hp - plateHP;
+    const hp = penetration ? 0 : Math.max(0, vest.hp - plateHit);
     armorDamage = vest.hp - hp;
     const condition = vest.durability - Math.ceil(armorDamage / 5);
     broken = !hp || condition <= 0;
@@ -607,7 +1133,16 @@ export function hurt(p, h, zone = "body", type = 0) {
     else p.worn.vest = vestId(vest.base, hp, condition);
   }
   p.hp = Math.max(0, p.hp - damage);
-  if (p.recentHits && !p.bleeding && p.hp > 0 && damage > 0 && arms[type]) {
+  // Blunt trauma through an intact plate never starts bleeding.
+  const stopped = slot === "vest" && !penetration;
+  if (
+    p.recentHits &&
+    !p.bleeding &&
+    !stopped &&
+    p.hp > 0 &&
+    damage > 0 &&
+    arms[type]
+  ) {
     p.recentHits = p.recentHits.filter((hit) => hit.time - p.time <= 4);
     p.recentHits.push({ time: p.time, damage });
     const burst =
@@ -656,20 +1191,20 @@ export function supplyError(p, id, list, index) {
   }
   if (!quickItems.includes(id) || (list ? baseId(list[index]) !== id : !p[id]))
     return "No supplies left";
-  if (id === "bandage") return p.bleeding ? "" : "No bleeding";
-  if (id === "med") return p.hp >= 100 ? "Health full" : "";
+  if (id === "bandage" && p.bleeding) return "";
+  if (items[id].heal) return p.hp >= 100 ? "Health full" : "";
   const vest = items[p.worn.vest];
   if (!vest) return "Equip a vest first";
   return vest.hp >= items[vest.base].hp ? "Armor full" : "";
 }
 export function use(p, id, list, index) {
   if (supplyError(p, id, list, index)) return false;
-  if (id === "med") p.hp = Math.min(100, p.hp + 50);
-  else if (id === "repair") p.worn.helmet = items[p.worn.helmet].base;
+  if (items[id].heal) p.hp = Math.min(100, p.hp + items[id].heal);
+  if (id === "repair") p.worn.helmet = items[p.worn.helmet].base;
   else if (id === "bandage") {
     p.bleeding = false;
     p.bleedTime = 0;
-  } else {
+  } else if (id === "armor") {
     const vest = items[p.worn.vest];
     p.worn.vest = vestId(vest.base, vest.hp + plateHP, vest.durability);
   }
@@ -680,10 +1215,36 @@ export function use(p, id, list, index) {
 export function value(p) {
   return p.bag.reduce((sum, id) => sum + (items[id].value || 0), 0);
 }
+// Valuables sell at full value. Anything the shop stocks sells at a small fraction of
+// its worn price, so found weapons and ammo never outearn the valuables.
+export const buyback = 0.1;
+export function sellPrice(id) {
+  const { price } = itemInfo(id);
+  return items[id].value ? price : Math.round(price * buyback);
+}
+export const saleValue = (list) =>
+  list.reduce((sum, id) => sum + sellPrice(id), 0);
+export const xpRewards = {
+  patrol: 15,
+  raider: 40,
+  headshot: 10,
+  search: 5,
+  extract: 250,
+  // One point for each full step of extracted sale value.
+  lootStep: 1000,
+};
+export const killXP = (raider, head) =>
+  (raider ? xpRewards.raider : xpRewards.patrol) +
+  (head ? xpRewards.headshot : 0);
+export const extractionXP = (p) =>
+  xpRewards.extract + Math.floor(saleValue(p.bag) / xpRewards.lootStep);
 
 const kg = {
+  goldKey: 0.06,
+  bullion: 1,
   spark: 3.2,
   ak: 3.6,
+  badger: 2.6,
   summit: 4.7,
   kite: 0.91,
   bandage: 0.08,
@@ -698,47 +1259,78 @@ const kg = {
   vest: 3.4,
   scout: 0.55,
   pack: 1.1,
+  militaryPack: 1.8,
+  lightPouch: 0.25,
+  chestRig: 0.6,
   core: 0.9,
   coin: 0.08,
   gear: 0.23,
   scope: 0.46,
+  lightStock: 0.35,
+  heavyStock: 0.62,
+  quickBolt: 0.3,
   energy: 0.45,
   ridge: 0.15,
   pulse: 0.14,
+  badgerMag: 0.4,
 };
 export const weightLimit = 35;
+// Shop prices in credits. See docs/ECONOMY.md for the scale and rationale.
 const prices = {
-  spark: 640,
-  ak: 780,
-  summit: 1100,
-  kite: 210,
-  bandage: 30,
-  repair: 120,
-  med: 65,
-  armor: 85,
-  lightHelmet: 160,
-  heavyHelmet: 480,
-  helmet: 280,
-  basicVest: 135,
-  lightVest: 235,
-  vest: 390,
-  scout: 150,
-  pack: 320,
-  reflex: 165,
-  grip: 90,
-  angle: 95,
-  scope: 230,
-  silencer: 195,
-  energy: 75,
-  pulse: 30,
-  ridge: 20,
+  goldKey: 200000,
+  spark: 52000,
+  ak: 64000,
+  badger: 42000,
+  summit: 95000,
+  kite: 18000,
+  bandage: 1800,
+  repair: 14000,
+  med: 6500,
+  armor: 6500,
+  lightHelmet: 14000,
+  heavyHelmet: 68000,
+  helmet: 32000,
+  basicVest: 12000,
+  lightVest: 28000,
+  vest: 58000,
+  scout: 9000,
+  pack: 34000,
+  militaryPack: 85000,
+  lightPouch: 6000,
+  chestRig: 28000,
+  // Attachments are priced by grade: strong recoil parts cost a gun or more.
+  reflex: 12000,
+  greenDot: 45000,
+  comp: 18000,
+  lightStock: 12000,
+  heavyStock: 40000,
+  quickBolt: 40000,
+  grip: 24000,
+  angle: 14000,
+  scope: 28000,
+  silencer: 34000,
+  phantom: 62000,
+  energy: 4500,
+  pulse: 1800,
+  ridge: 2400,
+  badgerMag: 4000,
 };
 export function itemInfo(id) {
   const data = items[id],
-    base = data.base ?? data.stackBase ?? (data.durability ? data.slot : id);
-  let mass = (kg[base] ?? 0.22) * count(id);
+    base =
+      data.base ??
+      data.stackBase ??
+      data.magBase ??
+      (data.durability ? data.slot : id);
+  // A partial magazine weighs its empty shell plus the rounds left in it.
+  const fill = data.magBase ? data.rounds / magCap(base) : 1;
+  let mass =
+    (kg[base] ?? 0.22) * count(id) * (data.magBase ? 0.3 + 0.7 * fill : 1);
   let price =
-    ((data.value ?? prices[base] ?? 0) * count(id) * (data.durability ?? 100)) /
+    ((data.value ?? prices[base] ?? 0) *
+      count(id) *
+      fill *
+      (data.durability ?? 100)) /
     100;
   if (data.plates) {
     const missing = data.plates - Math.ceil(data.hp / plateHP);
@@ -754,9 +1346,12 @@ export function itemInfo(id) {
   }
   return { mass, price: Math.round(price) };
 }
+// Mass of one round per magazine pool.
+const roundKg = [0.015, 0.012, 0.03, 0.009];
 export function weight(p) {
   const ids = [
     ...p.bag,
+    ...(p.mags ?? []),
     ...Object.values(p.worn),
     ...p.mods.flatMap((m) => Object.values(m)),
     gunIds[p.primary],
@@ -767,10 +1362,7 @@ export function weight(p) {
     p.bandage * kg.bandage +
     p.med * kg.med +
     p.armor * kg.armor +
-    p.ammo[3] * 0.015 +
-    p.reserve.reduce(
-      (sum, n, i) => sum + (n + p.ammo[i]) * [0.015, 0.012, 0.03][i],
-      0,
-    )
+    p.ammo.reduce((sum, n, i) => sum + n * roundKg[ammoPool(i)], 0) +
+    p.reserve.reduce((sum, n, i) => sum + n * roundKg[i], 0)
   );
 }

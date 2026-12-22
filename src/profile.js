@@ -1,4 +1,5 @@
 import {
+  cargoLimit,
   equipGun,
   gunIds,
   packedGun,
@@ -10,6 +11,16 @@ import {
   restoreVest,
   fresh,
   width,
+  height,
+  area,
+  footprint,
+  fitsAt,
+  packOrder,
+  room,
+  COLUMNS,
+  STASH_COLUMNS,
+  columnsOf,
+  setColumns,
   used,
   addStack,
   baseId,
@@ -20,6 +31,9 @@ import {
   mounts,
   takeOff,
   loadout,
+  quickItems,
+  quickLimit,
+  mergeMags,
 } from "./rules.js";
 
 export const profileKey = "outpost.profile.v1";
@@ -28,13 +42,19 @@ function startingKit() {
   equipGun(p, ["kite"], 0);
   return kitOf(p);
 }
+// New profiles start with enough credits for a cheap kit. Saves before the economy
+// rescale (economyVersion 2) had prices about 60 times lower.
+export const startingCredits = 100000;
+export const economyScale = 60;
 export function starter(credits = 0) {
   return {
     armorVersion: 2,
+    economyVersion: 2,
+    weaponsVersion: 2,
     unlocked: [],
     credits,
     xp: 0,
-    stash: [],
+    stash: setColumns([], STASH_COLUMNS),
     kit: startingKit(),
     inRaid: false,
   };
@@ -55,6 +75,7 @@ export function kitOf(p) {
     reserve,
     ammo,
     issued,
+    mags = [],
   } = p;
   return JSON.parse(
     JSON.stringify({
@@ -65,6 +86,7 @@ export function kitOf(p) {
       med,
       bandage,
       quickSlots,
+      mags,
       armor,
       primary,
       sidearm,
@@ -79,11 +101,12 @@ export function operator(profile) {
   const kit = kitOf(profile.kit);
   return Object.assign(fresh(), kit);
 }
-// v0.10 used slot 4 for the retired rifle and 5 for empty hands.
+// v0.10 used slot 4 for the retired rifle and 5 for empty hands. Saves since
+// the Honey Badger (weaponsVersion 2) use slot 4 for it and also hold five.
 // Stored weapons carry their attachments as a canonical "+..." suffix.
 function migrateRifles(profile) {
   const k = profile.kit;
-  if (!k || k.mods?.length !== 5) return;
+  if (!k || profile.weaponsVersion || k.mods?.length !== 5) return;
   for (const list of [profile.stash, profile.stashCells, k.bag, k.cells]) {
     if (!Array.isArray(list)) continue;
     for (const [i, id] of list.entries()) {
@@ -104,18 +127,51 @@ function migrateRifles(profile) {
     k.mods[0] = k.mods[old];
   }
   if (k.index === old) k.index = 0;
-  else if (k.index === 5) k.index = FISTS;
-  for (const field of ["ammo", "mods", "issued"]) k[field].length = arms.length;
+  // Back to the four weapons of that version; readProfile adds the rest.
+  else if (k.index === 5) k.index = old;
+  for (const field of ["ammo", "mods", "issued"]) k[field].length = old;
+}
+// Ridge lost its grip and brake mounts. Give the parts back through the stash.
+function releaseRidgeParts(profile) {
+  const k = profile.kit;
+  const freed = [];
+  const strip = (id) => {
+    if (typeof id !== "string" || !id.startsWith("summit+")) return id;
+    const mods = {};
+    for (const part of id.split("+").slice(1))
+      if (compatible(2, part)) mods[items[part].slot] = part;
+    return packedGun(2, mods);
+  };
+  for (const list of [profile.stash, k?.bag]) {
+    if (!Array.isArray(list)) continue;
+    for (const [i, id] of list.entries()) {
+      const next = strip(id);
+      if (next === id) continue;
+      freed.push(...id.split("+").slice(1).filter((x) => !compatible(2, x)));
+      list[i] = next;
+    }
+  }
+  for (const cells of [profile.stashCells, k?.cells])
+    if (Array.isArray(cells)) cells.forEach((id, i) => (cells[i] = strip(id)));
+  const mods = k?.mods?.[2];
+  for (const [slot, id] of Object.entries(mods ?? {}))
+    if (items[id] && !compatible(2, id)) {
+      freed.push(id);
+      delete mods[slot];
+    }
+  if (Array.isArray(profile.stash))
+    profile.stash.push(...freed.filter((id) => Object.hasOwn(items, id)));
 }
 export function readProfile(storage) {
   const saved = storage.getItem(profileKey);
-  if (!saved)
-    return starter(
-      Math.max(0, Number(storage.getItem("outpost.credits")) || 0),
-    );
+  if (!saved) {
+    const legacy = Math.max(0, Number(storage.getItem("outpost.credits")) || 0);
+    return starter(legacy ? legacy * economyScale : startingCredits);
+  }
   const result = JSON.parse(saved);
   if (!Array.isArray(result.unlocked)) result.unlocked = [];
   migrateRifles(result);
+  releaseRidgeParts(result);
   // Older K-2 ids stored remaining points out of 50. Preserve the fraction.
   if (!result.armorVersion && result.kit) {
     const convert = (id) => {
@@ -159,6 +215,10 @@ export function readProfile(storage) {
     !result.kit
   )
     throw new Error("Invalid profile");
+  if (!result.economyVersion) {
+    result.credits = Math.round(result.credits * economyScale);
+    result.economyVersion = 2;
+  }
   // Old saves had unlimited free weapons. Retain earned loot and release their attachments.
   if (!Object.hasOwn(result.kit, "sidearm")) {
     const k = result.kit;
@@ -175,10 +235,14 @@ export function readProfile(storage) {
   }
   const kit = result.kit;
   if (kit.mods.length < arms.length) {
-    if (kit.index === 3) kit.index = FISTS;
+    // Empty hands were stored as the slot after the last weapon.
+    if (kit.index === kit.mods.length) kit.index = FISTS;
     for (const k of ["mods", "issued", "ammo"])
       kit[k] = Object.assign(fresh()[k], kit[k]);
   }
+  // One reserve pool per magazine type; the SMG mag came later.
+  if (kit.reserve) kit.reserve = Object.assign(fresh().reserve, kit.reserve);
+  result.weaponsVersion = 2;
   // Upgrade a previously unissued operator once. Stowing a pistol must not mint another.
   if (
     kit.primary == null &&
@@ -187,8 +251,24 @@ export function readProfile(storage) {
     !kit.issued.some(Boolean)
   )
     equipGun(kit, ["kite"], 0);
+  // Items became two-dimensional (v0.12): a backpack that no longer fits
+  // sends its largest items to the stash.
+  if (Array.isArray(kit.bag))
+    while (kit.bag.length && !room(kit.bag, [], capacity(kit))) {
+      const i = packOrder(kit.bag)[0];
+      result.stash.push(...kit.bag.splice(i, 1));
+      kit.cells = [];
+    }
+  // Quick-use slots used to hold any amount. Move the surplus to the stash.
+  for (const id of quickItems) {
+    let extra = Math.max(0, (kit[id] ?? 0) - quickLimit);
+    if (extra) kit[id] = quickLimit;
+    for (; extra > 0; extra -= stackLimit)
+      addStack(result.stash, stackId(id, Math.min(stackLimit, extra)));
+  }
   if (Array.isArray(result.stashCells))
     positions.set(result.stash, result.stashCells);
+  setColumns(result.stash, STASH_COLUMNS);
   return result;
 }
 export function deploy(profile) {
@@ -204,79 +284,62 @@ export function settle(profile, p, won) {
   profile.xp = (profile.xp ?? 0) + (p.xp ?? 0);
   profile.kit.quickSlots = [...p.quickSlots];
   if (!won) return 0;
-  const carried = p.bag.filter((id) => items[id].stackBase);
-  profile.stash.push(...p.bag.filter((id) => !items[id].stackBase));
+  const kept = (id) => items[id].stackBase || items[id].magBase;
+  const carried = p.bag.filter(kept);
+  profile.stash.push(...p.bag.filter((id) => !kept(id)));
   profile.kit = kitOf({ ...p, bag: carried, cells: [] });
   return 0;
 }
 
-// Three-cell lanes fit both narrow storage panels and the six-column backpack.
-export function layout(bag, count, previous = []) {
+// Manual positions keep each item's top-left cell. `reserved` ({ cell, id })
+// keeps the footprint of `id` free (marked -2), e.g. for the item that is still
+// being searched, so new items never land under it. Items that no longer fit
+// where they were are packed largest first into the remaining space; if that
+// fails, everything is repacked in the same order that room() checks.
+export function layout(
+  bag,
+  count,
+  previous = [],
+  reserved = null,
+  cols = COLUMNS,
+) {
   const slots = Array(count).fill(-1);
+  Object.defineProperty(slots, "cols", { value: cols });
+  const hold = () => {
+    if (reserved && fitsAt(slots, reserved.cell, reserved.id))
+      for (const k of footprint(reserved.cell, reserved.id, cols)) slots[k] = -2;
+  };
+  hold();
   const pending = new Set(bag.map((_, i) => i));
   function place(i, cell) {
-    const n = width(bag[i]);
-    if (
-      cell < 0 ||
-      cell + n > count ||
-      (cell % 6) + n > 6 ||
-      (n === 3 && cell % 3 !== 0) ||
-      slots.slice(cell, cell + n).some((k) => k !== -1)
-    )
-      return false;
-    slots.fill(i, cell, cell + n);
+    if (!fitsAt(slots, cell, bag[i])) return false;
+    for (const k of footprint(cell, bag[i], cols)) slots[k] = i;
     pending.delete(i);
     return true;
   }
-  // Keep the user's positions, including small items above a newly added weapon.
   for (let cell = 0; cell < count; cell++) {
     const id = previous[cell];
     if (id) for (const k of pending) if (bag[k] === id && place(k, cell)) break;
   }
-  for (const i of pending) {
-    if (width(bag[i]) !== 3) continue;
-    let best = -1,
-      displaced = 3;
-    for (let j = 0; j + 3 <= count; j += 3) {
-      const occupied = slots.slice(j, j + 3).filter((k) => k >= 0);
-      if (occupied.length < displaced) {
-        best = j;
-        displaced = occupied.length;
-        if (!displaced) break;
-      }
-    }
-    if (best < 0) continue;
-    for (const k of slots.slice(best, best + 3))
-      if (k >= 0) {
-        pending.add(k);
-        slots.fill(-1, slots.indexOf(k), slots.lastIndexOf(k) + 1);
-      }
-    slots.fill(-1, best, best + 3);
-    place(i, best);
-  }
-  for (const i of pending) {
-    const n = width(bag[i]);
-    const cell = slots.findIndex(
-      (v, j) =>
-        v < 0 &&
-        j + n <= count &&
-        (j % 6) + n <= 6 &&
-        slots.slice(j, j + n).every((x) => x < 0),
-    );
-    if (place(i, cell)) continue;
-    // Repack fragmented space, keeping weapons aligned to three-cell lanes.
+  for (const i of packOrder(bag)) {
+    if (!pending.has(i)) continue;
+    if (place(i, slots.findIndex((_, k) => fitsAt(slots, k, bag[i])))) continue;
     slots.fill(-1);
-    for (const size of [3, 2, 1])
-      for (const [k, id] of bag.entries()) {
-        if (width(id) !== size) continue;
-        for (let j = 0; j < count; j++) if (place(k, j)) break;
-      }
+    hold();
+    for (const k of packOrder(bag))
+      place(k, slots.findIndex((_, j) => fitsAt(slots, j, bag[k])));
     break;
   }
   return slots;
 }
+const placed = (slots) => new Set(slots.filter((i) => i >= 0)).size;
 function anchors(bag, slots) {
-  return slots.map((i, k) => (i < 0 || slots[k - 1] === i ? null : bag[i]));
+  const seen = new Set();
+  return slots.map((i) => {
+    if (i < 0 || seen.has(i)) return null;
+    seen.add(i);
+    return bag[i];
+  });
 }
 export function arrange(p) {
   const slots = layout(p.bag, capacity(p), p.cells);
@@ -284,21 +347,46 @@ export function arrange(p) {
   return slots;
 }
 const positions = new WeakMap();
+const reserves = new WeakMap();
+export const reservedCells = (list) => reserves.get(list) ?? null;
+export function reserveCells(list, cell, id) {
+  reserves.set(list, { cell, id });
+}
+export function releaseCells(list) {
+  reserves.delete(list);
+}
+// Anchor an item at a cell, so a freshly found item appears where it was searched.
+export function pinCell(list, cell, id) {
+  const cells = positions.get(list) ?? [];
+  for (let k = 0; k < cells.length; k++) if (cells[k] === id) cells[k] = null;
+  cells[cell] = id;
+  positions.set(list, cells);
+}
 export function rememberStorage(profile) {
   storageGrid(profile.stash);
   profile.stashCells = positions.get(profile.stash);
 }
 export function storageGrid(list, minimum = 18) {
-  const slots = layout(
-    list,
+  const limit = cargoLimit(list),
+    cols = columnsOf(list);
+  let count = Math.min(
+    limit,
     Math.max(
       minimum,
-      Math.ceil(used(list) / 6) * 6,
-      Math.ceil(((positions.get(list)?.findLastIndex(Boolean) ?? -1) + 1) / 6) *
-        6,
+      Math.ceil(used(list) / cols) * cols,
+      Math.ceil(
+        ((positions.get(list)?.findLastIndex(Boolean) ?? -1) + 1) / cols,
+      ) * cols,
     ),
-    positions.get(list),
   );
+  if (!Number.isFinite(limit)) count = Math.ceil(count / cols) * cols;
+  let slots;
+  // Open storage grows by whole rows until every item has a place.
+  for (;;) {
+    slots = layout(list, count, positions.get(list), reserves.get(list), cols);
+    if (placed(slots) === list.length || count >= limit) break;
+    count += cols;
+  }
   positions.set(list, anchors(list, slots));
   return slots;
 }
@@ -320,10 +408,11 @@ export function detachMods(p, list, from, slot) {
     }
   if (!parts.length) return false;
   let dest = bag;
-  if (dest === p.bag && used(dest) + parts.length > capacity(p)) {
+  if (dest === p.bag && !room(dest, parts, capacity(p))) {
     if (!list) return false;
     dest = list;
   }
+  if (!room(dest, parts, cargoLimit(dest))) return false;
   if (equipped) p.mods[gun] = mods;
   else {
     const origin = (bag === list ? storageGrid(list) : arrange(p)).indexOf(i);
@@ -346,18 +435,16 @@ export function moveItem(p, list, from, to) {
   const slots = external ? storageGrid(list, to.minimum) : arrange(p);
   let cell = Number(to.cell);
   if (external && !Number.isInteger(cell)) {
-    cell = slots.findIndex(
-      (v, i) =>
-        v < 0 &&
-        (width(id) !== 3 || i % 3 === 0) &&
-        (i % 6) + width(id) <= 6 &&
-        slots.slice(i, i + width(id)).every((n) => n < 0),
-    );
+    cell = slots.findIndex((_, i) => fitsAt(slots, i, id));
     if (cell < 0 && from.act === "gun") return stowGun(p, from.slot, dst);
   }
   if (!Number.isInteger(cell) || slots[cell] === undefined) return false;
-  if (width(id) === 3) cell -= cell % 3;
-  if (width(id) === 2 && (cell % 6 === 5 || cell + 2 > slots.length))
+  // Keep the whole footprint inside the grid.
+  const cols = slots.cols ?? COLUMNS;
+  cell -= Math.max(0, (cell % cols) + width(id) - cols);
+  const rows = Math.ceil(slots.length / cols);
+  cell -= Math.max(0, Math.floor(cell / cols) + height(id) - rows) * cols;
+  if (cell < 0 || footprint(cell, id, cols).some((k) => k >= slots.length))
     return false;
   const dest = slots[cell];
   if (
@@ -375,11 +462,23 @@ export function moveItem(p, list, from, to) {
     else src[index] = stackId(id, count(id) - n);
     return true;
   }
+  // Dropping a partial magazine on another pours its rounds over.
+  const merged =
+    src && dest >= 0 && !(src === dst && index === dest)
+      ? mergeMags(dst[dest], id)
+      : null;
+  if (merged) {
+    dst[dest] = merged[0];
+    (external ? positions.get(list) : p.cells)[cell] = dst[dest];
+    if (merged[1]) src[index] = merged[1];
+    else src.splice(index, 1);
+    return true;
+  }
   const cells = external ? positions.get(list) : p.cells;
   if (from.act === "gun") {
     if (
       gunIds[p[from.slot]] !== id ||
-      slots.slice(cell, cell + width(id)).some((i) => i >= 0)
+      !fitsAt(slots, cell, id)
     )
       return false;
     const packed = packedGun(p[from.slot], p.mods[p[from.slot]]);
@@ -389,12 +488,18 @@ export function moveItem(p, list, from, to) {
   } else if (from.act === "remove") {
     if (
       loadout(p, from.slot)[from.slot] !== id ||
-      dest >= 0 ||
+      !fitsAt(slots, cell, id) ||
       (!external && from.slot === "pack" && cell >= 6) ||
       !takeOff(p, from.slot, dst)
     )
       return false;
-  } else if (from.act === "quick" && p[id] > 0 && dest < 0) {
+  } else if (from.act === "mag") {
+    if (p.mags?.[index] !== id || !fitsAt(slots, cell, id)) return false;
+    p.mags.splice(index, 1);
+    cells[cell] = id;
+    dst.push(id);
+    return true;
+  } else if (from.act === "quick" && p[id] > 0 && fitsAt(slots, cell, id)) {
     const n = Math.min(stackLimit, p[id]);
     p[id] -= n;
     cells[cell] = stackId(id, n);
@@ -402,23 +507,25 @@ export function moveItem(p, list, from, to) {
     return true;
   } else if (src) {
     if (
-      slots
-        .slice(cell, cell + width(id))
-        .some(
-          (i) =>
-            i >= 0 &&
-            !(src === dst && i === index) &&
-            (i !== dest || width(dst[i]) !== width(id)),
-        )
+      footprint(cell, id, cols).some((k) => {
+        const i = slots[k];
+        if (i === -1 || (src === dst && i === index)) return false;
+        // Swapping is allowed with an item of the same shape in the same place.
+        return (
+          i !== dest ||
+          width(dst[i]) !== width(id) ||
+          height(dst[i]) !== height(id) ||
+          slots.indexOf(i) !== cell
+        );
+      })
     )
       return false;
     if (src === dst) {
       const origin = slots.indexOf(index);
-      cells[origin] = dst[dest] ?? null;
+      cells[origin] = dest === index ? null : (dst[dest] ?? null);
     } else {
       const old = dst[dest];
-      if (!external && dest < 0 && used(dst) + width(id) > capacity(p))
-        return false;
+      if (!external && dest < 0 && !room(dst, [id], capacity(p))) return false;
       const origin = (src === list ? storageGrid(list) : arrange(p)).indexOf(
         index,
       );
@@ -438,10 +545,14 @@ export function moveItem(p, list, from, to) {
 }
 
 export function minCells(loot) {
+  if (Number.isFinite(cargoLimit(loot.loot))) return cargoLimit(loot.loot);
   if (loot.global)
-    return Math.max(30, 6 * Math.ceil((used(loot.loot) + 3) / 6));
+    return Math.max(
+      5 * columnsOf(loot.loot),
+      columnsOf(loot.loot) * Math.ceil((used(loot.loot) + 3) / columnsOf(loot.loot)),
+    );
   return (
-    { starter: 6, locker: 6, arms: 18, medical: 12, tools: 12, field: 12 }[
+    { starter: 12, locker: 12, arms: 18, medical: 12, tools: 12, field: 12 }[
       loot.type
     ] ?? (loot.drop ? 18 : 12)
   );
@@ -468,6 +579,8 @@ export function cargoAction(p, loot, cmd, from, to, ground) {
     for (const x of bag) addStack(out, x);
     out.sort(
       (a, b) =>
+        area(b) - area(a) ||
+        height(b) - height(a) ||
         width(b) - width(a) ||
         items[a].name.localeCompare(items[b].name) ||
         count(b) - count(a),
@@ -504,7 +617,11 @@ export function cargoAction(p, loot, cmd, from, to, ground) {
         Math.floor((quick ? p[key] : count(id)) / 2),
       ),
       bag = src ?? p.bag;
-    if (!n || (bag === p.bag && used(bag) >= capacity(p))) return false;
+    if (
+      !n ||
+      !room(bag, [stackId(id, n)], bag === p.bag ? capacity(p) : cargoLimit(bag))
+    )
+      return false;
     if (quick) p[key] -= n;
     else bag[i] = stackId(id, count(id) - n);
     bag.push(stackId(id, n));

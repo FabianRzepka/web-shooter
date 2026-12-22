@@ -1,15 +1,15 @@
-import { Quaternion, Vector3 } from "three";
+import { MathUtils, Quaternion, Vector3 } from "three";
 
 const delta = new Vector3();
 const inverse = new Quaternion();
 
 // Lower the hips a little before either knee would lock at full extension.
-export function fitPelvis({ hip, knee, foot, target }, pelvis) {
+export function fitPelvis({ hip, knee, foot, target }, pelvis, reserve = 0) {
   delta
     .copy(hip.position)
     .applyQuaternion(pelvis.quaternion)
     .add(pelvis.position);
-  const reach = -knee.position.y - foot.position.y - 0.003;
+  const reach = -knee.position.y - foot.position.y - 0.003 - reserve;
   const vertical = Math.sqrt(
     Math.max(
       0,
@@ -19,6 +19,13 @@ export function fitPelvis({ hip, knee, foot, target }, pelvis) {
   const spare = vertical + target.y - delta.y;
   const blend = Math.max(0, 0.026 - Math.abs(spare));
   pelvis.position.y += Math.min(0, spare) - blend ** 2 / (4 * 0.026);
+}
+
+// Absorb alternating leg extensions without passing every footfall to the torso.
+// Follow the supporting foot faster than we straighten the knees again.
+export function terrainDrop(previous, required, dt) {
+  const rate = required > previous ? 22 : 6;
+  return MathUtils.damp(previous, required, rate, dt);
 }
 
 // Work in body space so pelvic sway and counter-rotation cannot drag a

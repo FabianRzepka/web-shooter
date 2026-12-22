@@ -102,7 +102,8 @@ test("Legacy credits migrate and extracted gear is saved once", () => {
   const restored = readProfile({
     getItem: (key) => (key === profileKey ? JSON.stringify(profile) : null),
   });
-  assert.equal(restored.credits, 400);
+  // Pre-rescale credits scale with prices.
+  assert.equal(restored.credits, 24000);
   assert.equal(restored.stash.filter((x) => x === "angle").length, 1);
   assert.ok(restored.stash.includes("coin"));
   assert.equal(operator(restored).worn.helmet, "helmet50");
@@ -171,33 +172,16 @@ test("Occupied pockets swap, worn gear moves to storage, and rejected drops pres
 test("Long items occupy a full lane and cannot overflow a pack", () => {
   const p = operator(starter()),
     list = ["summit", "spark", "coin"];
-  assert.ok(
-    moveItem(
-      p,
-      list,
-      { act: "take", item: "summit", i: 0 },
-      { drop: "bag", cell: 4 },
-    ),
-  );
-  assert.deepEqual(arrange(p), [-1, -1, -1, 0, 0, 0]);
-  assert.ok(
-    moveItem(
-      p,
-      list,
-      { act: "take", item: "spark", i: 0 },
-      { drop: "bag", cell: 0 },
-    ),
-  );
-  assert.equal(
-    moveItem(
-      p,
-      list,
-      { act: "take", item: "coin", i: 0 },
-      { drop: "bag", cell: 2 },
-    ),
-    false,
-  );
-  assert.deepEqual(list, ["coin"]);
+  // The six pocket cells are one row: a 4×2 sniper only fits with a pack.
+  const take = (item, i, cell) =>
+    moveItem(p, list, { act: "take", item, i }, { drop: "bag", cell });
+  assert.equal(take("summit", 0, 0), false);
+  p.worn.pack = "scout";
+  assert.ok(take("summit", 0, 4));
+  assert.deepEqual(arrange(p), [-1, -1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 0]);
+  assert.equal(take("spark", 0, 0), false);
+  assert.ok(take("coin", 1, 6));
+  assert.deepEqual(list, ["spark"]);
 });
 test("Stash lanes and reserve supplies survive a reload", async () => {
   const { storageGrid, rememberStorage } = await import("../src/profile.js");

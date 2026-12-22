@@ -78,6 +78,7 @@ export const finish = {
   glass: 5,
   bark: 6,
   boards: 7,
+  canvas: 8,
 };
 
 // Surface gradient in view space, with height in metres. Only the lighting
@@ -154,6 +155,13 @@ export const scenery = applySurface(
     tint*=.59+.42*stone.g+.46*stone.r-.26*crack+.14*(stone.a-.5);
     height=.021*stone.r+.003*stone.g-.0018*crack;
     shine=.13;
+ }else if(surface==8.){
+    vec2 weave=uv*90.;
+    float threads=sin(weave.x*6.283)*sin(weave.y*6.283);
+    threads*=1.-smoothstep(.15,.55,length(fwidth(weave)));
+    tint*=.95+.19*wear+.15*pits+.12*threads;
+    height=.00046*micro.g+.00014*threads;
+    shine=.04;
  }else if(surface==2.||surface>=6.){
     if(surface==7.)uv=uv.yx;
     vec2 wood=uv*vec2(2.9,.37);

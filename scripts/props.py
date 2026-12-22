@@ -1,9 +1,10 @@
-"""Blender game art. Run with blender -b --factory-startup --python scripts/props.py.
-The editable scene and the small indexed vertex streams share the same source."""
+"""Historical generator. Only writes disposable reference files."""
 import bpy, bmesh, struct, json, base64, math
 from pathlib import Path
 from mathutils import Vector
 base=Path(__file__).resolve().parents[1]
+base=base/'assets'/'.cache'/'legacy'
+(base/'src').mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 palette=['202127','39363a','565259','978777','bf985f','dbb47c','836541','b98143','f68429','504e42','79766a','191a20','417483','8fbec0','30353a','595e60']
 materials=[]

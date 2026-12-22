@@ -65,15 +65,28 @@ export function daylight(scene, sun) {
   const axis = sun.position.clone().normalize();
   const across = new T.Vector3().crossVectors(close.up, axis).normalize();
   const up = new T.Vector3().crossVectors(axis, across);
-  let previous = -Infinity;
+  let previous = -Infinity,
+    pending = true;
+  const hidden = [];
   return {
     quality(q) {
       close.visible = q >= 1;
       resolution(close, q > 1 ? 2048 : 1024);
       resolution(sun, q > 1 ? 4096 : q >= 1 ? 2048 : 1024);
       previous = -Infinity;
+      pending = true;
     },
-    update(pos, ms) {
+    // Redraw the static sun map, e.g. after scenery was shown or hidden.
+    refresh() {
+      pending = true;
+      previous = -Infinity;
+    },
+    // movers: characters and other moving roots. With them the wide sun map
+    // holds only the static world and is drawn once instead of every 85 ms,
+    // which doubled the geometry of every fifth frame. Moving shadows then
+    // come from the close cascade around the player and the blob shadows.
+    // Without movers the sun map follows everything, as in the small arena.
+    update(pos, ms, movers = null) {
       // Snap in the shadow plane to keep edges still while the player moves.
       if (close.visible) {
         const unit = (2 * radius) / close.shadow.mapSize.x;
@@ -84,10 +97,29 @@ export function daylight(scene, sun) {
           .addScaledVector(up, snap(up) - pos.dot(up));
         close.position.copy(close.target.position).addScaledVector(axis, 45);
       }
-      if (ms - previous >= (close.visible ? 85 : 55)) {
+      if (movers) {
+        if (!pending) return;
+        pending = false;
+        sun.shadow.needsUpdate = true;
+        // The close map keeps last frame's casters while the movers are out.
+        close.shadow.autoUpdate = false;
+        for (const root of movers)
+          root.traverse((node) => {
+            if (node.castShadow) {
+              node.castShadow = false;
+              hidden.push(node);
+            }
+          });
+      } else if (ms - previous >= (close.visible ? 85 : 55)) {
         sun.shadow.needsUpdate = true;
         previous = ms;
       }
+    },
+    // Call after the frame that drew the shadow maps.
+    restore() {
+      for (const node of hidden) node.castShadow = true;
+      hidden.length = 0;
+      close.shadow.autoUpdate = true;
     },
   };
 }

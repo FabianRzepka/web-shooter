@@ -1,5 +1,8 @@
-import { supplyTypes } from "./loot.js";
+import { zoneDamage } from "./flight.js";
+import { raiseTime, spreadRadius } from "./movement.js";
+import { supplyTypes, searching, searchTime } from "./loot.js";
 import {
+  alertRadius,
   packedGun,
   plateHP,
   spare,
@@ -7,13 +10,38 @@ import {
   baseId,
   count,
   quickItems,
+  quickLimit,
+  magSlots,
+  magOf,
+  roundsIn,
   weightLimit,
+  sellPrice,
 } from "./rules.js";
-import { minCells, fitsMod } from "./profile.js";
+import { credits as money } from "./money.js";
+import {
+  minCells,
+  fitsMod,
+  reservedCells,
+  reserveCells,
+  releaseCells,
+} from "./profile.js";
 function meter(n, max = 100) {
   return `<em class="bar ${n > max ? "heavy" : ""}"><u style="width:${Math.min(100, (n / max) * 100)}%"></u></em>`;
 }
-import { weight, gunIds, gunSlot, FISTS, used, width } from "./rules.js";
+import {
+  weight,
+  gunIds,
+  gunSlot,
+  FISTS,
+  used,
+  width,
+  height,
+  area,
+  footprint,
+  fitsAt,
+  COLUMNS,
+  columnsOf,
+} from "./rules.js";
 import { storageGrid, arrange } from "./profile.js";
 import {
   arms,
@@ -21,17 +49,21 @@ import {
   items,
   slotNames,
   mounts,
+  mountsFor,
   capacity,
   value,
   weapon,
   loadout,
 } from "./rules.js";
-import { $, icon, plateMeter } from "./hud.js";
+import { $, icon, plateMeter, weaponArt } from "./hud.js";
 
+function conditionMeters(data) {
+  return (data.plates ? plateMeter(data) : "") + meter(data.durability);
+}
 function slot(p, name) {
   const id = loadout(p, name)[name],
     data = items[id];
-  return `<button class="socket gearSlot ${data?.grade ?? "empty"}" data-slot="${name}" data-act="remove" ${id ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(data?.icon ?? name)}</i><span>${data ? data.name.split(" •")[0] : slotNames[name]}</span>${name === "pack" ? "<b>" + used(p.bag) + "/" + capacity(p) + "</b>" + meter(used(p.bag), capacity(p)) : data?.plates ? "<b>" + data.durability + "%</b>" + plateMeter(data) : data ? "<b>" + data.durability + "%</b>" + meter(data.durability) : ""}</button>`;
+  return `<button class="socket gearSlot ${data?.grade ?? "empty"}" data-slot="${name}" data-act="remove" ${id ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(data?.icon ?? name)}</i><span>${data ? data.name.split(" •")[0] : slotNames[name]}</span>${name === "pack" ? "<b>" + used(p.bag) + "/" + capacity(p) + "</b>" + meter(used(p.bag), capacity(p)) : name === "pouch" ? (data ? "<b>" + data.mags + "</b>" : "") : data ? "<b>" + data.durability + "%</b>" + conditionMeters(data) : ""}</button>`;
 }
 function dots(mods) {
   const ids = mounts.map((k) => mods?.[k]).filter(Boolean);
@@ -47,7 +79,7 @@ function dots(mods) {
     "</div>"
   );
 }
-function partsMenu(b, source, mods, loot, action) {
+function partsMenu(b, source, mods, loot, action, preview, list, p) {
   const parent = b.closest(".workshop");
   const menu = document.createElement("div");
   menu.id = "partsMenu";
@@ -64,6 +96,20 @@ function partsMenu(b, source, mods, loot, action) {
     ((source.amount ?? count(source.item)) > 1
       ? '<button data-cmd="split">Split stack</button>'
       : "") +
+    (source.act === "gun" && p && items[source.item].gun != null
+      ? (p.ammo[items[source.item].gun] > 0
+          ? '<button data-cmd="unloadGun">Unload weapon</button>'
+          : "") +
+        (p.ammo[items[source.item].gun] <
+        arms[items[source.item].gun].capacity
+          ? '<button data-cmd="loadGun">Load magazine</button>'
+          : "")
+      : "") +
+    (items[source.item].magBase &&
+    list?.filter((x) => items[x]?.magBase === items[source.item].magBase)
+      .length > 1
+      ? '<button data-cmd="combine">Combine magazines</button>'
+      : "") +
     (["take", "bagItem"].includes(source.act) &&
     (items[source.item].slot ||
       items[source.item].gun != null ||
@@ -73,17 +119,19 @@ function partsMenu(b, source, mods, loot, action) {
     (!loot?.global && !(loot?.ground && source.act === "take")
       ? '<button data-cmd="ground">Drop on ground</button>'
       : "") +
+    (loot?.global && source.act === "take"
+      ? '<button data-cmd="sellOne">Sell · ' +
+        money(sellPrice(source.item)) +
+        "</button>"
+      : "") +
     entries
-      .map(
-        (k) =>
-          '<button data-part="' +
-          k +
-          '"><i>' +
-          icon(items[mods[k]].icon) +
-          "</i>" +
-          items[mods[k]].name +
-          "<small>Detach</small></button>",
-      )
+      .map((slot) => {
+        const id = mods[slot],
+          part = items[id];
+        return `<button data-part="${slot}" data-product="${id}" class="partRow ${part.grade}">
+        <i></i><span>${part.name}<small>${part.effect}</small></span>
+        <small>Detach</small></button>`;
+      })
       .join("") +
     (entries.length > 1 ? '<button data-part="all">Detach all</button>' : "") +
     (source.act === "take"
@@ -94,6 +142,7 @@ function partsMenu(b, source, mods, loot, action) {
           "</button>"
         : "");
   parent.append(menu);
+  if (entries.length) preview(menu);
   const area = parent.getBoundingClientRect(),
     at = b.getBoundingClientRect();
   const scale = area.width / parent.offsetWidth;
@@ -172,86 +221,126 @@ function item(id, i, source, cell) {
     "</i>" +
     dots(data.mods) +
     (data.stackBase ? '<b class="qty">×' + count(id) + "</b>" : "") +
-    (data.plates
-      ? plateMeter(data)
-      : data.durability
-        ? meter(data.durability)
-        : "") +
+    (data.magBase
+      ? '<b class="qty rounds">' + data.name.split(" • ")[1] + "</b>"
+      : "") +
+    (data.durability ? conditionMeters(data) : "") +
     "<span>" +
     data.name.split(" •")[0] +
     "</span></button>"
   );
 }
+// Tiles go out in row order and span their footprint, so CSS auto-placement
+// puts each one on its own top-left cell.
+const span = (id) =>
+  "grid-column:span " +
+  width(id) +
+  (height(id) > 1 ? ";grid-row:span " + height(id) : "");
 function grid(list, slots, source) {
+  const seen = new Set();
   return slots
     .map((i, k) => {
-      if (i >= 0 && slots[k - 1] === i) return "";
-      const id = list[i];
+      if (i >= 0) {
+        if (seen.has(i)) return "";
+        seen.add(i);
+      }
+      const id = i >= 0 ? list[i] : undefined;
       return item(id, i, source, k).replace(
         'class="pocket',
-        'style="grid-column:span ' + width(id) + '" class="pocket',
+        'style="' + span(id) + '" class="pocket',
       );
     })
     .join("");
 }
-function stats(p, candidate) {
-  if (p.index === FISTS) return "";
-  const base = weapon(p.index, p.mods);
-  const slot = items[candidate]?.slot;
-  const preview =
-    mounts.includes(slot) && compatible(p.index, candidate)
-      ? weapon(
-          p.index,
-          p.mods.map((m, i) =>
-            i === p.index ? { ...m, [slot]: candidate } : m,
-          ),
-        )
-      : base;
-  const format = (k, v) =>
-    k === "zoom" ? "×" + v.toFixed(2) : Math.round(v * 100) + "%";
-  return [
-    ["zoom", "Zoom", 3.5],
-    ["kick", "Recoil", arms[p.index].kick],
-    ["spread", "Spread", arms[p.index].spread],
-    ["noise", "Noise", 1],
-  ]
-    .map(([k, title, max]) => {
-      const convert = (x) => (k === "zoom" ? x : x / max);
-      const normal = k === "zoom" ? (p.index === 2 ? 3.5 : 1.44) : 1;
-      const a = convert(base[k]),
-        b = convert(preview[k]);
-      const effect = Math.round((b / normal - 1) * 100);
-      const delta = Math.round((b / a - 1) * 100);
-      const pct = (n) => (n > 0 ? "+" : "−") + Math.abs(n) + "%";
-      const change = a !== b ? delta : effect;
-      const improved = k === "zoom" ? change > 0 : change < 0;
+// Compare every weapon on the same scales, including guns in storage.
+const stockGuns = arms.map((_, i) => weapon(i, { [i]: {} }));
+const degrees = (angle) => (angle * 180) / Math.PI;
+// Diameter in cm on a plane 25 m from the camera.
+const spreadAt25 = (gun, ads) =>
+  2 * 25 * 100 * spreadRadius(gun, { bloom: 0, series: 0 }, 0, ads, 0, false);
+// Average pattern pull over the first ten rounds of a series.
+const pull = (g, k) =>
+  g.pattern
+    ? g.pattern.slice(0, 10).reduce((sum, step) => sum + Math.abs(step[k]), 0) /
+      10
+    : k;
+// Each row says whether a lower value is the better one.
+const metrics = [
+  ["Aimed spread", " cm", (g) => spreadAt25(g, 1), true],
+  ["Hip spread", " cm", (g) => spreadAt25(g, 0), true],
+  ["Vertical recoil", "°", (g) => degrees(g.kick * g.lift * pull(g, 1)), true],
+  [
+    "Horizontal recoil",
+    "°",
+    (g) => degrees(g.kick * g.drift * pull(g, 0)),
+    true,
+  ],
+  ["Recoil recovery", " ms", (g) => (1000 * Math.LN10) / g.returnSpeed, true],
+  ["Aim time", " ms", (g) => (1000 * Math.LN10) / (18 * g.adsSpeed), true],
+  ["Sprint to fire", " ms", (g) => (1000 * raiseTime) / g.raise, true],
+  ["Zoom", "×", (g) => g.zoom, false],
+  [
+    "Spread / shot",
+    "°",
+    (g) => degrees((g.bloom * (g.lift + g.drift)) / 2),
+    true,
+  ],
+  ["Alert radius", " m", alertRadius, true],
+].map(([label, unit, read, lower]) => ({
+  label,
+  unit,
+  read,
+  lower,
+  max: Math.max(...stockGuns.map(read)),
+}));
+
+function stats(index, gun) {
+  return metrics
+    .map(({ label, unit, read, lower, max }) => {
+      const value = read(gun, index);
+      const stock = read(stockGuns[index], index);
+      const changed = Math.abs(stock - value) > 1e-9;
+      const better = changed && value < stock === lower;
+      const digits = unit === " cm" ? 1 : unit === " ms" ? 0 : 2;
+      const format = (n) => Number(n.toFixed(digits)) + unit;
+      const percent = (n) => (max ? Math.min(100, (100 * n) / max) : 0);
+      const start = percent(Math.min(stock, value));
+      const end = percent(Math.max(stock, value));
+      const delta = changed
+        ? '<small class="' +
+          (better ? "good" : "bad") +
+          '">' +
+          (value > stock ? "+" : "−") +
+          format(Math.abs(value - stock)) +
+          "</small>"
+        : // Keep every row the same height, changed or not.
+          '<small class="none">&nbsp;</small>';
       return (
-        '<div class="measure ' +
-        (a !== b ? "delta" : "") +
-        '">' +
-        title +
+        '<div class="measure">' +
+        label +
+        "<b>" +
+        format(value) +
+        "</b>" +
         '<em><u style="width:' +
-        Math.min(100, (preview[k] / max) * 100) +
-        '%"></u></em><b>' +
-        format(k, b) +
-        (change
-          ? ' <span class="' +
-            (improved ? "plusStat" : "minusStat") +
-            '">' +
-            (a !== b ? "→ " : "") +
-            pct(change) +
-            "</span>"
+        start +
+        '%"></u>' +
+        (changed
+          ? '<u class="gain ' +
+            (better ? "good" : "bad") +
+            '" style="width:' +
+            (end - start) +
+            '%"></u>'
           : "") +
-        "</b></div>"
+        "</em>" +
+        delta +
+        "</div>"
       );
     })
     .join("");
 }
 function attachmentRow(p, index) {
   if (index == null) return "";
-  const slots = mounts.filter(
-    (k) => !(index === 1 && k === "grip") && !(index === 2 && k === "optic"),
-  );
+  const slots = mountsFor(index);
   return (
     '<div class="mounts">' +
     slots
@@ -260,7 +349,36 @@ function attachmentRow(p, index) {
         const label =
           slotNames[k] +
           (id ? " · " + items[id].name + " · Remove" : " · Drop attachment");
-        return `<button class="socket mount ${id ? items[id].grade : "vacant"}" data-owner="${index}" data-slot="${k}" data-act="remove" aria-label="${label}"  ${id ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id]?.icon ?? (k === "muzzle" ? "silencer" : k))}</i></button>`;
+        return `<button class="socket mount ${id ? items[id].grade : "vacant"}" data-owner="${index}" data-slot="${k}" data-act="remove" aria-label="${label}"  ${id ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id]?.icon ?? ({ muzzle: "silencer", bolt: "boltPart" }[k] ?? k))}</i></button>`;
+      })
+      .join("") +
+    "</div>"
+  );
+}
+// Attachment effects as rows: label, change and whether it helps.
+const bonusRows = {
+  zoom: ["Zoom", null],
+  adsSpeed: ["Aim speed", false],
+  raise: ["Sprint to fire", false],
+  spread: ["Spread", true],
+  kick: ["Recoil", true],
+  lift: ["Vertical recoil", true],
+  drift: ["Horizontal recoil", true],
+  returnSpeed: ["Recoil recovery", false],
+  noise: ["Noise", true],
+};
+function modStats(item) {
+  return (
+    '<div class="modStats">' +
+    Object.entries(item.bonus)
+      .map(([key, v]) => {
+        const [label, lower] = bonusRows[key] ?? [key, true];
+        const text =
+          lower === null
+            ? "×" + v
+            : (v > 1 ? "+" : "−") + Math.round(Math.abs(v - 1) * 100) + "%";
+        const tone = lower === null ? "" : v < 1 === lower ? "good" : "bad";
+        return `<span>${label}</span><b class="${tone}">${text}</b>`;
       })
       .join("") +
     "</div>"
@@ -270,11 +388,7 @@ function showStats(p, element) {
   const panel = $("weaponStats");
   if (!panel) return;
   const item = items[element?.dataset.item];
-  const owner = element?.dataset.owner;
-  const index =
-    owner != null
-      ? Number(owner)
-      : (item?.gun ?? (item?.bonus ? p.index : null));
+  const index = item?.gun;
   panel.hidden = !item;
   if (!item) return;
   const info = itemInfo(
@@ -284,20 +398,26 @@ function showStats(p, element) {
   );
   const qty = Number(element.dataset.amount) || 1;
   if (item.gun == null) {
-    panel.innerHTML = `<h3>${item.name.split(" •")[0]}<small>${item.plates ? item.hp / plateHP + " / " + item.plates + " plates · " + item.durability + "% vest" : item.durability ? item.durability + "% durability" : ""}</small></h3>${item.plates ? plateMeter(item) : ""}<div>${item.effect ?? (item.value ? "Sell at the stash" : item.stackBase ? "Stackable supply" : "")}</div>`;
+    panel.innerHTML = `<h3>${item.name.split(" •")[0]}<small>${item.plates ? item.hp / plateHP + " / " + item.plates + " plates · " + item.durability + "% vest" : item.durability ? item.durability + "% durability" : ""}</small></h3>${item.plates ? plateMeter(item) : ""}${item.bonus ? modStats(item) : `<div>${item.effect ?? (item.value ? "Sell at the stash" : item.stackBase ? "Stackable supply" : "")}</div>`}`;
   } else {
-    const equipped = element.closest(".weaponRow");
-    const view = { ...p, index };
-    if (!equipped && item?.gun != null) {
-      view.mods = arms.map(() => ({}));
-      view.mods[index] = item.mods ?? {};
-    }
-    const gun = weapon(index, view.mods);
+    const mods =
+      element.dataset.act === "gun" ? p.mods : { [index]: item.mods ?? {} };
+    const gun = weapon(index, mods);
+    const damage = [25, 60, 100]
+      .map(
+        (distance) =>
+          `<span>${distance} m <b>${zoneDamage(gun.power, "body", distance, index)}</b></span>`,
+      )
+      .join("");
     panel.innerHTML = `<h3>${gun.name}<small>${gun.kind} · ${gun.rpm} RPM</small></h3>
- <div class="specs"><span>Damage <b>${gun.power}</b></span><span>Capacity <b>${gun.capacity}</b></span><span>Reload <b>${Number(gun.load.toFixed(2))}s</b></span></div>
- <div id="metrics">${stats(view, element.dataset.item)}</div>`;
+      <div class="specs"><span>Damage <b>${gun.power}</b></span><span>Capacity <b>${gun.capacity}</b></span><span>Reload <b>${Number(gun.load.toFixed(2))}s</b></span></div>
+      <div class="damageProfile">Torso damage ${damage}</div>
+      <div id="metrics">${stats(index, gun)}</div>
+      <div class="statNote">Spread diameter at 25 m, first shot standing still · Recoil per round, first 10 rounds</div>`;
   }
-  panel.innerHTML += `<footer>${(info.mass * qty).toFixed(2)} kg <b>${info.price * qty} cr</b></footer>`;
+  const sale =
+    element.dataset.act === "gun" ? 0 : sellPrice(element.dataset.item) * qty;
+  panel.innerHTML += `<footer>${(info.mass * qty).toFixed(2)} kg <b>${money(info.price * qty)}</b>${sale ? `<small>Sells for ${money(sale)}</small>` : ""}</footer>`;
   const box = panel.parentElement.getBoundingClientRect(),
     at = element.getBoundingClientRect();
   const scale = box.width / panel.parentElement.offsetWidth;
@@ -322,12 +442,80 @@ function equippedSlot(p, name) {
     current = i ?? (primary ? -1 : FISTS);
   const label = primary ? "Rifle / sniper" : "Pistol / fists";
   return `<div class="weaponRow ${current === p.index ? "chosen" : ""}">
- <button data-slot="${name}" class="socket carry" data-act="gun" data-i="${current}" ${id ? 'draggable="true" data-item="' + id + '"' : ""}>
- <kbd>${primary ? 1 : 2}</kbd><i>${icon(id ? items[id].icon : primary ? "gun0" : "fist")}</i><span><small>${label}</small>${id ? items[id].name : primary ? "Empty" : "Fists"}</span>
+ <button data-slot="${name}" class="socket carry ${items[id]?.grade ?? ""}" data-act="gun" data-i="${current}" ${id ? 'draggable="true" data-item="' + id + '"' : ""}>
+ <kbd>${primary ? 1 : 2}</kbd><i class="${id ? "" : "weaponArt"}">${id ? icon(items[id].icon) : weaponArt(primary ? 0 : 1, null, true)}</i><span><small>${label}</small>${id ? items[id].name : primary ? "Empty" : "Fists"}</span>
  ${dots(p.mods[i])}
  ${id ? "<b>" + p.ammo[i] + " / " + spare(p, i) + "</b>" : ""}</button>
  ${attachmentRow(p, i)}
  ${id ? '<button class="unstrap" data-act="unstrap" data-slot="' + name + '" title="Move to pack">×</button>' : ""}</div>`;
+}
+// While a container is being searched, the item being uncovered is shown as a
+// tile of its real footprint (a rifle already takes 3 cells) with a spinner and
+// a bar that fills over its search time. Its cells are reserved, so the tile
+// stays put while items are taken or added, and the item appears right there.
+function seekTile(loot) {
+  const time = searchTime(loot.hidden[0]);
+  return (
+    '<div style="' +
+    span(loot.hidden[0]) +
+    '" class="pocket searching" title="Searching…"><div class="seekSpin"></div><b class="seekBar" style="animation-duration:' +
+    time +
+    "s;animation-delay:-" +
+    Math.min(loot.searchClock || 0, time).toFixed(2) +
+    's"></b></div>'
+  );
+}
+// The item that was just uncovered settles in with a short fade.
+function lootGrid(loot) {
+  const html = searchGrid(loot);
+  const cell = loot.found;
+  loot.found = null;
+  if (cell == null) return html;
+  return html.replace(
+    new RegExp('(class="pocket [^"]*)(" data-cell="' + cell + '")'),
+    "$1 found$2",
+  );
+}
+function searchGrid(loot) {
+  const list = loot.loot;
+  if (!searching(loot)) {
+    releaseCells(list);
+    return grid(list, storageGrid(list, minCells(loot)), "take");
+  }
+  const id = loot.hidden[0];
+  let slots = storageGrid(list, minCells(loot));
+  const held = reservedCells(list);
+  const kept =
+    held?.id === id &&
+    footprint(held.cell, id, slots.cols).every((k) => slots[k] === -2);
+  if (!kept) {
+    releaseCells(list);
+    slots = storageGrid(list, minCells(loot));
+    const cell = slots.findIndex((_, k) => fitsAt(slots, k, id));
+    if (cell < 0) return grid(list, slots, "take") + seekTile(loot);
+    reserveCells(list, cell, id);
+    slots = storageGrid(list, minCells(loot));
+  }
+  const at = reservedCells(list).cell;
+  const empty = (k) =>
+    '<div style="grid-column:span 1" class="pocket empty" data-cell="' +
+    k +
+    '"></div>';
+  let html = grid(list, slots, "take").replace(empty(at), seekTile(loot));
+  for (const k of footprint(at, id, slots.cols).slice(1))
+    html = html.replace(empty(k), "");
+  return html;
+}
+// One magazine per slot: one slot without a pouch, up to four with a chest rig.
+function magTiles(p) {
+  return Array.from({ length: 4 }, (_, k) => {
+    const id = p.mags?.[k];
+    if (k >= magSlots(p))
+      return '<div class="pocket locked magSlot" title="Equip a pouch for more magazine slots"></div>';
+    if (!id)
+      return `<div class="pocket empty magSlot" data-mag="${k}" title="Magazines only"></div>`;
+    return `<button class="pocket magSlot ${items[id].grade}" data-act="mag" data-mag="${k}" data-i="${k}" data-item="${id}" draggable="true"><i>${icon(items[id].icon)}</i><b class="qty rounds">${roundsIn(id)}</b></button>`;
+  }).join("");
 }
 export function inventory(p, loot, credits = 0) {
   const base = !!loot?.global;
@@ -339,7 +527,7 @@ export function inventory(p, loot, credits = 0) {
   const quick = p.quickSlots
     .map(
       (id, i) =>
-        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id].icon)}</i><kbd>${i + 3}</kbd><b class="qty">×${p[id]}</b></button>`,
+        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id].icon)}</i><kbd>${i + 3}</kbd><b class="qty">×${p[id]}/${quickLimit}</b></button>`,
     )
     .join("");
   const title = base
@@ -349,25 +537,102 @@ export function inventory(p, loot, credits = 0) {
       : loot?.drop
         ? "Field cache"
         : (supplyTypes[loot?.type]?.[0] ?? "Chest");
-  return `<div class="floatBar"><strong>◈ &nbsp;${credits.toLocaleString("en-US")} cr</strong><button data-act="play"><kbd>ESC</kbd> Close</button></div>
+  return `<div class="floatBar"><strong title="${money(credits)}">◈ &nbsp;${money(credits, true)}</strong><button data-act="play"><kbd>ESC</kbd> Close</button></div>
  <div class="workshop">
  <section class="kitPanel"><div class="equipmentRail"><h3>Equipment <small class="mass">${mass.toFixed(1)} / ${weightLimit} kg ${meter(mass, weightLimit)}</small></h3>
  <div class="pair">${equippedSlot(p, "primary")}${equippedSlot(p, "sidearm")}</div>
  <div class="sockets">${["helmet", "pack", "vest"].map((k) => slot(p, k)).join("")}</div>
+ <div class="hotbar magBar"><h3>Magazines <small>${(p.mags ?? []).length} / ${magSlots(p)}</small></h3>${slot(p, "pouch")}${magTiles(p)}</div>
  <div class="hotbar"><h3>Quick use</h3>${quick}</div>
  </div><div class="packRail"><h3>Backpack <small>${used(p.bag)} / ${capacity(p)}</small>${sort("bag")}</h3>
- <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem") + '<div class="pocket locked" title="Equip a larger pack"></div>'.repeat(items.pack.cells - capacity(p))}</div></div></section>
+ <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem")}</div></div></section>
  <div hidden id="weaponStats" role="tooltip"></div>
  <section class="cargo" ${loot ? "" : "hidden"}>${
    loot
-     ? `<h3>${title}<small>${used(loot.loot)}</small>${sort("loot")}</h3>
- <div class="lootList" data-drop="loot">${grid(loot.loot, storageGrid(loot.loot, minCells(loot)), "take")}</div>
- ${base ? '<button class="collect" data-act="unload">Store pockets</button><button class="collect" data-act="sell">Sell valuables · ' + value({ bag: loot.loot }) + " cr</button>" : loot.loot.length ? '<button class="collect" data-act="all">Take all</button>' : ""}`
+     ? `<h3>${title}<small>${searching(loot) ? "Searching…" : used(loot.loot)}</small>${sort("loot")}</h3>
+ <div class="lootList" data-drop="loot" data-cols="${columnsOf(loot.loot)}" style="--cols:${columnsOf(loot.loot)}">${lootGrid(loot)}</div>
+ ${base ? '<button class="collect" data-act="unload">Store pockets</button><button class="collect" data-act="sell">Sell valuables · ' + money(value({ bag: loot.loot })) + "</button>" : loot.loot.length ? '<button class="collect" data-act="all">Take all</button>' : ""}`
      : ""
  }</section>
  </div><div class="advice" id="advice">Ctrl + click to transfer · Right-click for actions${base ? "" : " · Drag outside to drop"}</div>`;
 }
-export function bindInventory(root, getState, action, notify) {
+// Pick the closest legal footprint under the cursor, respecting the grabbed cell.
+function wideDrop(el, drag, x, y) {
+  const w = width(drag.item),
+    h = height(drag.item);
+  const map = [];
+  const box = el.closest("[data-drop]");
+  const COLUMNS = Number(box.dataset.cols) || 6;
+  for (const tile of box.querySelectorAll("[data-cell]"))
+    for (const k of footprint(+tile.dataset.cell, tile.dataset.item, COLUMNS))
+      map[k] = tile;
+  const rows = Math.ceil(map.length / COLUMNS);
+  // The cell under the cursor, also inside a tile that spans several cells.
+  const rect = el.getBoundingClientRect();
+  const ew = width(el.dataset.item),
+    eh = height(el.dataset.item),
+    base = +el.dataset.cell;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const cx =
+    (base % COLUMNS) +
+    clamp(Math.floor(((x - rect.left) * ew) / rect.width), 0, ew - 1);
+  const cy =
+    Math.floor(base / COLUMNS) +
+    clamp(Math.floor(((y - rect.top) * eh) / rect.height), 0, eh - 1);
+  const px = clamp(cx - (drag.grab ?? 0), 0, COLUMNS - w),
+    py = clamp(cy - (drag.grabY ?? 0), 0, Math.max(0, rows - h));
+  const candidates = [];
+  for (let dy = 0; dy < h; dy++)
+    for (let dx = 0; dx < w; dx++) {
+      const col = cx - dx,
+        row = cy - dy;
+      if (col < 0 || row < 0 || col + w > COLUMNS || row + h > rows) continue;
+      const cell = row * COLUMNS + col;
+      const cover = footprint(cell, drag.item, COLUMNS).map((k) => map[k]);
+      const swap =
+        el.dataset.item &&
+        width(el.dataset.item) === w &&
+        height(el.dataset.item) === h &&
+        base === cell &&
+        cover.every((t) => t === el) &&
+        ["bagItem", "take"].includes(drag.act);
+      const valid =
+        cover.every(Boolean) &&
+        (swap ||
+          cover.every(
+            (t) => !t.dataset.item || t.classList.contains("dragSource"),
+          ));
+      candidates.push({
+        cell,
+        tiles: [...new Set(cover.filter(Boolean))],
+        valid,
+        distance: Math.abs(col - px) + Math.abs(row - py),
+      });
+    }
+  return (
+    candidates.sort((a, b) => b.valid - a.valid || a.distance - b.distance)[0] ?? {
+      cell: base,
+      tiles: [el],
+      valid: false,
+    }
+  );
+}
+
+function dropTarget(event, drag) {
+  const target = event.target;
+  const slot = items[drag.item].slot;
+  if (mounts.includes(slot)) {
+    const row = target.closest(".weaponRow");
+    // A neighbouring mount or the gap between mounts is still part of the weapon.
+    if (row && target.closest(".mount")?.dataset.slot !== slot)
+      return row.querySelector(".carry");
+  }
+  return target.closest(
+    "[data-cell],[data-slot],[data-quick],[data-mag],.locked,[data-drop]",
+  );
+}
+
+export function bindInventory(root, getState, action, notify, preview) {
   let drag = null,
     over = null;
   function clearOver() {
@@ -383,9 +648,15 @@ export function bindInventory(root, getState, action, notify) {
     },
     true,
   );
-  root.addEventListener("scroll", () => $("partsMenu")?.remove(), true);
+  root.addEventListener(
+    "scroll",
+    (event) => {
+      if (event.target !== $("partsMenu")) $("partsMenu")?.remove();
+    },
+    true,
+  );
   function hint(id, element) {
-    const { p } = getState();
+    const { p, loot } = getState();
     const data = items[id],
       target = data?.gun != null ? gunSlot(data.gun) : data?.slot;
     root
@@ -393,9 +664,13 @@ export function bindInventory(root, getState, action, notify) {
       .forEach((el) =>
         el.classList.toggle(
           "match",
-          el.dataset.slot === target &&
-            (!el.dataset.owner || !el.dataset.item || element === el) &&
-            compatible(Number(el.dataset.owner ?? p.index), id),
+          id === "repair"
+            ? !loot?.global &&
+                el.dataset.slot === "helmet" &&
+                items[el.dataset.item]?.durability < 100
+            : el.dataset.slot === target &&
+                (!el.dataset.owner || !el.dataset.item || element === el) &&
+                compatible(Number(el.dataset.owner ?? p.index), id),
         ),
       );
     for (const el of root.querySelectorAll(
@@ -419,7 +694,7 @@ export function bindInventory(root, getState, action, notify) {
         : data
           ? data.name +
             "  •  " +
-            (data.effect || (data.value ? data.value + " cr" : "Supplies")) +
+            (data.effect || (data.value ? money(data.value) : "Supplies")) +
             (!compatible(p.index, id)
               ? " • Incompatible with " + (arms[p.index]?.name ?? "fists")
               : target
@@ -454,7 +729,16 @@ export function bindInventory(root, getState, action, notify) {
   root.ondragstart = (e) => {
     const b = e.target.closest("[data-item]");
     if (!b) return;
-    drag = { ...b.dataset };
+    const rect = b.getBoundingClientRect();
+    const size = width(b.dataset.item),
+      tall = height(b.dataset.item);
+    const grab = Math.floor((size * (e.clientX - rect.left)) / rect.width);
+    const grabY = Math.floor((tall * (e.clientY - rect.top)) / rect.height);
+    drag = {
+      ...b.dataset,
+      grab: Math.max(0, Math.min(size - 1, grab)),
+      grabY: Math.max(0, Math.min(tall - 1, grabY)),
+    };
     if (drag.quick) drag.act = "quick";
     dragPreview(e, b);
     root.classList.add("dragging");
@@ -473,37 +757,24 @@ export function bindInventory(root, getState, action, notify) {
   root.ondragover = (e) => {
     if (!drag) return;
     e.preventDefault();
-    const el = e.target.closest(
-      "[data-cell],[data-slot],[data-quick],.lootList .pocket,[data-drop]",
-    );
-    if (el === over) return;
+    const el = dropTarget(e, drag);
+    const wide = el?.dataset.cell != null && area(drag.item) > 1;
+    if (el === over && !wide) return;
     clearOver();
     over = el;
     if (!el) return;
-    const { slot, quick, cell } = el.dataset;
-    const data = items[drag.item];
+    const { slot, quick, mag } = el.dataset;
+    if (mag != null) {
+      el.classList.add(magOf(drag.item) && drag.act !== "mag" ? "over" : "reject");
+      return;
+    }
     if (el.classList.contains("match")) {
       el.classList.add("over");
       return;
     }
-    const size = width(drag.item),
-      wide = size > 1;
-    if (cell != null && wide) {
-      const start = size === 3 ? Math.floor(+cell / 3) * 3 : +cell;
-      const row = [
-        ...el.closest("[data-drop]").querySelectorAll("[data-cell]"),
-      ].filter(
-        (it) => +it.dataset.cell >= start && +it.dataset.cell < start + size,
-      );
-      const full =
-        (start % 6) + size > 6 ||
-        row.some(
-          (it) => it.dataset.item && !it.classList.contains("dragSource"),
-        );
-      const swap =
-        width(el.dataset.item) === size &&
-        ["bagItem", "take"].includes(drag.act);
-      for (const it of row) it.classList.add(full && !swap ? "reject" : "over");
+    if (wide) {
+      const { tiles, valid } = wideDrop(el, drag, e.clientX, e.clientY);
+      for (const tile of tiles) tile.classList.add(valid ? "over" : "reject");
       return;
     }
     const valid = slot
@@ -512,7 +783,7 @@ export function bindInventory(root, getState, action, notify) {
         ? quickItems.includes(baseId(drag.item))
         : !el.classList.contains("locked") &&
           (!el.dataset.item ||
-            (width(el.dataset.item) === 1 &&
+            (area(el.dataset.item) === 1 &&
               ["take", "bagItem"].includes(drag.act)));
     el.classList.add(valid ? "over" : "reject");
   };
@@ -531,17 +802,34 @@ export function bindInventory(root, getState, action, notify) {
     e.preventDefault();
     if (!drag) return;
     const source = drag;
+    const el = dropTarget(e, source);
+    const wide =
+      el?.dataset.cell != null && area(source.item) > 1
+        ? wideDrop(el, source, e.clientX, e.clientY)
+        : null;
     root.ondragend();
-    const el = e.target.closest(
-      "[data-cell],[data-slot],[data-quick],[data-drop]",
-    );
-    if (!el) return;
-    const { slot, cell, quick, drop } = el.dataset;
+    if (!el || el.classList.contains("locked")) return;
+    if (wide && !wide.valid)
+      return notify("Not enough free space here");
+    const { slot, quick, drop } = el.dataset;
+    const cell = wide?.cell ?? el.dataset.cell;
     if (
-      items[el.dataset.item]?.gun != null &&
-      mounts.includes(items[source.item].slot)
+      slot === "helmet" &&
+      source.item === "repair" &&
+      !getState().loot?.global
     )
+      return action("useOne", source);
+    const gun = items[el.dataset.item]?.gun;
+    if (gun != null && mounts.includes(items[source.item].slot)) {
+      if (!compatible(gun, source.item))
+        return notify("Incompatible attachment");
+      if (!fitsMod(getState().p, source.item, el.dataset))
+        return notify("Remove the current attachment first");
       return action("install", source, { ...el.dataset });
+    }
+    // A magazine dropped on an equipped weapon loads it.
+    if (gun != null && el.dataset.act === "gun" && magOf(source.item))
+      return action("loadGun", { item: el.dataset.item }, source);
     if (
       slot &&
       source.owner == null &&
@@ -551,6 +839,11 @@ export function bindInventory(root, getState, action, notify) {
       return notify("Remove the current attachment first");
     if (quick && quickItems.includes(baseId(source.item)))
       return action("assignQuick", source, quick);
+    if (el.dataset.mag != null) {
+      if (source.act === "mag") return;
+      if (!magOf(source.item)) return notify("Only magazines fit here");
+      return action("magIn", source);
+    }
     if (slot) {
       if (
         source.owner != null &&
@@ -571,7 +864,11 @@ export function bindInventory(root, getState, action, notify) {
       )
         return action(source.act, +source.i, undefined, el.dataset.owner);
     } else if (cell !== undefined || drop === "loot") {
-      return action("drag", source, {
+      const merge =
+        items[source.item]?.magBase &&
+        items[el.dataset.item]?.magBase === items[source.item].magBase &&
+        !el.classList.contains("dragSource");
+      return action(merge ? "mergeMag" : "drag", source, {
         drop: el.closest("[data-drop]")?.dataset.drop || "bag",
         cell,
         at: Number(e.target.closest("[data-i]")?.dataset.i),
@@ -589,6 +886,12 @@ export function bindInventory(root, getState, action, notify) {
     const data = items[source.item];
     const mods = source.act === "gun" ? p.mods[data.gun] : data.mods;
     hint(null);
-    partsMenu(b, source, mods ?? {}, loot, action);
+    const list =
+      source.act === "take"
+        ? loot?.loot
+        : source.act === "bagItem"
+          ? p.bag
+          : null;
+    partsMenu(b, source, mods ?? {}, loot, action, preview, list, p);
   };
 }

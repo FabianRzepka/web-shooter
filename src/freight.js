@@ -1,0 +1,61 @@
+import { orient } from "./collision.js";
+// Dimensions of the Blender freight modules, in metres. The same records
+// drive rendering, bullets, foot support, navigation and the tactical map.
+export const deck = 2.8;
+export function cargo(
+  x,
+  z,
+  color,
+  alongZ = false,
+  open = false,
+  y = 0,
+  length = 8,
+) {
+  return { x, z, y, color, alongZ, length, model: open ? "Through" : "Sealed" };
+}
+
+function straightWalls({ x, z, y, alongZ, length, model }) {
+  const size = (length, width) =>
+    alongZ ? { w: width, d: length } : { w: length, d: width };
+  const footprint = {
+    x,
+    z,
+    ...size(length, 3),
+    y,
+    h: y + deck,
+    surface: "metal",
+  };
+  if (model === "Sealed") return [{ ...footprint, kind: "container" }];
+  const walls = [-1, 1].map((s) => ({
+    ...footprint,
+    ...size(length, 0.2),
+    kind: "side",
+    x: alongZ ? x + s * 1.4 : x,
+    z: alongZ ? z : z + s * 1.4,
+  }));
+  walls.push({ ...footprint, kind: "lid", y: y + 2.62 });
+  if (y) walls.push({ ...footprint, kind: "deck", y: y - 0.1, h: y });
+  return walls;
+}
+
+export function cargoWalls(item) {
+  const walls = straightWalls(item);
+  if (!item.angle) return walls;
+  const c = Math.cos(item.angle),
+    s = Math.sin(item.angle);
+  return walls.map((w) => {
+    const u = w.x - item.x,
+      v = w.z - item.z;
+    w.x = item.x + c * u + s * v;
+    w.z = item.z + c * v - s * u;
+    return orient(w, item.angle);
+  });
+}
+
+export const deliveries = [
+  cargo(-42, -36, 0x964832, false, true),
+  cargo(-33, -40, 0x446678, true),
+  cargo(44, -29, 0x40655d, true, true),
+  cargo(39, -43, 0xb47d30),
+  cargo(-41, 15, 0x486878),
+];

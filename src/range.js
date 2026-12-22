@@ -1,14 +1,22 @@
+import { placeProp } from "./assets/props.js";
+import { updateStaticDetail } from "./detail.js";
 import { finish } from "./surfaces.js";
 import * as T from "three";
 import { group, mesh, bake, box, flat, V } from "./art.js";
 
 import { categories } from "./shop.js";
 import { items, plateHP } from "./rules.js";
-import { lanes, radius, testKits } from "./targets.js";
+import { lanes, radius, sprayWall, testKits } from "./targets.js";
 
+// Each armour tier stands at 10, 30 and 50 m: dummy i is tier i % 3, row i / 3.
+export const dummyRanges = [10, 30, 50];
+export const dummyCount = testKits.length * dummyRanges.length;
+export const dummyTier = (i) => i % testKits.length;
+export const dummyRange = (i) => dummyRanges[Math.floor(i / testKits.length)];
 export function dummyX(i) {
-  return 3.5 + 1.65 * i;
+  return 3.5 + 1.65 * dummyTier(i);
 }
+export const dummyZ = (i) => 20 - dummyRange(i);
 function decal(root, x, y, z, w, h, paint) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -130,17 +138,57 @@ export function createRange(scene) {
       c.fillText(m + " M", 256, h * 0.76);
     });
   }
-  testKits.forEach((kit, i) => {
-    const x = dummyX(i);
-    box(solid, 0x243546, x, 0.04, 10, 1.3, 0.08, 0.9, 0.03);
+  {
+    const { x, metres, y, w, h } = sprayWall,
+      z = 20 - metres;
+    box(solid, 0x273443, x, (y - h / 2) / 2, z - 0.12, 0.13, y - h / 2, 0.13);
+    box(solid, 0x222d36, x, 0.11, z - 0.12, 1.42, 0.22, 0.71, 0.045);
+    decal(root, x, y, z, w, h, (c, px) => {
+      c.fillStyle = "#e9e4d2";
+      c.fillRect(0, 0, 512, px);
+      c.strokeStyle = "#b9b29b";
+      c.lineWidth = 2;
+      for (let i = 1; i < 11; i++) {
+        c.beginPath();
+        c.moveTo((512 * i) / 11, 0);
+        c.lineTo((512 * i) / 11, px);
+        c.moveTo(0, (px * i) / 11);
+        c.lineTo(512, (px * i) / 11);
+        c.stroke();
+      }
+      c.strokeStyle = "#ff6626";
+      c.lineWidth = 6;
+      c.beginPath();
+      c.moveTo(256, px / 2 - 40);
+      c.lineTo(256, px / 2 + 40);
+      c.moveTo(216, px / 2);
+      c.lineTo(296, px / 2);
+      c.stroke();
+    });
+    decal(root, x, y + h / 2 + 0.3, z, 1.54, 0.48, (c, px) => {
+      c.fillStyle = "#142534";
+      c.fillRect(0, 0, 512, px);
+      c.fillStyle = "#ffbd37";
+      c.fillRect(0, 0, 16, px);
+      c.font = "900 92px Arial";
+      c.textAlign = "center";
+      c.fillText("SPRAY " + metres + " M", 256, px * 0.74);
+    });
+  }
+  for (let d = 0; d < dummyCount; d++) {
+    const i = dummyTier(d),
+      kit = testKits[i],
+      x = dummyX(d),
+      z = dummyZ(d);
+    box(solid, 0x243546, x, 0.04, z, 1.3, 0.08, 0.9, 0.03);
     const color = [0xc39c68, 0x87a575, 0xf5a83b][i];
-    box(solid, color, x, 0.076, 10.45, 1.26, 0.04, 0.02);
-    decal(root, x, 2.25, 10, 1.42, 0.36, (c, h) => {
+    box(solid, color, x, 0.076, z + 0.45, 1.26, 0.04, 0.02);
+    decal(root, x, 2.25, z, 1.42, 0.36, (c, h) => {
       c.fillStyle = "#101e2c";
       c.fillRect(0, 0, 512, h);
       c.fillStyle = "#" + color.toString(16);
       c.fillRect(0, 0, 12, h);
-      c.font = "bold 61px Arial";
+      c.font = "bold " + (dummyRange(d) > 10 ? 47 : 61) + "px Arial";
       c.textAlign = "center";
       c.fillText(
         "K-" +
@@ -148,12 +196,13 @@ export function createRange(scene) {
           "   /   " +
           items[kit.vest].plates +
           " PLATE" +
-          (i ? "S" : ""),
+          (i ? "S" : "") +
+          (dummyRange(d) > 10 ? "  ·  " + dummyRange(d) + " M" : ""),
         256,
         h * 0.68,
       );
     });
-  });
+  }
   const chest = {
     x: -1.55,
     z: 18.08,
@@ -164,13 +213,7 @@ export function createRange(scene) {
     fx: group(root),
   };
   wall(chest.x, chest.z, 1.3, chest.h, 0.76);
-  const crate = group(solid, chest.x, 0, chest.z);
-  box(crate, 0x435244, 0, 0.4, 0, 1.34, 0.74, 0.8, 0.045);
-  box(crate, 0x202c31, 0, 0.7, 0, 1.4, 0.18, 0.86, 0.03);
-  for (const side of [-1, 1]) {
-    box(crate, 0xe8a02d, side * 0.49, 0.423, 0, 0.085, 0.77, 0.88, 0.01);
-    box(crate, 0x101923, side * 0.49, 0.59, 0.444, 0.12, 0.14, 0.03, 0.01);
-  }
+  placeProp(group(solid, chest.x, 0, chest.z), "armory");
   decal(root, chest.x, 0.397, chest.z + 0.407, 0.82, 0.23, (c, h) => {
     c.fillStyle = "#182435";
     c.fillRect(0, 0, 512, h);
@@ -179,11 +222,12 @@ export function createRange(scene) {
     c.textAlign = "center";
     c.fillText("ARMORY", 256, h * 0.69);
   });
-  bake(solid, 16);
+  const levels = [];
+  bake(solid, 16, levels, true);
   const holes = new T.InstancedMesh(
     new T.RingGeometry(0.012, 0.036, 10),
     flat(0xffbc2c),
-    90,
+    180,
   );
   const mark = new T.Matrix4();
   holes.frustumCulled = false;
@@ -213,6 +257,7 @@ export function createRange(scene) {
     root,
     walls,
     chest,
+    updateDetail: (camera, zoom) => updateStaticDetail(levels, camera, zoom),
     reset,
     hitDummy(bot, clock) {
       hits++;
@@ -226,13 +271,20 @@ export function createRange(scene) {
           " HP · " +
           (vest?.hp ?? 0) / plateHP +
           " plates · K-" +
-          (bot.i + 1) +
+          (dummyTier(bot.i) + 1) +
           " " +
           (hat?.durability ?? 0) +
           "%"
         : "TTK " + Math.round((clock - bot.firstHit) * 1000) + " ms";
       document.getElementById("dummyStats").textContent =
-        "Tier " + (bot.i + 1) + " · " + bot.hitCount + " hits · " + result;
+        "Tier " +
+        (dummyTier(bot.i) + 1) +
+        " · " +
+        dummyRange(bot.i) +
+        " m · " +
+        bot.hitCount +
+        " hits · " +
+        result;
     },
     fired() {
       shots++;

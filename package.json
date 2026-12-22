@@ -4,10 +4,22 @@
   "type": "module",
   "version": "0.12.0",
   "scripts": {
+    "assets:build": "node scripts/assets.mjs build",
+    "assets:props": "node scripts/assets.mjs build --props-only",
+    "assets:operator": "node scripts/assets.mjs build --operator-only",
+    "assets:loading": "node scripts/loading-art.mjs",
+    "assets:thumbs": "node scripts/thumbs.mjs",
+    "test:operator": "node scripts/check-operator.mjs",
+    "assets:validate": "node scripts/assets.mjs validate",
+    "assets:compare": "node scripts/check-weapons.mjs",
+    "assets:watch": "node scripts/watch-assets.mjs",
     "dev": "vite",
-    "build": "node build.mjs",
+    "build": "vite build",
+    "build:offline": "node build.mjs",
+    "preview": "vite preview",
     "test": "node --test",
-    "test:browser": "node scripts/check.mjs"
+    "test:static": "node scripts/check-static.mjs",
+    "test:browser": "npm run test:static && npm run build:offline && node scripts/check.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -17,6 +29,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
+    "meshoptimizer": "1.3.0",
     "playwright-core": "^1.66.0",
     "prettier": "^3.10.3",
     "vite": "^7.3.8"

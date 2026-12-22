@@ -68,8 +68,23 @@ test("Only completed bandaging stops blood loss and clears the burst", () => {
   assert.equal(tickSupply(p, action, 1), "complete");
   assert.equal(p.bandage, 0);
   tick(p, 5, 100);
-  assert.equal(p.hp, 78);
+  assert.equal(p.hp, 98);
   assert.equal(p.bleeding, false);
+});
+
+test("Bandages heal minor injuries and stop bleeding even at full health", () => {
+  const p = fresh();
+  p.bandage = 3;
+  p.hp = 70;
+  assert.ok(use(p, "bandage"));
+  assert.equal(p.hp, 90);
+  assert.ok(use(p, "bandage"));
+  assert.equal(p.hp, 100);
+  assert.equal(use(p, "bandage"), false);
+  p.bleeding = true;
+  assert.ok(use(p, "bandage"));
+  assert.equal(p.bleeding, false);
+  assert.equal(p.hp, 100);
 });
 
 test("Quick items swap positions and retain their binding after a lost raid", () => {
@@ -87,12 +102,12 @@ test("Quick items swap positions and retain their binding after a lost raid", ()
 
 test("Repair kit needs two cells and is spent only after repairing a worn helmet", () => {
   const p = fresh();
-  p.bag = ["coin", "gear", "med", "armor", "pulse"];
+  p.bag = ["coin", "gear", "bandage", "armor", "pulse"];
   assert.equal(transfer(p, ["repair"], 0), false);
   p.bag.pop();
   assert.ok(transfer(p, ["repair"], 0));
   assert.equal(width("repair"), 2);
-  p.cells = ["coin", null, "gear", "med", null, "armor"];
+  p.cells = ["coin", null, "gear", "bandage", null, "armor"];
   assert.deepEqual(
     arrange(p).filter((x) => x === 4),
     [4, 4],
@@ -102,9 +117,53 @@ test("Repair kit needs two cells and is spent only after repairing a worn helmet
   assert.ok(beginSupply(p, "repair", p.bag, 4).error);
   hurt(p, 10, "head");
   const action = beginSupply(p, "repair", p.bag, 4);
-  assert.equal(tickSupply(p, action, 3), "active");
+  assert.equal(tickSupply(p, action, 5), "active");
   assert.equal(p.bag.length, 5);
   assert.equal(tickSupply(p, action, 1), "complete");
   assert.equal(p.bag.length, 4);
   assert.equal(p.worn.helmet, "heavyHelmet");
+});
+
+test("Quick-use slots hold at most four units, the rest goes to the backpack", async () => {
+  const { quickLimit } = await import("../src/rules.js");
+  assert.equal(quickLimit, 4);
+  const p = fresh(),
+    loot = ["med~5", "med~3"];
+  assert.equal(transfer(p, loot, 0), true);
+  assert.equal(p.med, 4);
+  assert.deepEqual(p.bag, ["med"]);
+  assert.equal(transfer(p, loot, 0), true);
+  assert.equal(p.med, 4);
+  assert.deepEqual(p.bag, ["med~4"]);
+  assert.deepEqual(loot, []);
+  // From the backpack only free room is filled; nothing moves when full.
+  assert.equal(transfer(p, p.bag, 0), false);
+  p.med = 1;
+  assert.equal(transfer(p, p.bag, 0), true);
+  assert.equal(p.med, 4);
+  assert.deepEqual(p.bag, ["med"]);
+});
+
+test("A full quick slot and full backpack leave supplies in the container", () => {
+  const p = fresh(),
+    loot = ["bandage~2"];
+  p.bandage = 3;
+  p.bag = Array(6).fill("gear");
+  assert.equal(transfer(p, loot, 0), true);
+  assert.equal(p.bandage, 4);
+  assert.deepEqual(loot, ["bandage"]);
+  assert.equal(transfer(p, loot, 0), false);
+  assert.deepEqual(loot, ["bandage"]);
+});
+
+test("Old saves with oversized quick stacks move the surplus to the stash", async () => {
+  const { readProfile, profileKey } = await import("../src/profile.js");
+  const account = starter(1000);
+  account.kit.med = 12;
+  account.kit.armor = 4;
+  const store = new Map([[profileKey, JSON.stringify(account)]]);
+  const loaded = readProfile({ getItem: (k) => store.get(k) ?? null });
+  assert.equal(loaded.kit.med, 4);
+  assert.equal(loaded.kit.armor, 4);
+  assert.deepEqual(loaded.stash, ["med~5", "med~3"]);
 });

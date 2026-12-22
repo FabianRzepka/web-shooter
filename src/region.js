@@ -84,46 +84,15 @@ export function drawRegion(canvas, trees) {
     c.stroke(river);
   }
   c.save();
-  c.translate(600, 470);
-  c.scale(6.1, 6.1);
+  c.translate(600, 485);
+  c.scale(3.1, 3.1);
   for (const [x, z] of trees) {
     c.fillStyle = "#193c37a8";
     c.beginPath();
     c.arc(x, z, 1.3, 0, 7);
     c.fill();
   }
-  const paths = [
-    ...roads,
-    [
-      [0, 48],
-      [-2, 55],
-      [-20, 62],
-      [-25, 78],
-    ],
-    [
-      [7, -50],
-      [12, -54],
-      [29, -62],
-      [37, -76],
-    ],
-    [
-      [-51, 2],
-      [-68, 0],
-      [-76, -13],
-      [-91, -12],
-    ],
-    [
-      [51, -7],
-      [50, -8],
-      [61, -19],
-      [83, -27],
-    ],
-    [
-      [51, 24],
-      [55, 30],
-      [63, 53],
-    ],
-  ];
+  const paths = roads;
   for (const [color, size] of [
     ["#304440", 1.24],
     ["#d2c49c", 0.74],
@@ -167,14 +136,17 @@ export function drawRegion(canvas, trees) {
   c.setLineDash([12, 10]);
   c.lineWidth = 3;
   c.strokeStyle = "#ffde7da6";
-  c.strokeRect(323, 193, 554, 554);
+  c.strokeRect(327, 156, 546, 620);
   c.font = "bold 18px monospace";
   c.fillStyle = "#ffedac";
-  c.fillText("07", 334, 218);
+  c.fillText("07", 337, 185);
   c.fillStyle = "#e1fffa99";
   c.font = "bold 19px monospace";
   c.fillText("N O R T H   R I D G E", 460, 121);
   c.fillText("S O U T H   B A S I N", 562, 837);
-  c.fillText("E A S T   P A S S", 910, 401);
+  c.fillText("NORTH MILITARY BASE", 336, 298);
+  c.fillStyle = "#8fffd0";
+  c.fillText("WEST EXIT", 222, 487);
+  c.fillText("EAST EXIT", 892, 451);
   canvas.dataset.ready = "1";
 }

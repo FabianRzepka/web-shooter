@@ -6,7 +6,14 @@ export const patterns = {
   "Jungle Tiger": ["#20271f", "#414430", "#70724b", "#af9e74"],
   "Urban Shard": ["#252b2e", "#434b50", "#687070", "#92958c"],
   "Night Topo": ["#171e20", "#2d3837", "#58625a", "#92917b"],
+  "Matte Black": ["#101113", "#131416", "#16171a", "#1a1b1e"],
+  // Body, then the handguard fade from deep to light amber.
+  "Amber Fade": ["#383a42", "#7a3309", "#b45a12", "#d48a26"],
+  // Smoked shell, fine lines, warm grey, ice blue.
+  "Frost Circuit": ["#33363b", "#b4babb", "#7d746c", "#72b2c9"],
 };
+// Finishes that hide the camouflage webbing.
+export const plainSkins = ["Matte Black", "Amber Fade", "Frost Circuit"];
 
 // Bits correspond to the four paint channels in the imported weapon geometry.
 export const rifleZones = ["Stock", "Handguard", "Receiver", "Magazine"];
@@ -17,11 +24,15 @@ const presets = {
   "Jungle Tiger": 7,
   "Urban Shard": 12,
   "Night Topo": 6,
+  "Matte Black": 15,
+  "Amber Fade": 15,
+  "Frost Circuit": 15,
 };
 const legacy = new Map([
   ["Ember Tiger", "Jungle Tiger"],
   ["Ice Shard", "Urban Shard"],
   ["Gold Contour", "Night Topo"],
+  ["Amber Truss", "Amber Fade"],
 ]);
 export function skinChoice(saved) {
   const raw = typeof saved === "string" ? saved : saved?.name;
@@ -34,6 +45,79 @@ export function skinChoice(saved) {
     mask:
       Number.isInteger(mask) && mask > 0 && mask <= 15 ? mask : presets[name],
   };
+}
+
+// Fine drafting lines on smoked plastic, seamless in both directions.
+function circuit(ctx, size, colors, random) {
+  const cell = 16;
+  const at = (n) => Math.floor(random() * n) * cell;
+  const wrapped = (draw) => {
+    for (const dx of [-size, 0, size])
+      for (const dy of [-size, 0, size]) {
+        ctx.save();
+        ctx.translate(dx, dy);
+        draw();
+        ctx.restore();
+      }
+  };
+  for (let i = 0; i < 16; i++) {
+    const [x, y, w, h] = [at(32), at(32), 48 + at(9), 32 + at(5)];
+    ctx.globalAlpha = 0.1;
+    ctx.fillStyle = i % 2 ? colors[2] : "#000";
+    wrapped(() => ctx.fillRect(x, y, w, h));
+  }
+  ctx.strokeStyle = ctx.fillStyle = colors[1];
+  // Long traces with one 45 degree step.
+  for (let i = 0; i < 17; i++) {
+    const [x, y, a, b] = [at(32), at(32), 48 + at(7), 48 + at(8)];
+    const step = (random() < 0.5 ? -1 : 1) * cell * (1 + Math.floor(random() * 2));
+    ctx.globalAlpha = 0.6 + 0.4 * random();
+    ctx.lineWidth = i % 4 ? 2 : 3.5;
+    wrapped(() => {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + a, y);
+      ctx.lineTo(x + a + Math.abs(step), y + step);
+      ctx.lineTo(x + a + b, y + step);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, 4.5, 0, 7);
+      ctx.fill();
+    });
+  }
+  // Frames, tick rows and dot fields.
+  for (let i = 0; i < 12; i++) {
+    const [x, y] = [at(32), at(32)];
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 2;
+    wrapped(() => {
+      if (i % 3 === 0) ctx.strokeRect(x, y, 80, 32);
+      else if (i % 3 === 1) for (let j = 0; j < 12; j++) ctx.fillRect(x + j * 7, y, 2.5, 18);
+      else for (let j = 0; j < 28; j++) ctx.fillRect(x + (j % 7) * 8, y + Math.floor(j / 7) * 8, 4, 4);
+    });
+  }
+  ctx.globalAlpha = 1;
+}
+// The menu shows all parts of this finish, the weapon samples only the lines.
+function circuitSwatch(lines, colors) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = lines.width;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(lines, 0, 0);
+  ctx.fillStyle = colors[3];
+  ctx.fillRect(0, 0, 120, 512);
+  ctx.fillStyle = colors[2];
+  for (const y of [0, 171, 342]) {
+    ctx.beginPath();
+    ctx.moveTo(28, y);
+    ctx.lineTo(68, y);
+    ctx.lineTo(108, y + 171);
+    ctx.lineTo(68, y + 171);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#e3e8e8";
+  for (let i = 0; i < 4; i++) ctx.fillRect(130 + i * 36, 0, 28, 512);
+  return canvas;
 }
 
 // Both the swatch and the weapon sample the same seamless tile.
@@ -50,7 +134,23 @@ export function skinTile(name) {
   let seed = 53;
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  if (name === "Urban Shard" || name === "Forest Grid") {
+  if (name === "Matte Black") {
+    for (let i = 0; i < 5000; i++) {
+      ctx.fillStyle = colors[1 + Math.floor(random() * 3)];
+      ctx.fillRect(random() * size, random() * size, 3, 3);
+    }
+  } else if (name === "Amber Fade") {
+    // Swatch only. The weapon shader draws the fade along the handguard.
+    ctx.fillRect(0, 0, size, size);
+    const fade = ctx.createLinearGradient(size * 0.2, 0, size, 0);
+    colors.slice(1).forEach((color, i) => fade.addColorStop(i / 2, color));
+    ctx.fillStyle = fade;
+    ctx.fillRect(size * 0.2, 0, size, size);
+    ctx.fillStyle = colors[2];
+    for (const y of [60, 231, 402]) ctx.fillRect(22, y, 58, 14);
+  } else if (name === "Frost Circuit") {
+    circuit(ctx, size, colors, random);
+  } else if (name === "Urban Shard" || name === "Forest Grid") {
     const grid = name === "Forest Grid";
     for (let i = 0; i < (grid ? 320 : 85); i++) {
       const x = Math.floor(random() * 32) * 16,
@@ -124,6 +224,8 @@ export function skinTile(name) {
     ctx.putImageData(pixels, 0, 0);
   }
   const tile = new CanvasTexture(canvas);
+  if (name === "Frost Circuit")
+    tile.userData.swatch = circuitSwatch(canvas, colors);
   tile.colorSpace = SRGBColorSpace;
   tile.wrapS = tile.wrapT = RepeatWrapping;
   tile.anisotropy = 4;

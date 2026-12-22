@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { patterns, skinChoice, paintChannel } from "../src/skins.js";
-import { starter, readProfile, deploy, settle, operator } from "../src/profile.js";
+import {
+  starter,
+  readProfile,
+  deploy,
+  settle,
+  operator,
+} from "../src/profile.js";
 
 test("Paint selections survive a lost raid and a profile reload", () => {
   const profile = starter();

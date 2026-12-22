@@ -1,7 +1,20 @@
-import { packedGun, items, used, width } from "./rules.js";
+import {
+  arms,
+  limitedCargo,
+  packedGun,
+  items,
+  ammoPool,
+  magazines,
+  quickItems,
+  width,
+  area,
+} from "./rules.js";
 
 export const supplyTypes = {
-  starter: ["Landing supplies", 0xe2a438],
+  starter: ["Entry supplies", 0x997356],
+  trunk: ["Vehicle trunk · 3 slots", 0x5e6a51],
+  cabin: ["Abandoned weapon case", 0x6a7263],
+  safe: ["Barracks safe", 0xeac254],
   medical: ["Medical crate", 0xb74a3f],
   tools: ["Maintenance crate", 0x428386],
   arms: ["Armory crate", 0x68744b],
@@ -25,11 +38,12 @@ function worn(rng, id) {
 }
 function weaponLoot(rng, id, elite) {
   const gun = items[id].gun;
-  const result = [id, gun === 1 ? "pulse" : gun === 2 ? "ridge" : "energy"];
+  const result = [id, magazines[ammoPool(gun)]];
   if (elite && rng() < 0.42) {
     const mods = {};
-    if (gun === 2) mods.grip = "angle";
-    else mods.optic = gun === 1 || rng() < 0.7 ? "reflex" : "scope";
+    if (gun === 2) {
+      if (rng() < 0.3) mods.bolt = "quickBolt";
+    } else mods.optic = gun === 1 || rng() < 0.7 ? "reflex" : "scope";
     if (rng() < 0.16) mods.muzzle = "silencer";
     result[0] = packedGun(gun, mods);
   }
@@ -39,6 +53,22 @@ function weaponLoot(rng, id, elite) {
 export function rollSupply(type, rng = Math.random) {
   const choose = (pool) => pick(rng, pool);
   const out = [];
+  if (type === "trunk") {
+    const cargo = [
+      choose(["energy", "pulse", "ridge", "badgerMag"]),
+      choose(["bandage", "med", "armor", "gear"]),
+    ];
+    if (rng() < 0.45) cargo.push(choose(["grip", "angle", "coin", "armor"]));
+    return limitedCargo(cargo, 12);
+  }
+  if (type === "cabin") return weaponLoot(rng, choose(["spark", "ak", "badger"]), false);
+  if (type === "safe")
+    return [
+      "bullion",
+      "bullion",
+      "core",
+      choose(["scope", "silencer", "heavyHelmet", "greenDot", "heavyStock", "quickBolt", "phantom"]),
+    ];
   if (type === "starter")
     return ["pulse", "med", "bandage", choose(["coin", "gear", "armor"])];
   if (type === "medical") {
@@ -47,11 +77,11 @@ export function rollSupply(type, rng = Math.random) {
   } else if (type === "tools") {
     out.push(
       "gear",
-      choose(["grip", "angle", "energy", "pulse", "repair", "repair"]),
+      choose(["grip", "angle", "energy", "pulse", "badgerMag", "repair", "repair"]),
     );
     if (rng() < 0.22) out.push(rng() < 0.25 ? "core" : "coin");
   } else if (type === "locker") {
-    const gear = choose([
+    let gear = choose([
       "scout",
       "scout",
       "pack",
@@ -61,17 +91,32 @@ export function rollSupply(type, rng = Math.random) {
       "lightVest",
       "vest",
       "med",
+      "lightPouch",
+      "lightPouch",
+      "chestRig",
     ]);
+    // Upgrade 12% of the 1-in-12 Field pack rolls (1% of all lockers).
+    if (gear === "pack" && rng() < 0.12) gear = "militaryPack";
     out.push(["helmet", "vest"].includes(gear) ? worn(rng, gear) : gear);
     if (rng() < 0.19) out.push(...weaponLoot(rng, "kite", false));
     else if (rng() < 0.8) out.push(choose(["coin", "gear", "pulse", "armor"]));
   } else if (type === "arms") {
     out.push(
-      ...weaponLoot(rng, choose(["spark", "ak", "ak", "summit", "kite"]), true),
+      ...weaponLoot(rng, choose(["spark", "ak", "ak", "badger", "summit", "kite"]), true),
     );
     if (rng() < 0.62)
       out.push(
-        choose(["reflex", "angle", "grip", "scope", "silencer", "armor"]),
+        choose([
+          "reflex",
+          "angle",
+          "grip",
+          "scope",
+          "silencer",
+          "comp",
+          "lightStock",
+          "quickBolt",
+          "armor",
+        ]),
       );
     if (rng() < 0.23)
       out.push(worn(rng, choose(["helmet", "vest", "lightVest", "basicVest"])));
@@ -79,7 +124,7 @@ export function rollSupply(type, rng = Math.random) {
     out.push(choose(["med", "armor", "gear", "coin", "energy"]));
     if (rng() < 0.33)
       out.push(
-        ...weaponLoot(rng, choose(["kite", "kite", "spark", "ak"]), false),
+        ...weaponLoot(rng, choose(["kite", "kite", "spark", "ak", "badger"]), false),
       );
     else
       out.push(
@@ -88,32 +133,88 @@ export function rollSupply(type, rng = Math.random) {
           "pulse",
           "med",
           "energy",
+          "badgerMag",
           "grip",
           "scout",
           "scout",
           "pack",
+          "lightPouch",
         ]),
       );
     if (rng() < 0.23) out.push(choose(["reflex", "angle", "coin", "helmet"]));
   }
+  if (type !== "locker" && rng() < 0.004) out.push("goldKey");
   return out;
 }
 export function patrolKit(index, raider, rng = Math.random) {
   const mods = {};
-  if (raider) {
-    if (index !== 2) mods.optic = rng() < 0.76 ? "reflex" : "scope";
+  if (index === 2) {
+    if (raider && rng() < 0.12) mods.bolt = "quickBolt";
+  } else if (raider) {
+    const roll = rng();
+    mods.optic = roll < 0.5 ? "reflex" : roll < 0.76 ? "greenDot" : "scope";
     if (rng() < 0.36) mods.grip = "grip";
   } else if (rng() < 0.15) mods.grip = "angle";
-  const carried = [packedGun(index, mods), index === 2 ? "ridge" : "energy"];
-  if (rng() < (raider ? 0.8 : 0.25)) carried.push("med");
-  if (rng() < 0.32) carried.push(rng() < 0.5 ? "gear" : "coin");
+  const carried = [magazines[ammoPool(index)]];
+  if (rng() < (raider ? 0.5 : 0.25)) carried.push(pick(rng, quickItems));
+  if (raider && arms[index]?.auto && rng() < 0.4)
+    mods.stock = rng() < 0.3 ? "heavyStock" : "lightStock";
   return { mods, carried };
 }
 export function scavenge(carried, loot) {
+  if (carried.length >= 2) return false;
   const i = loot.findLastIndex(
-    (id) => items[id].gun == null && used(carried) + width(id) <= 12,
+    (id) => magazines.includes(id) || quickItems.includes(id),
   );
   if (i < 0) return false;
   carried.push(...loot.splice(i, 1));
   return true;
+}
+
+// First search of a container: items are uncovered one at a time, so a quick
+// peek mid-fight cannot grab armour instantly. Size sets the pace (a round of
+// ammo is quick, a rifle is slow); rarity and bulky gear add a little.
+export const searchGrades = {
+  grey: 0,
+  green: 0.1,
+  blue: 0.2,
+  violet: 0.35,
+  gold: 0.5,
+};
+export function searchTime(id) {
+  const data = items[id];
+  if (!data) return 0.4;
+  let t = 0.35 + 0.25 * (area(id) - 1) + (searchGrades[data.grade] ?? 0.1);
+  if (["vest", "helmet", "pack"].includes(data.slot)) t += 0.7;
+  if (data.gun != null) t += 0.3;
+  return Math.round(t * 100) / 100;
+}
+export const searching = (c) => !!c?.hidden?.length;
+export const stocked = (c) => !!c && (c.loot.length > 0 || searching(c));
+// Hide the contents the first time the player opens the container. Returns
+// true when there is something to uncover.
+export function beginSearch(c) {
+  if (c.searched) return false;
+  c.searched = true;
+  c.hidden = c.loot.splice(0);
+  c.searchClock = 0;
+  return c.hidden.length > 0;
+}
+// Advance the search clock; returns how many items were uncovered.
+export function advanceSearch(c, dt) {
+  if (!searching(c)) return 0;
+  c.searchClock += dt;
+  let found = 0;
+  while (c.hidden.length && c.searchClock >= searchTime(c.hidden[0])) {
+    c.searchClock -= searchTime(c.hidden[0]);
+    c.loot.push(c.hidden.shift());
+    found++;
+  }
+  if (!c.hidden.length) c.searchClock = 0;
+  return found;
+}
+export function resetSearch(c) {
+  c.searched = false;
+  c.hidden = null;
+  c.searchClock = 0;
 }

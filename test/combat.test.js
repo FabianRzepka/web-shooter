@@ -42,7 +42,7 @@ test("Bare and plated torso hit counts match the balance sheet", () => {
           broken++;
         n++;
       }
-      assert.equal(n, [5, 6, 2, 4][index] + (armor && index !== 2 ? 3 : 0));
+      assert.equal(n, (armor ? [10, 12, 2, 9, 11] : [6, 8, 2, 5, 7])[index]);
       assert.equal(broken, Number(armor));
     }
   }
@@ -54,22 +54,22 @@ test("A depleted helmet passes excess damage through, legs bypass the vest", () 
   assert.equal(b.hp, 50);
   hurt(b, zoneDamage(10, "head"), "head");
   hurt(b, zoneDamage(20, "legs"), "legs");
-  assert.equal(b.hp, 20);
-  assert.equal(protection(b), 75);
+  assert.equal(b.hp, 22);
+  assert.equal(protection(b), 78);
   hurt(b, 23);
   takeOff(b, "vest");
   const save = starter();
   save.kit = kitOf(b);
   const next = operator(readProfile({ getItem: () => JSON.stringify(save) }));
   equip(next, 0);
-  assert.equal(protection(next), 50);
+  assert.equal(protection(next), 65);
 });
 test("Distance curve hits each control point and Ridge stays flat", () => {
   for (const [m, d] of [
-    [25, 100],
-    [60, 70],
-    [80, 60],
-    [100, 50],
+    [35, 100],
+    [60, 85],
+    [80, 75],
+    [100, 65],
   ]) {
     assert.equal(zoneDamage(100, "body", m, 0), d);
     assert.equal(zoneDamage(90, "body", m, 2), 90);
@@ -80,21 +80,23 @@ test("Spread cone, maximum bloom, recovery delay and ADS multipliers", () => {
     fx = impulseState();
   const radius = (speed = 0, ads = 0, low = 0, jump = false) =>
     spreadRadius(g, fx, speed, ads, low, jump) / deg;
-  assert.equal(radius(), 0.5);
-  assert.equal(radius(7), 0.9);
-  assert.equal(radius(0, 0, 0, true), 1.25);
-  assert.ok(Math.abs(radius(0, 1, 1) - 0.1225) < 1e-9);
+  assert.ok(Math.abs(radius() - 0.6) < 1e-9);
+  assert.ok(Math.abs(radius(7) - 1.92) < 1e-9);
+  assert.ok(Math.abs(radius(7, 1) - 0.594) < 1e-9);
+  assert.ok(Math.abs(radius(0, 0, 0, true) - 2.4) < 1e-9);
+  assert.ok(Math.abs(radius(0, 1, 1) - 0.231) < 1e-9);
   for (let i = 0; i < 30; i++) {
     impulse(fx, g.kick, 0, 0, 0.7, g);
-    if (i === 1) assert.ok(radius() < 0.61);
+    if (i === 1) assert.ok(radius() < 0.76);
   }
-  assert.equal(radius(), 2.5);
-  recover(fx, 0.25);
-  assert.equal(radius(), 2.5);
+  assert.ok(Math.abs(radius() - 2.2) < 1e-9);
+  // Bloom holds through the rifle reset pause, then shrinks.
+  recover(fx, g.reset);
+  assert.ok(Math.abs(radius() - 2.2) < 1e-9);
   recover(fx, 0.1);
-  assert.ok(Math.abs(radius() - 1.9) < 1e-8);
+  assert.ok(Math.abs(radius() - 1.6) < 1e-8);
   recover(fx, 1);
-  assert.equal(radius(), 0.5);
+  assert.ok(Math.abs(radius() - 0.6) < 1e-9);
   assert.ok(
     Math.abs(spreadRadius(arms[2], fx, 0, 1, 0, false) / deg - 0.05) < 1e-8,
   );
@@ -145,8 +147,8 @@ function hitsToKill(type, zone, distance, worn) {
 
 test("Every full helmet tier changes close rifle headshot counts", () => {
   for (const [type, counts] of [
-    [0, [3, 4, 5]],
-    [3, [2, 3, 4]],
+    [0, [4, 5, 6]],
+    [3, [3, 4, 5]],
   ]) {
     for (const distance of [0, 25]) {
       assert.deepEqual(
@@ -187,4 +189,9 @@ test("Ember has higher damage and a wider cone from first shot through sustained
     for (const [j, g] of [spark, ember].entries())
       impulse(states[j], g.kick, 0, 0, 0.5, g);
   }
+});
+test("K7 keeps full damage further than the Spark", () => {
+  assert.equal(zoneDamage(arms[3].power, "body", 40, 3), arms[3].power);
+  assert.ok(zoneDamage(arms[0].power, "body", 40, 0) < arms[0].power);
+  assert.ok(arms[0].spread < arms[3].spread);
 });

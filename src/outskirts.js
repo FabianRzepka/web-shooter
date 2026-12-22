@@ -7,8 +7,8 @@ export function outskirts(stat, { block, shadow, label }) {
     enamel = 0x397886,
     cream = 0xead8ae,
     safety = 0xeaa542;
-  const x = 48,
-    z = -29;
+  const x = 62,
+    z = -38;
   const tank = group(stat, x, 0, z);
   const pole = (a, b, r = 0.075, color = steel) =>
     rod(tank, color, a, b, r, r, 8);
@@ -49,13 +49,13 @@ export function outskirts(stat, { block, shadow, label }) {
   label("H2O", x, 9.38, z + 2.89, 2.7, 0.96, "#e8d9b8", "#274351");
   // A worn red fascia and a cross identify the field clinic from the road.
   for (const s of [-1, 1]) {
-    const X = -48 + s * 4;
-    box(stat, 0xa34030, X, 2.39, -34.55, 2.06, 2.21, 0.13, 0.04);
+    const X = -62 + s * 4;
+    box(stat, 0xa34030, X, 2.39, -46.55, 2.06, 2.21, 0.13, 0.04);
     for (const [w, h] of [
       [1.45, 0.49],
       [0.49, 1.46],
     ])
-      box(stat, cream, X, 2.39, -34.47, w, h, 0.06);
+      box(stat, cream, X, 2.39, -46.47, w, h, 0.06);
   }
   function lumber(u, v, n) {
     const logs = group(stat, u, 0, v);
@@ -95,15 +95,15 @@ export function outskirts(stat, { block, shadow, label }) {
     block(u, v, n * 0.51, 4.6, n * 0.45, 0, "wood");
     shadow(u, v, n * 0.87, 6.1);
   }
-  lumber(-31, 51, 4);
-  lumber(-25, 51, 3);
-  lumber(-16, 53, 4);
-  lumber(39, 51, 3);
-  lumber(48, 49, 4);
+  lumber(-41, 66, 4);
+  lumber(-32, 66, 3);
+  lumber(-21, 69, 4);
+  lumber(51, 66, 3);
+  lumber(62, 64, 4);
   for (const [u, v, name] of [
-    [-45, -24, "CLINIC"],
-    [51, -17, "PUMP 07"],
-    [-21, 47, "TIMBER"],
+    [-58, -31, "CLINIC"],
+    [66, -22, "PUMP 07"],
+    [-27, 61, "TIMBER"],
   ]) {
     for (const s of [-1, 1])
       box(stat, steel, u + s * 1.17, 1.35, v, 0.115, 2.7, 0.115);

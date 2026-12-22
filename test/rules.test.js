@@ -2,9 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   arms,
+  compatible,
+  alertRadius,
   durability,
   staminaStep,
   capacity,
+  mountsFor,
   takeOff,
   protection,
   equip,
@@ -33,11 +36,12 @@ test("Quick supplies bypass pockets while magazines take space", () => {
   transfer(p, loot, 0);
   transfer(p, loot, 0);
   assert.equal(transfer(p, loot, 0), false);
-  assert.deepEqual(p.bag, ["core", "energy"]);
-  assert.equal(value(p), 400);
+  // The magazine fills the free magazine slot instead of a pocket.
+  assert.deepEqual(p.bag, ["core"]);
+  assert.deepEqual(p.mags, ["energy"]);
+  assert.equal(value(p), 40000);
   assert.equal(p.med, 3);
   assert.equal(p.reserve[0], 120);
-  assert.ok(p.bag.includes("energy"));
 });
 test("A full bag preserves the original item", () => {
   const p = fresh(),
@@ -54,7 +58,7 @@ test("An empty kit uses pockets, a full pack cannot be taken off", () => {
   assert.equal(capacity(p), 6);
   for (let i = 0; i < 3; i++) assert.equal(equip(p, 0, loot), true);
   assert.equal(capacity(p), 24);
-  assert.equal(protection(p), 75);
+  assert.equal(protection(p), 78);
   p.bag = Array(7).fill("gear");
   assert.equal(takeOff(p, "pack"), false);
   assert.equal(takeOff(p, "pack", loot), false);
@@ -64,8 +68,8 @@ test("An empty kit uses pockets, a full pack cannot be taken off", () => {
   assert.deepEqual(loot, ["pack"]);
   assert.equal(capacity(p), 6);
   hurt(p, 10);
-  assert.equal(p.hp, 100);
-  assert.equal(protection(p), 50);
+  assert.equal(p.hp, 97);
+  assert.equal(protection(p), 65);
 });
 test("Attachments are isolated per weapon and swapping keeps the old item", () => {
   const p = fresh();
@@ -76,9 +80,10 @@ test("Attachments are isolated per weapon and swapping keeps the old item", () =
   assert.deepEqual(p.bag, ["reflex"]);
   const stats = weapon(0, p.mods);
   assert.equal(stats.zoom, 2);
-  assert.equal(stats.kick, arms[0].kick * 0.88);
+  assert.equal(stats.kick, arms[0].kick * 0.96);
+  assert.ok(Math.abs(stats.lift - 0.85 * 0.95) < 1e-12);
   assert.equal(stats.noise, 0.76);
-  assert.equal(weapon(1, p.mods).zoom, 1.44);
+  assert.equal(weapon(1, p.mods).zoom, 1.25);
   assert.equal(takeOff(p, "grip"), true);
   assert.equal(weapon(0, p.mods).kick, arms[0].kick);
   assert.equal(takeOff(p, "grip"), false);
@@ -112,6 +117,7 @@ test("Timeout and defeat cancel extraction", () => {
 });
 test("Helmet wear survives removal and swaps, with one break event when depleted", () => {
   const p = fresh();
+  p.worn.pack = "scout";
   const loot = ["helmet", "helmet", "vest"];
   equip(p, 0, loot);
   equip(p, 1, loot);
@@ -119,7 +125,7 @@ test("Helmet wear survives removal and swaps, with one break event when depleted
   assert.equal(durability(p), 100);
   assert.equal(hurt(p, 16, "head").damage, 22);
   assert.equal(protection(p, "head"), 57);
-  assert.equal(p.hp, 78);
+  assert.equal(p.hp, 75);
   takeOff(p, "helmet");
   equip(p, 0, loot);
   assert.equal(durability(p), 100);
@@ -157,13 +163,19 @@ test("Single-shot and pistol profiles reject incompatible items without losing t
   assert.equal(equip(p, 0), false);
   assert.equal(equip(p, 2), true);
   p.index = 2;
-  assert.equal(weapon(2, p.mods).capacity, 1);
+  assert.equal(weapon(2, p.mods).capacity, 3);
   assert.equal(weapon(2, p.mods).zoom, 3.5);
   assert.equal(equip(p, 0), false);
-  assert.equal(equip(p, 1), true);
-  assert.deepEqual(p.bag, ["scope"]);
+  assert.equal(equip(p, 1), false);
+  p.bag.push("comp", "quickBolt", "silencer");
+  assert.equal(equip(p, 2), false);
+  assert.equal(equip(p, 4), true);
+  assert.equal(equip(p, 3), true);
+  assert.deepEqual(p.bag, ["scope", "grip", "comp"]);
   assert.equal(p.mods[1].optic, "reflex");
-  assert.equal(p.mods[2].grip, "grip");
+  assert.deepEqual(p.mods[2], { muzzle: "silencer", bolt: "quickBolt" });
+  assert.deepEqual(mountsFor(2), ["muzzle", "bolt"]);
+  for (const i of [0, 1, 3]) assert.ok(!mountsFor(i).includes("bolt"));
 });
 
 test("Scout and Field packs swap without stranding cargo", () => {
@@ -180,4 +192,23 @@ test("Scout and Field packs swap without stranding cargo", () => {
   p.bag.pop();
   assert.ok(equip(p, 0, loot));
   assert.equal(capacity(p), 12);
+});
+
+test("Phantom trades aim speed for stealth on every firearm", () => {
+  for (const [i] of arms.entries()) {
+    assert.ok(compatible(i, "phantom"));
+    const echo = weapon(i, { [i]: { muzzle: "silencer" } });
+    const phantom = weapon(i, { [i]: { muzzle: "phantom" } });
+    assert.equal(alertRadius(echo), 24.32);
+    assert.equal(alertRadius(phantom), 17.92);
+    assert.equal(phantom.lift, weapon(i, { [i]: {} }).lift * 0.93);
+    assert.equal(phantom.drift, echo.drift * 0.95);
+    assert.ok(phantom.adsSpeed < echo.adsSpeed);
+    if (compatible(i, "angle")) {
+      const combo = weapon(i, { [i]: { muzzle: "phantom", grip: "angle" } });
+      const brake = weapon(i, { [i]: { muzzle: "comp" } });
+      assert.equal(combo.drift, 0.8075);
+      assert.ok(combo.drift > brake.drift);
+    }
+  }
 });

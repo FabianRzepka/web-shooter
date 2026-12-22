@@ -1,4 +1,5 @@
 import { scenery, camouflage } from "./surfaces.js";
+import { indexOperator } from "./operatorBuffers.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 export const V = T.Vector3,
@@ -117,6 +118,57 @@ fabric.onBeforeCompile = (shader) => {
     "#include <opaque_fragment>",
     "float rim = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0); outgoingLight += vec3(.059,.088,.106)*rim;\n#include <opaque_fragment>",
   );
+  printCamo(shader);
+};
+// Player camo: blotches of a second color from two octaves of value noise
+// over the garment UVs. Meshes without the attributes read camoOn = 0.
+function printCamo(shader) {
+  shader.vertexShader =
+    "attribute vec3 camoTint; attribute float camoOn; varying vec3 vCamoTint; varying float vCamoOn;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvCamoTint=camoTint; vCamoOn=camoOn;",
+    );
+  shader.fragmentShader =
+    `varying vec3 vCamoTint; varying float vCamoOn;
+    float camoHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float camoNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(camoHash(i),camoHash(i+vec2(1,0)),f.x),mix(camoHash(i+vec2(0,1)),camoHash(i+1.),f.x),f.y);}
+    ` +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+    if(vCamoOn>.5){
+      // Woodland-style print: warped, horizontally stretched fbm, cut into
+      // a mid tone (second color) and thin dark strokes on its edges.
+      vec2 q=vMapUv*vec2(4.6,7.2);
+      q+=vec2(camoNoise(q*.9+3.7),camoNoise(q*.9+11.3))*1.35;
+      float n=.56*camoNoise(q)+.29*camoNoise(q*2.07+5.1)+.15*camoNoise(q*4.3+1.9);
+      vec2 r=q*1.6+vec2(17.,4.);
+      float m=.6*camoNoise(r)+.4*camoNoise(r*2.3);
+      float w=fwidth(n)+.006, wm=fwidth(m)+.006;
+      float mid=smoothstep(.5-w,.5+w,n);
+      float dark=smoothstep(.62-wm,.62+wm,m)*smoothstep(.43,.47,n);
+      vec3 print=mix(vec3(1.),vCamoTint,mid);
+      print=mix(print,vCamoTint*.42,dark);
+      diffuseColor.rgb*=print;
+    }
+    `,
+    );
+}
+// Fine heather fibres over the larger weave. The second sample follows
+// the garment UVs through elbow and waist deformation.
+export const sweatshirtFabric = fabric.clone();
+sweatshirtFabric.roughness = 0.94;
+sweatshirtFabric.onBeforeCompile = (shader) => {
+  fabric.onBeforeCompile(shader);
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <map_fragment>",
+    `#include <map_fragment>
+    float fibre = texture2D(map, vMapUv * vec2(2.4, 3.8)).r;
+    diffuseColor.rgb *= 1. + 1.35 * (fibre - .86);
+    `,
+  );
 };
 export const fieldFabric = fabric.clone();
 fieldFabric.onBeforeCompile = (shader) => {
@@ -139,10 +191,10 @@ knit.onBeforeCompile = (shader) => {
     `#include <map_fragment>
     // The azimuth wraps at the centre back. Filter the direction before atan.
     vec2 around=normalize(vWale+vec2(.0001));
-    float ribAA=1.-smoothstep(.016,.052,length(fwidth(around)));
-    float phase=atan(around.x,around.y)*72.+.28*sin(vMapUv.y*66.);
+    float ribAA=1.-smoothstep(.028,.075,length(fwidth(around)));
+    float phase=atan(around.x,around.y)*60.+.28*sin(vMapUv.y*66.);
     float rib=cos(phase);
-    diffuseColor.rgb *= 1.+ribAA*(.23*rib-.072*cos(2.*phase));
+    diffuseColor.rgb *= 1.+ribAA*(.34*rib-.084*cos(2.*phase));
     `,
   );
 };
@@ -164,15 +216,17 @@ export function weave(root, kind) {
   for (const child of root.children)
     if (child.isMesh && child.material === smooth) {
       child.material =
-        kind === "shell"
-          ? shell
-          : child.geometry.hasAttribute("printMask")
-            ? fieldFabric
-            : fabric;
+        kind === "sweatshirt"
+          ? sweatshirtFabric
+          : kind === "shell"
+            ? shell
+            : child.geometry.hasAttribute("printMask")
+              ? fieldFabric
+              : fabric;
       projectTexture(child.geometry, 1.52);
     }
 }
-function projectTexture(g, scale) {
+export function projectTexture(g, scale) {
   const p = g.attributes.position;
   const uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) {
@@ -184,11 +238,11 @@ function projectTexture(g, scale) {
   }
   g.setAttribute("uv", new T.BufferAttribute(uv, 2));
 }
-const smooth = new T.MeshLambertMaterial({ vertexColors: true });
+export const smooth = new T.MeshLambertMaterial({ vertexColors: true });
 
 // Fold static geometry into a single draw per spatial cell. Dynamic joints stay independent.
 const templates = new WeakMap();
-export function bake(root, cell = 0) {
+export function bake(root, cell = 0, levels = null, propsOnly = false) {
   root.updateWorldMatrix(true, true);
   const inv = root.matrixWorld.clone().invert(),
     bins = new Map();
@@ -214,13 +268,43 @@ export function bake(root, cell = 0) {
     const g = templates.get(o.geometry);
     if (!bins.has(key)) bins.set(key, { size: 0, list: [] });
     const bin = bins.get(key);
-    bin.list.push({ o, g, trans });
+    const part = { o, g, trans, level: 0 };
+    bin.list.push(part);
     bin.size += g.attributes.position.count * 3;
+    if (levels && (!propsOnly || o.userData.imported)) {
+      // Keep solid silhouettes at distance. Small fixtures and bevels can
+      // disappear, while the large rounded parts get a plain box instead.
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const radius = g.boundingSphere.radius * trans.getMaxScaleOnAxis();
+      if (propsOnly) {
+        bin.bounds ??= new T.Box3();
+        bin.bounds.expandByPoint(new V().setFromMatrixPosition(trans));
+      }
+      if (o.userData.imported && radius < 0.095)
+        part.level = -2;
+      else if (radius < 0.26)
+        part.level = -1;
+      else if (g.type === "RoundedBoxGeometry" || o.userData.bevel) {
+        part.level = -1;
+        if (!templates.has(cube)) templates.set(cube, cube.toNonIndexed());
+        const proxy = templates.get(cube);
+        if (!g.boundingBox) g.computeBoundingBox();
+        const center = g.boundingBox.getCenter(new V());
+        const size = g.boundingBox.getSize(new V());
+        bin.list.push({
+          o,
+          g: proxy,
+          trans: trans.clone().multiply(new T.Matrix4().makeTranslation(center)).scale(size),
+          level: 1,
+        });
+        bin.size += proxy.attributes.position.count * 3;
+      }
+    }
   });
   const point = new V(),
     normal = new V(),
     normalMatrix = new T.Matrix3();
-  for (const { size, list } of bins.values()) {
+  for (const { size, list, bounds } of bins.values()) {
     const geometry = new T.BufferGeometry(),
       positions = new Float32Array(size),
       normals = new Float32Array(size),
@@ -230,8 +314,16 @@ export function bake(root, cell = 0) {
       !cell && list.some(({ o }) => o.userData.print)
         ? new Uint8Array(size / 3)
         : null;
-    let offset = 0;
-    for (const { o, g, trans } of list) {
+    // [tiny fittings | near+middle | shared | distant proxies] in one draw.
+    if (levels) list.sort((a, b) => a.level - b.level);
+    let offset = 0,
+      tiny = 0,
+      nearOnly = 0,
+      farOnly = 0;
+    for (const { o, g, trans, level } of list) {
+      if (level === -2) tiny += g.attributes.position.count;
+      if (level < 0) nearOnly += g.attributes.position.count;
+      if (level > 0) farOnly += g.attributes.position.count;
       normalMatrix.getNormalMatrix(trans);
       if (print && o.userData.print)
         print.fill(
@@ -264,9 +356,28 @@ export function bake(root, cell = 0) {
     geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
     if (print)
       geometry.setAttribute("printMask", new T.BufferAttribute(print, 1, true));
+    if (!cell && root.userData.tailored) indexOperator(geometry);
     if (cell)
       geometry.setAttribute("finishId", new T.BufferAttribute(finishes, 1));
-    mesh(root, geometry, cell ? scenery : smooth, 0, 0, 0);
+    const batch = mesh(root, geometry, cell ? scenery : smooth, 0, 0, 0);
+    if (cell) {
+      batch.updateMatrix();
+      batch.matrixAutoUpdate = false;
+    }
+    if (nearOnly) {
+      geometry.computeBoundingSphere();
+      const nearCount = size / 3 - farOnly;
+      geometry.setDrawRange(0, nearCount);
+      levels.push({
+        geometry,
+        level: 0,
+        bounds: bounds ? bounds.getBoundingSphere(new T.Sphere()) : geometry.boundingSphere,
+        tiny,
+        nearOnly,
+        nearCount,
+        farCount: size / 3 - nearOnly,
+      });
+    }
   }
 }
 export function shadeTexture() {

@@ -6,6 +6,9 @@ const fragmentShader = `
   uniform sampler2D frame, depthMap;
   uniform vec2 pixel, clip;
   uniform float focus;
+  // Suppression: soft corner blur, colour drain and a one-sided smear.
+  uniform float fringe, smear, drain;
+  uniform vec2 smearDir;
   varying vec2 coord;
 
   float distanceAt(vec2 uv){
@@ -35,6 +38,32 @@ const fragmentShader = `
 
   void main(){
     vec3 color=texture2D(frame,coord).rgb;
+    vec2 p=coord-.5;
+    if(smear>.01){
+      float w=smear*smoothstep(.04,.46,dot(p,smearDir));
+      if(w>.01){
+        vec3 sum=color;
+        for(int i=1;i<6;i++)sum+=texture2D(frame,coord-p*(float(i)*.016*w)).rgb;
+        color=mix(color,sum/6.,min(1.,w*1.4));
+      }
+    }
+    // Soft blur creeping in from the corners (named fringe for the uniform).
+    if(fringe>.01){
+      float w=fringe*smoothstep(.1,.42,dot(p,p)*1.6);
+      if(w>.01){
+        vec2 r=pixel*(1.5+4.5*w);
+        vec3 soft=texture2D(frame,coord+vec2(r.x,r.y)).rgb
+          +texture2D(frame,coord+vec2(-r.x,r.y)).rgb
+          +texture2D(frame,coord+vec2(r.x,-r.y)).rgb
+          +texture2D(frame,coord+vec2(-r.x,-r.y)).rgb
+          +texture2D(frame,coord+vec2(2.*r.x,0.)).rgb
+          +texture2D(frame,coord-vec2(2.*r.x,0.)).rgb
+          +texture2D(frame,coord+vec2(0.,2.*r.y)).rgb
+          +texture2D(frame,coord-vec2(0.,2.*r.y)).rgb;
+        color=mix(color,soft/8.,min(1.,w*1.3));
+      }
+    }
+    if(drain>.005)color=mix(color,vec3(dot(color,vec3(.2126,.7152,.0722))),drain);
     float z=distanceAt(coord);
     if(z<40.)color*=1.-contact(z)*vec3(1.,.92,.8);
     // Warm highlights, blue skylight in the shadows, gentle corner falloff.
@@ -61,6 +90,10 @@ export function contactPass(renderer, scene, camera) {
     clip: { value: new T.Vector2(camera.near, camera.far) },
     pixel: { value: new T.Vector2() },
     focus: { value: 1 },
+    fringe: { value: 0 },
+    smear: { value: 0 },
+    drain: { value: 0 },
+    smearDir: { value: new T.Vector2(0, 1) },
   };
   const screen = new T.Mesh(
     new T.PlaneGeometry(2, 2),
@@ -75,7 +108,7 @@ export function contactPass(renderer, scene, camera) {
   );
   screen.frustumCulled = false;
   const ortho = new T.OrthographicCamera();
-  return function render(quality) {
+  function render(quality) {
     if (quality < 1) {
       target.setSize(1, 1);
       renderer.render(scene, camera);
@@ -92,5 +125,39 @@ export function contactPass(renderer, scene, camera) {
     renderer.info.autoReset = false;
     renderer.render(screen, ortho);
     renderer.info.autoReset = true;
+  }
+  // Compile every material in the scene, hidden pools and spare gear
+  // included, with the same output settings as the frame. Otherwise each
+  // program is built the first time its object is seen: the first kill,
+  // spark or turn towards a new building stalls a frame for tens of ms.
+  render.warm = (quality) => {
+    renderer.setRenderTarget(quality < 1 ? null : target);
+    const ready = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(null);
+    const textures = new Set();
+    scene.traverse((node) => {
+      for (const material of [node.material ?? []].flat()) {
+        for (const value of Object.values(material))
+          if (value?.isTexture) textures.add(value);
+        for (const u of Object.values(material.uniforms ?? {}))
+          if (u.value?.isTexture) textures.add(u.value);
+      }
+    });
+    // Upload textures now instead of on their first draw.
+    for (const texture of textures)
+      if (!texture.isRenderTargetTexture) renderer.initTexture(texture);
+    // Never hold the loading screen on a driver that does not answer.
+    return Promise.race([
+      ready,
+      new Promise((resolve) => setTimeout(resolve, 6000)),
+    ]);
   };
+  // Screen-space suppression treatment, set each frame by the game.
+  render.suppress = (fringe, smear, dx, dy, drain = 0) => {
+    uniforms.drain.value = drain;
+    uniforms.fringe.value = fringe;
+    uniforms.smear.value = smear;
+    uniforms.smearDir.value.set(dx, dy);
+  };
+  return render;
 }

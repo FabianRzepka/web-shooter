@@ -1,7 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Group, Vector3 } from "three";
-import { fitPelvis, placeLeg } from "../src/legIK.js";
+import { fitPelvis, placeLeg, terrainDrop } from "../src/legIK.js";
+
+test("Hip correction absorbs foot changes and settles consistently across frame rates", () => {
+  const settle = (fps) => {
+    let drop = 0;
+    for (let i = 0; i < fps / 2; i++) drop = terrainDrop(drop, 0.12, 1 / fps);
+    return drop;
+  };
+  assert.ok(settle(60) > 0.119);
+  assert.ok(Math.abs(settle(30) - settle(120)) < 1e-8);
+  assert.ok(terrainDrop(0.12, 0, 1 / 60) > 0.1);
+  assert.ok(terrainDrop(0, 0.12, 1 / 60) < 0.04);
+});
 import { footwork } from "../src/footwork.js";
 import { magazineMotion } from "../src/magazine.js";
 import {
@@ -42,6 +54,38 @@ test("A planted boot tracks the ground across paces and directions", () => {
   }
 });
 
+test("Running boots match ground velocity on both sides of contact and recover heel first", () => {
+  for (const [speed, run] of [
+    [4.13, 0],
+    [6.45, 1],
+  ]) {
+    const length = stepLength(run, 0, speed, 0);
+    const contact = supportFraction(length, run, 0);
+    const sample = (t) => footCycle(t * 2 * Math.PI, run, contact);
+    const eps = 1e-6;
+    for (const t of [0, contact]) {
+      const before = sample(t - eps);
+      const after = sample(t + eps);
+      const velocity = ((after.reach - before.reach) * contact) / (4 * eps);
+      assert.ok(Math.abs(velocity + 1) < 0.001);
+      assert.ok(Math.abs(after.lift - before.lift) < 0.00001);
+      assert.ok(Math.abs(after.toe - before.toe) < 0.00001);
+    }
+    const heel = sample(contact + 0.35 * (1 - contact));
+    assert.ok(heel.reach < 0);
+    assert.ok(run ? heel.lift > 0.39 : heel.lift > 0.14 && heel.lift < 0.18);
+    assert.ok(run ? heel.toe > 0.95 : heel.toe > 0.55 && heel.toe < 0.7);
+    const extend = sample(contact + 0.85 * (1 - contact));
+    assert.ok(extend.reach > 1 && extend.toe < 0);
+    for (let i = 0; i < 240; i++) {
+      const { lift, toe } = sample(i / 240);
+      const toeHeight =
+        0.093 + lift - 0.092 * Math.cos(toe) - 0.205 * Math.sin(toe);
+      assert.ok(toeHeight >= 0);
+    }
+  }
+});
+
 test("A sprint stop transfers support in two stages and settles even in mirrored previews", () => {
   for (const scale of [0.746, -0.746]) {
     const legs = [-1, 1].map((s) => ({
@@ -60,19 +104,63 @@ test("A sprint stop transfers support in two stages and settles even in mirrored
       legs.forEach(({ target }, index) =>
         target.set(index ? 0.16 : -0.16, 0.093, 0),
       );
-      adjust(g, 0, false, dt);
+      const load = adjust(g, 0, false, dt);
       if (i === 4) {
+        assert.ok(load < -0.5);
         assert.ok(g.brake > 0.6 && legs[1].target.y > 0.14);
         assert.ok(Math.abs(legs[0].target.y - 0.093) < 1e-8);
       }
       if (i === 14) {
+        assert.ok(load > 0.5);
         assert.ok(legs[0].target.y > 0.12);
         assert.ok(Math.abs(legs[1].target.y - 0.093) < 1e-8);
       }
     }
+    assert.equal(adjust(g, 0, false, dt), 0);
     assert.equal(g.stopId, 1);
     assert.ok(g.brake < 0.005);
     assert.ok(legs.every((l) => l.target.y === 0.093));
+  }
+});
+
+test("Diagonal braking keeps the first landing fixed as stride weight fades", () => {
+  const legs = [-1, 1].map((s) => ({
+    target: new Vector3(s * 0.3, s < 0 ? 0.125 : 0.18, s * 0.19),
+    yaw: 0, toe: 0,
+  }));
+  const adjust = footwork(legs, new Vector3(1, 1, 1));
+  const g = newGait();
+  adjust(g, 1, false, 1 / 60);
+  Object.assign(g, { stopId: 1, stopPower: 1, pathX: 0.02, pathZ: 0.02 });
+  for (const [stopTime, weight] of [[0.05, 0.95], [0.067, 0.77]]) {
+    g.stopTime = stopTime;
+    legs[0].target.set(-0.2, 0.093, -0.08);
+    adjust(g, weight, false, 1 / 60);
+    assert.ok(Math.abs(legs[0].target.x + g.pathX + 0.3) < 1e-8);
+    assert.ok(Math.abs(legs[0].target.z + g.pathZ + 0.19) < 1e-8);
+  }
+});
+
+test("A planted boot keeps its ground position through a strafe and reversal", () => {
+  const scale = new Vector3(0.746, 1, 0.816);
+  const legs = [-1, 1].map((s) => ({
+    target: new Vector3(s * 0.2, s < 0 ? 0.093 : 0.18, 0),
+    yaw: 0, toe: 0,
+  }));
+  const adjust = footwork(legs, scale);
+  const g = newGait();
+  g.facing = 0;
+  adjust(g, 1, false, 1 / 60);
+  for (const [x, z, angle] of [[0.08, 0, 0.1], [0.04, 0.1, -0.2], [0, 0.05, 0]]) {
+    Object.assign(g, { pathX: x, pathZ: z, facing: angle, brake: 0.6 });
+    legs[0].target.set(-0.15, 0.093, 0.18);
+    legs[0].yaw = 0;
+    adjust(g, 1, false, 1 / 60);
+    const boot = legs[0].target.clone().multiply(scale)
+      .applyAxisAngle(new Vector3(0, 1, 0), angle).add(new Vector3(x, 0, z));
+    assert.ok(Math.abs(boot.x + 0.2 * scale.x) < 1e-8);
+    assert.ok(Math.abs(boot.z) < 1e-8);
+    assert.ok(Math.abs(legs[0].yaw + angle) < 1e-8);
   }
 });
 

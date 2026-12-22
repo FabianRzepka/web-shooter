@@ -10,10 +10,50 @@
     </style>
   </head>
   <body class="lobby">
-    <div id="backdrop"><canvas id="terrainLines"></canvas></div>
+    <dialog id="boot" aria-labelledby="bootTitle">
+      <div class="scene"></div>
+      <div class="card">
+        <div class="kicker">Extraction shooter</div>
+        <strong id="bootTitle">Outpost <span>07</span></strong>
+        <p class="tip"></p>
+      </div>
+      <div class="load">
+        <div role="status">Loading game assets…</div>
+        <b></b>
+        <progress max="100" aria-label="Game loading"></progress>
+        <div class="track"><i></i></div>
+        <button hidden onclick="location.reload()">Retry</button>
+      </div>
+    </dialog>
+    <script>
+      {
+        const boot = document.getElementById("boot");
+        boot.showModal();
+        boot.oncancel = (event) => event.preventDefault();
+        function failed(event) {
+          if (boot.open) {
+            boot.querySelector("progress").hidden = true;
+            boot.querySelector("[role=status]").textContent =
+              event.message?.includes("WebGL 2 unavailable")
+                ? "WebGL 2 required. Enable hardware acceleration in your browser."
+                : "Game failed to load. Please try again.";
+            boot.querySelector("button").hidden = false;
+          }
+        }
+        window.addEventListener("error", failed);
+        window.addEventListener("unhandledrejection", failed);
+        boot.onclose = () => {
+          window.removeEventListener("error", failed);
+          window.removeEventListener("unhandledrejection", failed);
+        };
+      }
+    </script>
+    <div id="backdrop"></div>
     <canvas id="game"></canvas>
     <div id="edge"></div>
     <div id="red"></div>
+    <div id="pinned" hidden></div>
+    <div id="pinMarks"><i></i><i></i><i></i><i></i></div>
     <main id="lobby">
       <section id="startbar">
         <div class="build"><i data-icon="badge"></i> PLAYTEST 0.12</div>
@@ -26,6 +66,7 @@
           <button id="start">
             <i data-icon="play"></i> Start mission <i data-icon="enter"></i>
           </button>
+          <button id="tdm"><i data-icon="skull"></i>TDM 8 vs 8</button>
           <button id="storage">
             <i data-icon="pack"></i>Global inventory <b id="balance"></b>
           </button>
@@ -105,8 +146,7 @@
         <div id="missionInfo" hidden>
           <h2>Outpost</h2>
           <p>
-            Search the warehouses and reach the northern landing pad. Hold the
-            zone for 4 seconds to extract.
+            9 mercenaries guard the sector. 3 rival AI operators hunt for loot. Find weapons at the southern cabins and extract at either flare.
           </p>
           <div class="ratings">
             <div>Difficulty <b>Moderate</b><i></i></div>
@@ -114,17 +154,18 @@
           </div>
           <div class="raidInfo">
             <i data-icon="clock"></i> 8 min <b></b><i data-icon="bot"></i> 12
-            bots <b></b> 1 exit
+            bots <b></b> 2 exits
           </div>
           <div class="risk">
             Only stored items are safe. If you fail, leave or reload during a
             raid, you lose the gear you carry.
           </div>
-          <button id="deploy"><i data-icon="play"></i> Deploy</button>
+          <button id="deploy" disabled><i data-icon="play"></i> Deploy</button>
         </div>
       </div>
     </section>
     <div id="hud" hidden>
+      <div id="bleedEdges" hidden><i></i></div>
       <section id="rangeHud"><strong>FIRING RANGE</strong><div id="score"></div><div id="dummyStats"></div><div id="weaponKeys"></div><div id="practiceHelp"><kbd>E</kbd> Crate　<kbd>Tab</kbd> Kit　<kbd>T</kbd> Sight　 <kbd>R</kbd> Reload　 <kbd>X</kbd> Reset　 <kbd>Esc</kbd> Menu</div></section>
       <section id="brand">
         <div class="badge" data-icon="badge"></div>
@@ -143,70 +184,49 @@
           <div id="place">SOUTH BASE</div>
         </div>
       </aside>
+      <div id="safeMarker" hidden><i data-icon="key"></i><strong></strong></div>
+      <div id="alarm" hidden></div>
       <div id="waypoint">
         <div data-icon="exit"></div>
         <strong id="distance"></strong>
       </div>
       <div id="lens" hidden>
-        <svg viewBox="0 0 600 600" fill="none" stroke="#131b22">
-          <g transform="rotate(0 300 300)">
-            <path d="M309 300H599" stroke-width="1.25" />
-            <path d="M446 300H599" stroke-width="5" />
-            <path d="M318 296v8" stroke-width="1.45" />
-            <path d="M336 292v16" stroke-width="1.45" />
-            <path d="M354 296v8" stroke-width="1.45" />
-            <path d="M372 292v16" stroke-width="1.45" />
-            <path d="M390 296v8" stroke-width="1.45" />
-            <path d="M408 292v16" stroke-width="1.45" />
-            <path d="M426 296v8" stroke-width="1.45" />
+        <div class="lensAround"></div>
+        <div class="lensTube">
+          <svg class="lensGun" viewBox="-300 -300 600 600" aria-hidden="true">
+            <defs>
+              <linearGradient id="gunSteel" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#3d4a55" />
+                <stop offset=".1" stop-color="#18212a" />
+                <stop offset="1" stop-color="#0a0f14" />
+              </linearGradient>
+            </defs>
+            <g class="gunBody" fill="url(#gunSteel)">
+              <path d="M-96 86H96L122 104L150 300H-150L-122 104Z" />
+              <path d="M-78 66H78L86 92H-86Z" />
+              <path class="gunBolt" d="M108 104L150 84L158 98L116 124Z" />
+              <circle class="gunBolt" cx="156" cy="90" r="13" />
+            </g>
+          </svg>
+          <div class="lensGlass"><div class="lensPupil"></div></div>
+          <div class="lensRing"></div>
+        </div>
+        <svg class="lensMark" viewBox="0 0 600 600" fill="none" stroke="#10161c" stroke-width="1.5">
+          <g class="fixedMark">
+            <g transform="rotate(0 300 300)"><path d="M322 300H450" /><path d="M446 300L600 293.5V306.5Z" fill="#10161c" stroke="none" /><path d="M318 296v8M336 293v14M354 296v8M372 293v14M390 296v8M408 293v14M426 296v8" /></g>
+            <g transform="rotate(90 300 300)"><path d="M322 300H450" /><path d="M446 300L600 293.5V306.5Z" fill="#10161c" stroke="none" /><path d="M318 296v8M336 293v14M354 296v8M372 293v14M390 296v8M408 293v14M426 296v8" /></g>
+            <g transform="rotate(180 300 300)"><path d="M322 300H450" /><path d="M446 300L600 293.5V306.5Z" fill="#10161c" stroke="none" /><path d="M318 296v8M336 293v14M354 296v8M372 293v14M390 296v8M408 293v14M426 296v8" /></g>
+            <g transform="rotate(270 300 300)"><path d="M322 300H372" /></g>
+            <circle cx="300" cy="300" r="22" stroke="#f0492f" stroke-width="1.8" stroke-dasharray="24.56 10" stroke-dashoffset="-5" />
+            <circle cx="300" cy="300" r="2.4" fill="#ff4a2e" stroke="#fff" stroke-width=".5" />
           </g>
-          <g transform="rotate(90 300 300)">
-            <path d="M309 300H599" stroke-width="1.25" />
-            <path d="M446 300H599" stroke-width="5" />
-            <path d="M318 296v8" stroke-width="1.45" />
-            <path d="M336 292v16" stroke-width="1.45" />
-            <path d="M354 296v8" stroke-width="1.45" />
-            <path d="M372 292v16" stroke-width="1.45" />
-            <path d="M390 296v8" stroke-width="1.45" />
-            <path d="M408 292v16" stroke-width="1.45" />
-            <path d="M426 296v8" stroke-width="1.45" />
+          <g class="compactMark">
+            <path d="M214 300H268M332 300H386M300 332V372" stroke-width="2.2" />
+            <circle cx="300" cy="300" r="30" stroke="#f0492f" stroke-width="2.4" stroke-dasharray="33.12 14" stroke-dashoffset="-7" />
+            <circle cx="300" cy="300" r="3" fill="#ff4a2e" stroke="#fff" stroke-width=".5" />
           </g>
-          <g transform="rotate(180 300 300)">
-            <path d="M309 300H599" stroke-width="1.25" />
-            <path d="M446 300H599" stroke-width="5" />
-            <path d="M318 296v8" stroke-width="1.45" />
-            <path d="M336 292v16" stroke-width="1.45" />
-            <path d="M354 296v8" stroke-width="1.45" />
-            <path d="M372 292v16" stroke-width="1.45" />
-            <path d="M390 296v8" stroke-width="1.45" />
-            <path d="M408 292v16" stroke-width="1.45" />
-            <path d="M426 296v8" stroke-width="1.45" />
-          </g>
-          <g transform="rotate(270 300 300)">
-            <path d="M309 300H599" stroke-width="1.25" />
-            <path d="M446 300H599" stroke-width="5" />
-            <path d="M318 296v8" stroke-width="1.45" />
-            <path d="M336 292v16" stroke-width="1.45" />
-            <path d="M354 296v8" stroke-width="1.45" />
-            <path d="M372 292v16" stroke-width="1.45" />
-            <path d="M390 296v8" stroke-width="1.45" />
-            <path d="M408 292v16" stroke-width="1.45" />
-            <path d="M426 296v8" stroke-width="1.45" />
-          </g>
-          <circle
-            cx="300"
-            cy="300"
-            r="2.8"
-            fill="#ff613b"
-            stroke="white"
-            stroke-width=".6"
-          />
-          <circle cx="300" cy="300" r="288" stroke="#d4f1ff77" stroke-width="2"/>
-          <circle cx="300" cy="300" r="281" stroke="#d4f1ff88" stroke-dasharray="1 11.26" stroke-width="4"/>
-          <path d="M288 289l12 -7 12 7 M294 317h12" stroke="#ff5535" stroke-width="2" />
-          <rect x="273" y="506" width="54" height="25" rx="5" stroke="none" fill="#101825bc"/>
-          <text id="lensPower" x="300" y="524" text-anchor="middle" fill="#ffdf91" stroke="none" font-size="16" font-weight="800">3.5×</text>
         </svg>
+        <div class="lensBreath"><span><kbd>Shift</kbd> Hold breath</span><i></i></div>
       </div>
       <div id="reticle"><i></i><i></i><i></i><i></i></div>
       <div id="ammoArc" hidden>
@@ -221,7 +241,7 @@
       <div id="cracked" role="img"></div>
       <div id="blocked" hidden></div>
       <div id="damageArc"></div>
-      <div id="hit"></div>
+      <div id="hit" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div id="elimination"></div>
       <div id="feedback"></div>
       <div id="action"></div>
@@ -232,32 +252,29 @@
       </div>
       <div id="vitals">
         <b id="bleeding" hidden></b>
-        <div id="helmetStatus" hidden>
-          <i data-icon="helmet"></i><b id="condition"></b> <span>HELMET</span>
+        <div id="helmetStatus" role="img" hidden>
+          <i data-icon="helmet"></i>
         </div>
         <div class="line energy">
-          <i data-icon="bolt"></i><strong id="staminaNum"></strong>
           <div><div id="stamina"></div></div>
         </div>
         <div class="line" id="vestStatus" hidden>
-          <i data-icon="plate"></i><strong id="armorNum"></strong>
-          <div id="armor"></div><small id="vestCondition"></small>
+          <div id="armor"></div>
         </div>
         <div class="line">
-          <i data-icon="plus"></i><strong id="lifeNum"></strong>
-          <div><div id="life"></div></div>
+          <strong id="lifeNum"></strong>
+          <div class="healthTrack"><div id="life"></div><span id="lifePreview"></span></div>
         </div>
       </div>
       <div id="gear">
         <div id="ammo">
-          <span id="gunName"></span><b id="count"></b><span id="stock"></span
-          ><i data-icon="ammo"></i>
+          <span id="gunName"></span><b id="count"></b><span id="stock"></span>
         </div>
         <div id="slots"></div>
       </div>
       <div id="stance" hidden></div>
       <div id="hints" hidden>
-        <kbd>Tab</kbd> Inventory &nbsp; <kbd>C</kbd> Crouch &nbsp;
+        <kbd>M</kbd> Map &nbsp; <kbd>Tab</kbd> Inventory &nbsp; <kbd>C</kbd> Crouch &nbsp;
         <kbd>V</kbd> Shoulder &nbsp; <kbd>1</kbd> / <kbd>2</kbd> Slots
       </div>
       <div id="fps"></div>
@@ -265,7 +282,7 @@
     <div id="veil" hidden><div id="modal"></div></div>
     <div id="notice"></div>
     <noscript>Enable JavaScript to play.</noscript>
-    <script>
+    <script type="module">
       /*js*/
     </script>
   </body>

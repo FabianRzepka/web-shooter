@@ -1,22 +1,23 @@
 import { $, icon } from "./hud.js";
-import { arms, plateHP } from "./rules.js";
+import { arms, plateHP, weapon } from "./rules.js";
 
 const arc = $("ammoArc"),
   digits = $("arcLabel"),
   banner = $("elimination");
 let previous = "",
-  experience = 0;
+  experience = 0,
+  killReward = 0;
 const rounds = $("rounds"),
   fill = $("loadFill");
 function setCapacity(capacity) {
   arc.style.setProperty(
     "--round-size",
-    capacity === 1 ? "5px" : capacity === 12 ? "2px" : "3px",
+    capacity <= 3 ? "5px" : capacity === 12 ? "2px" : "3px",
   );
   const ticks = Array.from({ length: capacity }, (_, i) => {
     const tick = document.createElement("i");
     // Reserve half a step on each end so even a one-shot weapon is centred.
-    const sweep = capacity === 1 ? 10 : Math.min(96, capacity * 6);
+    const sweep = capacity <= 3 ? capacity * 10 : Math.min(96, capacity * 6);
     tick.style.transform =
       "rotate(" +
       (45 + sweep * (0.5 - (i + 0.5) / capacity)) +
@@ -25,7 +26,7 @@ function setCapacity(capacity) {
   });
   rounds.style.setProperty(
     "--stroke",
-    capacity > 20 ? "1.25px" : capacity > 1 ? "2px" : "5px",
+    capacity > 20 ? "1.25px" : capacity > 3 ? "2px" : "5px",
   );
   rounds.replaceChildren(...ticks);
 }
@@ -38,7 +39,7 @@ export function showMagazine(p, reload) {
   }
   const n = p.ammo[p.index];
   if (reload > 0)
-    fill.style.strokeDashoffset = String(Math.min(1, reload / g.load));
+    fill.style.strokeDashoffset = String(Math.min(1, reload / weapon(p.index, p.mods).load));
   const key = [p.index, n, reload > 0].join();
   if (previous === key) return;
   previous = key;
@@ -50,7 +51,7 @@ export function showMagazine(p, reload) {
   digits.textContent = reload > 0 ? "" : n;
 }
 export function clearCombat() {
-  experience = 0;
+  experience = killReward = 0;
   $("hits").replaceChildren();
   for (const node of [banner, $("cracked")]) {
     node.getAnimations().forEach((a) => a.cancel());
@@ -71,7 +72,7 @@ function popup(node, ms) {
 }
 export function crack(slot, own = false) {
   const el = $("cracked");
-  el.style.color = own ? "#ff7765" : slot === "helmet" ? "#ffd14a" : "#67ebff";
+  el.style.color = own ? "#ff7765" : "#67ebff";
   el.dataset.slot = slot;
   el.setAttribute(
     "aria-label",
@@ -85,63 +86,44 @@ export function crack(slot, own = false) {
 export function reportHit(
   head,
   kill,
-  { damage, armorDamage },
-  at,
-  camera,
+  { damage, helmet, vest },
   player,
+  reward = 0,
 ) {
-  const color = kill ? "#ff5049" : head ? "#ffd044" : "#fff";
-  $("hit").style.setProperty("--impact", color);
-  const pos = at.clone().project(camera);
-  const label = document.createElement("b");
-  label.style.left = 50 + pos.x * 50 + "%";
-  label.style.top = 50 - pos.y * 50 + "%";
-  label.style.color = color;
-  label.style.fontSize = head ? "32px" : "24px";
-  if (damage) label.textContent = damage;
-  if (armorDamage) {
+  // Keep the burst total still and restart only its fade on each hit.
+  const hits = $("hits");
+  const label = hits.firstElementChild ?? document.createElement("b");
+  if (!label.parentNode) hits.append(label);
+  label.textContent = damage ? String(damage) : "";
+  // Test: a small skull marks a headshot without a second colour.
+  if (head && damage) {
+    const mark = document.createElement("i");
+    mark.className = "headshot";
+    mark.innerHTML = icon("skull");
+    label.prepend(mark);
+  }
+  for (const [part, amount] of [["helmet", helmet], ["plate", vest / plateHP]]) {
+    if (!amount) continue;
     const armor = document.createElement("span");
-    armor.innerHTML = icon(head ? "shield" : "plate");
-    armor.append(String(head ? armorDamage : armorDamage / plateHP));
+    armor.innerHTML = icon(part);
+    armor.append(String(amount));
     label.append(armor);
   }
-  // Move earlier hits up when automatic fire lands on the same target.
-  const hits = $("hits");
-  const x = pos.x > 0.65 ? "-110%" : "22px";
-  let offset = 0;
-  for (const prior of Array.from(hits.children).reverse()) {
-    if (
-      Math.abs(parseFloat(prior.style.left) - parseFloat(label.style.left)) >
-        8 ||
-      Math.abs(parseFloat(prior.style.top) - parseFloat(label.style.top)) > 10
-    )
-      continue;
-    offset += 32;
-    prior.style.translate = "0 -" + offset + "px";
-  }
-  hits.append(label);
-  const anim = label.animate(
-    [
-      { transform: "translate(" + x + ",-25px) scale(.5)", opacity: 0 },
-      {
-        transform: "translate(" + x + ",-43px) scale(1.25)",
-        offset: 0.16,
-        opacity: 1,
-      },
-      { transform: "translate(" + x + ",-57px)", offset: 0.6, opacity: 1 },
-      { transform: "translate(" + x + ",-82px)", opacity: 0 },
-    ],
-    { duration: 700, easing: "ease-out" },
+  label.getAnimations().forEach((a) => a.cancel());
+  label.animate(
+    [{ opacity: 1 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }],
+    { duration: 600, fill: "forwards" },
   );
-  anim.onfinish = () => label.remove();
   if (kill) {
-    if (player) player.xp += 100;
-    banner.innerHTML = icon("skull") + " ELIMINATED <b></b>";
+    if (player) player.xp += reward;
+    experience = 0;
+    killReward = player ? reward : 0;
+    banner.innerHTML = icon("skull") + (head ? " HEADSHOT" : " ELIMINATED") + " <b></b>";
     popup(banner, 1150);
   }
 }
-export function countXP(p, dt) {
-  if (experience >= p.xp) return;
-  experience = Math.min(p.xp, experience + dt * 225);
+export function countXP(dt) {
+  if (experience >= killReward) return;
+  experience = Math.min(killReward, experience + dt * 225);
   banner.lastElementChild.textContent = "+" + Math.round(experience) + " XP";
 }

@@ -1,6 +1,8 @@
+import { killXP, xpRewards, plateHP, vestId } from "../src/rules.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
+const onePlateVest = vestId("lightVest", plateHP);
 const browser = await chromium.launch({
   channel: "chrome",
   headless: true,
@@ -47,17 +49,87 @@ try {
     });
   const snap = async (key) => {
     await page.waitForTimeout(380);
-    await page.screenshot({ path: "previews/" + key + ".jpg", quality: 91 });
+    if (!process.argv.includes("--no-previews")) await page.screenshot({ path: "previews/" + key + ".jpg", quality: 91 });
   };
   const click = (sel) => page.locator(sel).evaluate((el) => el.click());
   page.setDefaultTimeout(15000);
-  await page.goto("http://127.0.0.1:3000");
+  await page.goto(process.env.RAID_URL ?? "http://127.0.0.1:3000");
   await page.waitForFunction(
     () => window.debugGame && !document.querySelector("#deploy").disabled,
   );
   await snap("menu");
+  await click("#options");
+  await page.selectOption("#cross", "Mint");
+  await click("#invert");
+  await click('[data-act="back"]');
+  await click("#options");
+  assert.equal(await page.inputValue("#cross"), "Mint");
+  assert.ok(await page.isChecked("#invert"));
+  await click('[data-act="defaults"]');
+  assert.equal(await page.inputValue("#cross"), "White");
+  assert.ok(!(await page.isChecked("#invert")));
+  await click('[data-act="back"]');
+  await run(async () => {
+    // Reuse the module initialized by game.js, including Vite's reload stamp.
+    const hud = performance.getEntriesByType("resource").find(
+      entry => new URL(entry.name).pathname === "/hud.js",
+    );
+    const { gear } = await import(hud?.name ?? "/hud.js");
+    const { arms, items, mounts, compatible } = await import("/rules.js");
+    const { thumbnails } = await import("/thumbnails.js");
+    const { p } = debugGame.state;
+    const ids = new Set(Object.entries(items).map(
+      ([id, o]) => o.stackBase ?? o.magBase ?? o.base ?? id,
+    ));
+    const grid = document.createElement("section");
+    for (const id of ids) {
+      const card = document.createElement("div");
+      card.dataset.product = id;
+      card.append(document.createElement("i"));
+      grid.append(card);
+    }
+    // A base preview must work without a WebGL renderer or a gun factory.
+    thumbnails(null, null, null)(p, {}, grid);
+    if (grid.querySelectorAll(".thumbFrame").length !== ids.size)
+      throw Error("Incomplete thumbnail atlas");
+    const sources = new Set();
+    for (const gun of [null, ...arms.keys()]) {
+      const side = gun === 1;
+      gear({ ...p, primary: side ? null : gun, sidearm: side ? 1 : null, mods: [] });
+      for (const img of document.querySelectorAll("#slots .weapon img")) {
+        await img.decode();
+        if (!img.src.startsWith("data:image/webp;")) throw Error("HUD artwork");
+        sources.add(img.src);
+      }
+    }
+    if (sources.size !== arms.length + 2) throw Error("Missing HUD variants");
+    // Swapping just an attachment must invalidate the slot, even without
+    // changing weapon, skin, ammo count or active slot.
+    for (const gun of arms.keys()) {
+      const state = {...p, primary:gun===1?null:gun, sidearm:gun===1?1:null, mods:{[gun]:{}}};
+      const slot = gun===1?".side":".main";
+      const selector = "#slots .weapon"+slot+" img.mounted";
+      for (const [id,item] of Object.entries(items)) {
+        if (!mounts.includes(item.slot) || !compatible(gun,id)) continue;
+        state.mods[gun][item.slot]=id;
+        gear(state);
+        const layers = document.querySelectorAll(selector);
+        if (layers.length !== Object.keys(state.mods[gun]).length) throw Error("HUD mount "+gun+" "+id);
+        for (const img of layers) {
+          await img.decode();
+          const base = img.parentElement.firstElementChild.nextElementSibling;
+          if (img.naturalWidth !== base.naturalWidth || img.naturalHeight !== base.naturalHeight)
+            throw Error("Misaligned HUD layer "+id);
+        }
+      }
+      state.mods[gun]={};
+      gear(state);
+      if (document.querySelector(selector)) throw Error("Stale attachment");
+    }
+    gear(p);
+  });
   await click("#debug");
-  await page.selectOption("#weaponView", "4");
+  await page.selectOption("#weaponView", "5");
   for (const slot of ["helmet", "pack", "vest"])
     await click("[data-wear=" + slot + "]");
   await run(() => {
@@ -89,6 +161,7 @@ try {
   await page.selectOption("#muzzle", "silencer");
   await snap("equipped");
   for (const [index, key] of [
+    [4, "badger"],
     [3, "ak"],
     [2, "ridge"],
     [1, "kite"],
@@ -103,7 +176,51 @@ try {
   await page.waitForFunction(
     () => debugGame.state.practice && !debugGame.state.fx.swap,
   );
+  assert.ok(await run(() => {
+    const { p, actor } = debugGame.state;
+    return p.mods.length === 5 && p.mods.every((mods, i) =>
+      mods.muzzle === "phantom" && actor.guns[i].parts.phantom.visible);
+  }));
   await snap("range");
+  await page.keyboard.press("Escape");
+  await click('[data-act="options"]');
+  await page.selectOption("#shadows", "Low");
+  await page.selectOption("#effects", "Off");
+  await click('[data-act="defaults"]');
+  await click('[data-act="back"]');
+  await click('[data-act="play"]');
+  // Player and patrols share immutable Spark geometry, never live state.
+  assert.ok(await run(() => {
+    const { actor, bots } = debugGame.state;
+    const gun = actor.guns[0], other = bots.find(b => b.guns[0]).guns[0];
+    const body = gun.root.getObjectByName("Body");
+    const old = other.magazine.material;
+    const visible = other.parts.angle.visible;
+    gun.setSkin({ name: "Forest Grid", mask: 15 });
+    gun.update({ grip: "angle", optic: "scope", muzzle: "silencer" });
+    const independent = body.geometry === other.root.getObjectByName("Body").geometry &&
+      gun.magazine.geometry === other.magazine.geometry &&
+      gun.magazine !== other.magazine && body.material === gun.magazine.material &&
+      body.material !== old && other.magazine.material === old &&
+      gun.parts.angle.visible && gun.parts.scope.visible && gun.parts.silencer.visible &&
+      other.parts.angle.visible === visible;
+    gun.setSkin("Default");
+    gun.update(debugGame.state.p.mods[0]);
+    return independent;
+  }));
+  const lift = await run(() => {
+    const { actor, gait, pos } = debugGame.state;
+    const aimPoint = pos.clone().add(pos.clone().set(0, 1.61, -20));
+    const heights = [];
+    for (const ads of [0, 0.65, 1]) {
+      gait.brace = ads;
+      actor.animate(0, gait, { ads, aimPoint, dt: 0 });
+      heights.push(actor.hold.getWorldPosition(pos.clone()).y);
+    }
+    gait.brace = 0;
+    return heights;
+  });
+  assert.ok(lift[0] < lift[1] && lift[1] < lift[2] && lift[2] - lift[0] > 0.1);
   // Use the same input handlers and simulation ticks as play, moving along
   // the firing line so the forward range boundary cannot stop the jump.
   const movement = await run(() => {
@@ -142,6 +259,15 @@ try {
       shifted = flight(false, true),
       jump = flight(true, true);
     start(true);
+    // At full stride, camera convergence must no longer steer the barrel.
+    const { actor, gait, pos, running } = debugGame.state;
+    function barrel(x, y) {
+      const aimPoint = pos.clone().set(pos.x + x, pos.y + y, pos.z - 10);
+      actor.animate(1, gait, { run: running, dt: 0, aimPoint });
+      return pos.clone().set(0, 0, -1).applyQuaternion(actor.hold.quaternion);
+    }
+    const low = barrel(-3, 0), high = barrel(3, 6);
+    const tucked = low.distanceTo(high) < 1e-6 && low.y < -0.3 && Math.abs(low.x) > 0.65;
     document
       .querySelector("#game")
       .dispatchEvent(new MouseEvent("mousedown", { button: 0 }));
@@ -152,10 +278,12 @@ try {
     key("ShiftLeft", false);
     key("KeyX", true);
     key("KeyX", false);
-    return { walk, shifted, jump, raising, fired };
+    return { walk, shifted, jump, tucked, raising, fired };
   });
   assert.deepEqual(movement.shifted, movement.walk);
-  assert.ok(movement.jump.y > 0.5 && movement.jump.speed > 6);
+  assert.equal(movement.jump.y, movement.walk.y);
+  assert.ok(movement.jump.y > 0.34 && movement.jump.speed > 6);
+  assert.ok(movement.tucked);
   assert.ok(movement.raising.carry > 0 && movement.raising.ammo === 30);
   assert.ok(movement.fired.carry === 0 && movement.fired.ammo === 29);
   await page.waitForFunction(() => !debugGame.state.fx.swap);
@@ -185,8 +313,21 @@ try {
   assert.ok(
     await run(() => parseInt(document.querySelector("#score").textContent) > 0),
   );
+  // Record every frame: on a slow software renderer the magazine's short
+  // hidden phase can pass between two polls of waitForFunction.
+  await run(() => {
+    const seen = (window.magazineSeen = { hidden: false, inserting: false });
+    const watch = () => {
+      const mag = debugGame.state.actor.guns[0].magazine;
+      if (!mag.visible) seen.hidden = true;
+      else if (seen.hidden && mag.position.length() > 0.01) seen.inserting = true;
+      if (!seen.inserting) requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+  });
   await page.keyboard.press("r");
   await page.waitForSelector("#ammoArc.loading #loadFill");
+  await page.waitForFunction(() => window.magazineSeen.inserting);
   assert.ok(
     await run(
       () =>
@@ -197,9 +338,14 @@ try {
   );
   await snap("range-reload");
   await page.waitForFunction(() => debugGame.state.p.ammo[0] === 30);
+  await page.waitForFunction(() => {
+    const mag = debugGame.state.actor.guns[0].magazine;
+    return mag.visible && mag.position.length() < 1e-6;
+  });
   for (const [key, n] of [
+    ["5", 35],
     ["3", 12],
-    ["4", 1],
+    ["4", 3],
     ["2", 30],
     ["1", 30],
   ]) {
@@ -219,8 +365,45 @@ try {
           .getPropertyValue("--round-size")
           .trim(),
       ),
-      n === 1 ? "5px" : n === 12 ? "2px" : "3px",
+      n === 3 ? "5px" : n === 12 ? "2px" : "3px",
     );
+    if (key === "1") continue; // Spark was exercised above.
+    await page.waitForFunction(() => !debugGame.state.fx.swap);
+    assert.ok(await run(() => {
+      const { actor, p } = debugGame.state;
+      const gun = actor.guns[p.index];
+      const body = gun.root.getObjectByName("Body");
+      const original = body.material;
+      gun.setSkin({ name: "Forest Grid", mask: 15 });
+      return body.material !== original && gun.magazine.material === body.material;
+    }));
+    await run(() => {
+      document.querySelector("#game").dispatchEvent(new MouseEvent("mousedown", { button: 0 }));
+      window.dispatchEvent(new MouseEvent("mouseup", { button: 0 }));
+    });
+    await page.waitForFunction((cap) => {
+      const { p } = debugGame.state;
+      return p.ammo[p.index] === cap - 1;
+    }, n);
+    await page.keyboard.press("r");
+    await page.waitForFunction(() => {
+      const { actor, p } = debugGame.state;
+      return !actor.guns[p.index].magazine.visible;
+    });
+    await page.waitForFunction(() => {
+      const { actor, p } = debugGame.state;
+      const mag = actor.guns[p.index].magazine;
+      return mag.visible && mag.position.length() > 0.01;
+    });
+    await page.waitForFunction((cap) => {
+      const { actor, p } = debugGame.state;
+      const mag = actor.guns[p.index].magazine;
+      return p.ammo[p.index] === cap && mag.visible && mag.position.length() < 1e-6;
+    }, n);
+    await run(() => {
+      const { actor, p } = debugGame.state;
+      actor.guns[p.index].setSkin("Default");
+    });
   }
   await page.keyboard.press("x");
   await page.keyboard.press("Escape");
@@ -229,8 +412,18 @@ try {
     await run(() => JSON.stringify(debugGame.state.account)),
     before,
   );
-  for (const id of ["start", "outpost", "deploy"]) await click("#" + id);
-  await page.waitForTimeout(500);
+  for (const id of ["start", "outpost"]) await click("#" + id);
+  assert.equal(await run(() => {
+    const deploy = document.querySelector("#deploy");
+    deploy.click();
+    deploy.click();
+    return document.querySelector("#boot").open &&
+      debugGame.state.mode === "map" && !debugGame.state.account.inRaid;
+  }), true);
+  await page.waitForFunction(() =>
+    debugGame.state.mode === "play" && !document.querySelector("#boot").open,
+  );
+  assert.ok(await run(() => debugGame.state.account.inRaid));
   assert.deepEqual(
     await run(() => {
       const { p } = debugGame.state;
@@ -241,24 +434,24 @@ try {
   await run(() => {
     const s = debugGame.state;
     for (const b of s.bots) b.wait = 12;
-    s.pos.set(43, 0, -12);
+    s.pos.set(56, 0, -19);
     debugGame.look(0.27, 0.18);
   });
   await snap("waterworks");
   await run(() => {
-    debugGame.state.pos.set(-48, 0, -28);
+    debugGame.state.pos.set(-62, 0, -40);
     debugGame.look(0.05, 0.02);
   });
   await snap("clinic");
-  await run(() => {
+  await page.evaluate((vest) => {
     const { p, actor, bots } = debugGame.state;
     for (const b of bots) b.wait = 30;
     p.hp = 42;
     p.armor = 2;
-    p.worn.vest = "lightVestHP25";
+    p.worn.vest = vest;
     p.bag = ["med"];
     actor.dress(p);
-  });
+  }, onePlateVest);
   await page.keyboard.press("4");
   await page.waitForSelector("#supply:not([hidden])");
   await run(() => debugGame.step(0.32));
@@ -270,7 +463,7 @@ try {
       const { p, supply } = debugGame.state;
       return [p.worn.vest, p.armor, supply];
     }),
-    ["lightVestHP25", 2, null],
+    [onePlateVest, 2, null],
   );
   await page.keyboard.press("4");
   await page.waitForFunction(() => debugGame.state.p.armor === 1);
@@ -280,8 +473,10 @@ try {
   await click("[data-cmd=useOne]");
   await page.waitForSelector("#supply.healing:not([hidden])");
   await run(() => debugGame.step(0.7));
+  assert.equal(await page.locator("#lifePreview").evaluate(el => el.style.width), "50%");
   await snap("healing");
   await page.keyboard.press("Tab");
+  assert.equal(await page.locator("#lifePreview").evaluate(el => el.style.width), "0%");
   assert.deepEqual(
     await run(() => [debugGame.state.p.hp, debugGame.state.p.bag]),
     [42, ["med"]],
@@ -299,10 +494,18 @@ try {
   await run(() => {
     const s = debugGame.state;
     debugGame.look(0, -0.115);
-    s.pos.set(2, 0, 29);
+    s.pos.set(2, 0, 61.5);
     debugGame.step(0.016);
   });
   await page.keyboard.press("e");
+  // First look inside: contents are hidden and uncovered one by one.
+  assert.equal(await page.locator(".lootList .searching").count(), 1);
+  assert.equal(await page.locator(".lootList [data-item]").count(), 0);
+  await snap("search");
+  await page.waitForFunction(
+    () => debugGame.state.near.loot.length && !debugGame.state.near.hidden?.length,
+  );
+  assert.equal(await page.locator(".lootList .searching").count(), 0);
   await snap("chest");
   await trackDrag();
   assert.deepEqual(await run(() => debugGame.state.near.loot.slice(0, 2)), [
@@ -324,6 +527,7 @@ try {
       "med",
       "spark",
       "energy",
+      "energy",
       "pulse",
     ];
   });
@@ -341,7 +545,13 @@ try {
   assert.equal(await run(() => debugGame.state.p.sidearm), 1);
   await page.locator(".carry[data-slot=primary]").hover();
   await page.waitForSelector("#weaponStats:not([hidden])");
+  const stats = page.locator("#weaponStats");
+  assert.match(await stats.innerText(), /Aimed spread\s+28\.8 cm/);
+  assert.match(await stats.innerText(), /Zoom\s+1\.35×/);
+  assert.deepEqual(await stats.locator(".damageProfile b").allTextContents(), ["18", "15", "12"]);
   await snap("ui");
+  // The first loose magazine fills the free magazine slot; the rest stack in the bag.
+  assert.deepEqual(await run(() => debugGame.state.p.mags), ["energy"]);
   await page
     .locator('.bagGrid [data-item="energy~2"]')
     .click({ button: "right" });
@@ -411,7 +621,7 @@ try {
       );
     }),
   );
-  assert.equal(await run(() => debugGame.state.p.xp), 100);
+  assert.equal(await run(() => debugGame.state.p.xp), xpRewards.search+killXP(false,false));
   await snap("fall");
   const broken = await run(() => {
     const state = debugGame.state,
@@ -477,7 +687,11 @@ try {
   await page.waitForSelector("#ammoArc.loading #loadFill");
   await snap("reload");
   await page.waitForFunction(() => debugGame.state.p.ammo[0] === 30);
-  assert.equal(await run(() => debugGame.state.p.bag.includes("energy")), true);
+  // Reload takes the slotted magazine first and returns the spent one to the slot.
+  assert.deepEqual(
+    await run(() => [debugGame.state.p.mags, debugGame.state.p.bag.includes("energy~2")]),
+    [["energy@28"], true],
+  );
   await page.keyboard.press("Tab");
   await page
     .locator(".bagGrid [data-item=gear]")
@@ -494,7 +708,7 @@ try {
   await page.keyboard.press("c");
   await run(() => {
     const s = debugGame.state;
-    s.pos.set(7, 0, -36);
+    s.pos.set(101, 0, -9);
     s.p.escape = 3.999;
     debugGame.step(0.02);
   });
@@ -523,6 +737,7 @@ try {
     .locator('.lootList [data-item^="spark"]')
     .click({ button: "right" });
   await page.waitForSelector("#partsMenu");
+  assert.equal(await page.locator("#partsMenu .partRow .thumbFrame").count(), 3);
   await snap("attachments");
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#partsMenu").count(), 0);
@@ -563,31 +778,90 @@ try {
     1,
   );
   await page.keyboard.press("Escape");
-  await run(() =>
+  await page.evaluate((vest) =>
     debugGame.state.account.stash.push(
       "scout",
+      "militaryPack",
       "pulse~3",
       "energy~4",
       "ridge~2",
       "lightVest",
-      "lightVestHP25",
+      vest,
       "vestHP0",
       "armor~3",
     ),
+    onePlateVest,
   );
   await click("#storage");
   await click(".lootList [data-item=scout]");
   await page.mouse.move(10, 10);
-  assert.equal(await page.locator(".bagGrid .locked").count(), 12);
+  const bagRows = () => page.locator(".bagGrid").evaluate(
+    (grid) => getComputedStyle(grid).gridTemplateRows.split(" ").length,
+  );
+  assert.equal(await bagRows(), 2);
   await snap("scout");
-  await click(".lootList [data-item=pack]");
-  assert.equal(await page.locator(".bagGrid .locked").count(), 0);
+  await click(".lootList .violet[data-item=pack]");
+  assert.equal(await bagRows(), 4);
   await page.mouse.move(10, 10);
   await snap("loadout");
-  await page.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
-  await page.waitForTimeout(800);
+  await click(".lootList .gold[data-item=militaryPack]");
+  assert.equal(await bagRows(), 7);
+  await page.waitForSelector(".bagGrid [data-cell='41']");
+  // Sprint beside the freight stairs and alternate jump bindings on descent.
+  const hop = await run(() => {
+    debugGame.startMatch(0, "respawn");
+    const { pos, jump, velocity, bots } = debugGame.state;
+    for (const bot of bots) bot.wait = 999;
+    pos.set(-9, 0, 21);
+    debugGame.look(0, 0);
+    const key = (code, down) => window.dispatchEvent(
+      new KeyboardEvent(down ? "keydown" : "keyup", { code, shiftKey: true }),
+    );
+    const step = () => debugGame.step(1 / 60);
+    key("ShiftLeft", true);
+    key("KeyW", true);
+    for (let i = 0; i < 30; i++) step();
+    key("Space", true);
+    step();
+    const start = pos.z, speed = velocity.length();
+    let peak = 0;
+    for (let i = 1; !jump.grounded && i <= 80; i++) {
+      peak = Math.max(peak, pos.y);
+      if (i === 13) key("Space", false);
+      if (i > 18) key("KeyQ", i % 2 === 1);
+      const before = velocity.length();
+      step();
+      if (velocity.length() > before + 1e-8) throw Error("Air acceleration");
+    }
+    key("KeyQ", false);
+    const distance = start - pos.z;
+    for (let i = 0; i < 24; i++) {
+      key("Space", true);
+      step();
+      key("Space", false);
+      if (!jump.grounded) throw Error("Chained jump");
+    }
+    for (let i = 0; i < 6; i++) step();
+    if (!jump.grounded) throw Error("Buffered jump after recovery");
+    key("Space", true);
+    step();
+    for (const code of ["Space", "KeyW", "ShiftLeft"]) key(code, false);
+    return { speed, peak, distance, again: !jump.grounded };
+  });
+  assert.ok(hop.speed > 6 && hop.peak > 1.2 && hop.distance > 4 && hop.again);
+  await page.context().setOffline(true);
+  await page.goto(pathToFileURL(process.cwd() + "/offline/index.html").href);
+  await page.locator("#boot").waitFor({ state: "hidden" });
   await click("#storage");
   await page.waitForSelector(".carry");
+  await page.waitForSelector(".carry .thumbFrame > div");
+  await run(async () => {
+    const img = new Image();
+    const bg = getComputedStyle(document.querySelector(".thumbFrame > div")).backgroundImage;
+    img.src = bg.slice(5, -2);
+    await img.decode();
+    if (!img.naturalWidth) throw Error("Offline atlas unavailable");
+  });
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {
