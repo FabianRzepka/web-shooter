@@ -145,7 +145,7 @@ Chrome raid benchmark at 960 × 600, 45 warm-up frames and 300 samples per view.
 
 ## 2026-12-22 · Player refresh
 
-Replaced the hooded sweatshirt with a plain single-color field jacket: low stand collar, full zip and a square patch field on each sleeve. Added black lace-up boots, slimmer lower legs, knee pads centred on the joint with one strap at mid height, larger eyes, a narrower belt, one plain cargo pocket and a thigh holster that empties when the pistol is drawn.
+Replaced the hooded sweatshirt with a plain single-color field jacket: stand collar, full zip and a square patch field on each sleeve. Added black lace-up boots, slimmer lower legs, knee pads centred on the joint with one strap at mid height, larger eyes, a narrower belt, one plain cargo pocket and a thigh holster that empties when the pistol is drawn.
 
 The seat and both thighs are now one mesh in `pelvis`. `bindSeat` skins it to the pelvis and both hip joints, so the thighs no longer cut through the seat and back pockets while running. The player has no `leg0_hip` or `leg1_hip` part any more. Bots still do.
 
@@ -157,6 +157,12 @@ The jacket and sleeves form one surface. The `jacket` torso is cut by a plane at
 
 Strafing was rebuilt. The hips turn into the course and each boot keeps its own lane, so the feet no longer collide. In the strafe test rig the largest slide of a planted foot fell from 1.53 to 0.41 m/s. Aiming leans the head to the stock instead of hunching the back, and the support elbow points down and out. Standing still shifts the weight to one leg. Sprinting needs forward input. A worn vest switches the jacket to `pressedJacket`, which is flatter and follows the chest rigidly.
 
+A later pass on the same day compared the player with reference pictures. The sleeves and thighs are fuller, the collar is higher and the crotch hangs as a flat V: `seatWeights` now lets go of the two legs over a longer stretch. The armhole plane sits higher, which closed the pit under the arm. The gloves are charcoal and run into a closed cuff. The wrist watch, the strap between the holster and the belt and the contrasting belt loops are gone. While aiming, the gun is lower and the head comes down to it.
+
+Rifles are carried further from the body. At rest, in the low-ready walk and at a sprint the muzzle points more forward, so the supporting wrist no longer folds back over the ribs. Measured between the forearm and the hand, the bend fell from 92 to 48 degrees at rest, from 64 to 53 while walking and from about 120 to 80 at a sprint. The sprint assertion in `scripts/check.mjs` accepts the smaller sideways angle of the barrel.
+
+The menu's main light has a softer, higher-resolution shadow, because the old one drew a jagged stain on the trousers.
+
 Bots kept their meshes and poses.
 
-With the rifle and a stowed pistol the bare player went from 77,684 to 56,504 triangles at 18 draws, and with kit from 111,426 to 92,650 triangles at 21 to 22 draws. The operator check ran under software rendering, so GPU frame times were not measured.
+With the rifle and a stowed pistol the bare player went from 77,684 to 56,188 triangles at 18 draws, and with kit from 111,426 to 92,334 triangles at 21 to 22 draws. The operator check ran under software rendering, so GPU frame times were not measured.

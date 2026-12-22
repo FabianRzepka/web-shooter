@@ -29,7 +29,7 @@ import { rifle } from "./models.js";
 const sides = [-1, 1],
   pants = 0x786952;
 // The player's neck is shorter than that of the bots.
-const playerHead = 0.662;
+const playerHead = 0.65;
 function headModel(parent, isBot) {
   const head = group(parent, 0, isBot ? 0.69 : playerHead, -0.045);
   if (isBot) head.scale.set(0.81, 0.727, 0.82);
@@ -52,7 +52,7 @@ function headModel(parent, isBot) {
     // The lower rings stay in the collar while the cheek moves to the stock.
     const neck = head.position.clone();
     const offsets = [0.023, 0.024, 0.021, 0.013];
-    const weights = [1, 0.76, 0.5, 0.18];
+    const weights = [1, 0.84, 0.6, 0.2];
     fitHood = () => {
       head.updateMatrix();
       if (previous.equals(head.matrix)) return;
@@ -573,20 +573,22 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     );
     head.position.set(
       side * (pistol ? 0.015 : isBot ? 0.052 : 0.042) * cheek,
-      isBot ? 0.69 - 0.035 * cheek : playerHead - 0.024 * cheek,
-      -0.045 - (isBot ? 0.018 : 0.006) * cheek,
+      isBot ? 0.69 - 0.035 * cheek : playerHead - (pistol ? 0.032 : 0.042) * cheek,
+      -0.045 - (isBot ? 0.018 : 0.03) * cheek,
     );
     head.rotation.set(
       pitch * 0.86 -
         chest.rotation.x * 0.76 -
         (0.32 - 0.17 * pose.lift) * grip -
-        0.088 * landing +
+        0.088 * landing -
+        // The head comes down to the sight, not the gun up to the eye.
+        (isBot ? 0 : pistol ? 0.1 : 0.17) * cheek +
         0.18 * shot.settle,
       -chest.rotation.y -
         side * 0.115 * grip +
         (0.04 * Math.sin(t * 1.7) + 0.09 * rest * Math.sin(t * 0.81)) * brace,
       -0.033 * ads * side -
-        (isBot ? 0.055 : 0.15) * side * cheek -
+        (isBot ? 0.055 : 0.17) * side * cheek -
         side * 0.043 * ready +
         0.032 * rest * Math.sin(t * 1.6) -
         0.56 * chest.rotation.z,
@@ -709,7 +711,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         swayGun * 0.54 -
         side * 0.088 * load,
       0.393 +
-        ((pistol ? 0.134 : 0.089) - (isBot ? 0 : 0.016)) *
+        ((pistol ? 0.134 : 0.089) -
+          (isBot ? 0 : pistol ? 0.024 : 0.046)) *
           liftGun *
           (1 - 0.79 * downward) +
         0.043 * liftGun * T.MathUtils.smoothstep(pitch, 0.12, 0.82) -
@@ -741,9 +744,13 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         0.032 * low,
     );
     if (!isBot && !pistol) {
-      // Hold rifles closer, so the supporting elbow stays bent.
-      hold.position.x -= side * (0.012 * rest + 0.02 * liftGun);
-      hold.position.z += 0.03 * shouldering + 0.052 * rest;
+      // Hold rifles closer in combat, so the supporting elbow stays bent. At
+      // rest the gun hangs clear of the stomach and points further forward,
+      // otherwise the supporting wrist folds back over the ribs.
+      hold.position.x -= side * (0.082 * rest + 0.02 * liftGun);
+      hold.position.y -= 0.03 * rest;
+      hold.position.z +=
+        0.03 * shouldering + (mount === "grip" ? 0.02 : -0.033) * rest;
     }
     hold.rotation.set(
       pitch * 0.88 -
@@ -753,9 +760,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         0.33 * load +
         0.04 * twist -
         lean -
-        (pistol ? 0.4 : 0.29) * rest -
+        (pistol ? 0.4 : isBot ? 0.29 : 0.34) * rest -
         0.27 * cross,
-      side * (0.049 + 0.149 * ads + (pistol ? 0.24 : 0.89) * rest + 0.16 * action) +
+      side * (0.049 + 0.149 * ads + (pistol ? 0.24 : isBot ? 0.89 : 0.47) * rest + 0.16 * action) +
         0.038 * twist,
       side * (0.052 - 0.73 * load + 0.18 * swap),
       "YXZ",
@@ -795,16 +802,16 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       const follow = Math.sin(phase - 1.08) * weight;
       const lift = Math.sin(2 * support - 0.85) * weight;
       carryPosition.set(
-        side * (pistol ? 0.1 : 0.135) + 0.038 * pump - 0.025 * cut,
+        side * (pistol ? 0.1 : isBot ? 0.135 : 0.07) + 0.038 * pump - 0.025 * cut,
         (pistol ? 0.276 : 0.334) +
           0.016 * lift +
           0.021 * side * pump -
           0.04 * landing,
-        (pistol ? -0.365 : -0.322) + 0.035 * side * follow,
+        (pistol ? -0.365 : isBot ? -0.322 : -0.36) + 0.035 * side * follow,
       );
       carryAngles.set(
         (pistol ? -0.78 : -0.47) + 0.052 * side * follow + 0.029 * lift,
-        side * (pistol ? 0.78 : 1.3) + 0.097 * pump,
+        side * (pistol ? 0.78 : isBot ? 1.3 : 0.8) + 0.097 * pump,
         side * (pistol ? 0.14 : 0.32) + 0.062 * follow,
       );
       hold.position.lerp(carryPosition, tuckGun);
@@ -824,8 +831,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         // Keep the supporting elbow bent and clear of the ribs.
         hold.position.x -= side * 0.035 * patrol;
         hold.position.y += 0.045 * patrol;
-        hold.position.z += 0.035 * patrol;
-        hold.rotateY(side * 0.16 * patrol);
+        hold.position.z -= 0.012 * patrol;
       }
     }
     hold.rotateY(swayGun + side * 0.09 * shot.settle);
@@ -947,6 +953,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
             // Keep both elbows clear of the torso and vest in every armed pose.
             0.62 +
             (isBot ? 0 : supportHand * (1.7 - 2.05 * liftGun)) +
+            (isBot || pistol ? 0 : -0.12 * (1 - supportHand) * liftGun) +
             (pistol ? 1.35 : 0.12) * rest -
             (pistol ? 0.45 : 0) * liftGun * (1 - supportHand) +
             0.032 * breath +
@@ -954,7 +961,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
           (pistol ? 0.024 : isBot ? 0.055 : 0.012) * (1 - supportHand) * liftGun -
             0.012 * stride * sides[i] * shoulders,
           supportHand * shouldering,
-          0.15 + (0.12 + (pistol ? 0.2 : 0.6) * liftGun) * (1 - supportHand),
+          0.15 +
+            (0.12 + (pistol ? 0.2 : isBot ? 0.6 : -0.32) * liftGun) *
+              (1 - supportHand),
           draw,
         );
       if (limb.hand) {

@@ -269,7 +269,7 @@ try {
       return pos.clone().set(0, 0, -1).applyQuaternion(actor.hold.quaternion);
     }
     const low = barrel(-3, 0), high = barrel(3, 6);
-    const tucked = low.distanceTo(high) < 1e-6 && low.y < -0.3 && Math.abs(low.x) > 0.65;
+    const tucked = low.distanceTo(high) < 1e-6 && low.y < -0.3 && Math.abs(low.x) > 0.5;
     document
       .querySelector("#game")
       .dispatchEvent(new MouseEvent("mousedown", { button: 0 }));

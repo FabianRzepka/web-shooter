@@ -66,10 +66,11 @@ export function seatWeights(x, y, z) {
     -0.05 * far,
     MathUtils.lerp(0.11, z > 0 ? 0.3 : 0.2, far),
   );
+  // Trousers hang between the legs, so the inner cloth lets go of them slowly.
   const seam = MathUtils.lerp(
     0.06,
     0.002,
-    MathUtils.smoothstep(-y, 0.04, 0.15),
+    MathUtils.smoothstep(-y, 0.05, 0.27),
   );
   const right = MathUtils.smoothstep(x, -seam, seam);
   return [1 - leg, leg * (1 - right), leg * right];
@@ -137,7 +138,7 @@ export function pressedJacket(geometry) {
     // The sleeves continue from the armholes, so their edges stay in place.
     const armhole =
       MathUtils.smoothstep(Math.abs(position.getX(i)), 0.15, 0.19) *
-      MathUtils.smoothstep(y, 0.3, 0.35);
+      MathUtils.smoothstep(y, 0.29, 0.33);
     const k =
       1 -
       0.09 *

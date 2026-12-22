@@ -101,7 +101,7 @@ test("Trousers stay whole at the seam and follow their own thigh below it", () =
 test("A worn vest presses the jacket flat and carries it rigidly", () => {
   const jacket = new Mesh();
   const positions = new Float32BufferAttribute(
-    [0.2, 0.04, 0.1, 0.2, 0.15, 0.1, 0.2, 0.3, 0.1, 0.2, 0.52, 0.1],
+    [0.2, 0.04, 0.1, 0.2, 0.15, 0.1, 0.2, 0.28, 0.1, 0.2, 0.52, 0.1],
     3,
   );
   jacket.geometry.setAttribute("position", positions);

@@ -73,8 +73,9 @@ function armholeCurve(data, [nx, ny], side) {
       }
       const span = Math.hypot(x - from.x, y - from.y, z - from.z);
       // Little cloth is pushed out under the arm, more over the deltoid.
-      const start = span * (0.65 + 0.3 * Math.cos(angle)),
-        end = span * 0.9;
+      const over = Math.cos(angle);
+      const start = span * (0.5 + 0.43 * over),
+        end = span * (0.55 + 0.35 * over);
       const s2 = s * s,
         s3 = s2 * s;
       const p = 2 * s3 - 3 * s2 + 1,
@@ -139,7 +140,7 @@ export function sleeveMesh(parent, side) {
   patch.receiveShadow = true;
   parent.add(patch);
   const patchAt = 0.367,
-    patchOut = 0.0905;
+    patchOut = 0.102;
   const center = new T.Vector3(),
     a = new T.Vector3(),
     b = new T.Vector3(),
@@ -159,9 +160,9 @@ export function sleeveMesh(parent, side) {
   const normal = geometry.attributes.normal,
     normals = new Float32Array(steps * 3);
   // The first ring is tucked inside the jacket and the second one lies on the
-  // armhole. The cloth is free of the shoulder from the ring at 0.2 on.
+  // armhole. The cloth is free of the shoulder from the ring at 0.28 on.
   const seamAt = profile[1],
-    free = 0.2;
+    free = 0.28;
   return (shoulder, elbow, wrist) => {
     a.subVectors(elbow, shoulder).normalize();
     b.subVectors(wrist, elbow).normalize();
