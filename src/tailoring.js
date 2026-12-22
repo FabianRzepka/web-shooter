@@ -40,7 +40,7 @@ export function sleeveMesh(parent, side) {
     parent.add(patch);
   }
   const patchAt = 0.17,
-    patchOut = 0.105;
+    patchOut = 0.112;
   const center = new T.Vector3(),
     a = new T.Vector3(),
     b = new T.Vector3(),
