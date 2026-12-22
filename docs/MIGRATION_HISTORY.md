@@ -142,3 +142,9 @@ All 169 tests passed alongside lossless validation of 28 parts, HUD, falls, reco
 Reshaped the trousers, knee guards and boots in the Blender source. The equipped player went from 135,208 to 111,472 triangles at 23 draws and from 5,536,940 to 4,787,396 visible buffer bytes. The equipped bot at 5 m went from 18,948 to 18,684 triangles at 6 draws. The GLB shrank from 3,022,856 to 2,384,044 bytes. Local offline builds measured 9,073,617 and 9,022,392 bytes during concurrent build work.
 
 Chrome raid benchmark at 960 × 600, 45 warm-up frames and 300 samples per view. One baseline run measured 7 ms median and P95 in all views. Across three subsequent runs the median stayed at 7 ms. P95 was 7 ms except for one 14 ms spawn sample set. Median draw counts and triangles across runs were 270 and 609,527 at spawn, 143 and 469,528 at crossroads, and 105 and 419,911 facing south. Patrol visibility varies between runs. GPU time and total GPU memory were not measured.
+
+## 2026-12-22 · Player refresh
+
+Replaced the hooded sweatshirt with a single-color field jacket: stand collar, full zip and a square patch field on each sleeve. Added tall black lace-up boots, slimmer lower legs, knee pads centred on the joint, larger eyes, one cargo pocket and a thigh holster that empties when the pistol is drawn. Player hands are separate meshes fixed to the weapon, and the arm IK follows their wrists. The relaxed pistol pose points forward with the elbows out. The rig baseline changed only for the four player arm transforms. Bots kept their meshes and poses.
+
+The bare player went from 72,590 to 51,510 triangles at 17 to 18 draws, and with kit from 111,472 to 92,796 triangles at 23 to 25 draws. The extra draws are the two hands and the holstered pistol, less the removed hood. The operator check ran under software rendering, so GPU frame times were not measured.

@@ -156,18 +156,18 @@ function printCamo(shader) {
     `,
     );
 }
-// Fine heather fibres over the larger weave. The second sample follows
-// the garment UVs through elbow and waist deformation.
-export const sweatshirtFabric = fabric.clone();
-sweatshirtFabric.roughness = 0.94;
-sweatshirtFabric.onBeforeCompile = (shader) => {
+// Field jacket: a matte twill, finer than the shared weave. The camo print
+// keeps the unscaled garment UVs.
+export const jacketFabric = fabric.clone();
+jacketFabric.roughness = 0.9;
+jacketFabric.bumpMap = weaveMap.clone();
+jacketFabric.bumpMap.repeat.set(2.7, 2.7);
+jacketFabric.bumpScale = 0.0014;
+jacketFabric.onBeforeCompile = (shader) => {
   fabric.onBeforeCompile(shader);
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <map_fragment>",
-    `#include <map_fragment>
-    float fibre = texture2D(map, vMapUv * vec2(2.4, 3.8)).r;
-    diffuseColor.rgb *= 1. + 1.35 * (fibre - .86);
-    `,
+    "diffuseColor.rgb *= texture2D(map, vMapUv * 2.7).rgb;",
   );
 };
 export const fieldFabric = fabric.clone();
@@ -216,8 +216,8 @@ export function weave(root, kind) {
   for (const child of root.children)
     if (child.isMesh && child.material === smooth) {
       child.material =
-        kind === "sweatshirt"
-          ? sweatshirtFabric
+        kind === "jacket"
+          ? jacketFabric
           : kind === "shell"
             ? shell
             : child.geometry.hasAttribute("printMask")

@@ -1,6 +1,7 @@
 import { fabricNormals } from "./operatorBuffers.js";
 import * as T from "three";
-import { sweatshirtFabric } from "./art.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { jacketFabric } from "./art.js";
 import { playerGeometry } from "./assets/operator.js";
 import { shoulderPatch, patchGeometry } from "./patches.js";
 
@@ -8,9 +9,11 @@ import { shoulderPatch, patchGeometry } from "./patches.js";
 // so no cut face is exposed as the hands move from rest to an aiming pose.
 export function sleeveMesh(parent, side) {
   const steps = 32;
-  const geometry = playerGeometry("sleeve");
+  const tube = playerGeometry("sleeve");
+  const profile = tube.userData.rings;
+  // The square patch field shares the sleeve's draw call and dye.
+  const geometry = mergeGeometries([tube, playerGeometry("tab")]);
   const position = geometry.attributes.position.setUsage(T.DynamicDrawUsage);
-  const profile = geometry.userData.rings;
   const uv = [],
     rings = [];
   for (const [j, t] of profile.entries()) {
@@ -26,21 +29,25 @@ export function sleeveMesh(parent, side) {
     }
     rings.push(ring);
   }
+  const field = [];
+  for (let k = profile.length * steps; k < position.count; k++) {
+    const t = -position.getY(k) / 0.305;
+    field.push([position.getX(k), position.getZ(k), t]);
+    uv.push(Math.atan2(position.getZ(k), position.getX(k)) / (2 * Math.PI), t * 0.64);
+  }
   geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  const mesh = new T.Mesh(geometry, sweatshirtFabric);
+  const mesh = new T.Mesh(geometry, jacketFabric);
   geometry.userData.sleeve = true;
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   parent.add(mesh);
   // Shoulder patch rides on the outer face of each sleeve.
   const patch = new T.Mesh(patchGeometry(0.105), shoulderPatch.material);
-  if (patch) {
-    patch.matrixAutoUpdate = false;
-    patch.receiveShadow = true;
-    parent.add(patch);
-  }
-  const patchAt = 0.17,
-    patchOut = 0.112;
+  patch.matrixAutoUpdate = false;
+  patch.receiveShadow = true;
+  parent.add(patch);
+  const patchAt = 0.216,
+    patchOut = 0.1125;
   const center = new T.Vector3(),
     a = new T.Vector3(),
     b = new T.Vector3(),
@@ -49,7 +56,9 @@ export function sleeveMesh(parent, side) {
     zAxis = new T.Vector3(),
     across = new T.Vector3(),
     up = new T.Vector3(),
-    at = new T.Vector3();
+    at = new T.Vector3(),
+    fieldX = new T.Vector3(),
+    fieldZ = new T.Vector3();
   return (shoulder, elbow, wrist) => {
     a.subVectors(elbow, shoulder).normalize();
     b.subVectors(wrist, elbow).normalize();
@@ -63,7 +72,9 @@ export function sleeveMesh(parent, side) {
       if (t <= 1) center.lerpVectors(shoulder, elbow, t);
       else center.lerpVectors(elbow, wrist, t - 1);
       if (t < 0) center.x += t * 0.175 * side;
-      if (patch && Math.abs(t - 0.13) < 1e-5) {
+      if (Math.abs(t - 0.13) < 1e-5) {
+        fieldX.copy(xAxis);
+        fieldZ.copy(zAxis);
         // Plate normal = outward sleeve axis, plate up = toward the shoulder.
         across.crossVectors(xAxis, tangent);
         up.copy(tangent).negate();
@@ -83,6 +94,14 @@ export function sleeveMesh(parent, side) {
           center.z + xAxis.z * u + zAxis.z * v + tangent.z * h,
         );
       }
+    }
+    // The field sits on the straight part of the upper arm, above the elbow blend.
+    for (const [u, v, t] of field) {
+      center
+        .lerpVectors(shoulder, elbow, t)
+        .addScaledVector(fieldX, u)
+        .addScaledVector(fieldZ, v);
+      position.setXYZ(k++, center.x, center.y, center.z);
     }
     position.needsUpdate = true;
     fabricNormals(geometry);

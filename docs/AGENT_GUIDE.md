@@ -23,7 +23,7 @@ Paths below are relative to `src/`. Prefer testable modules for rules and calcul
 | Interface and audio | `lobby.js`, `hud.js`, `combatHud.js`, `matchHud.js`, `debrief.js` and `sound.js`. Check both raid and TDM layouts when touching shared HUD elements. |
 | Raid world | `world.js`, `sector.js`, `structures.js`, `battlefield.js`, `gateways.js`, `landscape.js` and `region.js`. Check navigation, collision, spawns and extraction after moving cover or terrain. |
 | AI and modes | `ai.js`, `botAim.js`, `navigation.js` and `collision.js`. Range behavior lives in `range.js` and `targets.js`. TDM uses `tdm.js` and `arena.js`. |
-| Characters | `hero.js` controls poses. `assets/operator.js` loads geometry. `tailoring.js`, `waist.js`, `footwork.js`, `legIK.js` and `falls.js` control deformation, foot placement and ragdolls. |
+| Characters | `hero.js` controls poses. `grasp.js` fits the player's hands to each weapon. `assets/operator.js` loads geometry. `tailoring.js`, `waist.js`, `footwork.js`, `legIK.js` and `falls.js` control deformation, foot placement and ragdolls. |
 | Rendering | `assets/` contains model loaders. `models.js` handles weapons and attachments. `art.js`, `surfaces.js` and `detail.js` handle materials, batching and LOD. `inspect.js`, `thumbnails.js` and `skins.js` provide previews and finishes. `hangar.js` lights the menu depot once per window size and then draws it as a texture. |
 
 ## Development

@@ -30,6 +30,7 @@ export const fleece = {
   shadow: 0x696968,
   seam: 0x747372,
   edge: 0x93918e,
+  tape: 0x4a4948,
 };
 export const canvas = {
   base: 0xa68056,

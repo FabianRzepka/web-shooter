@@ -148,7 +148,7 @@ try {
   await snap("back");
   for (const slot of ["helmet", "pack", "vest"])
     await click("[data-wear=" + slot + "]");
-  await snap("hood");
+  await snap("jacket");
   await page.mouse.down();
   await page.mouse.move(850, 470);
   await page.mouse.up();

@@ -5,6 +5,7 @@ import { playerPart, patrolBody, patrolHair } from "./assets/operator.js";
 import { equipment } from "./assets/props.js";
 import { FISTS, arms as weapons, items } from "./rules.js";
 import { sleeveMesh } from "./tailoring.js";
+import { grasp, shapes, showHand, supportGrip } from "./grasp.js";
 import { helmetBadge } from "./patches.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
 import { bindWaist } from "./waist.js";
@@ -124,6 +125,20 @@ function supplyModels(chest) {
   armor.visible = med.visible = false;
   return { armor, med };
 }
+function handModel(lower, side) {
+  const root = group(lower);
+  const forms = {};
+  for (const name of ["fist", ...Object.keys(shapes)]) {
+    const form = group(root);
+    playerPart(form, "hand_" + name, "fabric");
+    form.visible = name === "fist";
+    forms[name] = form;
+  }
+  // The free fist hangs straight off the forearm.
+  forms.fist.scale.x = -side;
+  return { root, forms };
+}
+
 function armModel(parent, s, isBot) {
   const upper = group(parent),
     lower = group(parent);
@@ -131,7 +146,12 @@ function armModel(parent, s, isBot) {
     lower.scale.set(0.91, 1, 0.94);
     playerPart(lower, s < 0 ? "arm0_lower" : "arm1_lower", "fabric");
   }
-  return { upper, lower, sleeve: isBot ? null : sleeveMesh(parent, s) };
+  return {
+    upper,
+    lower,
+    sleeve: isBot ? null : sleeveMesh(parent, s),
+    hand: isBot ? null : handModel(lower, s),
+  };
 }
 function legModel(root, s) {
   const hip = group(root, s * 0.11, 0, 0);
@@ -159,6 +179,7 @@ function reach(
   shrug = 0,
   extend = 0,
   swing = 0,
+  draw = true,
 ) {
   upper.position.set(
     0.224 * s,
@@ -184,7 +205,7 @@ function reach(
       bend,
       Math.sqrt(Math.max(0, 0.307 ** 2 - length ** 2 * 0.25)),
     );
-  sleeve?.(upper.position, elbow, target);
+  if (draw) sleeve?.(upper.position, elbow, target);
   for (const [joint, a, b] of [
     [upper, upper.position, elbow],
     [lower, elbow, target],
@@ -207,7 +228,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   let torso;
   if (!isBot) {
     playerPart(pelvis, "pelvis", "fabric");
-    torso = bindWaist(playerPart(chest, "chest", "sweatshirt"), pelvis, chest);
+    torso = bindWaist(playerPart(chest, "chest", "jacket"), pelvis, chest);
   }
   const harness = isBot ? group(chest) : equipment(chest, "harness");
   const { head, cut, helmets, fitHood } = headModel(chest, isBot);
@@ -223,10 +244,16 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   };
   let bag = pack;
   const supplies = isBot ? null : supplyModels(chest);
-  const hood = !isBot && group(chest);
-  if (hood) playerPart(hood, "hood", "sweatshirt");
   const legs = sides.map((s) => legModel(pelvis, s)),
     arms = sides.map((s) => armModel(chest, s, isBot));
+  // The holster on the right thigh is only full while the pistol is stowed.
+  let holstered = null;
+  if (!isBot) {
+    holstered = group(legs[1].hip);
+    holstered.scale.set(0.91, 1, 0.95);
+    playerPart(holstered, "sidearm", "fabric");
+    holstered.visible = false;
+  }
   const care = isBot ? null : fieldCare(chest, head, arms, reach);
   const adjustFeet = footwork(legs, body.scale);
   const dye = isBot ? null : uniformDye(body);
@@ -257,7 +284,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   let hipDrop = 0;
   let airBlend = 0,
     lead = 1,
-    gripped = false;
+    gripped = false,
+    mount = null;
   function dress(p) {
     const kit = p.worn;
     pistol = p.index === 1;
@@ -267,6 +295,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     weaponIndex = p.index;
     if (unarmed) {
       gripped = false;
+      mount = null;
       punchTime = 0;
     }
     cut.visible = isBot && !kit.helmet;
@@ -278,15 +307,16 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     bag = packs[kit.pack] ?? pack;
     for (const id in packs) packs[id].visible = !!kit.pack && packs[id] === bag;
     bag.position.z = kit.vest ? 0.056 : 0;
-    if (hood) hood.visible = !kit.pack;
     harness.visible = !!kit.pack && !kit.vest;
     guns.forEach((g, i) => {
       g.root.visible = i === p.index;
       g.update(p.mods[i]);
     });
+    if (holstered) holstered.visible = p.sidearm === 1 && !pistol;
     if (unarmed) return;
     const mods = p.mods[p.index];
     gripped = !!mods.grip;
+    mount = mods.grip;
     tip.position.copy(activeGun.sockets.Muzzle);
     if (mods.muzzle === "phantom") {
       tip.position.y = activeGun.parts.phantom.position.y;
@@ -625,7 +655,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     for (const leg of legs) placeLeg(leg, pelvis);
     const pump = Math.sin(phase - 0.65) * weight;
     hold.position.set(
-      side * (0.156 + 0.038 * ads - 0.046 * rest) +
+      side * (0.156 + 0.038 * ads - (pistol ? 0.112 : 0.046) * rest) +
         side * (0.023 * arc - (pistol ? 0.092 : 0.054) * liftGun) +
         twist * 0.019 * (1 - ready) +
         side * 0.038 * draw -
@@ -649,8 +679,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         0.005 * breath -
         0.089 * cross -
         0.11 * swap -
-        0.029 * rest,
-      (pistol ? -0.485 : -0.311) +
+        (pistol ? 0.06 : 0.029) * rest,
+      (pistol ? -0.485 - 0.035 * rest : -0.311) +
         (pistol ? -0.018 : -0.032) * shouldering +
         (pistol ? 0 : 0.012) * liftGun -
         0.019 * arc -
@@ -670,9 +700,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         0.33 * load +
         0.04 * twist -
         lean -
-        0.29 * rest -
+        (pistol ? 0.4 : 0.29) * rest -
         0.27 * cross,
-      side * (0.049 + 0.149 * ads + 0.89 * rest + 0.16 * action) +
+      side * (0.049 + 0.149 * ads + (pistol ? 0.24 : 0.89) * rest + 0.16 * action) +
         0.038 * twist,
       side * (0.052 - 0.73 * load + 0.18 * swap),
       "YXZ",
@@ -770,6 +800,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       for (const model of Object.values(supplies))
         model.visible = model === prop;
     }
+    if (treating || unarmed || (supply && care))
+      for (const { hand } of arms) if (hand) showHand(hand, "fist");
     if (care?.(supply?.id, phaseUse, handed)) {
       fitHood?.();
       return;
@@ -842,6 +874,51 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       const supportHand =
         1 - T.MathUtils.smoothstep(sides[i] * side, -0.36, 0.36);
       const sockets = (activeGun ?? guns[weaponIndex]).sockets;
+      const solve = (target, draw) =>
+        reach(
+          limb,
+          sides[i],
+          target,
+          impact * (1 - 0.6 * supportHand),
+          impact +
+            supportHand * (0.34 * grip + 0.12 * pose.release) +
+            tuckGun * (-0.035 + 0.108 * sides[i] * pump) +
+            0.09 * arc +
+            // Keep both elbows clear of the torso and vest in every armed pose.
+            0.62 +
+            (pistol ? 1.35 : 0.12) * rest -
+            (pistol ? 0.45 : 0) * liftGun * (1 - supportHand) +
+            0.032 * breath +
+            (0.081 + 0.065 * stride) * shoulders * sides[i],
+          (pistol ? 0.024 : 0.055) * (1 - supportHand) * liftGun -
+            0.012 * stride * sides[i] * shoulders,
+          supportHand * shouldering,
+          0.15 + (0.12 + (pistol ? 0.2 : 0.6) * liftGun) * (1 - supportHand),
+          draw,
+        );
+      if (limb.hand) {
+        // Player hands are fitted to the weapon. The arm follows the wrist.
+        const supporting = supportHand > 0.5;
+        let shape = supporting
+          ? supportGrip(sockets, weaponIndex, pistol, mount, hand)
+          : "trigger";
+        if (!supporting) {
+          hand.set(
+            side * (0.052 + 0.022 * cycle.lift) * cycle.reach,
+            (0.098 + 0.03 * cycle.lift) * cycle.reach,
+            (0.115 * cycle.pull - 0.055) * cycle.reach,
+          );
+        } else if (magHand) {
+          targetLocal.copy(magHand);
+          targetLocal.x += side * 0.034;
+          hand.lerp(targetLocal, grip);
+          hand.x -= side * 0.11 * Math.sin(pi * grip);
+          if (grip > 0.35) shape = "wrap";
+        }
+        hand.x += sides[i] * cross * 0.082;
+        grasp(limb, sides[i], shape, hand, hold, weaponIndex, solve);
+        return;
+      }
       hand.copy(sockets.RightHand);
       hand.x += side * (0.052 + 0.022 * cycle.lift) * cycle.reach;
       hand.y += (0.098 + 0.03 * cycle.lift) * cycle.reach;
@@ -849,36 +926,13 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       targetLocal.copy(sockets.LeftHand);
       if (pistol) targetLocal.x *= side;
       if (gripped) targetLocal.y -= 0.036;
-      if (magHand) {
-        targetLocal.lerp(magHand, grip);
-        targetLocal.x -= side * 0.11 * Math.sin(pi * grip);
-      }
       hand.lerp(targetLocal, supportHand);
       hand.x += sides[i] * cross * 0.082;
       hand
         .multiplyScalar(hold.scale.x)
         .applyQuaternion(hold.quaternion)
         .add(hold.position);
-
-      reach(
-        limb,
-        sides[i],
-        hand,
-        impact * (1 - 0.6 * supportHand),
-        impact +
-          supportHand * (0.34 * grip + 0.12 * pose.release) +
-          tuckGun * (-0.035 + 0.108 * sides[i] * pump) +
-          0.09 * arc +
-          // Keep both elbows clear of the torso and vest in every armed pose.
-          0.62 -
-          (pistol ? 0.45 : 0) * liftGun * (1 - supportHand) +
-          0.032 * breath +
-          (0.081 + 0.065 * stride) * shoulders * sides[i],
-        (pistol ? 0.024 : 0.055) * (1 - supportHand) * liftGun -
-          0.012 * stride * sides[i] * shoulders,
-        supportHand * shouldering,
-        0.15 + (0.12 + (pistol ? 0.2 : 0.6) * liftGun) * (1 - supportHand),
-      );
+      solve(hand, true);
     });
   }
   if (isBot) {
