@@ -497,9 +497,13 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       weight *
       (1 - 0.42 * plant) *
       (0.42 + 0.58 * balance);
+    // At rest the player's weight settles on one leg: hips and shoulders tilt
+    // against each other.
+    const settled = isBot ? 0 : rest * (1 - weight) * (1 - low);
     pelvis.position.set(
       (0.051 - 0.022 * stride - 0.009 * sprint + 0.009 * Math.abs(diagonal)) *
-        sway + shift - 0.033 * bank + 0.043 * transfer,
+        sway + shift - 0.033 * bank + 0.043 * transfer -
+        side * 0.022 * settled,
       height,
       0.086 * low +
         0.042 * landing -
@@ -540,7 +544,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       gait.hipLag * weight +
       0.14 * cut;
     pelvis.rotation.z =
-      (0.043 - 0.019 * stride) * sway + 0.009 * twist + 0.036 * transfer;
+      (0.043 - 0.019 * stride) * sway + 0.009 * twist + 0.036 * transfer +
+      side * 0.045 * settled;
     chest.rotation.set(
       lean + impact * 0.42 + stagger * 0.12 - 0.087 * grip + 0.047 * seat,
       side *
@@ -563,11 +568,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         (0.042 * balance - 0.052 * stride) * sway -
         shift * 0.78 +
         stagger * 0.12 +
-        side * 0.067 * action,
+        side * (0.067 * action - 0.07 * settled),
       "YXZ",
     );
     head.position.set(
-      side * (pistol ? 0.015 : isBot ? 0.052 : 0.034) * cheek,
+      side * (pistol ? 0.015 : isBot ? 0.052 : 0.042) * cheek,
       isBot ? 0.69 - 0.035 * cheek : playerHead - 0.024 * cheek,
       -0.045 - (isBot ? 0.018 : 0.006) * cheek,
     );
@@ -581,7 +586,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         side * 0.115 * grip +
         (0.04 * Math.sin(t * 1.7) + 0.09 * rest * Math.sin(t * 0.81)) * brace,
       -0.033 * ads * side -
-        0.055 * side * cheek -
+        (isBot ? 0.055 : 0.15) * side * cheek -
         side * 0.043 * ready +
         0.032 * rest * Math.sin(t * 1.6) -
         0.56 * chest.rotation.z,
@@ -946,7 +951,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
             (pistol ? 0.45 : 0) * liftGun * (1 - supportHand) +
             0.032 * breath +
             (0.081 + 0.065 * stride) * shoulders * sides[i],
-          (pistol ? 0.024 : 0.055) * (1 - supportHand) * liftGun -
+          (pistol ? 0.024 : isBot ? 0.055 : 0.012) * (1 - supportHand) * liftGun -
             0.012 * stride * sides[i] * shoulders,
           supportHand * shouldering,
           0.15 + (0.12 + (pistol ? 0.2 : 0.6) * liftGun) * (1 - supportHand),

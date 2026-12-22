@@ -60,7 +60,7 @@ export function seatWeights(x, y, z) {
   // holster on the outside stay rigid.
   const far =
     MathUtils.smoothstep(Math.abs(z), 0.06, 0.13) *
-    (1 - MathUtils.smoothstep(Math.abs(x), 0.185, 0.225));
+    (1 - MathUtils.smoothstep(Math.abs(x), 0.18, 0.212));
   const leg = MathUtils.smoothstep(
     -y,
     -0.05 * far,
@@ -134,9 +134,14 @@ export function pressedJacket(geometry) {
   const position = pressed.getAttribute("position");
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i);
+    // The sleeves continue from the armholes, so their edges stay in place.
+    const armhole =
+      MathUtils.smoothstep(Math.abs(position.getX(i)), 0.15, 0.19) *
+      MathUtils.smoothstep(y, 0.3, 0.35);
     const k =
       1 -
       0.09 *
+        (1 - armhole) *
         MathUtils.smoothstep(y, 0.055, 0.1) *
         (1 - MathUtils.smoothstep(y, 0.42, 0.5));
     position.setX(i, position.getX(i) * k);

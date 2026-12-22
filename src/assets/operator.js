@@ -23,7 +23,8 @@ export async function loadOperator(encoded) {
       g.setAttribute("printMask", print);
       g.deleteAttribute("_print");
     }
-    if (node.userData.rings) g.userData.rings = node.userData.rings;
+    // Ring positions and the armhole that the sleeve continues from.
+    if (node.userData.rings) Object.assign(g.userData, node.userData);
     templates.set(node.name, g);
   });
   patrol = patrolGeometry();

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Group, Vector3 as V } from "three";
-import { grasp, supportGrip } from "../src/grasp.js";
+import { bulk, grasp, supportGrip } from "../src/grasp.js";
 
 const down = new V(0, -1, 0);
 function rig() {
@@ -33,7 +33,7 @@ test("Hands stay fixed to the weapon while the arm and the gun move", () => {
     hold.updateMatrixWorld(true);
     const finger = new V(0.03, -0.1, -0.02);
     const seen = finger.clone().applyMatrix4(limb.hand.forms.trigger.matrixWorld);
-    const due = finger.clone().add(anchor).applyMatrix4(hold.matrixWorld);
+    const due = finger.clone().multiplyScalar(bulk).add(anchor).applyMatrix4(hold.matrixWorld);
     assert.ok(seen.distanceTo(due) < 1e-6);
     assert.equal(limb.hand.forms.trigger.visible, true);
     assert.equal(limb.hand.forms.fist.visible, false);
@@ -45,7 +45,7 @@ test("Swapping shoulders mirrors the hand but not the weapon", () => {
   grasp(limb, -1, "trigger", new V(), hold, 0, solve);
   limb.lower.updateMatrixWorld(true);
   const seen = new V(0.03, -0.1, 0).applyMatrix4(limb.hand.forms.trigger.matrixWorld);
-  assert.ok(seen.distanceTo(new V(-0.0243, -0.081, 0)) < 1e-6);
+  assert.ok(seen.distanceTo(new V(-0.0243, -0.081, 0).multiplyScalar(bulk)) < 1e-6);
 });
 
 test("The support hand follows the foregrip and the pistol", () => {

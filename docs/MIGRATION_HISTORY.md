@@ -151,10 +151,12 @@ The seat and both thighs are now one mesh in `pelvis`. `bindSeat` skins it to th
 
 Player hands are separate flat-shaded meshes fixed to the weapon, and the arm IK follows their wrists. The relaxed pistol pose points forward with the elbows out. While aiming, the lower balaclava rings stay in the collar. The rig baseline changed only for the player's head and four arm transforms.
 
-The player's head sits 0.05 lower than that of the bots, the crotch and belt are higher and the thighs thicker. Standing height is about 7.2 heads with the crotch at 46% of it. While aiming, the sleeve no longer rises above the shoulder line. Strafing turns the hips into the movement instead of spreading the legs, and sprinting now needs forward input. A worn vest switches the jacket to `pressedJacket`, which is flatter and follows the chest rigidly, so cloth no longer shows through the lower edge.
+The player's head is 4% smaller and sits 0.028 lower than that of the bots, clear of the collar, over a visible neck. The torso tapers from the shoulders to a lower belt. The seat is fuller, and the lower trouser legs are loose and bloused over the boots.
 
-The outfit menu offers a patrol cap with a scarf next to the balaclava, each with its own colors. The choice is stored as `Headwear` in the profile's `uniform`. Saves without it keep the balaclava. The `scarf` part includes the temples and hair, and the cap hides under any helmet.
+The jacket and sleeves form one surface. The `jacket` torso is cut by a plane at each armhole, and the exporter writes that edge on the sleeve as `armhole` and `plane`. `armholeCurve` in [tailoring.js](../src/tailoring.js) starts every sleeve on the edge and shares its normals, so the shoulder line stays continuous in every pose. `squash` corrects cross-sections stretched by the body scale, `fitCuff` turns the cuff with the wrist, and `bulk` in [grasp.js](../src/grasp.js) sizes the hands.
+
+Strafing was rebuilt. The hips turn into the course and each boot keeps its own lane, so the feet no longer collide. In the strafe test rig the largest slide of a planted foot fell from 1.53 to 0.41 m/s. Aiming leans the head to the stock instead of hunching the back, and the support elbow points down and out. Standing still shifts the weight to one leg. Sprinting needs forward input. A worn vest switches the jacket to `pressedJacket`, which is flatter and follows the chest rigidly.
 
 Bots kept their meshes and poses.
 
-With the rifle and a stowed pistol the bare player went from 77,684 to 52,740 triangles at 18 to 19 draws, and with kit from 111,426 to 88,886 triangles at 21 to 23 draws. The cap and scarf take 55,652 triangles at 19 draws. The operator check ran under software rendering, so GPU frame times were not measured.
+With the rifle and a stowed pistol the bare player went from 77,684 to 56,504 triangles at 18 draws, and with kit from 111,426 to 92,650 triangles at 21 to 22 draws. The operator check ran under software rendering, so GPU frame times were not measured.

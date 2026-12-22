@@ -25,12 +25,78 @@ export function fitCuff({ lower, cuff, hand }, side) {
   fist.matrixWorldNeedsUpdate = true;
 }
 
+// The jacket ends in a flat armhole. The curve holds its edge, the cloth normal
+// and the direction in which the cloth runs out of the hole.
+function armholeCurve(data, [nx, ny], side) {
+  const count = data.length / 6;
+  const edge = [],
+    shade = [],
+    away = [];
+  for (let i = 0; i < data.length; i += 6) {
+    edge.push(new T.Vector3(data[i] * side, data[i + 1], data[i + 2]));
+    shade.push(new T.Vector3(data[i + 3] * side, data[i + 4], data[i + 5]));
+  }
+  const normal = new T.Vector3(nx * side, ny, 0),
+    top = new T.Vector3(-ny * side, nx, 0);
+  for (let i = 0; i < count; i++) {
+    const along = new T.Vector3().subVectors(
+      edge[(i + 1) % count],
+      edge[(i + count - 1) % count],
+    );
+    along.cross(shade[i]).normalize();
+    away.push(along.multiplyScalar(Math.sign(along.dot(normal))));
+  }
+  const from = new T.Vector3(),
+    run = new T.Vector3(),
+    cloth = new T.Vector3();
+  return {
+    normal,
+    // Continue the jacket at the seam and arrive on the arm in its direction.
+    blend(position, normals, k, i, s, inside, spoke, arm, x, y, z) {
+      const angle = Math.atan2(-spoke.z, spoke.dot(top));
+      const place = ((angle / (2 * Math.PI) + 1) % 1) * count,
+        one = Math.floor(place) % count,
+        two = (one + 1) % count,
+        part = place - Math.floor(place);
+      from.lerpVectors(edge[one], edge[two], part);
+      run.lerpVectors(away[one], away[two], part);
+      if (inside) {
+        // Run a little way under the jacket, so no light shows through the seam.
+        cloth.lerpVectors(shade[one], shade[two], part);
+        from.addScaledVector(run, -0.016).addScaledVector(cloth, -0.003);
+        position.setXYZ(k, from.x, from.y, from.z);
+        return;
+      }
+      if (s === 0) {
+        cloth.lerpVectors(shade[one], shade[two], part).normalize();
+        cloth.toArray(normals, i * 3);
+      }
+      const span = Math.hypot(x - from.x, y - from.y, z - from.z);
+      // Little cloth is pushed out under the arm, more over the deltoid.
+      const start = span * (0.65 + 0.3 * Math.cos(angle)),
+        end = span * 0.9;
+      const s2 = s * s,
+        s3 = s2 * s;
+      const p = 2 * s3 - 3 * s2 + 1,
+        q = 1 - p,
+        g = (s3 - 2 * s2 + s) * start,
+        e = (s3 - s2) * end;
+      position.setXYZ(
+        k,
+        p * from.x + q * x + g * run.x + e * arm.x,
+        p * from.y + q * y + g * run.y + e * arm.y,
+        p * from.z + q * z + g * run.z + e * arm.z,
+      );
+    },
+  };
+}
+
 // A single tube follows the bent arm. Both segments share the elbow rings,
 // so no cut face is exposed as the hands move from rest to an aiming pose.
 export function sleeveMesh(parent, side) {
   const steps = 32;
   const tube = playerGeometry("sleeve");
-  const profile = tube.userData.rings;
+  const { rings: profile, armhole, plane } = tube.userData;
   // The square patch field shares the sleeve's draw call and dye.
   const geometry = mergeGeometries([tube, playerGeometry("tab")]);
   const position = geometry.attributes.position.setUsage(T.DynamicDrawUsage);
@@ -42,7 +108,7 @@ export function sleeveMesh(parent, side) {
       const k = j * steps + i;
       ring.push([
         position.getX(k),
-        position.getZ(k),
+        position.getZ(k) * side,
         -position.getY(k) - 0.305 * t,
       ]);
       uv.push(i / steps, t * 0.64);
@@ -52,13 +118,16 @@ export function sleeveMesh(parent, side) {
   const field = [];
   for (let k = profile.length * steps; k < position.count; k++) {
     const t = -position.getY(k) / 0.305;
-    field.push([position.getX(k), position.getZ(k), t]);
+    field.push([position.getX(k), position.getZ(k) * side, t]);
     uv.push(
       Math.atan2(position.getZ(k), position.getX(k)) / (2 * Math.PI),
       t * 0.64,
     );
   }
   geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  // The sleeve is modelled for the right arm. Biceps and triceps swap sides on
+  // the left one, so its faces turn around.
+  if (side < 0) geometry.index.array.reverse();
   const mesh = new T.Mesh(geometry, jacketFabric);
   geometry.userData.sleeve = true;
   mesh.castShadow = mesh.receiveShadow = true;
@@ -69,8 +138,8 @@ export function sleeveMesh(parent, side) {
   patch.matrixAutoUpdate = false;
   patch.receiveShadow = true;
   parent.add(patch);
-  const patchAt = 0.216,
-    patchOut = 0.0959;
+  const patchAt = 0.367,
+    patchOut = 0.0905;
   const center = new T.Vector3(),
     a = new T.Vector3(),
     b = new T.Vector3(),
@@ -82,13 +151,25 @@ export function sleeveMesh(parent, side) {
     at = new T.Vector3(),
     fieldX = new T.Vector3(),
     fieldZ = new T.Vector3();
+  const seat = armholeCurve(armhole, plane, side);
+  const facing = new T.Quaternion(),
+    spoke = new T.Vector3(),
+    bulge = new T.Vector3(),
+    corner = new T.Vector3();
+  const normal = geometry.attributes.normal,
+    normals = new Float32Array(steps * 3);
+  // The first ring is tucked inside the jacket and the second one lies on the
+  // armhole. The cloth is free of the shoulder from the ring at 0.2 on.
+  const seamAt = profile[1],
+    free = 0.2;
   return (shoulder, elbow, wrist) => {
     a.subVectors(elbow, shoulder).normalize();
-    // A raised arm must not lift the cloth above the shoulder line. The limit
-    // fades out when the elbow itself goes above the shoulder.
-    const level = 1 - T.MathUtils.smoothstep(a.y, 0.05, 0.5);
-    const seam = shoulder.y + 0.036;
     b.subVectors(wrist, elbow).normalize();
+    // Outside of the bent elbow, and how far the arm is bent.
+    bulge.subVectors(a, b);
+    const bend = Math.min(1, bulge.length() / 1.41);
+    bulge.normalize();
+    facing.setFromUnitVectors(a, seat.normal);
     xAxis.set(side, 0, 0);
     let k = 0;
     for (const [j, t] of profile.entries()) {
@@ -96,9 +177,16 @@ export function sleeveMesh(parent, side) {
       tangent.lerpVectors(a, b, mix).normalize();
       zAxis.crossVectors(tangent, xAxis).normalize();
       xAxis.crossVectors(zAxis, tangent).normalize();
-      if (t <= 1) center.lerpVectors(shoulder, elbow, t);
+      const loose = Math.max(t, free);
+      if (t <= 1) center.lerpVectors(shoulder, elbow, loose);
       else center.lerpVectors(elbow, wrist, t - 1);
-      if (t < 0) center.x += t * 0.175 * side;
+      // Round the corner of the bent arm instead of folding the cloth on it.
+      const turned = Math.max(0, 1 - Math.abs(t - 1) / 0.24);
+      if (turned)
+        center.addScaledVector(
+          corner.subVectors(shoulder, elbow).add(wrist).sub(elbow),
+          0.06 * turned * turned,
+        );
       if (Math.abs(t - 0.13) < 1e-5) {
         fieldX.copy(xAxis);
         fieldZ.copy(zAxis);
@@ -115,18 +203,35 @@ export function sleeveMesh(parent, side) {
         patch.matrix.setPosition(at);
         patch.matrixWorldNeedsUpdate = true;
       }
-      const hold = level * (1 - T.MathUtils.smoothstep(t, 0.25, 0.9));
-      for (const [u, v, h] of rings[j]) {
-        let y =
-          center.y + squash * (xAxis.y * u + zAxis.y * v) + tangent.y * h;
-        if (y > seam)
-          y -= hold * (y - seam - 0.03 * (1 - Math.exp((seam - y) / 0.03)));
-        position.setXYZ(
-          k++,
-          center.x + xAxis.x * u + zAxis.x * v + tangent.x * h,
-          y,
-          center.z + xAxis.z * u + zAxis.z * v + tangent.z * h,
-        );
+      const s = (t - seamAt) / (free - seamAt);
+      for (const [i, [u, v, h]] of rings[j].entries()) {
+        let x = xAxis.x * u + zAxis.x * v,
+          y = squash * (xAxis.y * u + zAxis.y * v),
+          z = xAxis.z * u + zAxis.z * v;
+        if (turned && bend > 0.05) {
+          // The point of the elbow outside, compressed folds inside.
+          const out =
+            (x * bulge.x + y * bulge.y + z * bulge.z) / Math.hypot(x, y, z);
+          const push =
+            out > 0
+              ? 0.17 * out * out * turned * turned
+              : 0.16 * out * out * Math.sin((t - 1) * 34) * turned;
+          x *= 1 + push * bend;
+          y *= 1 + push * bend;
+          z *= 1 + push * bend;
+        }
+        x += center.x + tangent.x * h;
+        y += center.y + tangent.y * h;
+        z += center.z + tangent.z * h;
+        if (s < 1) {
+          spoke
+            .copy(xAxis)
+            .multiplyScalar(u)
+            .addScaledVector(zAxis, v)
+            .applyQuaternion(facing);
+          seat.blend(position, normals, k, i, Math.max(s, 0), s < 0, spoke, a, x, y, z);
+        } else position.setXYZ(k, x, y, z);
+        k++;
       }
     }
     // The field sits on the straight part of the upper arm, above the elbow blend.
@@ -139,5 +244,14 @@ export function sleeveMesh(parent, side) {
     }
     position.needsUpdate = true;
     fabricNormals(geometry);
+    // Shade across the armhole seam as one surface.
+    const shade = normal.array;
+    for (let i = 0; i < 2 * steps; i++) {
+      const own = i < steps ? 0 : 0.5,
+        at = (steps + i) * 3,
+        from = (i % steps) * 3;
+      for (let n = 0; n < 3; n++)
+        shade[at + n] = normals[from + n] + (shade[at + n] - normals[from + n]) * own;
+    }
   };
 }

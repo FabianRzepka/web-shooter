@@ -10,7 +10,7 @@ export const shapes = {
   wrap: { side: -1, wrist: new V(-0.0497, -0.0346, 0.115) },
 };
 // Gloves look a little larger than the bare hand they were fitted for.
-const bulk = 1.05;
+export const bulk = 1.05;
 // The glove cuff ends this far before the end of the lower arm.
 const cuff = 0.085;
 
