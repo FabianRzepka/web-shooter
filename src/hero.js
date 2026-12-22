@@ -8,7 +8,7 @@ import { sleeveMesh } from "./tailoring.js";
 import { grasp, shapes, showHand, supportGrip } from "./grasp.js";
 import { helmetBadge } from "./patches.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
-import { bindWaist } from "./waist.js";
+import { bindSeat, bindWaist } from "./waist.js";
 import { stepOnStairs } from "./stairs.js";
 import { footwork } from "./footwork.js";
 import { magazineMotion } from "./magazine.js";
@@ -46,6 +46,8 @@ function headModel(parent, isBot) {
       point = new V(),
       anchor = new V();
     const previous = new T.Matrix4();
+    // The lower rings stay in the collar while the cheek moves to the stock.
+    const neck = head.position.clone();
     const offsets = [0.023, 0.024, 0.021, 0.013];
     const weights = [1, 0.76, 0.5, 0.18];
     fitHood = () => {
@@ -56,7 +58,7 @@ function headModel(parent, isBot) {
       for (let i = 0; i < 4 * 48; i++) {
         const row = Math.floor(i / 48);
         point.fromBufferAttribute(bind, i);
-        anchor.copy(point).multiply(head.scale).add(head.position);
+        anchor.copy(point).multiply(head.scale).add(neck);
         anchor.z += offsets[row];
         point.lerp(anchor.applyMatrix4(inv), weights[row]);
         pos.setXYZ(i, point.x, point.y, point.z);
@@ -156,8 +158,6 @@ function armModel(parent, s, isBot) {
 function legModel(root, s) {
   const hip = group(root, s * 0.11, 0, 0);
   const prefix = s < 0 ? "leg0_" : "leg1_";
-  if (!root.userData.simple)
-    playerPart(hip, prefix + "hip", "fabric").scale.set(0.91, 1, 0.95);
   const knee = group(hip, 0, -0.428, 0);
   if (!root.userData.simple) playerPart(knee, prefix + "knee", "fabric");
   const foot = group(knee, 0, -0.4, 0);
@@ -227,7 +227,6 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   body.scale.set(0.746, 1, 0.816);
   let torso;
   if (!isBot) {
-    playerPart(pelvis, "pelvis", "fabric");
     torso = bindWaist(playerPart(chest, "chest", "jacket"), pelvis, chest);
   }
   const harness = isBot ? group(chest) : equipment(chest, "harness");
@@ -246,6 +245,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   const supplies = isBot ? null : supplyModels(chest);
   const legs = sides.map((s) => legModel(pelvis, s)),
     arms = sides.map((s) => armModel(chest, s, isBot));
+  if (!isBot) bindSeat(playerPart(pelvis, "pelvis", "fabric"), pelvis, legs);
   // The holster on the right thigh is only full while the pistol is stowed.
   let holstered = null;
   if (!isBot) {

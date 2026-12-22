@@ -145,6 +145,10 @@ Chrome raid benchmark at 960 × 600, 45 warm-up frames and 300 samples per view.
 
 ## 2026-12-22 · Player refresh
 
-Replaced the hooded sweatshirt with a single-color field jacket: stand collar, full zip and a square patch field on each sleeve. Added tall black lace-up boots, slimmer lower legs, knee pads centred on the joint, larger eyes, one cargo pocket and a thigh holster that empties when the pistol is drawn. Player hands are separate meshes fixed to the weapon, and the arm IK follows their wrists. The relaxed pistol pose points forward with the elbows out. The rig baseline changed only for the four player arm transforms. Bots kept their meshes and poses.
+Replaced the hooded sweatshirt with a plain single-color field jacket: low stand collar, full zip and a square patch field on each sleeve. Added black lace-up boots, slimmer lower legs, knee pads centred on the joint with one strap at mid height, larger eyes, a narrower belt, one plain cargo pocket and a thigh holster that empties when the pistol is drawn.
 
-The bare player went from 72,590 to 51,510 triangles at 17 to 18 draws, and with kit from 111,472 to 92,796 triangles at 23 to 25 draws. The extra draws are the two hands and the holstered pistol, less the removed hood. The operator check ran under software rendering, so GPU frame times were not measured.
+The seat and both thighs are now one mesh in `pelvis`. `bindSeat` skins it to the pelvis and both hip joints, so the thighs no longer cut through the seat and back pockets while running. The player has no `leg0_hip` or `leg1_hip` part any more. Bots still do.
+
+Player hands are separate flat-shaded meshes fixed to the weapon, and the arm IK follows their wrists. The relaxed pistol pose points forward with the elbows out. While aiming, the lower balaclava rings stay in the collar. The rig baseline changed only for the four player arm transforms. Bots kept their meshes and poses.
+
+The bare player went from 72,590 to 46,098 triangles at 17 to 16 draws, and with kit from 111,472 to 87,384 triangles at 23 draws before and after. The operator check ran under software rendering, so GPU frame times were not measured.

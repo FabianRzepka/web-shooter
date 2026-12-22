@@ -3,7 +3,9 @@ import {
   Matrix4,
   Skeleton,
   SkinnedMesh,
+  Sphere,
   Uint8BufferAttribute,
+  Vector3,
 } from "three";
 
 // The two joints share a bind origin in body space. Blend the baked jacket,
@@ -47,4 +49,75 @@ export function bindWaist(mesh, pelvis, chest) {
   mesh.removeFromParent();
   chest.add(torso);
   return torso;
+}
+
+// How far a point of the trousers follows a thigh, and which one. The same
+// field moves cloth, pockets and straps, so nothing cuts through the seat.
+export function seatWeights(x, y, z) {
+  // Cloth far in front of or behind the joint needs a longer transition,
+  // otherwise it folds over itself when the thigh swings. The pocket and the
+  // holster on the outside stay rigid.
+  const far =
+    MathUtils.smoothstep(Math.abs(z), 0.06, 0.13) *
+    (1 - MathUtils.smoothstep(Math.abs(x), 0.185, 0.225));
+  const leg = MathUtils.smoothstep(
+    -y,
+    -0.05 * far,
+    MathUtils.lerp(0.11, z > 0 ? 0.3 : 0.2, far),
+  );
+  const seam = MathUtils.lerp(
+    0.06,
+    0.002,
+    MathUtils.smoothstep(-y, 0.05, 0.18),
+  );
+  const right = MathUtils.smoothstep(x, -seam, seam);
+  return [1 - leg, leg * (1 - right), leg * right];
+}
+
+// The seat and both thighs are one mesh modelled around the pelvis.
+export function bindSeat(mesh, pelvis, legs) {
+  const { geometry, material } = mesh;
+  const position = geometry.getAttribute("position");
+  const joints = new Uint8BufferAttribute(
+    new Uint8Array(4 * position.count),
+    4,
+  );
+  const weights = new Uint8BufferAttribute(
+    new Uint8Array(4 * position.count),
+    4,
+  );
+  for (let i = 0; i < position.count; i++) {
+    const [, left, right] = seatWeights(
+      position.getX(i),
+      position.getY(i),
+      position.getZ(i),
+    );
+    const a = Math.round(255 * left),
+      b = Math.min(255 - a, Math.round(255 * right));
+    joints.setXYZ(i, 0, 1, 2);
+    weights.setXYZ(i, 255 - a - b, a, b);
+  }
+  weights.normalized = true;
+  geometry.setAttribute("skinIndex", joints);
+  geometry.setAttribute("skinWeight", weights);
+  const seat = new SkinnedMesh(geometry, material);
+  seat.bind(
+    new Skeleton(
+      [pelvis, ...legs.map(({ hip }) => hip)],
+      [
+        new Matrix4(),
+        ...legs.map(({ hip }) =>
+          new Matrix4().makeTranslation(hip.position).invert(),
+        ),
+      ],
+    ),
+    new Matrix4(),
+  );
+  // Thighs swing well outside the bind pose.
+  seat.boundingSphere = new Sphere(new Vector3(0, -0.2, 0), 0.9);
+  seat.castShadow = mesh.castShadow;
+  seat.receiveShadow = mesh.receiveShadow;
+  mesh.removeFromParent();
+  pelvis.add(seat);
+  return seat;
 }

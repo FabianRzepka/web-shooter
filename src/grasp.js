@@ -4,10 +4,10 @@ import { Matrix4, Quaternion, Vector3 as V } from "three";
 // hand, relative to the anchor the shape is held at. "side" is the hand the
 // mesh was modelled for: the other one draws it mirrored.
 export const shapes = {
-  trigger: { side: 1, wrist: new V(0.0348, -0.1259, 0.1331) },
-  cup: { side: -1, wrist: new V(-0.0828, -0.1444, 0.0998) },
-  guard: { side: -1, wrist: new V(-0.0662, -0.0642, 0.0877) },
-  wrap: { side: -1, wrist: new V(-0.0497, -0.037, 0.118) },
+  trigger: { side: 1, wrist: new V(0.0348, -0.1259, 0.1301) },
+  cup: { side: -1, wrist: new V(-0.0828, -0.142, 0.0968) },
+  guard: { side: -1, wrist: new V(-0.0679, -0.0593, 0.0847) },
+  wrap: { side: -1, wrist: new V(-0.0497, -0.0346, 0.115) },
 };
 // The glove cuff ends this far before the end of the lower arm.
 const cuff = 0.085;

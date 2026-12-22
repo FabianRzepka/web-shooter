@@ -33,7 +33,10 @@ export function sleeveMesh(parent, side) {
   for (let k = profile.length * steps; k < position.count; k++) {
     const t = -position.getY(k) / 0.305;
     field.push([position.getX(k), position.getZ(k), t]);
-    uv.push(Math.atan2(position.getZ(k), position.getX(k)) / (2 * Math.PI), t * 0.64);
+    uv.push(
+      Math.atan2(position.getZ(k), position.getX(k)) / (2 * Math.PI),
+      t * 0.64,
+    );
   }
   geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   const mesh = new T.Mesh(geometry, jacketFabric);
@@ -42,12 +45,12 @@ export function sleeveMesh(parent, side) {
   mesh.frustumCulled = false;
   parent.add(mesh);
   // Shoulder patch rides on the outer face of each sleeve.
-  const patch = new T.Mesh(patchGeometry(0.105), shoulderPatch.material);
+  const patch = new T.Mesh(patchGeometry(0.096), shoulderPatch.material);
   patch.matrixAutoUpdate = false;
   patch.receiveShadow = true;
   parent.add(patch);
   const patchAt = 0.216,
-    patchOut = 0.1125;
+    patchOut = 0.1004;
   const center = new T.Vector3(),
     a = new T.Vector3(),
     b = new T.Vector3(),

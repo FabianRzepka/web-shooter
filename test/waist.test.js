@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Float32BufferAttribute, Group, Mesh, Vector3 } from "three";
-import { bindWaist } from "../src/waist.js";
+import { bindSeat, bindWaist, seatWeights } from "../src/waist.js";
 import { advanceGait, newGait } from "../src/movement.js";
 
 test("Jacket follows the belt at the hem and the chest above the waist", () => {
@@ -54,4 +54,41 @@ test("Running hips trail turns across the yaw boundary and settle without oversh
     }
     assert.ok(Math.abs(gait.hipLag) < 0.001);
   }
+});
+
+test("Trousers stay whole at the seam and follow their own thigh below it", () => {
+  for (const x of [-0.2, -0.05, 0, 0.05, 0.2])
+    for (const z of [-0.15, 0, 0.15]) {
+      const belt = seatWeights(x, 0.05, z),
+        thigh = seatWeights(x || 0.02, -0.31, z);
+      assert.deepEqual(belt, [1, 0, 0]);
+      assert.equal(thigh[x < 0 ? 1 : 2], 1);
+    }
+  const pelvis = new Group(),
+    legs = [-0.11, 0.11].map((x) => {
+      const hip = new Group();
+      hip.position.x = x;
+      pelvis.add(hip);
+      return { hip };
+    });
+  const cloth = new Mesh();
+  pelvis.add(cloth);
+  const points = [0, -0.14, 0.02, 0.2, -0.3, 0.05, -0.2, 0.06, 0.1];
+  cloth.geometry.setAttribute(
+    "position",
+    new Float32BufferAttribute(points, 3),
+  );
+  const seat = bindSeat(cloth, pelvis, legs);
+  const weights = seat.geometry.getAttribute("skinWeight");
+  for (let i = 0; i < 3; i++) {
+    const sum = weights.getX(i) + weights.getY(i) + weights.getZ(i);
+    assert.ok(Math.abs(sum - 1) < 1e-6);
+  }
+  legs[1].hip.rotation.x = 0.9;
+  pelvis.updateMatrixWorld(true);
+  const moved = seat.getVertexPosition(1, new Vector3());
+  const expected = new Vector3(0.09, -0.3, 0.05).applyMatrix4(
+    legs[1].hip.matrix,
+  );
+  assert.ok(moved.distanceTo(expected) < 1e-6);
 });
