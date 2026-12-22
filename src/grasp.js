@@ -9,6 +9,8 @@ export const shapes = {
   guard: { side: -1, wrist: new V(-0.0679, -0.0593, 0.0847) },
   wrap: { side: -1, wrist: new V(-0.0497, -0.0346, 0.115) },
 };
+// Gloves look a little larger than the bare hand they were fitted for.
+const bulk = 1.05;
 // The glove cuff ends this far before the end of the lower arm.
 const cuff = 0.085;
 
@@ -56,6 +58,7 @@ export function grasp(limb, side, name, anchor, hold, index, solve) {
   wrist.copy(shape.wrist);
   wrist.x *= mirror;
   wrist
+    .multiplyScalar(bulk)
     .add(anchor)
     .multiplyScalar(hold.scale.x)
     .applyQuaternion(hold.quaternion)
@@ -69,7 +72,7 @@ export function grasp(limb, side, name, anchor, hold, index, solve) {
   limb.lower.updateMatrix();
   hold.updateMatrix();
   inverse.copy(limb.lower.matrix).invert();
-  place.compose(anchor, still, size.set(mirror * width, 1, 1));
+  place.compose(anchor, still, size.set(mirror * width * bulk, bulk, bulk));
   const form = limb.hand.forms[name];
   form.matrixAutoUpdate = false;
   form.matrix.copy(inverse).multiply(hold.matrix).multiply(place);

@@ -5,6 +5,26 @@ import { jacketFabric } from "./art.js";
 import { playerGeometry } from "./assets/operator.js";
 import { shoulderPatch, patchGeometry } from "./patches.js";
 
+// The body is scaled in width and depth only. Without this factor an arm that
+// points forwards would look taller than it is wide.
+const squash = 0.78;
+const turn = new T.Matrix4(),
+  flat = new T.Matrix4().makeScale(1, squash, 1),
+  local = new T.Matrix4();
+
+// Keep the cuff and the free fist as round as the sleeve they continue.
+export function fitCuff({ lower, cuff, hand }, side) {
+  turn.makeRotationFromQuaternion(lower.quaternion).scale(lower.scale);
+  local.copy(turn).invert().multiply(flat).multiply(turn);
+  // Along the forearm nothing changes, so the cuff still meets the sleeve.
+  local.elements.splice(4, 3, 0, 1, 0);
+  cuff.matrix.copy(local);
+  cuff.matrixWorldNeedsUpdate = true;
+  const { fist } = hand.forms;
+  fist.matrix.copy(local).multiply(turn.makeScale(-side, 1, 1));
+  fist.matrixWorldNeedsUpdate = true;
+}
+
 // A single tube follows the bent arm. Both segments share the elbow rings,
 // so no cut face is exposed as the hands move from rest to an aiming pose.
 export function sleeveMesh(parent, side) {
@@ -50,7 +70,7 @@ export function sleeveMesh(parent, side) {
   patch.receiveShadow = true;
   parent.add(patch);
   const patchAt = 0.216,
-    patchOut = 0.1004;
+    patchOut = 0.0959;
   const center = new T.Vector3(),
     a = new T.Vector3(),
     b = new T.Vector3(),
@@ -82,11 +102,13 @@ export function sleeveMesh(parent, side) {
       if (Math.abs(t - 0.13) < 1e-5) {
         fieldX.copy(xAxis);
         fieldZ.copy(zAxis);
+        fieldX.y *= squash;
+        fieldZ.y *= squash;
         // Plate normal = outward sleeve axis, plate up = toward the shoulder.
         across.crossVectors(xAxis, tangent);
         up.copy(tangent).negate();
         at.lerpVectors(shoulder, elbow, patchAt).addScaledVector(
-          xAxis,
+          fieldX,
           patchOut,
         );
         patch.matrix.makeBasis(across, up, xAxis);
@@ -95,7 +117,8 @@ export function sleeveMesh(parent, side) {
       }
       const hold = level * (1 - T.MathUtils.smoothstep(t, 0.25, 0.9));
       for (const [u, v, h] of rings[j]) {
-        let y = center.y + xAxis.y * u + zAxis.y * v + tangent.y * h;
+        let y =
+          center.y + squash * (xAxis.y * u + zAxis.y * v) + tangent.y * h;
         if (y > seam)
           y -= hold * (y - seam - 0.03 * (1 - Math.exp((seam - y) / 0.03)));
         position.setXYZ(

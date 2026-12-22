@@ -1395,7 +1395,7 @@ body:not(.lobby) #lobby,
   margin-right: 10px;
 }
 #uniform > div {
-  margin: 17px 0;
+  margin: 21px 0;
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   gap: 9px;
@@ -1439,29 +1439,15 @@ body:not(.lobby) #lobby,
   background-repeat: no-repeat;
   background-color: #0000004d;
 }
-#uniform div.unworn {
-  display: none;
-}
-#uniform div.look button {
-  grid-column: span 4;
-  aspect-ratio: auto;
-  padding: 8px;
-  background: #111518;
-}
 #uniform div [aria-pressed="true"] {
   box-shadow: 0 0 0 2px #141a1d, 0 0 0 4px var(--gold);
 }
-#uniform div:not(.look) [aria-pressed="true"]::after {
+#uniform div [aria-pressed="true"]::after {
   content: "✓";
 }
 #uniform footer {
   display: flex;
   gap: 12px;
-  position: sticky;
-  bottom: -22px;
-  margin: 0 -22px -22px;
-  padding: 14px 22px 22px;
-  background: #0c1011;
 }
 #uniformDone {
   flex: 1;
@@ -1476,11 +1462,6 @@ body:not(.lobby) #lobby,
     transform: translateX(-50%);
     max-height: 51vh;
     padding: 14px;
-  }
-  #uniform footer {
-    bottom: -14px;
-    margin: 0 -14px -14px;
-    padding: 10px 14px 14px;
   }
   #uniform > div {
     margin: 12px 0;

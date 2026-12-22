@@ -4,7 +4,7 @@ import { uniformDye } from "./uniform.js";
 import { playerPart, patrolBody, patrolHair } from "./assets/operator.js";
 import { equipment } from "./assets/props.js";
 import { FISTS, arms as weapons, items } from "./rules.js";
-import { sleeveMesh } from "./tailoring.js";
+import { fitCuff, sleeveMesh } from "./tailoring.js";
 import { grasp, shapes, showHand, supportGrip } from "./grasp.js";
 import { helmetBadge } from "./patches.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
@@ -29,87 +29,54 @@ import { rifle } from "./models.js";
 const sides = [-1, 1],
   pants = 0x786952;
 // The player's neck is shorter than that of the bots.
-const playerHead = 0.64;
+const playerHead = 0.662;
 function headModel(parent, isBot) {
   const head = group(parent, 0, isBot ? 0.69 : playerHead, -0.045);
   if (isBot) head.scale.set(0.81, 0.727, 0.82);
-  else head.scale.set(0.825, 0.695, 0.82);
-  let fitHood, headwear;
+  else head.scale.set(0.792, 0.667, 0.787);
+  let fitHood;
   const cut = group(head);
   if (isBot) patrolHair(cut);
   else {
     const face = group(head);
     playerPart(face, "face");
     const hood = playerPart(head, "mask");
-    hood.material = knitted(hood.geometry, 48);
-    const hem = playerPart(face, "hem");
-    const scarf = playerPart(group(head), "scarf", "fabric");
-    const cap = playerPart(group(head), "cap", "fabric");
-    const fits = [neckCloth(head, hood), neckCloth(head, scarf)];
-    let capped = false;
-    fitHood = () => fits[+capped]();
-    // The cap leaves room for a helmet. The scarf stays on.
-    headwear = (look, helmet) => {
-      capped = look === "Cap";
-      hood.visible = hem.visible = !capped;
-      scarf.visible = capped;
-      cap.visible = capped && !helmet;
-      fitHood();
+    const geo = hood.geometry,
+      pos = geo.attributes.position;
+    hood.material = knitted(geo, 48);
+    const bind = pos.clone(),
+      inv = new T.Matrix4(),
+      point = new V(),
+      anchor = new V();
+    const previous = new T.Matrix4();
+    // The lower rings stay in the collar while the cheek moves to the stock.
+    const neck = head.position.clone();
+    const offsets = [0.023, 0.024, 0.021, 0.013];
+    const weights = [1, 0.76, 0.5, 0.18];
+    fitHood = () => {
+      head.updateMatrix();
+      if (previous.equals(head.matrix)) return;
+      previous.copy(head.matrix);
+      inv.copy(head.matrix).invert();
+      for (let i = 0; i < 4 * 48; i++) {
+        const row = Math.floor(i / 48);
+        point.fromBufferAttribute(bind, i);
+        anchor.copy(point).multiply(head.scale).add(neck);
+        anchor.z += offsets[row];
+        point.lerp(anchor.applyMatrix4(inv), weights[row]);
+        pos.setXYZ(i, point.x, point.y, point.z);
+      }
+      pos.needsUpdate = true;
+      fabricNormals(geo);
     };
-    headwear("Default", false);
+    fitHood();
   }
   const helmets = {
     lightHelmet: helmetModel(head, "lightHelmet", isBot),
     helmet: helmetModel(head, "helmet", isBot),
     heavyHelmet: helmetModel(head, "heavyHelmet", isBot),
   };
-  return { head, cut, helmets, fitHood, headwear };
-}
-
-// The lower edge of a head covering stays in the collar while the cheek moves
-// to the stock. Balaclava rings sit exactly on the listed heights.
-const collar = [
-  { y: -0.24, weight: 1, offset: 0.023 },
-  { y: -0.17, weight: 0.76, offset: 0.024 },
-  { y: -0.145, weight: 0.5, offset: 0.021 },
-  { y: -0.107, weight: 0.18, offset: 0.013 },
-  { y: -0.045, weight: 0, offset: 0 },
-];
-function neckCloth(head, { geometry }) {
-  const position = geometry.attributes.position;
-  const bind = position.clone();
-  const cloth = [];
-  for (let i = 0; i < bind.count; i++) {
-    const y = bind.getY(i);
-    const k = collar.findIndex((row) => y < row.y - 1e-4);
-    if (k < 0) continue;
-    const a = collar[Math.max(k - 1, 0)],
-      b = collar[k];
-    const t = k && (y - a.y) / (b.y - a.y);
-    const weight = T.MathUtils.lerp(a.weight, b.weight, t);
-    if (weight > 1e-3)
-      cloth.push([i, weight, T.MathUtils.lerp(a.offset, b.offset, t)]);
-  }
-  const inv = new T.Matrix4(),
-    previous = new T.Matrix4(),
-    point = new V(),
-    anchor = new V();
-  const neck = head.position.clone();
-  return () => {
-    head.updateMatrix();
-    if (previous.equals(head.matrix)) return;
-    previous.copy(head.matrix);
-    inv.copy(head.matrix).invert();
-    for (const [i, weight, offset] of cloth) {
-      point.fromBufferAttribute(bind, i);
-      anchor.copy(point).multiply(head.scale).add(neck);
-      anchor.z += offset;
-      point.lerp(anchor.applyMatrix4(inv), weight);
-      position.setXYZ(i, point.x, point.y, point.z);
-    }
-    position.needsUpdate = true;
-    fabricNormals(geometry);
-  };
+  return { head, cut, helmets, fitHood };
 }
 
 function helmetModel(head, tier, isBot) {
@@ -163,7 +130,7 @@ function supplyModels(chest) {
   armor.visible = med.visible = false;
   return { armor, med };
 }
-function handModel(lower, side) {
+function handModel(lower) {
   const root = group(lower);
   const forms = {};
   for (const name of ["fist", ...Object.keys(shapes)]) {
@@ -173,22 +140,27 @@ function handModel(lower, side) {
     forms[name] = form;
   }
   // The free fist hangs straight off the forearm.
-  forms.fist.scale.x = -side;
+  forms.fist.matrixAutoUpdate = false;
   return { root, forms };
 }
 
 function armModel(parent, s, isBot) {
   const upper = group(parent),
     lower = group(parent);
+  let cuff;
   if (!isBot) {
     lower.scale.set(0.91, 1, 0.94);
-    playerPart(lower, s < 0 ? "arm0_lower" : "arm1_lower", "fabric");
+    cuff = playerPart(lower, s < 0 ? "arm0_lower" : "arm1_lower", "fabric");
+    cuff.matrixAutoUpdate = false;
   }
   return {
     upper,
     lower,
+    cuff,
+    // The body scale shortens a forward reach, so the player's arms are longer.
+    bone: isBot ? 0.307 : 0.322,
     sleeve: isBot ? null : sleeveMesh(parent, s),
-    hand: isBot ? null : handModel(lower, s),
+    hand: isBot ? null : handModel(lower),
   };
 }
 function legModel(root, s) {
@@ -207,7 +179,7 @@ const down = new V(0, -1, 0),
   hand = new V(),
   elbow = new V();
 function reach(
-  { upper, lower, sleeve },
+  limb,
   s,
   target,
   impact = 0,
@@ -217,6 +189,7 @@ function reach(
   swing = 0,
   draw = true,
 ) {
+  const { upper, lower, sleeve, bone } = limb;
   upper.position.set(
     0.224 * s,
     0.441 + impact * 0.12 + shrug,
@@ -239,7 +212,7 @@ function reach(
     .addScaledVector(dir, length * 0.5)
     .addScaledVector(
       bend,
-      Math.sqrt(Math.max(0, 0.307 ** 2 - length ** 2 * 0.25)),
+      Math.sqrt(Math.max(0, bone ** 2 - length ** 2 * 0.25)),
     );
   if (draw) sleeve?.(upper.position, elbow, target);
   for (const [joint, a, b] of [
@@ -251,6 +224,7 @@ function reach(
     joint.scale.y = dir.length() / 0.305;
     joint.quaternion.setFromUnitVectors(down, dir.normalize());
   }
+  if (sleeve && draw) fitCuff(limb, s);
 }
 export function hero(world, isBot = false, weaponIndex = 0) {
   const root = group(world);
@@ -268,7 +242,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     pressed = pressedJacket(jacket);
   }
   const harness = isBot ? group(chest) : equipment(chest, "harness");
-  const { head, cut, helmets, fitHood, headwear } = headModel(chest, isBot);
+  const { head, cut, helmets, fitHood } = headModel(chest, isBot);
   const vest = equipment(chest, "vest");
   const basicVest = equipment(chest, "basicVest");
   const lightVest = equipment(chest, "lightVest");
@@ -294,13 +268,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   }
   const care = isBot ? null : fieldCare(chest, head, arms, reach);
   const adjustFeet = footwork(legs, body.scale);
-  const tint = isBot ? null : uniformDye(body);
-  let look, helmeted = false;
-  function dye(choices) {
-    tint(choices);
-    look = choices.Headwear;
-    headwear(look, helmeted);
-  }
+  const dye = isBot ? null : uniformDye(body);
   if (isBot) torso = patrolBody(body, pelvis, chest, head, arms, legs);
   const hold = group(chest),
     guns = isBot ? [] : weapons.map((_, i) => rifle(hold, i));
@@ -325,7 +293,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     const power = Math.min(0.225, 0.047 + kick * 5.7);
     shots.push({ age: 0, power, bias: Math.random() * 0.46 - 0.23 });
   }
-  let hipDrop = 0;
+  let hipDrop = 0,
+    course = 0;
   let airBlend = 0,
     lead = 1,
     gripped = false,
@@ -345,8 +314,6 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     cut.visible = isBot && !kit.helmet;
     const tier = items[kit.helmet]?.base ?? (kit.helmet && "helmet");
     for (const id in helmets) helmets[id].visible = id === tier;
-    helmeted = !!tier;
-    headwear?.(look, helmeted);
     lightVest.visible = String(kit.vest).startsWith("lightVest");
     basicVest.visible = items[kit.vest]?.base === "basicVest";
     vest.visible = !!kit.vest && !lightVest.visible && !basicVest.visible;
@@ -425,7 +392,25 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     const strafe = lateral * weight;
     // Lead a diagonal with the outside hip, reversing the turn when backing up.
     const diagonal = 2 * strafe * forward;
-    const hipTurn = (isBot ? 0.38 : 0.74) * strafe + 0.19 * diagonal;
+    let hipTurn = 0.38 * strafe + 0.19 * diagonal;
+    // Direction of travel seen from the hips.
+    let ahead = forward,
+      aside = lateral;
+    if (!isBot) {
+      // The player runs along the path with the hips turned towards it.
+      // Backing up reverses the turn, so the heels lead.
+      const target = T.MathUtils.lerp(
+        Math.atan2(-lateral, -forward),
+        Math.atan2(lateral, forward),
+        T.MathUtils.smoothstep(forward, -0.5, -0.08),
+      );
+      course = T.MathUtils.damp(course, target * weight, 11, dt);
+      hipTurn = (0.54 - 0.1 * ads) * course;
+      const c = Math.cos(hipTurn),
+        s = Math.sin(hipTurn);
+      ahead = forward * c + lateral * s;
+      aside = lateral * c - forward * s;
+    }
     const drive = T.MathUtils.clamp((gait.forward - gait.drive) / 2.4, -1, 1);
     // At walking speed a small sidestep already has a full lateral direction.
     // Scale the lean separately so the feet still follow the actual path.
@@ -436,7 +421,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     const grade = !air && slope ? Math.hypot(slope.x, slope.z) / slope.y : 0;
     const hill = T.MathUtils.smoothstep(grade, 0, 0.7);
     const contact =
-      supportFraction(length, run, lateral, pace) * (1 - 0.24 * stairs - 0.28 * hill);
+      supportFraction(length, run, aside, pace) * (1 - 0.24 * stairs - 0.28 * hill);
     const support = phase - pi * contact;
     const stride =
       pace *
@@ -450,9 +435,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     const breath = Math.sin(breathing) + 0.19 * Math.sin(2 * breathing - 0.7);
     // The advancing leg brings its hip forward. The opposite shoulder
     // follows a little later while the planted boot stays in world space.
-    const twist = -Math.cos(phase + 0.22) * weight * forward;
+    const twist = -Math.cos(phase + 0.22) * weight * ahead;
     const shoulders =
-      -Math.cos(phase - 0.24 + 0.07 * breath) * weight * forward;
+      -Math.cos(phase - 0.24 + 0.07 * breath) * weight * ahead;
     const bounce =
       -Math.cos(support * 2) * weight * (1 - 0.53 * plant) * (1 - 0.7 * stairs);
     const low = crouch * (1 - airBlend);
@@ -546,7 +531,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       0.06 * ads -
       0.055 * plant +
       pitch * (0.36 - 0.16 * low) +
-      (isBot ? 0 : 0.026 * weight * forward + 0.085 * sprint);
+      (isBot ? 0 : 0.026 * weight * forward + 0.085 * sprint + 0.06 * plant);
     pelvis.rotation.y =
       (0.112 + 0.053 * sprint) * twist * (1 - 0.46 * plant) -
       hipTurn -
@@ -565,6 +550,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
           0.105 * downward +
           0.12 * forwardLean +
           (isBot ? 0 : 0.13 * weight * (1 - ads))) -
+        (isBot ? 0 : (0.2 - 0.12 * ads) * hipTurn) -
         (0.078 + 0.038 * stride + 0.026 * sprint) *
           shoulders *
           (1 - 0.65 * ready) +
@@ -581,9 +567,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       "YXZ",
     );
     head.position.set(
-      side * (pistol ? 0.015 : 0.052) * cheek,
-      (isBot ? 0.69 : playerHead) - 0.035 * cheek,
-      -0.045 - 0.018 * cheek,
+      side * (pistol ? 0.015 : isBot ? 0.052 : 0.034) * cheek,
+      isBot ? 0.69 - 0.035 * cheek : playerHead - 0.024 * cheek,
+      -0.045 - (isBot ? 0.018 : 0.006) * cheek,
     );
     head.rotation.set(
       pitch * 0.86 -
@@ -610,8 +596,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     const tuck = runningJump
       ? 0.57 * T.MathUtils.smoothstep(vy, -3.8, 0.4)
       : T.MathUtils.smoothstep(vy, -6.4, -0.2);
-    const shuffle = Math.abs(strafe);
-    const retreat = Math.max(0, -forward) * weight;
+    const shuffle = Math.abs(aside) * weight;
+    const retreat = Math.max(0, -ahead) * weight;
     const compact = (0.5 * shuffle ** 2 + 0.37 * retreat ** 2) *
       (1 - stairs) * (1 - hill) * (1 - 0.5 * sprint);
     legs.forEach((limb, i) => {
@@ -622,16 +608,16 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         contact,
         low,
         pace,
-        forward * (1 - stairs) * (1 - 0.55 * hill),
+        ahead * (1 - stairs) * (1 - 0.55 * hill),
       );
       const swing = step.reach * weight * contact * length;
       const leading = s === lead;
       const width =
-        0.153 +
+        (isBot ? 0.153 : 0.166) +
         0.075 * low +
         0.026 * rest +
         0.055 * plant +
-        (isBot ? 0.155 : 0.035) * shuffle -
+        (isBot ? 0.155 : 0.02) * shuffle -
         0.044 * weight -
         0.02 * stride;
       const stance =
@@ -640,20 +626,26 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         ((0.077 + 0.096 * low + 0.028 * rest) * brace +
           0.068 * plant * (1 - 0.75 * weight));
       limb.toe =
-        -step.toe * weight * forward * (1 - compact) * (1 - 0.32 * plant) -
+        -step.toe * weight * ahead * (1 - compact) * (1 - 0.32 * plant) -
         airBlend * ((leading ? 0.09 : 0.51) * tuck + 0.095);
       limb.yaw =
         -s * (0.103 - 0.087 * stride + 0.19 * low + 0.12 * plant) -
-        ((isBot ? 0.31 : 0.72) + 0.13 * s * strafe) * strafe - 0.16 * diagonal;
+        (isBot
+          ? (0.31 + 0.13 * s * strafe) * strafe + 0.16 * diagonal
+          : hipTurn + 0.4 * (course - hipTurn));
       limb.target.set(
-        s * width + (lateral * swing) / body.scale.x,
+        s * width * (isBot ? 1 : Math.cos(hipTurn)) +
+          (lateral * swing) / body.scale.x,
         0.093 +
           step.lift * weight * (1 - compact) * (1 - 0.32 * plant) * (1 - 0.48 * stairs) +
           airBlend * (0.045 + (leading ? 0.305 : 0.13) * tuck),
         (-forward * swing) / body.scale.z -
           stance +
           0.024 * low +
-          s * (0.055 * strafe + 0.06 * diagonal) +
+          s *
+            (isBot
+              ? 0.055 * strafe + 0.06 * diagonal
+              : (width * Math.sin(hipTurn) * body.scale.x) / body.scale.z) +
           airBlend * (leading ? -0.12 - 0.18 * tuck : 0.09 + 0.14 * tuck),
       );
       if (turn || gait.pivot) {
@@ -673,7 +665,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         limb.yaw += offset;
       }
     });
-    const stopLoad = adjustFeet(gait, weight, air, dt, stride);
+    const stopLoad = adjustFeet(gait, weight, air, dt, stride, course);
     pelvis.position.x += 0.042 * stopLoad;
     chest.position.x += 0.031 * stopLoad;
     pelvis.rotation.z += 0.026 * stopLoad;
@@ -712,7 +704,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         swayGun * 0.54 -
         side * 0.088 * load,
       0.393 +
-        ((pistol ? 0.134 : 0.089) - (isBot ? 0 : 0.034)) *
+        ((pistol ? 0.134 : 0.089) - (isBot ? 0 : 0.016)) *
           liftGun *
           (1 - 0.79 * downward) +
         0.043 * liftGun * T.MathUtils.smoothstep(pitch, 0.12, 0.82) -
@@ -743,6 +735,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         0.062 * swap +
         0.032 * low,
     );
+    if (!isBot && !pistol) {
+      // Hold rifles closer, so the supporting elbow stays bent.
+      hold.position.x -= side * (0.012 * rest + 0.02 * liftGun);
+      hold.position.z += 0.03 * shouldering + 0.052 * rest;
+    }
     hold.rotation.set(
       pitch * 0.88 -
         0.158 * (1 - ads) +
@@ -818,6 +815,13 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       hold.rotateY(side * 0.3 * patrol);
       hold.rotateX(-0.42 * patrol);
       hold.rotateZ(side * 0.12 * patrol);
+      if (!isBot) {
+        // Keep the supporting elbow bent and clear of the ribs.
+        hold.position.x -= side * 0.035 * patrol;
+        hold.position.y += 0.045 * patrol;
+        hold.position.z += 0.035 * patrol;
+        hold.rotateY(side * 0.16 * patrol);
+      }
     }
     hold.rotateY(swayGun + side * 0.09 * shot.settle);
     hold.rotateZ(side * (0.23 * recoil - 0.07 * seat - 0.17 * align) + swayGun);
@@ -937,6 +941,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
             0.09 * arc +
             // Keep both elbows clear of the torso and vest in every armed pose.
             0.62 +
+            (isBot ? 0 : supportHand * (1.7 - 2.05 * liftGun)) +
             (pistol ? 1.35 : 0.12) * rest -
             (pistol ? 0.45 : 0) * liftGun * (1 - supportHand) +
             0.032 * breath +
@@ -1015,7 +1020,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     hold,
     guns,
     dress,
-    dye: isBot ? null : dye,
+    dye,
     animate,
   };
 }

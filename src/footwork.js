@@ -13,7 +13,7 @@ export function footwork(legs, scale) {
     f.z = gait.pathZ - s * x + c * z;
   }
 
-  return function adjust(gait, travelling, air, dt, stride = 0) {
+  return function adjust(gait, travelling, air, dt, stride = 0, course = 0) {
     const c = Math.cos(gait.facing),
       s = Math.sin(gait.facing);
     if (current !== gait) {
@@ -123,19 +123,27 @@ export function footwork(legs, scale) {
         }
       }
     }
-    // Keep an inside lane for the swinging boot on diagonal cuts.
+    // Keep an inside lane for the swinging boot on diagonal cuts. The lanes
+    // run along the course when the hips turn towards it.
     const left = legs[0].target,
       right = legs[1].target;
-    const width = Math.abs(scale.x);
+    const width = Math.abs(scale.x),
+      depth = Math.abs(scale.z);
+    const across = Math.cos(course),
+      along = Math.sin(course);
+    const dx = (right.x - left.x) * width,
+      dz = (right.z - left.z) * depth;
     // Staggered boots can pass closer on a diagonal than side by side.
-    const stagger = MathUtils.smoothstep(Math.abs(right.z - left.z) * Math.abs(scale.z), 0.08, 0.29);
-    const clearance = 0.162 - 0.033 * stride - 0.045 * stagger - (right.x - left.x) * width;
+    const stagger = MathUtils.smoothstep(Math.abs(dz * across - dx * along), 0.08, 0.29);
+    const clearance = 0.162 - 0.033 * stride - 0.045 * stagger - (dx * across + dz * along);
     if (clearance > 0) {
       const transfer = feet[0].planted !== feet[1].planted
         ? Number(feet[0].planted)
         : MathUtils.smoothstep(right.y - left.y, -0.05, 0.05);
-      left.x -= (clearance * (1 - transfer)) / width;
-      right.x += (clearance * transfer) / width;
+      left.x -= (clearance * (1 - transfer) * across) / width;
+      left.z -= (clearance * (1 - transfer) * along) / depth;
+      right.x += (clearance * transfer * across) / width;
+      right.z += (clearance * transfer * along) / depth;
     }
     for (let i = 0; i < 2; i++) {
       const limb = legs[i],
