@@ -10,7 +10,8 @@ import {
 
 // The two joints share a bind origin in body space. Blend the baked jacket,
 // zipper and webbing together so the hem stays tucked into the moving belt.
-export function jointWeights(geometry, joint) {
+// Cloth between low and high passes from the pelvis to the chest.
+export function jointWeights(geometry, joint, low = 0.091, high = 0.321) {
   const positions = geometry.getAttribute("position");
   const joints = new Uint8BufferAttribute(
     new Uint8Array(4 * positions.count),
@@ -27,7 +28,7 @@ export function jointWeights(geometry, joint) {
       continue;
     }
     const upper = Math.round(
-      255 * MathUtils.smoothstep(positions.getY(i), 0.091, 0.321),
+      255 * MathUtils.smoothstep(positions.getY(i), low, high),
     );
     joints.setY(i, 1);
     weights.setXY(i, 255 - upper, upper);
@@ -68,7 +69,7 @@ export function seatWeights(x, y, z) {
   const seam = MathUtils.lerp(
     0.06,
     0.002,
-    MathUtils.smoothstep(-y, 0.05, 0.18),
+    MathUtils.smoothstep(-y, 0.04, 0.15),
   );
   const right = MathUtils.smoothstep(x, -seam, seam);
   return [1 - leg, leg * (1 - right), leg * right];
@@ -120,4 +121,26 @@ export function bindSeat(mesh, pelvis, legs) {
   mesh.removeFromParent();
   pelvis.add(seat);
   return seat;
+}
+
+// A plate carrier presses the jacket flat and carries it along. The vest is
+// rigid, so cloth that bends at the waist would show through its lower edge.
+export function pressedJacket(geometry) {
+  const pressed = geometry.clone();
+  for (const [name, attribute] of Object.entries(geometry.attributes))
+    if (name !== "position") pressed.setAttribute(name, attribute);
+  pressed.setIndex(geometry.index);
+  jointWeights(pressed, 1, 0.05, 0.13);
+  const position = pressed.getAttribute("position");
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    const k =
+      1 -
+      0.09 *
+        MathUtils.smoothstep(y, 0.055, 0.1) *
+        (1 - MathUtils.smoothstep(y, 0.42, 0.5));
+    position.setX(i, position.getX(i) * k);
+    position.setZ(i, position.getZ(i) * k);
+  }
+  return pressed;
 }

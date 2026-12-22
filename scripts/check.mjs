@@ -243,8 +243,10 @@ try {
     function start(sprint) {
       key("KeyX", true);
       key("KeyX", false);
+      // Sprinting needs forward input, so face along the line.
+      debugGame.look(-Math.PI / 2, 0);
       key("ShiftLeft", sprint);
-      key("KeyA", true);
+      key("KeyW", true);
       advance(23);
     }
     function flight(sprint, shiftInAir) {
@@ -274,10 +276,11 @@ try {
     window.dispatchEvent(new MouseEvent("mouseup", { button: 0 }));
     const raising = advance(3),
       fired = advance(14);
-    key("KeyA", false);
+    key("KeyW", false);
     key("ShiftLeft", false);
     key("KeyX", true);
     key("KeyX", false);
+    debugGame.look(0, 0);
     return { walk, shifted, jump, tucked, raising, fired };
   });
   assert.deepEqual(movement.shifted, movement.walk);

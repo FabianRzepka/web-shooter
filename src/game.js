@@ -1993,7 +1993,8 @@ function step(dt) {
     !engaging;
   const dx = Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
     dz = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
-  const sprint = staminaStep(p, dt, wantsSprint && !!(dx || dz));
+  // Sprinting needs forward input. Sideways and backwards stay at a jog.
+  const sprint = staminaStep(p, dt, wantsSprint && dz > 0);
   const held = weapon(p.index, p.mods);
   updateCarry(
     gait,

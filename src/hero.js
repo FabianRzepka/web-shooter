@@ -8,7 +8,7 @@ import { sleeveMesh } from "./tailoring.js";
 import { grasp, shapes, showHand, supportGrip } from "./grasp.js";
 import { helmetBadge } from "./patches.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
-import { bindSeat, bindWaist } from "./waist.js";
+import { bindSeat, bindWaist, pressedJacket } from "./waist.js";
 import { stepOnStairs } from "./stairs.js";
 import { footwork } from "./footwork.js";
 import { magazineMotion } from "./magazine.js";
@@ -28,52 +28,88 @@ import { knitted } from "./art.js";
 import { rifle } from "./models.js";
 const sides = [-1, 1],
   pants = 0x786952;
+// The player's neck is shorter than that of the bots.
+const playerHead = 0.64;
 function headModel(parent, isBot) {
-  const head = group(parent, 0, 0.69, -0.045);
-  head.scale.set(0.81, 0.727, 0.82);
-  let fitHood;
+  const head = group(parent, 0, isBot ? 0.69 : playerHead, -0.045);
+  if (isBot) head.scale.set(0.81, 0.727, 0.82);
+  else head.scale.set(0.825, 0.695, 0.82);
+  let fitHood, headwear;
   const cut = group(head);
   if (isBot) patrolHair(cut);
   else {
     const face = group(head);
     playerPart(face, "face");
     const hood = playerPart(head, "mask");
-    const geo = hood.geometry,
-      pos = geo.attributes.position;
-    hood.material = knitted(geo, 48);
-    const bind = pos.clone(),
-      inv = new T.Matrix4(),
-      point = new V(),
-      anchor = new V();
-    const previous = new T.Matrix4();
-    // The lower rings stay in the collar while the cheek moves to the stock.
-    const neck = head.position.clone();
-    const offsets = [0.023, 0.024, 0.021, 0.013];
-    const weights = [1, 0.76, 0.5, 0.18];
-    fitHood = () => {
-      head.updateMatrix();
-      if (previous.equals(head.matrix)) return;
-      previous.copy(head.matrix);
-      inv.copy(head.matrix).invert();
-      for (let i = 0; i < 4 * 48; i++) {
-        const row = Math.floor(i / 48);
-        point.fromBufferAttribute(bind, i);
-        anchor.copy(point).multiply(head.scale).add(neck);
-        anchor.z += offsets[row];
-        point.lerp(anchor.applyMatrix4(inv), weights[row]);
-        pos.setXYZ(i, point.x, point.y, point.z);
-      }
-      pos.needsUpdate = true;
-      fabricNormals(geo);
+    hood.material = knitted(hood.geometry, 48);
+    const hem = playerPart(face, "hem");
+    const scarf = playerPart(group(head), "scarf", "fabric");
+    const cap = playerPart(group(head), "cap", "fabric");
+    const fits = [neckCloth(head, hood), neckCloth(head, scarf)];
+    let capped = false;
+    fitHood = () => fits[+capped]();
+    // The cap leaves room for a helmet. The scarf stays on.
+    headwear = (look, helmet) => {
+      capped = look === "Cap";
+      hood.visible = hem.visible = !capped;
+      scarf.visible = capped;
+      cap.visible = capped && !helmet;
+      fitHood();
     };
-    fitHood();
+    headwear("Default", false);
   }
   const helmets = {
     lightHelmet: helmetModel(head, "lightHelmet", isBot),
     helmet: helmetModel(head, "helmet", isBot),
     heavyHelmet: helmetModel(head, "heavyHelmet", isBot),
   };
-  return { head, cut, helmets, fitHood };
+  return { head, cut, helmets, fitHood, headwear };
+}
+
+// The lower edge of a head covering stays in the collar while the cheek moves
+// to the stock. Balaclava rings sit exactly on the listed heights.
+const collar = [
+  { y: -0.24, weight: 1, offset: 0.023 },
+  { y: -0.17, weight: 0.76, offset: 0.024 },
+  { y: -0.145, weight: 0.5, offset: 0.021 },
+  { y: -0.107, weight: 0.18, offset: 0.013 },
+  { y: -0.045, weight: 0, offset: 0 },
+];
+function neckCloth(head, { geometry }) {
+  const position = geometry.attributes.position;
+  const bind = position.clone();
+  const cloth = [];
+  for (let i = 0; i < bind.count; i++) {
+    const y = bind.getY(i);
+    const k = collar.findIndex((row) => y < row.y - 1e-4);
+    if (k < 0) continue;
+    const a = collar[Math.max(k - 1, 0)],
+      b = collar[k];
+    const t = k && (y - a.y) / (b.y - a.y);
+    const weight = T.MathUtils.lerp(a.weight, b.weight, t);
+    if (weight > 1e-3)
+      cloth.push([i, weight, T.MathUtils.lerp(a.offset, b.offset, t)]);
+  }
+  const inv = new T.Matrix4(),
+    previous = new T.Matrix4(),
+    point = new V(),
+    anchor = new V();
+  const neck = head.position.clone();
+  return () => {
+    head.updateMatrix();
+    if (previous.equals(head.matrix)) return;
+    previous.copy(head.matrix);
+    inv.copy(head.matrix).invert();
+    for (const [i, weight, offset] of cloth) {
+      point.fromBufferAttribute(bind, i);
+      anchor.copy(point).multiply(head.scale).add(neck);
+      anchor.z += offset;
+      point.lerp(anchor.applyMatrix4(inv), weight);
+      position.setXYZ(i, point.x, point.y, point.z);
+    }
+    position.needsUpdate = true;
+    fabricNormals(geometry);
+  };
 }
 
 function helmetModel(head, tier, isBot) {
@@ -225,12 +261,14 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     chest = group(body);
   const shadow = blob(world, 0, 0, 1.35, 0.95, 0.6);
   body.scale.set(0.746, 1, 0.816);
-  let torso;
+  let torso, jacket, pressed;
   if (!isBot) {
     torso = bindWaist(playerPart(chest, "chest", "jacket"), pelvis, chest);
+    jacket = torso.geometry;
+    pressed = pressedJacket(jacket);
   }
   const harness = isBot ? group(chest) : equipment(chest, "harness");
-  const { head, cut, helmets, fitHood } = headModel(chest, isBot);
+  const { head, cut, helmets, fitHood, headwear } = headModel(chest, isBot);
   const vest = equipment(chest, "vest");
   const basicVest = equipment(chest, "basicVest");
   const lightVest = equipment(chest, "lightVest");
@@ -256,7 +294,13 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   }
   const care = isBot ? null : fieldCare(chest, head, arms, reach);
   const adjustFeet = footwork(legs, body.scale);
-  const dye = isBot ? null : uniformDye(body);
+  const tint = isBot ? null : uniformDye(body);
+  let look, helmeted = false;
+  function dye(choices) {
+    tint(choices);
+    look = choices.Headwear;
+    headwear(look, helmeted);
+  }
   if (isBot) torso = patrolBody(body, pelvis, chest, head, arms, legs);
   const hold = group(chest),
     guns = isBot ? [] : weapons.map((_, i) => rifle(hold, i));
@@ -301,6 +345,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     cut.visible = isBot && !kit.helmet;
     const tier = items[kit.helmet]?.base ?? (kit.helmet && "helmet");
     for (const id in helmets) helmets[id].visible = id === tier;
+    helmeted = !!tier;
+    headwear?.(look, helmeted);
     lightVest.visible = String(kit.vest).startsWith("lightVest");
     basicVest.visible = items[kit.vest]?.base === "basicVest";
     vest.visible = !!kit.vest && !lightVest.visible && !basicVest.visible;
@@ -308,6 +354,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     for (const id in packs) packs[id].visible = !!kit.pack && packs[id] === bag;
     bag.position.z = kit.vest ? 0.056 : 0;
     harness.visible = !!kit.pack && !kit.vest;
+    if (pressed) torso.geometry = kit.vest ? pressed : jacket;
     guns.forEach((g, i) => {
       g.root.visible = i === p.index;
       g.update(p.mods[i]);
@@ -378,7 +425,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     const strafe = lateral * weight;
     // Lead a diagonal with the outside hip, reversing the turn when backing up.
     const diagonal = 2 * strafe * forward;
-    const hipTurn = 0.38 * strafe + 0.19 * diagonal;
+    const hipTurn = (isBot ? 0.38 : 0.74) * strafe + 0.19 * diagonal;
     const drive = T.MathUtils.clamp((gait.forward - gait.drive) / 2.4, -1, 1);
     // At walking speed a small sidestep already has a full lateral direction.
     // Scale the lean separately so the feet still follow the actual path.
@@ -498,7 +545,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       0.24 * low -
       0.06 * ads -
       0.055 * plant +
-      pitch * (0.36 - 0.16 * low);
+      pitch * (0.36 - 0.16 * low) +
+      (isBot ? 0 : 0.026 * weight * forward + 0.085 * sprint);
     pelvis.rotation.y =
       (0.112 + 0.053 * sprint) * twist * (1 - 0.46 * plant) -
       hipTurn -
@@ -515,7 +563,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
           0.125 * ads +
           0.197 * rest +
           0.105 * downward +
-          0.12 * forwardLean) -
+          0.12 * forwardLean +
+          (isBot ? 0 : 0.13 * weight * (1 - ads))) -
         (0.078 + 0.038 * stride + 0.026 * sprint) *
           shoulders *
           (1 - 0.65 * ready) +
@@ -533,7 +582,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     );
     head.position.set(
       side * (pistol ? 0.015 : 0.052) * cheek,
-      0.69 - 0.035 * cheek,
+      (isBot ? 0.69 : playerHead) - 0.035 * cheek,
       -0.045 - 0.018 * cheek,
     );
     head.rotation.set(
@@ -582,7 +631,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         0.075 * low +
         0.026 * rest +
         0.055 * plant +
-        0.155 * shuffle -
+        (isBot ? 0.155 : 0.035) * shuffle -
         0.044 * weight -
         0.02 * stride;
       const stance =
@@ -595,7 +644,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         airBlend * ((leading ? 0.09 : 0.51) * tuck + 0.095);
       limb.yaw =
         -s * (0.103 - 0.087 * stride + 0.19 * low + 0.12 * plant) -
-        (0.31 + 0.13 * s * strafe) * strafe - 0.16 * diagonal;
+        ((isBot ? 0.31 : 0.72) + 0.13 * s * strafe) * strafe - 0.16 * diagonal;
       limb.target.set(
         s * width + (lateral * swing) / body.scale.x,
         0.093 +
@@ -663,7 +712,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         swayGun * 0.54 -
         side * 0.088 * load,
       0.393 +
-        (pistol ? 0.134 : 0.089) * liftGun * (1 - 0.79 * downward) +
+        ((pistol ? 0.134 : 0.089) - (isBot ? 0 : 0.034)) *
+          liftGun *
+          (1 - 0.79 * downward) +
         0.043 * liftGun * T.MathUtils.smoothstep(pitch, 0.12, 0.82) -
         0.049 * (shouldering - liftGun) +
         0.061 * ads +
@@ -964,7 +1015,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     hold,
     guns,
     dress,
-    dye,
+    dye: isBot ? null : dye,
     animate,
   };
 }

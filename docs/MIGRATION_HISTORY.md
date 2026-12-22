@@ -149,6 +149,12 @@ Replaced the hooded sweatshirt with a plain single-color field jacket: low stand
 
 The seat and both thighs are now one mesh in `pelvis`. `bindSeat` skins it to the pelvis and both hip joints, so the thighs no longer cut through the seat and back pockets while running. The player has no `leg0_hip` or `leg1_hip` part any more. Bots still do.
 
-Player hands are separate flat-shaded meshes fixed to the weapon, and the arm IK follows their wrists. The relaxed pistol pose points forward with the elbows out. While aiming, the lower balaclava rings stay in the collar. The rig baseline changed only for the four player arm transforms. Bots kept their meshes and poses.
+Player hands are separate flat-shaded meshes fixed to the weapon, and the arm IK follows their wrists. The relaxed pistol pose points forward with the elbows out. While aiming, the lower balaclava rings stay in the collar. The rig baseline changed only for the player's head and four arm transforms.
 
-The bare player went from 72,590 to 46,098 triangles at 17 to 16 draws, and with kit from 111,472 to 87,384 triangles at 23 draws before and after. The operator check ran under software rendering, so GPU frame times were not measured.
+The player's head sits 0.05 lower than that of the bots, the crotch and belt are higher and the thighs thicker. Standing height is about 7.2 heads with the crotch at 46% of it. While aiming, the sleeve no longer rises above the shoulder line. Strafing turns the hips into the movement instead of spreading the legs, and sprinting now needs forward input. A worn vest switches the jacket to `pressedJacket`, which is flatter and follows the chest rigidly, so cloth no longer shows through the lower edge.
+
+The outfit menu offers a patrol cap with a scarf next to the balaclava, each with its own colors. The choice is stored as `Headwear` in the profile's `uniform`. Saves without it keep the balaclava. The `scarf` part includes the temples and hair, and the cap hides under any helmet.
+
+Bots kept their meshes and poses.
+
+With the rifle and a stowed pistol the bare player went from 77,684 to 52,740 triangles at 18 to 19 draws, and with kit from 111,426 to 88,886 triangles at 21 to 23 draws. The cap and scarf take 55,652 triangles at 19 draws. The operator check ran under software rendering, so GPU frame times were not measured.

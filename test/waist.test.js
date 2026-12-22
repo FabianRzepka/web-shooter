@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Float32BufferAttribute, Group, Mesh, Vector3 } from "three";
-import { bindSeat, bindWaist, seatWeights } from "../src/waist.js";
+import {
+  bindSeat,
+  bindWaist,
+  pressedJacket,
+  seatWeights,
+} from "../src/waist.js";
 import { advanceGait, newGait } from "../src/movement.js";
 
 test("Jacket follows the belt at the hem and the chest above the waist", () => {
@@ -91,4 +96,27 @@ test("Trousers stay whole at the seam and follow their own thigh below it", () =
     legs[1].hip.matrix,
   );
   assert.ok(moved.distanceTo(expected) < 1e-6);
+});
+
+test("A worn vest presses the jacket flat and carries it rigidly", () => {
+  const jacket = new Mesh();
+  const positions = new Float32BufferAttribute(
+    [0.2, 0.04, 0.1, 0.2, 0.15, 0.1, 0.2, 0.3, 0.1, 0.2, 0.52, 0.1],
+    3,
+  );
+  jacket.geometry.setAttribute("position", positions);
+  jacket.geometry.setAttribute("color", positions.clone());
+  jacket.geometry.setIndex([0, 1, 2, 1, 2, 3]);
+  const pressed = pressedJacket(jacket.geometry);
+  const { position, skinWeight, color } = pressed.attributes;
+  // The dye writes to one color buffer for both shapes.
+  assert.equal(color, jacket.geometry.attributes.color);
+  assert.equal(positions.getX(1), Math.fround(0.2));
+  // The hem and the shoulders keep their shape, the part under the vest does not.
+  assert.ok(Math.abs(position.getX(0) - 0.2) < 1e-6);
+  assert.ok(position.getX(1) < 0.183 && position.getX(2) < 0.183);
+  assert.ok(Math.abs(position.getX(3) - 0.2) < 1e-6);
+  // Everything above the belt follows the chest only.
+  for (const i of [1, 2, 3])
+    assert.deepEqual([skinWeight.getX(i), skinWeight.getY(i)], [0, 1]);
 });

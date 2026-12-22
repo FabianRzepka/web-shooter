@@ -64,6 +64,10 @@ export function sleeveMesh(parent, side) {
     fieldZ = new T.Vector3();
   return (shoulder, elbow, wrist) => {
     a.subVectors(elbow, shoulder).normalize();
+    // A raised arm must not lift the cloth above the shoulder line. The limit
+    // fades out when the elbow itself goes above the shoulder.
+    const level = 1 - T.MathUtils.smoothstep(a.y, 0.05, 0.5);
+    const seam = shoulder.y + 0.036;
     b.subVectors(wrist, elbow).normalize();
     xAxis.set(side, 0, 0);
     let k = 0;
@@ -89,11 +93,15 @@ export function sleeveMesh(parent, side) {
         patch.matrix.setPosition(at);
         patch.matrixWorldNeedsUpdate = true;
       }
+      const hold = level * (1 - T.MathUtils.smoothstep(t, 0.25, 0.9));
       for (const [u, v, h] of rings[j]) {
+        let y = center.y + xAxis.y * u + zAxis.y * v + tangent.y * h;
+        if (y > seam)
+          y -= hold * (y - seam - 0.03 * (1 - Math.exp((seam - y) / 0.03)));
         position.setXYZ(
           k++,
           center.x + xAxis.x * u + zAxis.x * v + tangent.x * h,
-          center.y + xAxis.y * u + zAxis.y * v + tangent.y * h,
+          y,
           center.z + xAxis.z * u + zAxis.z * v + tangent.z * h,
         );
       }

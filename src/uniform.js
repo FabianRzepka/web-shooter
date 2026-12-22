@@ -39,17 +39,24 @@ export const canvas = {
   seam: 0x735637,
 };
 export const mask = { base: 0x202129, edge: 0x36363d };
+export const scarf = { base: 0x6e6b55, shadow: 0x5c5946 };
+export const cap = { base: 0x5f5a41, band: 0x545039, under: 0x403d2c };
 // Colors offered for one part only, on top of the shared palette.
 const extra = { Balaclava: { Red: 0x7e1f22 } };
 const colorsFor = (part) => ({ ...palette, ...extra[part] });
 const parts = {
   Balaclava: Object.values(mask),
+  Cap: Object.values(cap),
+  Scarf: Object.values(scarf),
   Shirt: Object.values(fleece),
   Pants: Object.values(canvas),
 };
 // Camo toggle per garment ("On" / "Default" = plain). The print uses a
 // shade of the garment's own color, so every combination stays coherent.
-const camo = { Shirt: "Shirt camo", Pants: "Pants camo" };
+const camo = { Cap: "Cap camo", Shirt: "Shirt camo", Pants: "Pants camo" };
+// What covers the head. Each look brings its own color rows.
+const looks = { Default: "Balaclava", Cap: "Cap & scarf" };
+const wornWith = { Balaclava: "Default", Cap: "Cap", Scarf: "Cap" };
 function camoShade(color) {
   const light = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
   // Dark cloth gets lighter blotches; everything else a deeper tone.
@@ -58,7 +65,10 @@ function camoShade(color) {
 const hex = (h) => "#" + h.toString(16).padStart(6, "0");
 // Picker rows in display order: key in the saved choices, swatches.
 const rows = [
+  ["Headwear", looks, "look"],
   ["Balaclava", { Default: hex(mask.base), ...map(colorsFor("Balaclava")) }],
+  ["Cap", { Default: hex(cap.base), ...map(palette) }],
+  ["Scarf", { Default: hex(scarf.base), ...map(palette) }],
   ["Shirt", { Default: hex(fleece.base), ...map(palette) }],
   ["Pants", { Default: hex(canvas.base), ...map(palette) }],
   ["Patch", badges(), "patch"],
@@ -158,18 +168,25 @@ export function uniformPicker(
       button.setAttribute("aria-pressed", active);
       if (active)
         label.textContent =
-          (name === "Default" && !parts[part] ? "None" : name) +
+          (part === "Headwear"
+            ? ""
+            : name === "Default" && !parts[part]
+              ? "None"
+              : name) +
           (choices[camo[part]] === "On" ? " • Camo" : "");
     }
     for (const [part, box] of toggles) {
       box.checked = choices[camo[part]] === "On";
       box.closest("div").classList.toggle("camoOn", box.checked);
     }
+    for (const [part, row] of headRows)
+      row.classList.toggle("unworn", wornWith[part] !== choices.Headwear);
     shoulderPatch.set(choices.Patch);
     helmetPatch.set(choices["Helmet patch"]);
     apply({ ...choices }, changed);
   }
   const toggles = [];
+  const headRows = [];
   for (const [part, options, kind] of rows) {
     choices[part] = Object.hasOwn(options, saved?.[part])
       ? saved[part]
@@ -177,6 +194,8 @@ export function uniformPicker(
     const row = document.createElement("div");
     row.innerHTML = `<strong>${part}<span></span></strong>`;
     const label = row.querySelector("span");
+    if (kind) row.className = kind;
+    if (wornWith[part]) headRows.push([part, row]);
     if (camo[part]) {
       // Older saves stored a second color name here: treat it as on.
       const was = saved?.[camo[part]];
@@ -194,9 +213,11 @@ export function uniformPicker(
     }
     for (const [name, look] of Object.entries(options)) {
       const button = document.createElement("button");
-      button.title = part + " • " + (kind && name === "Default" ? "None" : name);
+      const none = kind === "patch" && name === "Default";
+      button.title = part + " • " + (kind === "look" ? look : none ? "None" : name);
       button.setAttribute("aria-label", button.title);
-      if (kind && name === "Default") button.className = "none";
+      if (kind === "look") button.textContent = look;
+      else if (none) button.className = "none";
       else if (kind === "patch") {
         button.className = "patch";
         button.style.backgroundImage = `url(${patchSwatch(name)})`;
