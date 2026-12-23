@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Float32BufferAttribute, Group, Mesh, Vector3 } from "three";
+import {
+  CylinderGeometry,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  Vector3,
+} from "three";
 import {
   bindSeat,
   bindWaist,
@@ -21,7 +27,8 @@ test("Jacket follows the belt at the hem and the chest above the waist", () => {
     [0.17, 0.08, 0.11, 0.17, 0.206, 0.11, 0.17, 0.36, 0.11],
     3,
   );
-  jacket.geometry.setAttribute("position", positions);
+  // The jacket is kept in metres, its points are given in chest space.
+  jacket.geometry.setAttribute("position", positions.clone());
   const torso = bindWaist(jacket, pelvis, chest);
   body.position.set(13, 1, -22);
   body.rotation.y = 1.24;
@@ -123,27 +130,78 @@ test("The knee passes smoothly from the thigh over the kneecap to the shin", () 
     assert.ok(cap + shin < 1 + 1e-9 && share >= last - 1e-9 && share - last < 0.06);
     last = share;
   }
+  // The hollow behind the knee folds at the joint, so the back of the thigh
+  // stays with the hip.
+  assert.ok(kneeWeights(0.08, -0.08)[0] > 0.5);
+  assert.deepEqual(kneeWeights(0.08, 0.08), [0, 0]);
+  assert.deepEqual(kneeWeights(-0.08, 0.08), [0, 1]);
+});
+
+test("A bent knee pulls the folds in front of it tight and leaves the rest", () => {
+  const pelvis = new Group();
+  const legs = [-1, 1].map((side) => {
+    const hip = new Group(),
+      knee = new Group();
+    hip.position.set(side * 0.116, -0.05, 0);
+    knee.position.y = -0.4;
+    pelvis.add(hip.add(knee));
+    return { hip, knee };
+  });
+  // A pleated tube around the left leg.
+  const cloth = new Mesh(new CylinderGeometry(0.08, 0.08, 0.6, 24, 40, true));
+  const position = cloth.geometry.getAttribute("position");
+  for (let i = 0; i < position.count; i++) {
+    const pleat = 1 + 0.1 * Math.sin(position.getY(i) * 110);
+    position.setXYZ(
+      i,
+      position.getX(i) * pleat - 0.116,
+      position.getY(i) - 0.4,
+      position.getZ(i) * pleat,
+    );
+  }
+  cloth.geometry.computeVertexNormals();
+  const seat = bindSeat(cloth, pelvis, legs);
+  legs[0].knee.rotation.x = -0.2;
+  legs[1].knee.rotation.x = -1.6;
+  seat.userData.tense();
+  assert.deepEqual(seat.morphTargetInfluences, [0, 1]);
+  const [left, right] = seat.geometry.morphAttributes.position;
+  assert.ok(right.array.every((v) => v === 0));
+  const girth = { loose: [], tight: [] };
+  for (let i = 0; i < position.count; i++) {
+    const moved = Math.hypot(left.getX(i), left.getY(i), left.getZ(i)),
+      y = position.getY(i) + 0.4;
+    if (position.getZ(i) > 0.05 || y > 0.27) assert.equal(moved, 0);
+    assert.ok(moved < 0.025);
+    if (position.getZ(i) > -0.06 || Math.abs(y) > 0.05) continue;
+    const at = (part) =>
+      Math.hypot(position.getX(i) + 0.116 + part * left.getX(i), position.getZ(i) + part * left.getZ(i));
+    girth.loose.push(at(0));
+    girth.tight.push(at(1));
+  }
+  const spread = (list) => Math.max(...list) - Math.min(...list);
+  assert.ok(spread(girth.tight) < 0.6 * spread(girth.loose));
 });
 
 test("A worn vest presses the jacket flat and carries it rigidly", () => {
   const jacket = new Mesh();
   const positions = new Float32BufferAttribute(
-    [0.2, 0.04, 0.1, 0.2, 0.15, 0.1, 0.2, 0.28, 0.1, 0.2, 0.52, 0.1],
+    [0.1, 0.04, 0.1, 0.1, 0.15, 0.1, 0.1, 0.28, 0.1, 0.1, 0.52, 0.1],
     3,
   );
   jacket.geometry.setAttribute("position", positions);
   jacket.geometry.setAttribute("color", positions.clone());
   jacket.geometry.setIndex([0, 1, 2, 1, 2, 3]);
   const pressed = pressedJacket(jacket.geometry);
-  const { position, skinWeight, color } = pressed.attributes;
+  const { position, skinIndex, skinWeight, color } = pressed.attributes;
   // The dye writes to one color buffer for both shapes.
   assert.equal(color, jacket.geometry.attributes.color);
-  assert.equal(positions.getX(1), Math.fround(0.2));
+  assert.equal(positions.getX(1), Math.fround(0.1));
   // The hem and the shoulders keep their shape, the part under the vest does not.
-  assert.ok(Math.abs(position.getX(0) - 0.2) < 1e-6);
-  assert.ok(position.getX(1) < 0.194 && position.getX(2) < 0.194);
-  assert.ok(Math.abs(position.getX(3) - 0.2) < 1e-6);
+  assert.ok(Math.abs(position.getX(0) - 0.1) < 1e-6);
+  assert.ok(position.getX(1) < 0.097 && position.getX(2) < 0.097);
+  assert.ok(Math.abs(position.getX(3) - 0.1) < 1e-6);
   // Everything above the belt follows the chest only.
   for (const i of [1, 2, 3])
-    assert.deepEqual([skinWeight.getX(i), skinWeight.getY(i)], [0, 1]);
+    assert.deepEqual([skinIndex.getX(i), skinWeight.getX(i)], [1, 1]);
 });

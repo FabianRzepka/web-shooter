@@ -199,14 +199,39 @@ export function helmetBadge(helmet) {
   helmet.add(plate);
 }
 
-// A plate bent around the sleeve so its corners do not sink into the cloth.
-export function patchGeometry(radius = 0.1, w = 0.074, h = 0.056) {
-  const g = new T.PlaneGeometry(w, h, 8, 1);
+// A plate bent around an upright cylinder.
+function patchGeometry(radius, w, h) {
+  return bentPlate(w, h, 1, (x) => Math.sqrt(radius * radius - x * x) - radius);
+}
+function bentPlate(w, h, rows, height) {
+  const g = new T.PlaneGeometry(w, h, 8, rows);
   const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i);
-    p.setZ(i, Math.sqrt(radius * radius - x * x) - radius);
-  }
+  for (let i = 0; i < p.count; i++) p.setZ(i, height(p.getX(i), p.getY(i)));
   g.computeVertexNormals();
   return g;
+}
+
+// The badge of one shoulder lies on the patch field of the jacket. "field" holds
+// the middle of the right one, the way it faces and its upper edge in metres,
+// then how far it curves, so that no corner sinks into the cloth.
+export function shoulderBadge(bone, side, field) {
+  const [at, normal, up] = [0, 3, 6].map(
+    (i) => new T.Vector3(side * field[i], field[i + 1], field[i + 2]),
+  );
+  const [across, along, twist] = field.slice(9);
+  const patch = new T.Mesh(
+    bentPlate(
+      0.06,
+      0.045,
+      4,
+      (x, y) => across * x * x + along * y * y + side * twist * x * y,
+    ),
+    shoulderPatch.material,
+  );
+  patch.matrixAutoUpdate = false;
+  patch.receiveShadow = true;
+  patch.matrix
+    .makeBasis(new T.Vector3().crossVectors(up, normal), up, normal)
+    .setPosition(at.addScaledVector(normal, 0.0016));
+  bone.add(patch);
 }

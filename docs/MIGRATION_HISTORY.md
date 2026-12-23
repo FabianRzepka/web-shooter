@@ -175,6 +175,14 @@ The upper arm was reshaped afterwards. In profile the sleeve is widest over the 
 
 The next pass changed the pose and the vests. At rest a rifle hangs across the chest with the muzzle down, the trigger elbow wide and the support elbow back, and the feet stand further apart with the toes out. The head leads the neck. While aiming the chest opens by 0.075 rad, the shoulders stay down, and the head and the gun stay on the sight line. Empty hands use a shorter arm, and `reach` no longer stretches the player's bones towards a distant target, which had lengthened loose arms by up to 2.8%. In the `Player` collections every vest part keeps about half of its former distance from the jacket. The shoulder pads of the vests and the pack harness were straight blocks that ran through the body. They are now bands laid over the shoulder. The refitted parts share smooth corner normals, which cut the GLB files of the vests from 794 to 466 KB.
 
+The eleventh pass rebuilt the bare player after two GLB references of a green uniform and kept the game's eyes, materials and ribbed balaclava. The head, neck, jacket and trousers follow the shape of the reference. The trousers are plain: no pockets, knee pads, holster or stowed pistol. Folds are baked into a shade per vertex and pull tight over a bent knee through a blend shape made at load.
+
+The jacket and both sleeves became one skinned mesh. The separate sleeve parts, `armholeCurve` and `elbowFold` are gone. Fifteen bones carry the jacket: pelvis, chest, collar and, for each arm, a shoulder yoke, three steps of the upper arm, a half-angle elbow and the forearm. The weights around the shoulder are Blender heat weights stored in the model. Separate sleeves had flattened the shoulder and torn the armpit as soon as an arm was raised to aim.
+
+Armed poses were retuned against a penetration check. The elbows stand 20 to 30 degrees off the body, rifles hang closer with the stock in front of the chest, and the pistol is held with bent arms. A standing player lowers the rifle until the next shot. A hand turns around the grip before its wrist bends past the limit in [grasp.js](../src/grasp.js).
+
+The bare player went from 48,566 triangles in 12 draws to 41,721 in 10. In headless Chromium in the cloud workspace, animating the player took 0.15 to 0.22 ms per frame instead of 0.6 to 1.15 ms. GPU frame time was not measured.
+
 Bots kept their meshes and poses.
 
 With the rifle and a stowed pistol the bare player went from 77,684 to 53,852 triangles at 16 draws, and with kit from 111,426 to 89,934 triangles at 20 draws. The extra hand shapes add about 450 KB to the operator GLB. The operator check ran under software rendering, so GPU frame times were not measured.

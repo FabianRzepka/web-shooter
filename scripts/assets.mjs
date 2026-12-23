@@ -78,12 +78,13 @@ async function validate(path, spec) {
         assert(position.array.every(v => Math.abs(v) < 2), node.name + " scale");
         assert(g.index.array.every(i => i < position.count));
         assert.deepEqual(copy.index.array, g.index.array, node.name);
-        if (node.name === "Player_sleeve") {
-          const rings = node.userData.rings;
-          assert(rings.length * 32 === position.count && rings.every(Number.isFinite));
-          assert(rings.some(t => Math.abs(t - 0.13) < 1e-5));
+        if (node.name === "Player_chest") {
+          const { arm, patch } = node.userData;
+          assert(arm.length === 9 && patch.length === 12);
+          assert([...arm, ...patch].every(Number.isFinite));
+          assert(g.attributes._yoke && g.attributes._arm);
         }
-        if (node.name === "Player_mask") assert.equal(position.count, 624);
+        if (node.name === "Player_mask") assert.equal(position.count, 17 * 48);
         parts[node.name] = g.index.count / 3;
       }
     }

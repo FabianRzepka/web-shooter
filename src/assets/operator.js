@@ -9,6 +9,8 @@ import { wristWeight } from "../grasp.js";
 
 // Metres per weapon unit on the player, whose body is slimmer than it is tall.
 const seen = new T.Vector3(0.604, 0.81, 0.661);
+// Byte attributes of the asset and their names in the game.
+const extras = { _print: "printMask", _shade: "shade", _leg: "ownLeg", _yoke: "yoke", _arm: "arm" };
 const templates = new Map();
 let patrol;
 
@@ -20,15 +22,15 @@ export async function loadOperator(encoded) {
   scene.traverse((node) => {
     if (!node.isMesh) return;
     const g = node.geometry;
-    if (g.attributes._print) {
-      const print = g.attributes._print;
-      print.normalized = true;
-      g.setAttribute("printMask", print);
-      g.deleteAttribute("_print");
+    for (const [stored, name] of Object.entries(extras)) {
+      const values = g.attributes[stored];
+      if (!values) continue;
+      values.normalized = true;
+      g.setAttribute(name, values);
+      g.deleteAttribute(stored);
     }
-    // Ring positions and the armhole that the sleeve continues from, or the
-    // wrist of a hand.
-    if (node.userData.rings || node.userData.wrist)
+    // Hanging arm and patch of the jacket, or the wrist of a hand.
+    if (node.userData.arm || node.userData.wrist)
       Object.assign(g.userData, node.userData);
     templates.set(node.name, g);
   });
@@ -36,7 +38,7 @@ export async function loadOperator(encoded) {
 }
 
 export function playerGeometry(name) {
-  // Dye, knit and sleeve deformation must be private to each preview/player.
+  // Dye and skin weights must be private to each preview/player.
   return templates.get("Player_" + name).clone();
 }
 
@@ -53,6 +55,10 @@ export function gloveGeometry(name) {
   if (g) return g;
   g = playerGeometry("hand_" + name);
   projectTexture(g, 1.52);
+  if (!g.hasAttribute("shade")) {
+    const flat = new Uint8Array(g.attributes.position.count).fill(200);
+    g.setAttribute("shade", new T.BufferAttribute(flat, 1, true));
+  }
   const { wrist, along } = g.userData;
   const { position } = g.attributes;
   const joints = new Uint8Array(4 * position.count),

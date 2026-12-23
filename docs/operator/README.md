@@ -24,31 +24,33 @@ Work happens on `claude/project-thread-4aznun`. Fabian has not accepted the play
 | Silhouette and grips | `0cf7a4c`, `fc1eab6` | Wider shoulders, one skinned trouser mesh, one fitted glove per weapon and grip |
 | Second agent | `46fdb07` | Rifle elbow opened while aiming, fuller sleeve cap and hands, back folds, slimmer lower upper arm |
 | Upper arm | `098f084` | Deltoid wider than the elbow in profile, creases fanning out of the bent elbow, trigger elbow clear of the ribs at rest |
-| Pose, head and vests | The commit that adds this row | Rifle across the chest at rest, head ahead of the neck, straighter back while aiming, shorter empty hands, vests and pack straps fitted to the jacket |
+| Pose, head and vests | `8d93b05` | Rifle across the chest at rest, head ahead of the neck, straighter back while aiming, shorter empty hands, vests and pack straps fitted to the jacket |
+| Bare model after two GLB references | The commit that adds this row | New head, jacket and plain trousers. Jacket and sleeves are one mesh on 15 bones. Armed poses retuned, elbows off the body |
 
 Open points:
 
-- Fabian's review of the pose at rest, the aim, the head and the vests.
-- The armhole seam follows the reference, although Fabian once asked for fewer lines on the jacket. Ask before removing it.
-- Wrist bends with the Spark: support 44 and trigger 19 degrees at rest, 21 and 51 while aiming. A vertical foregrip bends the support wrist about 61 degrees at rest. The highest bends remain with the pistol at a sprint, about 70 degrees.
-- `body`, `head`, `hold` and the forearms carry fixed non-uniform scales that define the proportions. Setting them to 1 would widen the player by a third. Remove them only by rebuilding the meshes at final size.
-- The loading picture still shows the previous player. Inventory thumbnails still show the thicker vests. Run `npm run assets:loading` and regenerate the thumbnails once the look is accepted.
-- GPU frame time was never measured on real hardware. The player has 53,852 triangles in 16 draws bare and 89,934 in 20 with kit. Do not exceed that.
+- Fabian's review of the bare model.
+- After that: fit vests, helmets, pack straps and the targets of field care to the new body. The stock still enters a worn vest while aiming and walking.
+- Then record the rig baseline again. `npm run test:operator` reports the new head, chest and arm positions of the player until that is done. The bot must stay equal.
+- `body`, `head`, `hold` and the forearms carry fixed non-uniform scales that define the proportions. The jacket and the gloves compensate them through `metres` in [grasp.js](../../src/grasp.js).
+- The loading picture and the inventory thumbnails still show the previous player. Run `npm run assets:loading` and regenerate the thumbnails once the look is accepted.
+- GPU frame time was never measured on real hardware. The bare player has 41,721 triangles in 10 draws. Boots (4,068 each) and the face (4,256) are the densest parts left.
 
 ## Where to change what
 
 | Part | Place |
 |---|---|
-| Sleeve thickness, cuff, authored creases | `sleeve` in [operator.blend](../../assets/source/operator/operator.blend), 32 vertices per ring |
-| Shoulder cap between jacket and sleeve | `armholeCurve` in [tailoring.js](../../src/tailoring.js) |
-| Creases and point of the bent elbow | `elbowFold` and `sleeveMesh` in [tailoring.js](../../src/tailoring.js) |
+| Jacket, sleeves, cuffs, folds | `chest` in [operator.blend](../../assets/source/operator/operator.blend). Paint `Yoke` and `Arm` again after changes near the armpit. |
+| Bones of the arm and how the elbow and upper arm share them | `sleeveBones` and `sleeveShares` in [tailoring.js](../../src/tailoring.js) |
+| Elbow height for each stance and weapon | `rifleElbows` and `pistolElbows` in [hero.js](../../src/hero.js) |
+| Limit of the wrist | `wristLimit` in [grasp.js](../../src/grasp.js) |
 | Elbow direction, gun position, torso turn, head | `animate` in [hero.js](../../src/hero.js). Guard player changes with `isBot`. |
 | Rifle pose at rest | `slung` in `animate`: `carryPosition`, `carryAngles` and the elbow terms that use `slung` |
 | Straight back while aiming | `open` in `animate`, before the bladed turn |
 | Arm length | `armReach` with a weapon, `freeReach` for empty hands. `reach` never stretches the player's bones. |
 | Vests and pack straps | `Player` collections in [equipment](../../assets/source/equipment). The shoulder bands follow the jacket. After a change to the jacket, fit them again. |
 | Hand shape and choice of grip | `hand_*` parts in the blend file and [grasp.js](../../src/grasp.js) |
-| Trousers, kneecap bones, jacket under a vest | [waist.js](../../src/waist.js) |
+| Skeleton of the jacket, trousers, knees, jacket under a vest | [waist.js](../../src/waist.js) |
 
 After editing the blend file run `npm run assets:operator`. Keep the source, manifest and GLB in one commit. A reshaped weapon needs new hands.
 
@@ -56,8 +58,11 @@ After editing the blend file run `npm run assets:operator`. Keep the source, man
 
 - Balaclava only. The cap with a scarf was rejected. No hood, wrist watch, decorative jacket lines or strap between holster and belt.
 - Stylized realism, about 70/30. No higher texture resolution or polygon count.
-- Tall black laced boots, thin belt, one plain cargo pocket and a thigh holster close to the leg.
+- Tall black laced boots, thin belt, plain trousers without pockets, knee pads or a holster. Leave the folds in the crotch and on the jacket alone.
 - At rest the rifle hangs diagonally across the chest with the muzzle down, the trigger elbow wide and the support elbow back. The feet stand apart with the toes out.
+- Elbows stand 20 to 30 degrees off the body in every armed stance. Arms stay bent and the gun close while walking and running.
+- The head must not drift sideways while aiming, and the collar touches the balaclava.
+- Tell Fabian before changing the scale of a weapon.
 - Vests sit close to the body.
 - While aiming: support elbow wide, rifle away from the body, torso turned about 35 degrees and the head lowered to the gun.
 - The arm must read as part of the body: full at the shoulder, slimmer at the elbow, apart from the ribs.

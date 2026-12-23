@@ -156,19 +156,46 @@ function printCamo(shader) {
     `,
     );
 }
-// Field jacket: a matte twill, finer than the shared weave. The camo print
-// keeps the unscaled garment UVs.
+// Uniform cloth: a dull twill, finer than the shared weave. It scatters light
+// instead of reflecting it, its nap catches some at the edges, and the folds are
+// baked per vertex. The camo print keeps the unscaled garment UVs.
 export const jacketFabric = fabric.clone();
-jacketFabric.roughness = 0.9;
+jacketFabric.roughness = 1;
 jacketFabric.bumpMap = weaveMap.clone();
-jacketFabric.bumpMap.repeat.set(2.7, 2.7);
-jacketFabric.bumpScale = 0.0014;
+jacketFabric.bumpMap.repeat.set(7.3, 7.3);
+jacketFabric.bumpScale = 0.0012;
 jacketFabric.onBeforeCompile = (shader) => {
   fabric.onBeforeCompile(shader);
-  shader.fragmentShader = shader.fragmentShader.replace(
-    "#include <map_fragment>",
-    "diffuseColor.rgb *= texture2D(map, vMapUv * 2.7).rgb;",
-  );
+  shader.vertexShader =
+    "attribute float shade; attribute vec3 taut; varying float vShade;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+vShade=1.275*shade;
+#ifdef USE_MORPHTARGETS
+vShade=mix(vShade,1.275*taut.x,clamp(dot(taut.yz,vec2(morphTargetInfluences[0],morphTargetInfluences[1])),0.,1.));
+#endif`,
+    );
+  shader.fragmentShader =
+    "varying float vShade;\n" +
+    shader.fragmentShader
+      .replace(
+        "#include <map_fragment>",
+        `// Fine threads up close, a slightly uneven dye further away.
+    float threads=texture2D(map,vMapUv*7.3).r-.86;
+    float dyed=camoNoise(vMapUv*11.)*.6+camoNoise(vMapUv*27.)*.4-.5;
+    diffuseColor.rgb *= vShade*(.86+1.2*threads+.13*dyed);`,
+      )
+      .replace(
+        "vec3(.059,.088,.106)*rim",
+        "(.5*diffuseColor.rgb+vec3(.018,.027,.032))*rim",
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `// Cloth seen inside a fold, where its smooth normal points away, is dark.
+    outgoingLight*=1.-.85*smoothstep(.08,.4,-dot(normal,normalize(vViewPosition)));
+#include <opaque_fragment>`,
+      );
 };
 export const fieldFabric = fabric.clone();
 fieldFabric.onBeforeCompile = (shader) => {

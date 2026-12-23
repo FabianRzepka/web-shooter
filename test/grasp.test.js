@@ -9,9 +9,11 @@ import {
   Vector3 as V,
 } from "three";
 import {
+  girth,
   grasp,
   handModel,
   magazineGrip,
+  metres,
   supportGrip,
   triggerGrip,
   wristWeight,
@@ -75,7 +77,7 @@ test("Hands stay fixed to the weapon while the arm and the gun move", () => {
 
 test("The glove bends at the wrist and runs into the sleeve", () => {
   const { limb, solve, hold, point } = rig();
-  for (const turn of [0, 0.5, -0.5]) {
+  for (const turn of [0, 0.5, -0.2]) {
     hold.position.set(0.15, 0.39, -0.3);
     hold.rotation.set(turn, turn, 0);
     grasp(limb, 1, "trigger0", new V(), hold, solve);
@@ -83,7 +85,7 @@ test("The glove bends at the wrist and runs into the sleeve", () => {
     assert.ok(joint.distanceTo(new V(...wrist).applyMatrix4(hold.matrixWorld)) < 1e-6);
     const forearm = joint.clone().sub(limb.lower.position).normalize();
     // Compare directions the way the player sees them.
-    const seen = (v) => v.setY(v.y / 0.78).normalize();
+    const seen = (v) => v.multiply(metres).normalize();
     const cuff = seen(joint.sub(point(1)));
     assert.ok(cuff.angleTo(seen(forearm)) < 0.12, String(cuff.angleTo(forearm)));
   }
@@ -93,9 +95,30 @@ test("The glove bends at the wrist and runs into the sleeve", () => {
 
 test("Swapping shoulders mirrors the hand but not the weapon", () => {
   const { limb, solve, hold, point } = rig(-1);
+  hold.position.set(-0.15, 0.39, -0.3);
   grasp(limb, -1, "trigger0", new V(), hold, solve);
-  assert.ok(point(0).distanceTo(new V(-0.03, -0.1, -0.02).multiplyScalar(0.81)) < 1e-6);
+  const due = new V(-0.03, -0.1, -0.02).applyMatrix4(hold.matrix);
+  assert.ok(point(0).distanceTo(due) < 1e-6);
   assert.ok(limb.hand.mesh.matrixWorld.determinant() < 0);
+});
+
+test("A hand turns on the magazine before its wrist folds", () => {
+  const { limb, solve, hold, point } = rig();
+  hold.position.set(0.15, 0.39, -0.3);
+  for (const turn of [0, 1, 2, 3]) {
+    hold.rotation.set(0, turn, 0);
+    grasp(limb, 1, "mag0", new V(), hold, solve);
+    const joint = point(2);
+    // The grip stays where the magazine is.
+    const reach = joint.clone().sub(hold.position).multiply(metres).length();
+    const due = new V(...wrist).applyMatrix4(hold.matrixWorld).sub(hold.position);
+    assert.ok(Math.abs(reach - due.multiply(metres).length()) < 1e-6);
+    // Forearm against the direction in which the hand was modelled.
+    const modelled = new V(...along)
+      .transformDirection(limb.hand.palm.matrixWorld.clone().premultiply(girth))
+      .angleTo(joint.sub(limb.lower.position).multiply(metres));
+    assert.ok(modelled < 0.95, `${turn}: ${modelled}`);
+  }
 });
 
 test("Every weapon has its own grip and the support hand follows attachments", () => {

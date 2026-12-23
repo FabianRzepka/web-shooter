@@ -46,7 +46,7 @@ Use Node.js 22 or 24 and npm from the repository root. In PowerShell, use `npm.c
 
 - Preserve `outpost.profile.v1` compatibility. Review [profile migrations](../src/profile.js) for changes to item IDs, weapon order, equipment indices or saved data. Test new and older profiles in an isolated browser context.
 - When prices, resale, loot, rewards or XP change, update [Economy](ECONOMY.md). For combat changes check [Combat balance](BALANCE.md) and its generator. Keep IDs consistent across saves, shop, rules, inventory, HUD, magazines, skins and models.
-- Keep procedural animation, joint axes, sleeve and mask ring order, and the [rig baseline](../assets/operator-rig.json) stable during geometry work. Investigate comparison failures before replacing baselines. Check scope detail and independent bot and player state.
+- Keep procedural animation, joint axes, mask ring order, the arm weights of the player's jacket, and the [rig baseline](../assets/operator-rig.json) stable during geometry work. Investigate comparison failures before replacing baselines. Check scope detail and independent bot and player state.
 
 ## Handoff
 
