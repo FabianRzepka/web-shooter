@@ -143,7 +143,7 @@ export function sleeveMesh(parent, side) {
   patch.receiveShadow = true;
   parent.add(patch);
   const patchAt = 0.367,
-    patchOut = 0.1045;
+    patchOut = 0.0955;
   const center = new T.Vector3(),
     a = new T.Vector3(),
     b = new T.Vector3(),

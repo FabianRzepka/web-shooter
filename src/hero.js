@@ -159,6 +159,7 @@ function armModel(parent, s, isBot) {
     cuff,
     // The body scale shortens a forward reach, so the player's arms are longer.
     bone: isBot ? 0.307 : 0.322,
+    height: isBot ? 0.441 : 0.453,
     sleeve: isBot ? null : sleeveMesh(parent, s),
     hand: isBot ? null : handModel(lower),
   };
@@ -189,10 +190,10 @@ function reach(
   swing = 0,
   draw = true,
 ) {
-  const { upper, lower, sleeve, bone } = limb;
+  const { upper, lower, sleeve, bone, height } = limb;
   upper.position.set(
     0.224 * s,
-    0.441 + impact * 0.12 + shrug,
+    height + impact * 0.12 + shrug,
     -0.017 + impact * 0.29,
   );
   // The supporting shoulder rolls forward before the arm reaches full extension.

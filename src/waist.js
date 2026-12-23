@@ -1,6 +1,8 @@
 import {
+  Bone,
   MathUtils,
   Matrix4,
+  Quaternion,
   Skeleton,
   SkinnedMesh,
   Sphere,
@@ -76,7 +78,36 @@ export function seatWeights(x, y, z) {
   return [1 - leg, leg * (1 - right), leg * right];
 }
 
-// The seat and both thighs are one mesh modelled around the pelvis.
+// Turns half as far as the knee does. Cloth and the guard on the kneecap follow
+// it, so the leg keeps its volume when it folds.
+class Kneecap extends Bone {
+  constructor({ hip, knee }) {
+    super();
+    this.knee = knee;
+    hip.add(this);
+  }
+  updateMatrixWorld() {
+    // Ragdolls write world matrices, so the angle is read from them.
+    const { matrixWorld: thigh } = this.parent;
+    turned.copy(thigh).invert().multiply(this.knee.matrixWorld);
+    turned.decompose(at, half, size);
+    half.slerp(still, 0.5);
+    this.matrixWorld.compose(at, half, size.setScalar(1)).premultiply(thigh);
+  }
+}
+const turned = new Matrix4(),
+  at = new Vector3(),
+  size = new Vector3(),
+  half = new Quaternion(),
+  still = new Quaternion();
+
+// Share of the kneecap and the shin at a height measured from the knee.
+export function kneeWeights(y) {
+  const shin = MathUtils.smoothstep(-y, 0.035, 0.14);
+  return [(1 - shin) * (1 - MathUtils.smoothstep(y, 0.045, 0.14)), shin];
+}
+
+// The seat and both trouser legs are one mesh modelled around the pelvis.
 export function bindSeat(mesh, pelvis, legs) {
   const { geometry, material } = mesh;
   const position = geometry.getAttribute("position");
@@ -88,12 +119,20 @@ export function bindSeat(mesh, pelvis, legs) {
     new Uint8Array(4 * position.count),
     4,
   );
+  const bend = legs[0].knee.position.y;
   for (let i = 0; i < position.count; i++) {
-    const [, left, right] = seatWeights(
-      position.getX(i),
-      position.getY(i),
-      position.getZ(i),
-    );
+    const y = position.getY(i);
+    const [, left, right] = seatWeights(position.getX(i), y, position.getZ(i));
+    const [cap, shin] = kneeWeights(y - bend);
+    if (cap + shin > 0) {
+      // Below the seat every point belongs to one leg.
+      const side = Number(right > left),
+        a = Math.round(255 * cap),
+        b = Math.round(255 * shin);
+      joints.setXYZ(i, 1 + side, 3 + side, 5 + side);
+      weights.setXYZ(i, 255 - a - b, a, b);
+      continue;
+    }
     const a = Math.round(255 * left),
       b = Math.min(255 - a, Math.round(255 * right));
     joints.setXYZ(i, 0, 1, 2);
@@ -103,20 +142,30 @@ export function bindSeat(mesh, pelvis, legs) {
   geometry.setAttribute("skinIndex", joints);
   geometry.setAttribute("skinWeight", weights);
   const seat = new SkinnedMesh(geometry, material);
+  const origin = (...path) => {
+    const sum = new Vector3();
+    for (const joint of path) sum.add(joint.position);
+    return new Matrix4().makeTranslation(sum.negate());
+  };
   seat.bind(
     new Skeleton(
-      [pelvis, ...legs.map(({ hip }) => hip)],
+      [
+        pelvis,
+        ...legs.map(({ hip }) => hip),
+        ...legs.map((leg) => new Kneecap(leg)),
+        ...legs.map(({ knee }) => knee),
+      ],
       [
         new Matrix4(),
-        ...legs.map(({ hip }) =>
-          new Matrix4().makeTranslation(hip.position).invert(),
-        ),
+        ...legs.map(({ hip }) => origin(hip)),
+        ...legs.map(({ hip, knee }) => origin(hip, knee)),
+        ...legs.map(({ hip, knee }) => origin(hip, knee)),
       ],
     ),
     new Matrix4(),
   );
-  // Thighs swing well outside the bind pose.
-  seat.boundingSphere = new Sphere(new Vector3(0, -0.2, 0), 0.9);
+  // Legs swing well outside the bind pose.
+  seat.boundingSphere = new Sphere(new Vector3(0, -0.35, 0), 1.1);
   seat.castShadow = mesh.castShadow;
   seat.receiveShadow = mesh.receiveShadow;
   mesh.removeFromParent();
