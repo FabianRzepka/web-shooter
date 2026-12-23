@@ -3,7 +3,7 @@
     "source": "assets/source/equipment/vest.blend",
     "output": "assets/build/equipment/vest.glb",
     "groups": {
-      "Player": 17176,
+      "Player": 17112,
       "Bot": 1388
     }
   },
@@ -11,7 +11,7 @@
     "source": "assets/source/equipment/basicVest.blend",
     "output": "assets/build/equipment/basicVest.glb",
     "groups": {
-      "Player": 3600,
+      "Player": 3536,
       "Bot": 528
     }
   },
@@ -19,7 +19,7 @@
     "source": "assets/source/equipment/lightVest.blend",
     "output": "assets/build/equipment/lightVest.glb",
     "groups": {
-      "Player": 4228,
+      "Player": 4164,
       "Bot": 692
     }
   },
@@ -75,7 +75,7 @@
     "source": "assets/source/equipment/harness.blend",
     "output": "assets/build/equipment/harness.glb",
     "groups": {
-      "Player": 2940
+      "Player": 2876
     }
   },
   "crate": {

@@ -33,6 +33,10 @@ import * as T from "three";
 import { V, box, group, bake, pi, blob } from "./art.js";
 import { fabric, knitted } from "./art.js";
 import { rifle } from "./models.js";
+// Joint length of the player's arms. A weapon needs the longer reach because
+// the body scale shortens it. Empty hands hang at their natural length.
+const armReach = 0.322,
+  freeReach = 0.292;
 const sides = [-1, 1],
   pants = 0x786952;
 // The player's neck is shorter than that of the bots.
@@ -144,8 +148,7 @@ function armModel(parent, s, isBot) {
   return {
     upper,
     lower,
-    // The body scale shortens a forward reach, so the player's arms are longer.
-    bone: isBot ? 0.307 : 0.322,
+    bone: isBot ? 0.307 : armReach,
     height: isBot ? 0.441 : 0.453,
     sleeve: isBot ? null : sleeveMesh(parent, s),
     hand: isBot ? null : handModel(parent, lower, s, gloveGeometry, fabric),
@@ -190,8 +193,13 @@ function reach(
   upper.position.z -= roll;
   upper.position.x -= s * 0.29 * roll;
   dir.subVectors(target, upper.position);
-  const length = dir.length();
+  let length = dir.length();
   dir.normalize();
+  if (sleeve && length > 1.99 * bone) {
+    // Never stretch the bones towards a target out of reach.
+    length = 1.99 * bone;
+    target.copy(upper.position).addScaledVector(dir, length);
+  }
   // swing carries the elbow from behind the ribs out under the gun.
   bend.set(s * (0.46 + flare), -1, 0.49 - swing);
   bend.addScaledVector(dir, -bend.dot(dir)).normalize();
@@ -291,6 +299,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     const kit = p.worn;
     pistol = p.index === 1;
     unarmed = p.index === FISTS;
+    if (!isBot) for (const limb of arms) limb.bone = unarmed ? freeReach : armReach;
     if (activeGun !== guns[p.index]) resetShot();
     activeGun = guns[p.index];
     weaponIndex = p.index;
@@ -307,7 +316,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     vest.visible = !!kit.vest && !lightVest.visible && !basicVest.visible;
     bag = packs[kit.pack] ?? pack;
     for (const id in packs) packs[id].visible = !!kit.pack && packs[id] === bag;
-    bag.position.z = kit.vest ? 0.056 : 0;
+    bag.position.z = kit.vest ? (isBot ? 0.056 : 0.036) : 0;
     harness.visible = !!kit.pack && !kit.vest;
     if (pressed) torso.geometry = kit.vest ? pressed : jacket;
     guns.forEach((g, i) => {
@@ -544,7 +553,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
           0.197 * rest +
           0.105 * downward +
           0.12 * forwardLean +
-          (isBot ? 0 : 0.13 * weight * (1 - ads))) -
+          (isBot ? 0 : 0.13 * weight * (1 - ads) + 0.14 * settled)) -
         (isBot ? 0 : (0.2 - 0.12 * ads) * hipTurn) -
         (0.078 + 0.038 * stride + 0.026 * sprint) *
           shoulders *
@@ -564,9 +573,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     head.position.set(
       side * (pistol ? 0.015 : isBot ? 0.052 : 0.042) * cheek,
       isBot ? 0.69 - 0.035 * cheek : playerHead - (pistol ? 0.032 : 0.042) * cheek,
-      -0.045 - (isBot ? 0.018 : 0.03) * cheek,
+      -0.045 - (isBot ? 0.018 * cheek : 0.022 + 0.014 * cheek),
     );
     head.rotation.set(
+      // The player's head leads the neck and nods slightly.
+      (isBot ? 0 : -0.07) * (1 - cheek) +
       pitch * 0.86 -
         chest.rotation.x * 0.76 -
         (0.32 - 0.17 * pose.lift) * grip -
@@ -613,6 +624,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         (isBot ? 0.153 : 0.166) +
         0.075 * low +
         0.026 * rest +
+        0.014 * settled +
         0.055 * plant +
         (isBot ? 0.155 : 0.02) * shuffle -
         0.044 * weight -
@@ -623,14 +635,20 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         ((isBot
           ? 0.077 + 0.096 * low + 0.028 * rest
           : // A long stagger would drop one knee pad visibly below the other.
-            0.022 + 0.018 * rest + 0.151 * low + 0.06 * ads * (1 - low)) *
+            0.022 + 0.034 * rest + 0.151 * low + 0.06 * ads * (1 - low)) *
           brace +
           0.068 * plant * (1 - 0.75 * weight));
       limb.toe =
         -step.toe * weight * ahead * (1 - compact) * (1 - 0.32 * plant) -
         airBlend * ((leading ? 0.09 : 0.51) * tuck + 0.095);
       limb.yaw =
-        -s * (0.103 - 0.087 * stride + 0.19 * low + 0.12 * plant) -
+        -s *
+          (0.103 -
+            0.087 * stride +
+            0.19 * low +
+            0.12 * plant +
+            // Standing easy, the foot on the support side turns out further.
+            (s === -side ? 0.36 : 0.14) * settled) -
         (isBot
           ? (0.31 + 0.13 * s * strafe) * strafe + 0.16 * diagonal
           : hipTurn + 0.4 * (course - hipTurn));
@@ -836,6 +854,15 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         hold.position.z -= 0.012 * patrol;
       }
     }
+    // Standing easy, a rifle hangs across the chest with the muzzle down.
+    // The trigger elbow stands out, the support elbow goes back past the ribs.
+    const slung = isBot || pistol ? 0 : rest * (1 - load) * (1 - swap) * (1 - ads);
+    if (slung > 0) {
+      carryPosition.set(side * 0.045, 0.23 + 0.005 * breath, -0.3);
+      carryAngles.set(-0.45, side * 1.18, -side * (mount === "grip" ? 0.42 : 0.24));
+      hold.position.lerp(carryPosition, slung);
+      hold.quaternion.slerp(carryRotation.setFromEuler(carryAngles), slung);
+    }
     hold.rotateY(swayGun + side * 0.09 * shot.settle);
     hold.rotateZ(side * (0.23 * recoil - 0.07 * seat - 0.17 * align) + swayGun);
     hold.rotateX(0.064 * seat - 0.105 * align + (pistol ? 0.37 * recoil : 0));
@@ -896,6 +923,21 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         0.48 * (1 - lift) + (plate ? 0 : 0.1 * wrap),
       );
     }
+    if (!isBot && liftGun) {
+      // Straighten the back behind the gun. The head and the gun keep their
+      // place, so the chest opens and the arms gain room.
+      const open = (pistol ? 0.045 : 0.075) * liftGun * (1 - 0.6 * low);
+      upright.set(1, 0, 0);
+      counter.setFromAxisAngle(upright, -open);
+      for (const part of [head, hold]) {
+        part.position.applyQuaternion(counter);
+        part.quaternion.premultiply(counter);
+      }
+      chest.rotation.x += open;
+      // The neck and the stock follow the shoulders part of the way back.
+      head.position.z += 0.3 * open;
+      if (!pistol) hold.position.z += 0.35 * open;
+    }
     // Aiming is bladed: the shoulder with the stock goes back and the support
     // shoulder forward. The torso turns under the head and the gun, which keep
     // their place on the sight line.
@@ -946,6 +988,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         hand.set(
           sign * (0.282 + 0.15 * settled - 0.14 * extend - 0.065 * low),
           -0.137 +
+            0.065 * settled +
             0.09 * weight +
             0.14 * sprint +
             0.33 * ads +
@@ -984,23 +1027,27 @@ export function hero(world, isBot = false, weaponIndex = 0) {
             (isBot
               ? 0
               : supportHand * (1.55 - (pistol ? 0.6 : 1.4) * liftGun -
-                  (mount === "grip" ? 0.7 : 0))) -
+                  (mount === "grip" ? 0.7 : 0) * (1 - slung) -
+                  1.85 * slung)) -
             // A forearm in line with the grip keeps the firing wrist straight.
             (isBot ? 0 : (pistol ? 0.25 : 0.72 - 0.3 * Math.max(rest, liftGun)) * (1 - supportHand)) +
             // Open the rifle-side elbow as the stock seats against the shoulder.
             // At rest it stands off the ribs, so the arm reads apart from the body.
             (isBot || pistol
               ? 0
-              : (0.88 * liftGun + 0.4 * rest * (1 - liftGun)) *
+              : (0.88 * liftGun + (mount === "grip" ? 0.6 : 1.4) * rest * (1 - liftGun)) *
                 (1 - supportHand)) +
             (pistol ? 1.35 : 0.12) * rest -
             (pistol ? 0.45 : 0) * liftGun * (1 - supportHand) +
             0.032 * breath +
             (0.081 + 0.065 * stride) * shoulders * sides[i],
-          (pistol ? 0.024 : isBot ? 0.055 : 0.012) * (1 - supportHand) * liftGun -
+          // The player's shoulders stay down while the gun comes up.
+          (isBot ? (pistol ? 0.024 : 0.055) * (1 - supportHand) : -0.012) *
+            liftGun -
             0.012 * stride * sides[i] * shoulders,
           supportHand * shouldering,
-          0.15 +
+          0.15 -
+            0.35 * slung * supportHand +
             (0.12 + (pistol ? 0.2 : isBot ? 0.6 : -0.32) * liftGun) *
               (1 - supportHand),
           draw,
