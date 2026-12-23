@@ -18,7 +18,7 @@ import {
 } from "./grasp.js";
 import { helmetBadge, shoulderBadge } from "./patches.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
-import { bindSeat, bindWaist, collarRim, pressedJacket } from "./waist.js";
+import { bindSeat, bindWaist, collarRim, plates, pressedJacket, straps, wearOver } from "./waist.js";
 import { stepOnStairs } from "./stairs.js";
 import { footwork } from "./footwork.js";
 import { magazineMotion } from "./magazine.js";
@@ -159,7 +159,9 @@ function neckJoint(chest, head) {
       room =
         T.MathUtils.lerp(rim.radius[a], rim.radius[b], side - i) -
         0.005 +
-        2.4 * Math.max(0, over),
+        // The jaw rests on the edge. Deeper rings keep well clear of the cloth.
+        1.8 * Math.max(0, over - 0.004) -
+        0.4 * T.MathUtils.clamp(-over, 0, 0.02),
       away = Math.hypot(at.x, at.z);
     if (away > room) {
       at.x *= room / away;
@@ -423,6 +425,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     jacket = torso.geometry;
     fitHood(collarRim(jacket));
     pressed = pressedJacket(jacket, arms.map(({ sleeve }) => sleeve));
+    for (const carrier of [vest, basicVest, lightVest])
+      wearOver(carrier, torso, pressed, plates);
+    wearOver(harness, torso, jacket, straps);
   }
   const trousers = !isBot && bindSeat(playerPart(pelvis, "pelvis", "jacket"), pelvis, legs);
   const care = isBot ? null : fieldCare(chest, head, arms, reach, jacket.attributes.position);
@@ -457,6 +462,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   let airBlend = 0,
     lead = 1,
     gripped = false,
+    plated = false,
     mount = null;
   function dress(p) {
     const kit = p.worn;
@@ -481,6 +487,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     bag.position.z = kit.vest ? (isBot ? 0.056 : 0.036) : 0;
     harness.visible = !!kit.pack && !kit.vest;
     if (pressed) torso.geometry = kit.vest ? pressed : jacket;
+    plated = !isBot && !!kit.vest;
     guns.forEach((g, i) => {
       g.root.visible = i === p.index;
       g.update(p.mods[i]);
@@ -511,6 +518,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       reload = 0,
       bolt = 0,
       pitch = 0,
+      gaze = 0,
       ads = 0,
       run = 0,
       landing = 0,
@@ -777,7 +785,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         (isBot ? 0 : pistol ? 0.1 : 0.17) * cheek +
         0.18 * shot.settle,
       -chest.rotation.y -
-        side * 0.115 * grip +
+        side * 0.115 * grip -
+        // Running with free look, the head follows the camera part of the way.
+        T.MathUtils.clamp(0.75 * gaze, -1.05, 1.05) +
         (0.04 * Math.sin(t * 1.7) + 0.09 * rest * Math.sin(t * 0.81)) * brace,
       -0.033 * ads * side -
         (isBot ? 0.055 : 0.075) * side * cheek -
@@ -1176,6 +1186,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         hold.translateZ(0.033 * liftGun);
       }
     }
+    // A stock rests on the vest, not inside of it.
+    if (plated && !pistol) hold.translateZ(-0.02 - 0.05 * liftGun);
     fitHood?.();
     if (!isBot)
       settleElbows(pistol ? pistolElbows : rifleElbows, {

@@ -12,8 +12,11 @@ import {
   bindWaist,
   collarRim,
   kneeWeights,
+  plates,
   pressedJacket,
   seatWeights,
+  straps,
+  wearOver,
 } from "../src/waist.js";
 import { advanceGait, newGait } from "../src/movement.js";
 import { metres } from "../src/grasp.js";
@@ -233,9 +236,79 @@ test("A worn vest presses the jacket flat and carries it rigidly", () => {
   assert.ok(Math.abs(position.getX(0) - 0.1) < 1e-6);
   assert.ok(position.getX(1) < 0.097 && position.getX(2) < 0.097);
   assert.ok(Math.abs(position.getX(3) - 0.1) < 1e-6);
-  // Everything above the belt follows the chest only.
-  for (const i of [1, 2, 3])
+  // The hem blends into the belt, the rest follows the chest only.
+  assert.ok(skinWeight.getX(1) > 0.3 && skinWeight.getX(1) < 1);
+  for (const i of [2, 3])
     assert.deepEqual([skinIndex.getX(i), skinWeight.getX(i)], [1, 1]);
+});
+
+test("Straps move with the cloth under them while the plates stay with the chest", () => {
+  const pelvis = new Group(),
+    chest = new Group(),
+    jacket = new Mesh();
+  chest.add(jacket);
+  // A flat piece of the back that a raised right arm lifts by three centimetres.
+  const points = [],
+    arm = [],
+    lift = [];
+  for (let y = 0.08; y < 0.56; y += 0.02)
+    for (let x = 0.02; x < 0.2; x += 0.02) {
+      points.push(x, y, 0.1);
+      arm.push(0.3);
+      lift.push(0, 0.03, 0);
+    }
+  const attribute = (values, size) => new Float32BufferAttribute(values, size);
+  jacket.geometry.setAttribute("position", attribute(points, 3));
+  jacket.geometry.setAttribute("arm", attribute(arm, 1));
+  jacket.geometry.setAttribute("raise", attribute(lift, 3));
+  jacket.geometry.setAttribute("raiseNormal", attribute(lift.map(() => 0), 3));
+  const joints = [0.16, 0.405, 0.018, 0.25, 0.19, 0.02, 0.34, -0.09, -0.02];
+  const sleeves = [-1, 1].map((side) => sleeveBones(chest, side, joints));
+  const torso = bindWaist(jacket, pelvis, chest, chest, sleeves);
+  // The places of a vest in metres, a centimetre off the cloth.
+  const places = [
+    [0.1, 0.25, 0.11],
+    [0.1, 0.53, 0.11],
+  ];
+  const cover = () => {
+    const mesh = new Mesh();
+    mesh.geometry.setAttribute(
+      "position",
+      attribute(
+        places.flatMap((at) => new Vector3(...at).divide(metres).toArray()),
+        3,
+      ),
+    );
+    const gear = new Group().add(mesh);
+    chest.add(gear);
+    return gear;
+  };
+  const vest = cover(),
+    harness = cover();
+  wearOver(vest, torso, pressedJacket(torso.geometry, sleeves), plates);
+  wearOver(harness, torso, torso.geometry, straps);
+  const [layer] = vest.children,
+    shift = ({ geometry }, i) => geometry.morphAttributes.position[1].getY(i);
+  assert.equal(vest.children.length, 1);
+  assert.equal(layer.skeleton, torso.skeleton);
+  assert.equal(layer.morphTargetInfluences, torso.morphTargetInfluences);
+  // On the trunk the vest is stiff, on the shoulder it is lifted with the cloth.
+  assert.equal(shift(layer, 0), 0);
+  assert.ok(Math.abs(shift(layer, 1) - 0.03) < 1e-4);
+  const { skinIndex, skinWeight } = layer.geometry.attributes;
+  assert.deepEqual([skinIndex.getX(0), skinWeight.getX(0)], [1, 1]);
+  assert.ok(skinWeight.getX(1) < 1);
+  // Behind the shoulders the straps of a pack end at the pack.
+  assert.equal(shift(harness.children[0], 1), 0);
+  assert.equal(straps({ y: 0.5, z: -0.05 }), 1);
+  // At rest the gear is where it was made.
+  pelvis.updateMatrixWorld(true);
+  chest.updateMatrixWorld(true);
+  const at = layer
+    .getVertexPosition(0, new Vector3())
+    .applyMatrix4(layer.matrixWorld)
+    .multiply(metres);
+  assert.ok(at.distanceTo(new Vector3(...places[0])) < 1e-3, at.toArray().join());
 });
 
 test("A shoulder takes its second shape only while its own arm is raised", () => {
@@ -245,7 +318,7 @@ test("A shoulder takes its second shape only while its own arm is raised", () =>
   chest.add(jacket);
   const { geometry } = jacket;
   const attribute = (values, size) => new Float32BufferAttribute(values, size);
-  geometry.setAttribute("position", attribute([-0.25, 0.3, 0, 0.25, 0.3, 0], 3));
+  geometry.setAttribute("position", attribute([-0.25, 0.48, 0, 0.25, 0.48, 0], 3));
   geometry.setAttribute("raise", attribute([0.01, 0.02, 0, 0.03, 0, 0.01], 3));
   geometry.setAttribute("raiseNormal", attribute([0, 0.5, 0, 0.5, 0, 0], 3));
   const joints = [0.16, 0.405, 0.018, 0.25, 0.19, 0.02, 0.34, -0.09, -0.02];

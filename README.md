@@ -42,6 +42,7 @@ Your profile is local to this browser and origin. Credits from earlier builds ar
 | Space, Q or middle mouse | Jump while walking or sprinting. Tap for a low moving hop or hold for a full jump. Press again at least 0.45 seconds after landing. |
 | C, V | Toggle crouch, switch camera shoulder |
 | Mouse or arrows | Look around |
+| Left Alt while sprinting | Look up to 100° to either side and keep running straight. Let go to bring the camera back. Aiming or firing turns the operator to the view. |
 | Left and right mouse buttons | Fire, aim |
 | 1 | Select the equipped rifle or sniper |
 | 2 | Select the pistol or fists |
@@ -51,7 +52,7 @@ Your profile is local to this browser and origin. Credits from earlier builds ar
 | E, Tab | Search a container, open or close inventory |
 | Esc | Pause or leave the model viewer |
 
-Mouse lock allows continuous rotation. If the browser blocks it, move the cursor to the edge of the window, use the arrows or open the game in its own tab. Settings include sensitivity, sound level, render scale and an FPS counter.
+Mouse lock allows continuous rotation. If the browser blocks it, move the cursor to the edge of the window, use the arrows or open the game in its own tab. Settings include the field of view (75 to 95° horizontally at 16:9), sensitivity, sound level, render scale and an FPS counter. Sights show the same picture at every field of view.
 
 ## Current balance
 
@@ -149,7 +150,7 @@ Both `dist/` and the separate single-file `offline/` build are generated locally
 - `src/game.js` handles simulation, input, camera, bots and game states.
 - `src/rules.js` contains equipment, loot, stamina, damage and extraction rules.
 - `src/hero.js`, `src/models.js`, `src/art.js` and `src/world.js` generate and animate the 3D scene.
-- `src/movement.js` handles jumps, gait, stance, spread and camera impulses.
+- `src/movement.js` handles jumps, gait, stance, spread and camera impulses. `src/view.js` sets the field of view, the place of the camera behind the player and free look.
 - `src/flight.js` simulates player projectiles. `src/profile.js` handles persistent gear and credits.
 - `src/region.js` draws the mission chart. `src/landscape.js` generates clouds, ridges and foliage.
 - `src/sound.js` generates audio clips and mixes them with Web Audio.

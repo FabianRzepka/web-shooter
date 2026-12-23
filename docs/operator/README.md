@@ -17,7 +17,7 @@ Set `CHROME_PATH` if Chrome is not installed and `RAID_URL` if the server uses a
 
 ## Current state (2026-12-23)
 
-Work happens on `claude/project-thread-4aznun`. Fabian has not accepted the player yet.
+Work happens on `claude/project-thread-4aznun`. Fabian accepted the bare model of `a2e3ce0`. The equipment, the camera and free look await his review.
 
 | Step | Commit | Result |
 |---|---|---|
@@ -27,15 +27,14 @@ Work happens on `claude/project-thread-4aznun`. Fabian has not accepted the play
 | Pose, head and vests | `8d93b05` | Rifle across the chest at rest, head ahead of the neck, straighter back while aiming, shorter empty hands, vests and pack straps fitted to the jacket |
 | Bare model after two GLB references | `3e2b4e8` | New head, jacket and plain trousers. Jacket and sleeves are one mesh on 15 bones (16 since the waist bone). Armed poses retuned, elbows off the body |
 | Fixes after Fabian's test | `448a950` | Shoulder shape for raised arms, balaclava inside the collar, even running, straight support hand, lower pistol, bandage on the sleeve, empty loading picture |
-| Back line while aiming | The commit that adds this row | The arm no longer drags the side of the jacket, a waist bone keeps the girth in a twist, fuller shape under the raised arm, gun closer to the middle, support hand further forward with new fingers |
+| Back line while aiming | `a2e3ce0` | The arm no longer drags the side of the jacket, a waist bone keeps the girth in a twist, fuller shape under the raised arm, gun closer to the middle, support hand further forward with new fingers |
+| Equipment and camera | The commit that adds this row | New vests and harness skinned to the jacket, slimmer packs, collar fixed after a respawn, nearer camera with a setting for the field of view, free look in a sprint |
 
 Open points:
 
-- Fabian's review of the bare model.
-- After that: fit vests, helmets and pack straps to the new body. The stock still enters a worn vest while aiming and walking.
-- Then record the rig baseline again. `npm run test:operator` reports the new head, chest and arm positions of the player until that is done. The bot must stay equal.
+- Fabian's review of the equipment, the camera and free look.
+- Next: a lighter version of the player for the bots. Plan first, with a triangle budget. Build it only after Fabian agrees.
 - `body`, `head`, `hold` and the forearms carry fixed non-uniform scales that define the proportions. The jacket and the gloves compensate them through `metres` in [grasp.js](../../src/grasp.js).
-- The inventory thumbnails still show the previous player. Regenerate them once the look is accepted.
 - From close up the crook of a strongly bent elbow shows a small dark pocket where the cloth folds.
 - GPU frame time was never measured on real hardware. The bare player has 41,721 triangles in 10 draws. Boots (4,068 each) and the face (4,256) are the densest parts left.
 
@@ -56,7 +55,10 @@ Open points:
 | Lowered rifle and pistol, at rest and standing | `eased` in `animate`: `carryPosition`, `carryAngles` and the `rest` rows of the elbow tables |
 | Straight back while aiming | `open` in `animate`, before the bladed turn |
 | Arm length | `armReach` with a weapon, `freeReach` for empty hands. `reach` never stretches the player's bones. |
-| Vests and pack straps | `Player` collections in [equipment](../../assets/source/equipment). The shoulder bands follow the jacket. After a change to the jacket, fit them again. |
+| Vests and pack straps | `Player` collections in [equipment](../../assets/source/equipment). `wearOver`, `plates` and `straps` in [waist.js](../../src/waist.js) skin them to the jacket. After a change to the jacket, fit them again. |
+| Distance of the gun from a worn vest | `plated` in [hero.js](../../src/hero.js) |
+| Camera distance, field of view, free look | [view.js](../../src/view.js), `cameraStep` in [game.js](../../src/game.js) |
+| Head in free look | `gaze` in `animate` |
 | Hand shape and choice of grip | `hand_*` parts in the blend file and [grasp.js](../../src/grasp.js). `ahead` there sets how far forward the support hand holds each gun. |
 | Skeleton of the jacket, trousers, knees, jacket under a vest | [waist.js](../../src/waist.js) |
 
@@ -76,7 +78,8 @@ After editing the blend file run `npm run assets:operator`. Keep the source, man
 - A standing player faces almost forward, so both arms show from behind.
 - The loading screen shows the depot without the player. The menu keeps the player.
 - Fabian checks motion in the test build. Give him only the test `index.html`: no films and no before and after sheets.
-- Vests sit close to the body.
+- Vests sit close to the body and are curved in profile. The helmets stay as they are.
+- The camera is closer than before, like in PUBG and Fortnite, and the zoom while aiming is stronger. Free look works only in a sprint and only with left Alt held.
 - While aiming: support elbow wide, rifle away from the body, torso turned about 35 degrees and the head lowered to the gun.
 - The arm must read as part of the body: full at the shoulder, slimmer at the elbow, apart from the ribs.
 - Bots, hitboxes, damage and animation timing stay unchanged.
@@ -102,7 +105,7 @@ Use these targets from “Doprecyzuj poprawki postaci” when reviewing the play
 - [Full body, version 2](referencja-modelu-v2.png) supersedes the first, more realistic concept. Keep the game's soft shading, simplified anatomy, texture quality and materials. Look for an athletic silhouette, a readable skull and jaw under the balaclava, distinct elbows and tapered forearms. Keep equipment, patches, colors and customization independent of the base body.
 - [Shoulders and back](barki.png) take precedence for the upper body. Aim for a gentle shoulder slope, set-in sleeves and a continuous neck, shoulder blade and armpit contour. Avoid spherical shoulders, hollow armpits and abrupt sleeve seams. Taper the chest subtly toward the waist.
 - [Trousers](spodnie.png) supersede earlier advice to narrow the thighs. Keep upper thigh volume and regular-fit ease, taper toward the knee and use a few folds behind the knee and above the boot. Avoid inflated calves and repeated rings.
-- [Third-person aim](celowanie-tpp.png) guides the pose. Lean slightly forward, relax the shoulders and keep the head close to the stock with minimal sideways tilt. Check the neck and collar from the gameplay camera. Preserve camera settings, HUD, aiming behavior, hitboxes and animation timing.
+- [Third-person aim](celowanie-tpp.png) guides the pose. Lean slightly forward, relax the shoulders and keep the head close to the stock with minimal sideways tilt. Check the neck and collar from the gameplay camera. Preserve HUD, aiming behavior, hitboxes and animation timing.
 
 ## Weapon grip review
 

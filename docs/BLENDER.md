@@ -28,7 +28,7 @@ Edit Spark AR, Kite P9, SRR-200 (`ridge.blend`, formerly Ridge S1), Ember K7 and
 
 ## Equipment, scenery and detail
 
-Show overlapping `Player` and `Bot` collections separately. Check all three helmet tiers, three vests and three packs (Scout, Field and Military). The harness is player-only. Preserve root identity, local origins in metres, Principled BSDF base colors and `role` (Part, Bevel or Lens), `finish`, `tint` and `order`. [Outfit code](../src/outfit.js) handles K-3 markings and visor materials.
+Show overlapping `Player` and `Bot` collections separately. Check all three helmet tiers, three vests and three packs (Scout, Field and Military). The harness is player-only. The player's vests and harness are modelled on the resting jacket and skinned to its skeleton at load: `wearOver` in [waist.js](../src/waist.js) gives every point the bones of the cloth under it. Keep them a few millimetres off the jacket, and check aiming, a sidestep with the gun up and a sprint after a change to either. Preserve root identity, local origins in metres, Principled BSDF base colors and `role` (Part, Bevel or Lens), `finish`, `tint` and `order`. [Outfit code](../src/outfit.js) handles K-3 markings and visor materials.
 
 Scenery includes `crate`, `medical`, `locker`, `armory`, `humvee`, `safe`, `woodCrate` and `shippingContainer`. Most use `Model`. Keep the safe's `Frame` and `Door` separate. JavaScript controls the hinge, lamp, gold, loot, collisions and interaction. Check [prop loading](../src/assets/props.js) and test opening and searching the safe.
 

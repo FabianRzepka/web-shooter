@@ -200,4 +200,21 @@ A second look from the game camera showed that the back still caved in while aim
 - Hips and chest twist against each other while aiming and walking towards the support hand. Two bones alone shrink the waist then. A sixteenth bone, `Waist`, turns half as far as the chest and keeps the girth. The hips also turn less in that direction.
 - The gun sits about 7 cm closer to the middle, and the support hand holds the handguard 5.5 to 8 cm further forward with refitted fingers.
 
+Fabian accepted the bare model on 2026-12-23. The equipment and the camera were fitted to it next:
+
+- The three player vests were modelled again around the new body, with a curved back, a waist and real armholes. They used to be straight tubes. The packs are about a quarter shallower and lean on the back, and the harness became ribbons on the cloth.
+- Vests and harness are skinned to the skeleton of the jacket (`wearOver`). A rigid vest let the back of the jacket through while aiming. Plates stay stiff, and the straps follow the shoulders. The gun moves 2 to 7 cm away from a worn vest, so the stock rests on it.
+- After the first death the balaclava covered the collar until the page was reloaded. The ragdoll had switched the head back to automatic matrices, which skipped the neck joint. `falls.js` now returns the matrix it took.
+- The camera moved from 3.63 to 2.9 m behind the player and the horizontal field of view from 87° to 80°, with a setting from 75 to 95°. A standing player fills about 65% of the screen height instead of 47%. Iron and dot sights zoom further in, scopes are unchanged, and no sight depends on the setting.
+- Holding left Alt in a sprint turns the camera without the player.
+
+| Player equipment | Triangles before | After |
+|---|---:|---:|
+| Basic vest | 3 536 | 3 821 |
+| Light vest | 4 164 | 4 459 |
+| Heavy vest | 17 112 | 6 805 |
+| Harness | 2 876 | 1 210 |
+
+The packs, the helmets and all bot equipment keep their triangles.
+
 With the rifle and a stowed pistol the bare player went from 77,684 to 53,852 triangles at 16 draws, and with kit from 111,426 to 89,934 triangles at 20 draws. The extra hand shapes add about 450 KB to the operator GLB. The operator check ran under software rendering, so GPU frame times were not measured.

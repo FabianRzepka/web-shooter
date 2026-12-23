@@ -56,7 +56,13 @@ const point = new Vector3();
 // The jacket also follows the collar, the shoulders and the arms. How far it
 // goes with each arm is stored in the asset, the bones along the sleeve share
 // it by the place on the arm.
-function jacketWeights(geometry, sleeves, low = 0.091, high = 0.321) {
+function jacketWeights(
+  geometry,
+  sleeves,
+  low = 0.091,
+  high = 0.321,
+  loose = () => 1,
+) {
   const positions = geometry.getAttribute("position"),
     yoke = geometry.getAttribute("yoke"),
     arm = geometry.getAttribute("arm"),
@@ -64,8 +70,9 @@ function jacketWeights(geometry, sleeves, low = 0.091, high = 0.321) {
   bindWeights(geometry, (i) => {
     // The collar leans with the neck.
     const neck = collarWeight(positions, i),
-      pulled = sleeves.length && arm ? arm.getX(i) * (1 - neck) : 0,
-      lifted = sleeves.length && yoke ? yoke.getX(i) * (1 - neck) : 0,
+      free = sleeves.length ? (1 - neck) * loose(i) : 0,
+      pulled = arm ? arm.getX(i) * free : 0,
+      lifted = yoke ? yoke.getX(i) * free : 0,
       rest = Math.max(0, 1 - pulled - lifted - neck),
       upper = MathUtils.smoothstep(positions.getY(i), low, high);
     // The angle grows with "upper", as if only two bones shared the cloth.
@@ -197,6 +204,140 @@ export function bindWaist(mesh, pelvis, chest, collar = chest, sleeves = []) {
   for (const [i, sleeve] of sleeves.entries())
     sleeve.lift = (share) => (torso.morphTargetInfluences[i] = share);
   return torso;
+}
+
+// Gear strapped over the jacket is one more layer of cloth: every point takes
+// the bones and the raised shape of the jacket under it, so nothing underneath
+// cuts through when the body bends or an arm comes up. "follow" tells how much
+// of a bone a place keeps. The chest takes the rest.
+export function wearOver(gear, torso, jacket, follow) {
+  const under = jacketUnder(jacket),
+    { bones } = torso.skeleton,
+    { skinIndex, skinWeight } = jacket.attributes,
+    sides = jacket.morphAttributes.position ?? [],
+    joints = bones.map((_, i) => i),
+    whole = new Float32Array(bones.length),
+    shift = new Float32Array(3 * sides.length);
+  for (const mesh of gear.children.filter((child) => child.isMesh)) {
+    const geometry = mesh.geometry.applyMatrix4(girth),
+      { position } = geometry.attributes,
+      moved = sides.map(() => new Float32Array(3 * position.count)),
+      seen = new Map();
+    // What the cloth under a place does. Points on a hard edge share it.
+    const touch = () => {
+      const near = under(point);
+      whole.fill(0);
+      shift.fill(0);
+      for (let n = 0; n < near.length; n += 2) {
+        const j = near[n],
+          share = near[n + 1];
+        for (let k = 0; k < 4; k++)
+          whole[skinIndex.array[4 * j + k]] +=
+            share * skinWeight.getComponent(j, k);
+        for (let k = 0; k < shift.length; k++)
+          shift[k] += share * sides[Math.floor(k / 3)].array[3 * j + (k % 3)];
+      }
+      const limb = follow(point, true),
+        trunk = follow(point, false);
+      let chest = 0;
+      const shares = joints.map((joint) => {
+        const kept = joint > 2 && joint < bones.length - 1 ? limb : trunk;
+        chest += whole[joint] * (1 - kept);
+        return [joint, whole[joint] * kept];
+      });
+      shares[1][1] += chest;
+      return {
+        shares: shares.filter(([joint, share]) => joint === 1 || share > 0),
+        shift: shift.map((v) => v * limb),
+      };
+    };
+    bindWeights(geometry, (i) => {
+      point.fromBufferAttribute(position, i);
+      const place = [point.x, point.y, point.z]
+        .map((v) => Math.round(v * 2000))
+        .join();
+      if (!seen.has(place)) seen.set(place, touch());
+      const { shares, shift } = seen.get(place);
+      moved.forEach((array, side) =>
+        array.set(shift.subarray(3 * side, 3 * side + 3), 3 * i),
+      );
+      return shares;
+    });
+    if (sides.length)
+      geometry.morphAttributes.position = moved.map(
+        (array) => new Float32BufferAttribute(array, 3),
+      );
+    geometry.morphTargetsRelative = true;
+    const layer = new SkinnedMesh(geometry, layered(mesh.material));
+    layer.bind(torso.skeleton, new Matrix4());
+    layer.matrixAutoUpdate = false;
+    layer.matrix.copy(slim);
+    layer.boundingSphere = torso.boundingSphere;
+    layer.castShadow = mesh.castShadow;
+    layer.receiveShadow = mesh.receiveShadow;
+    layer.morphTargetInfluences = torso.morphTargetInfluences;
+    gear.add(layer);
+    mesh.removeFromParent();
+  }
+}
+// A material shared by skinned and rigid meshes changes its program twice in
+// every frame, so the layers get their own copy.
+const layers = new WeakMap();
+function layered(material) {
+  if (!layers.has(material)) {
+    const copy = material.clone();
+    copy.onBeforeCompile = material.onBeforeCompile;
+    copy.customProgramCacheKey = material.customProgramCacheKey;
+    layers.set(material, copy);
+  }
+  return layers.get(material);
+}
+// Plates keep the trunk of a vest stiff. Only its straps follow a shoulder.
+export const plates = ({ y }, limb) =>
+  limb ? MathUtils.smoothstep(y, 0.33, 0.52) : 1;
+// The straps of a pack lie on the jacket, but behind the shoulders they end at
+// the pack.
+export const straps = ({ y, z }) =>
+  1 - MathUtils.smoothstep(z, 0, 0.09) * MathUtils.smoothstep(y, 0.25, 0.35);
+// Finds the points of the jacket near a place and their shares, closest first
+// in weight. Pockets stand off the cloth, so the search widens until it finds
+// some.
+function jacketUnder(jacket) {
+  const { array } = jacket.attributes.position,
+    size = 0.04,
+    cells = new Map(),
+    cell = (v) => Math.floor(v / size) + 64,
+    key = (a, b, c) => (a * 128 + b) * 128 + c;
+  for (let i = 0; i < array.length; i += 3) {
+    const at = key(cell(array[i]), cell(array[i + 1]), cell(array[i + 2]));
+    if (!cells.has(at)) cells.set(at, []);
+    cells.get(at).push(i / 3);
+  }
+  return ({ x, y, z }) => {
+    for (let reach = size; reach < 4 * size; reach += size / 2) {
+      const found = [],
+        limit = reach * reach;
+      let total = 0;
+      for (let a = cell(x - reach); a <= cell(x + reach); a++)
+        for (let b = cell(y - reach); b <= cell(y + reach); b++)
+          for (let c = cell(z - reach); c <= cell(z + reach); c++)
+            for (const i of cells.get(key(a, b, c)) ?? []) {
+              const away =
+                (array[3 * i] - x) ** 2 +
+                (array[3 * i + 1] - y) ** 2 +
+                (array[3 * i + 2] - z) ** 2;
+              if (away >= limit) continue;
+              const share = (1 - away / limit) ** 2;
+              total += share;
+              found.push(i, share);
+            }
+      if (found.length > 6) {
+        for (let k = 1; k < found.length; k += 2) found[k] /= total;
+        return found;
+      }
+    }
+    return [0, 1];
+  };
 }
 
 // How far a point of the trousers follows a thigh, and which one. The same
@@ -464,13 +605,32 @@ export function bindSeat(mesh, pelvis, legs) {
 // rigid, so cloth that bends at the waist would show through its lower edge.
 export function pressedJacket(geometry, sleeves = []) {
   const pressed = geometry.clone();
-  pressed.morphAttributes = geometry.morphAttributes;
   for (const [name, attribute] of Object.entries(geometry.attributes))
     if (name !== "position") pressed.setAttribute(name, attribute);
   pressed.setIndex(geometry.index);
-  jacketWeights(pressed, sleeves, 0.05, 0.13);
   const position = pressed.getAttribute("position"),
     arm = pressed.getAttribute("arm");
+  // A strapped trunk no longer gives way to a raised arm. Only the shoulders
+  // and the sleeves do.
+  const loose = Array.from({ length: position.count }, (_, i) =>
+    Math.max(
+      MathUtils.smoothstep(position.getY(i), 0.4, 0.46),
+      arm ? MathUtils.smoothstep(arm.getX(i), 0.15, 0.5) : 0,
+    ),
+  );
+  jacketWeights(pressed, sleeves, 0.05, 0.2, (i) => loose[i]);
+  pressed.morphAttributes = Object.fromEntries(
+    Object.entries(geometry.morphAttributes).map(([name, sides]) => [
+      name,
+      sides.map(
+        ({ array }) =>
+          new Float32BufferAttribute(
+            array.map((v, i) => v * loose[Math.floor(i / 3)]),
+            3,
+          ),
+      ),
+    ]),
+  );
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i);
     // The sleeves and the cloth around the armholes stay in place.

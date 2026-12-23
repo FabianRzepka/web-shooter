@@ -18,7 +18,7 @@ Paths below are relative to `src/`. Prefer testable modules for rules and calcul
 | Area | Responsibilities |
 |---|---|
 | Integration | `game.js` initializes the scene and coordinates input, camera, simulation, bots and game states. `index.html` and `style.css` define the UI shell. |
-| Combat | `rules.js` owns stats, gear, damage and compatible parts. `flight.js` handles projectiles. `movement.js`, `breath.js`, `lens.js` and `suppression.js` handle stance, spread, aiming and feedback. |
+| Combat | `rules.js` owns stats, gear, damage and compatible parts. `flight.js` handles projectiles. `movement.js`, `breath.js`, `lens.js` and `suppression.js` handle stance, spread, aiming and feedback. `view.js` handles the camera distance, the field of view and free look. |
 | Inventory and progression | `inventory.js` handles interactions, `loot.js` rolls supplies, `shop.js` handles purchases, `money.js` formats credits, `profile.js` persists and migrates saves. |
 | Interface and audio | `lobby.js`, `hud.js`, `combatHud.js`, `matchHud.js`, `debrief.js` and `sound.js`. Check both raid and TDM layouts when touching shared HUD elements. |
 | Raid world | `world.js`, `sector.js`, `structures.js`, `battlefield.js`, `gateways.js`, `landscape.js` and `region.js`. Check navigation, collision, spawns and extraction after moving cover or terrain. |

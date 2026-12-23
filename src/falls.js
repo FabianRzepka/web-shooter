@@ -137,9 +137,12 @@ export async function createFalls(walls, terrainCollider) {
       const bind = new Matrix4()
         .makeTranslation(-center.x, -center.y, -center.z)
         .multiply(node.matrixWorld);
+      // The player's head solves its own matrix, so it gets back what it had.
+      const own = node.matrixAutoUpdate ? null : node.matrix.clone();
       node.matrixAutoUpdate = false;
       const part = {
         node,
+        own,
         body,
         center,
         bind,
@@ -229,9 +232,11 @@ export async function createFalls(walls, terrainCollider) {
     bot.root.visible = keep;
     bot.shadow.visible ||= keep;
     bot.hold.visible = true;
-    for (const { node, body } of parts) {
-      node.matrixAutoUpdate = true;
-      node.updateMatrix();
+    for (const { node, own, body } of parts) {
+      node.matrixAutoUpdate = !own;
+      if (own) node.matrix.copy(own);
+      else node.updateMatrix();
+      node.matrixWorldNeedsUpdate = true;
       world.removeRigidBody(body);
     }
   }

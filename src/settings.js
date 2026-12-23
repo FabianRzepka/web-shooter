@@ -1,12 +1,13 @@
 const sections = {
   Graphics: [
+    ["fov", "Field of view", 80, 75, 95, 1, "°"],
     ["quality", "Render scale", 1, [0.65, 0.82, 1, 1.25], ["65%", "82%", "100%", "125%"]],
     ["shadows", "Shadow quality", "Auto", ["Auto", "Low", "High", "Ultra"]],
     ["effects", "Screen effects", "Auto", ["Auto", "On", "Off"]],
   ],
   Controls: [
-    ["sensitivity", "Mouse speed", 1, 0.2, 2, 0.05],
-    ["adsSpeed", "Aim multiplier", 1, 0.25, 2, 0.05],
+    ["sensitivity", "Mouse speed", 1, 0.2, 2, 0.05, "×"],
+    ["adsSpeed", "Aim multiplier", 1, 0.25, 2, 0.05, "×"],
     ["invert", "Invert mouse Y", false],
   ],
   Interface: [
@@ -16,7 +17,7 @@ const sections = {
   ],
   Audio: [
     ["soundCheck", "Game sound", true],
-    ["loudness", "Volume", 72, 0, 100, 1],
+    ["loudness", "Volume", 72, 0, 100, 1, "%"],
   ],
 };
 const fields = Object.values(sections).flat();
@@ -60,7 +61,7 @@ export function settingsPanel(values, apply) {
     const section = document.createElement("section");
     section.innerHTML = "<h3>" + title + "</h3>";
     grid.append(section);
-    for (const [id, label, fallback, options, max, step] of fields) {
+    for (const [id, label, fallback, options, max, step, unit] of fields) {
       const row = document.createElement("label");
       row.textContent = label;
       const list = Array.isArray(options);
@@ -80,7 +81,7 @@ export function settingsPanel(values, apply) {
       }
       const display = () => {
         if (!step) return;
-        output.textContent = id === "loudness" ? input.value + "%" : (+input.value).toFixed(2) + "×";
+        output.textContent = (step < 1 ? (+input.value).toFixed(2) : input.value) + unit;
         input.setAttribute("aria-valuetext", output.textContent);
       };
       display();
