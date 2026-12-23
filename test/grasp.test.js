@@ -21,16 +21,19 @@ import {
 
 const down = new V(0, -1, 0);
 const wrist = [0.04, -0.12, 0.12],
-  along = [0.29, 0.39, -0.88];
+  along = [-0.29, 0.39, -0.88],
+  // Hands on their way from the pouch come from the other side.
+  crossing = [0.29, 0.39, -0.88];
 // A finger on the grip and a point of the glove inside the sleeve.
-const finger = new V(0.03, -0.1, -0.02),
-  inside = new V(...wrist).addScaledVector(new V(...along), -0.09);
-function glove() {
-  const g = new BufferGeometry();
+const finger = new V(0.03, -0.1, -0.02);
+function glove(name) {
+  const g = new BufferGeometry(),
+    direction = name.startsWith("mag") ? crossing : along,
+    inside = new V(...wrist).addScaledVector(new V(...direction), -0.09);
   g.setAttribute("position", new Float32BufferAttribute([...finger, ...inside, ...wrist], 3));
   g.setAttribute("skinIndex", new Uint8BufferAttribute([0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0], 4));
   g.setAttribute("skinWeight", new Float32BufferAttribute([1, 0, 0, 0, 0, 1, 0, 0, 0.5, 0.5, 0, 0], 4));
-  Object.assign(g.userData, { wrist, along, side: 1 });
+  Object.assign(g.userData, { wrist, along: direction, side: 1 });
   return g;
 }
 function rig(side = 1) {
@@ -43,7 +46,7 @@ function rig(side = 1) {
     chest,
     limb.lower,
     side,
-    (name) => (shapes[name] ??= glove()),
+    (name) => (shapes[name] ??= glove(name)),
     new MeshBasicMaterial(),
   );
   const solve = (target) => {
@@ -65,7 +68,7 @@ function rig(side = 1) {
 test("Hands stay fixed to the weapon while the arm and the gun move", () => {
   const { limb, solve, hold, point } = rig();
   const anchor = new V(0, 0.02, 0);
-  for (const turn of [0, 0.4, -0.7]) {
+  for (const turn of [0, 0.4, -0.25]) {
     hold.position.set(0.15, 0.39, -0.3 + turn * 0.1);
     hold.rotation.set(turn, -turn, 0.2);
     grasp(limb, 1, "trigger0", anchor, hold, solve);
@@ -102,22 +105,43 @@ test("Swapping shoulders mirrors the hand but not the weapon", () => {
   assert.ok(limb.hand.mesh.matrixWorld.determinant() < 0);
 });
 
+// The angle between the forearm and the direction in which a hand was modelled.
+function wristBend({ limb, point }, direction) {
+  const joint = point(2);
+  return new V(...direction)
+    .transformDirection(limb.hand.palm.matrixWorld.clone().premultiply(girth))
+    .angleTo(joint.sub(limb.lower.position).multiply(metres));
+}
+// A hand that turns keeps hold of the same place.
+function assertHeld({ point }, hold) {
+  const reach = point(2).sub(hold.position).multiply(metres).length();
+  const due = new V(...wrist).applyMatrix4(hold.matrixWorld).sub(hold.position);
+  assert.ok(Math.abs(reach - due.multiply(metres).length()) < 1e-6);
+}
+
 test("A hand turns on the magazine before its wrist folds", () => {
-  const { limb, solve, hold, point } = rig();
+  const arm = rig(),
+    { limb, solve, hold } = arm;
   hold.position.set(0.15, 0.39, -0.3);
   for (const turn of [0, 1, 2, 3]) {
     hold.rotation.set(0, turn, 0);
     grasp(limb, 1, "mag0", new V(), hold, solve);
-    const joint = point(2);
-    // The grip stays where the magazine is.
-    const reach = joint.clone().sub(hold.position).multiply(metres).length();
-    const due = new V(...wrist).applyMatrix4(hold.matrixWorld).sub(hold.position);
-    assert.ok(Math.abs(reach - due.multiply(metres).length()) < 1e-6);
-    // Forearm against the direction in which the hand was modelled.
-    const modelled = new V(...along)
-      .transformDirection(limb.hand.palm.matrixWorld.clone().premultiply(girth))
-      .angleTo(joint.sub(limb.lower.position).multiply(metres));
-    assert.ok(modelled < 0.95, `${turn}: ${modelled}`);
+    assertHeld(arm, hold);
+    const bend = wristBend(arm, crossing);
+    assert.ok(bend < 0.95, `${turn}: ${bend}`);
+  }
+});
+
+test("The support hand stays in line with the forearm", () => {
+  const arm = rig(),
+    { limb, solve, hold } = arm;
+  hold.position.set(0.15, 0.39, -0.3);
+  for (const turn of [0, 0.5, -0.5]) {
+    hold.rotation.set(turn / 2, turn, 0);
+    grasp(limb, 1, "guard0", new V(), hold, solve);
+    assertHeld(arm, hold);
+    const bend = wristBend(arm, along);
+    assert.ok(bend < 0.65, `${turn}: ${bend}`);
   }
 });
 

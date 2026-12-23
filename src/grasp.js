@@ -75,9 +75,11 @@ export function showHand(hand, name) {
   hand.mesh.scale.x = hand.side === (hand.mesh.geometry.userData.side ?? -1) ? 1 : -1;
 }
 
-// A wrist bends this far, then the hand turns on what it holds. A magazine on
-// the way from the pouch is free to turn sooner than a grip.
-const wristLimit = (shape) => (shape.startsWith("mag") ? 0.85 : 1.2);
+// A wrist bends this far, then the hand turns on what it holds. The support
+// hand turns first, so that it stays in line with the forearm. The other one
+// keeps its finger at the trigger.
+const wristLimits = { guard: 0.35, wrap: 0.35, cup: 0.5, trigger: 0.65, mag: 0.85 };
+const wristLimit = (shape) => wristLimits[shape.replace(/\d/, "")];
 
 const wrist = new V(),
   along = new V(),

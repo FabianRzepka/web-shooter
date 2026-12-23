@@ -9,8 +9,16 @@ import { wristWeight } from "../grasp.js";
 
 // Metres per weapon unit on the player, whose body is slimmer than it is tall.
 const seen = new T.Vector3(0.604, 0.81, 0.661);
-// Byte attributes of the asset and their names in the game.
-const extras = { _print: "printMask", _shade: "shade", _leg: "ownLeg", _yoke: "yoke", _arm: "arm" };
+// Attributes of the asset and their names in the game.
+const extras = {
+  _print: "printMask",
+  _shade: "shade",
+  _leg: "ownLeg",
+  _yoke: "yoke",
+  _arm: "arm",
+  _raise: "raise",
+  _raise_normal: "raiseNormal",
+};
 const templates = new Map();
 let patrol;
 
@@ -25,7 +33,7 @@ export async function loadOperator(encoded) {
     for (const [stored, name] of Object.entries(extras)) {
       const values = g.attributes[stored];
       if (!values) continue;
-      values.normalized = true;
+      values.normalized = values.itemSize === 1;
       g.setAttribute(name, values);
       g.deleteAttribute(stored);
     }
@@ -68,7 +76,17 @@ export function gloveGeometry(name) {
     axis = new T.Vector3().fromArray(along ?? [0, 0, 0]);
   for (let i = 0; i < position.count; i++) {
     point.fromBufferAttribute(position, i).sub(origin).multiply(seen);
-    const b = wrist ? wristWeight(-point.dot(axis)) : 0;
+    const behind = -point.dot(axis);
+    const b = wrist ? wristWeight(behind) : 0;
+    // The sleeve is oval. A glove as wide as its narrow side stays inside
+    // however the forearm is turned.
+    const wide = Math.sqrt(point.lengthSq() - behind ** 2);
+    const room = 0.026 + 0.8 * Math.max(0, 0.008 - behind);
+    if (wrist && behind > -0.01 && wide > room) {
+      point.addScaledVector(axis, behind).multiplyScalar(room / wide);
+      point.addScaledVector(axis, -behind).divide(seen).add(origin);
+      position.setXYZ(i, point.x, point.y, point.z);
+    }
     joints[4 * i + 1] = 1;
     weights[4 * i] = 1 - b;
     weights[4 * i + 1] = b;

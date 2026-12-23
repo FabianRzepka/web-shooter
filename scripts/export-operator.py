@@ -76,6 +76,10 @@ for family in ("Player", "Bot"):
         for extra in ("Print", "Shade", "Leg", "Yoke", "Arm"):
             if extra in mesh.attributes:
                 attrs["_"+extra.upper()] = buffer([x.value for x in mesh.attributes[extra].data],"B",1,34962)
+        # The second shape of the jacket, for an arm raised in front. In metres.
+        for extra, stored in (("Raise", "_RAISE"), ("RaiseNormal", "_RAISE_NORMAL")):
+            if extra in mesh.attributes:
+                attrs[stored] = buffer([x + 0.0 for d in mesh.attributes[extra].data for x in xyz(d.vector)],"f",3,34962)
         name = family+"_"+part
         node = dict(name=name, mesh=len(glb["meshes"]))
         if "arm" in obj:

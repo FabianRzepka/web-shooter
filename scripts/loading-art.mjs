@@ -1,5 +1,5 @@
-// Render the loading screen picture from the menu depot and the current
-// operator. Run it with the Vite server up after changing either of them.
+// Render the loading screen picture from the empty menu depot. Run it with the
+// Vite server up after changing the depot.
 import { chromium } from "playwright-core";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";

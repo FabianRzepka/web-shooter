@@ -4,7 +4,7 @@ import { uniformDye } from "./uniform.js";
 import { gloveGeometry, playerPart, patrolBody, patrolHair } from "./assets/operator.js";
 import { equipment } from "./assets/props.js";
 import { FISTS, arms as weapons, items } from "./rules.js";
-import { fitHand, sleeveBones } from "./tailoring.js";
+import { fitHand, raisedArm, sleeveBones } from "./tailoring.js";
 import {
   girth,
   grasp,
@@ -18,7 +18,7 @@ import {
 } from "./grasp.js";
 import { helmetBadge, shoulderBadge } from "./patches.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
-import { bindSeat, bindWaist, pressedJacket } from "./waist.js";
+import { bindSeat, bindWaist, collarRim, pressedJacket } from "./waist.js";
 import { stepOnStairs } from "./stairs.js";
 import { footwork } from "./footwork.js";
 import { magazineMotion } from "./magazine.js";
@@ -66,7 +66,6 @@ const rifleElbows = {
   walk: [0.08, 0.58, 0.16, 0.17],
   lowered: [0, 0.9, 0, 0],
   fire: [0.66, -0.35, 0.02, -0.15],
-  low: [-0.4, 0, 0, 0.12],
   rest: [0.65, 0.85, 0.05, 0.02],
 };
 const pistolElbows = {
@@ -76,8 +75,7 @@ const pistolElbows = {
   walk: [0.15, 1.2, 0, -0.15],
   lowered: [0.5, 0.9, 0, 0],
   fire: [0, 0, 0, 0],
-  low: [0, 0, 0, 0],
-  rest: [1.2, 1.2, 0, -0.15],
+  rest: [0.4, 0.4, 0, -0.05],
 };
 const elbows = [0, 0, 0, 0];
 function settleElbows(table, stances) {
@@ -101,10 +99,12 @@ function headModel(parent, isBot) {
     hood.material = knitted(geo, 48);
     const bind = pos.clone(),
       neck = neckJoint(parent, head);
-    // The lower rings stay in the collar while the head turns and leans.
-    const weights = [1, 0.84, 0.6, 0.4, 0.2];
-    fitHood = () => {
-      if (!neck.solve()) return;
+    // The lower rings stay in the collar while the head turns and leans. The
+    // jaw above them only gives way where it would cut through the collar.
+    const weights = [1, 0.84, 0.6, 0.4, 0.2, 0, 0, 0];
+    fitHood = (rim) => {
+      if (rim) neck.rim = rim;
+      if (!neck.solve() && !rim) return;
       for (let i = 0; i < weights.length * 48; i++)
         neck.bend(i, bind, weights[Math.floor(i / 48)], pos);
       pos.needsUpdate = true;
@@ -139,6 +139,7 @@ function neckJoint(chest, head) {
     part = new T.Quaternion(),
     frame = new T.Matrix4(),
     spin = new T.Matrix4(),
+    back = new T.Matrix4(),
     inverse = new T.Matrix4(),
     last = new T.Matrix4(),
     at = new V(),
@@ -146,8 +147,29 @@ function neckJoint(chest, head) {
     point = new V(),
     low = new V(),
     unit = new V(1, 1, 1);
+  // The knit gives way where it meets the edge of the collar.
+  function tuck(at, rim) {
+    at.applyMatrix4(back);
+    const side = Math.atan2(at.x, -at.z) / rim.step,
+      i = Math.floor(side),
+      n = rim.height.length,
+      a = (i + n) % n,
+      b = (a + 1) % n;
+    const over = at.y - T.MathUtils.lerp(rim.height[a], rim.height[b], side - i),
+      room =
+        T.MathUtils.lerp(rim.radius[a], rim.radius[b], side - i) -
+        0.005 +
+        2.4 * Math.max(0, over),
+      away = Math.hypot(at.x, at.z);
+    if (away > room) {
+      at.x *= room / away;
+      at.z *= room / away;
+    }
+    at.applyMatrix4(spin);
+  }
   return {
     collar,
+    rim: null,
     solve() {
       // Rotation of the head as the body sees it, without the chest's skew.
       frame.makeRotationFromQuaternion(chest.quaternion);
@@ -167,24 +189,29 @@ function neckJoint(chest, head) {
       spin.compose(point.copy(root).negate().applyQuaternion(lean).add(root).add(nape), lean, unit);
       collar.matrix.copy(slim).multiply(spin).multiply(girth);
       collar.matrixWorldNeedsUpdate = true;
+      back.copy(spin).invert();
       inverse.copy(head.matrix).invert();
       return true;
     },
     // Rings of the mask between the collar and the head keep their shape.
     bend(i, bind, share, out) {
       point.fromBufferAttribute(bind, i);
-      low.copy(point).multiply(size).add(place);
-      const height = low.y;
-      nape.set(0, height, 0.02);
-      low.sub(nape);
-      part.slerpQuaternions(head.quaternion, lean, share);
-      low.applyQuaternion(part);
-      // Rings below the collar stay on the chest like the jacket around them.
-      point
-        .copy(nape)
-        .applyMatrix4(spin)
-        .lerp(nape, 1 - T.MathUtils.smoothstep(height, 0.48, 0.545));
-      nape.sub(place).applyMatrix4(last).lerp(point, share).add(low);
+      low.copy(point).multiply(size);
+      if (share) {
+        low.add(place);
+        const height = low.y;
+        nape.set(0, height, 0.02);
+        low.sub(nape);
+        part.slerpQuaternions(head.quaternion, lean, share);
+        low.applyQuaternion(part);
+        // Rings below the collar stay on the chest like the jacket around them.
+        point
+          .copy(nape)
+          .applyMatrix4(spin)
+          .lerp(nape, 1 - T.MathUtils.smoothstep(height, 0.48, 0.545));
+        nape.sub(place).applyMatrix4(last).lerp(point, share).add(low);
+      } else nape.copy(low).applyMatrix4(last);
+      if (this.rim) tuck(nape, this.rim);
       nape.divide(metres).applyMatrix4(inverse);
       out.setXYZ(i, nape.x, nape.y, nape.z);
     },
@@ -293,23 +320,34 @@ function reach(
     Math.min(0.088, Math.max(0, shoulder.distanceTo(goal) - free)) * extend;
   shoulder.z -= roll;
   shoulder.x -= s * 0.29 * roll;
-  dir.subVectors(goal, shoulder);
-  let length = dir.length();
-  dir.normalize();
-  if (sleeve && length > 0.995 * (near + far)) {
-    // Never stretch the bones towards a target out of reach.
-    length = 0.995 * (near + far);
-    target.copy(shoulder).addScaledVector(dir, length).divide(space);
-  }
   // swing carries the elbow from behind the ribs out under the gun.
-  bend.set(s * (0.46 + flare), -1, 0.49 - swing).multiply(space);
-  bend.addScaledVector(dir, -bend.dot(dir)).normalize();
-  const along = (near ** 2 - far ** 2 + length ** 2) / (2 * length);
-  elbow
-    .copy(shoulder)
-    .addScaledVector(dir, along)
-    .addScaledVector(bend, Math.sqrt(Math.max(0, near ** 2 - along ** 2)))
-    .divide(space);
+  const solve = () => {
+    dir.subVectors(goal, shoulder);
+    let length = dir.length();
+    dir.normalize();
+    if (sleeve && length > 0.995 * (near + far)) {
+      // Never stretch the bones towards a target out of reach.
+      length = 0.995 * (near + far);
+      target.copy(shoulder).addScaledVector(dir, length).divide(space);
+    }
+    bend.set(s * (0.46 + flare), -1, 0.49 - swing).multiply(space);
+    bend.addScaledVector(dir, -bend.dot(dir)).normalize();
+    const along = (near ** 2 - far ** 2 + length ** 2) / (2 * length);
+    elbow
+      .copy(shoulder)
+      .addScaledVector(dir, along)
+      .addScaledVector(bend, Math.sqrt(Math.max(0, near ** 2 - along ** 2)));
+  };
+  solve();
+  if (sleeve) {
+    // The shoulder blade slides around the ribs as the arm comes up in front.
+    const raised = raisedArm((shoulder.z - elbow.z) / near);
+    shoulder.x -= s * 0.035 * raised;
+    shoulder.y += 0.003 * raised;
+    shoulder.z -= 0.025 * raised;
+    if (raised) solve();
+  }
+  elbow.divide(space);
   placeArm(limb, s, target, draw);
 }
 // Both segments between the shoulder, the elbow and the hand.
@@ -383,10 +421,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       arms.map(({ sleeve }) => sleeve),
     );
     jacket = torso.geometry;
+    fitHood(collarRim(jacket));
     pressed = pressedJacket(jacket, arms.map(({ sleeve }) => sleeve));
   }
   const trousers = !isBot && bindSeat(playerPart(pelvis, "pelvis", "jacket"), pelvis, legs);
-  const care = isBot ? null : fieldCare(chest, head, arms, reach);
+  const care = isBot ? null : fieldCare(chest, head, arms, reach, jacket.attributes.position);
   const adjustFeet = footwork(legs, body.scale);
   const dye = isBot ? null : uniformDye(body);
   if (isBot) torso = patrolBody(body, pelvis, chest, head, arms, legs);
@@ -560,7 +599,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     const shoulders =
       -Math.cos(phase - 0.24 + 0.07 * breath) * weight * ahead;
     const bounce =
-      -Math.cos(support * 2) * weight * (1 - 0.53 * plant) * (1 - 0.7 * stairs);
+      -Math.cos(support * 2 - (isBot ? 0 : 0.5 * sprint)) *
+      (isBot ? 1 : 0.7) *
+      weight *
+      (1 - 0.53 * plant) *
+      (1 - 0.7 * stairs);
     const low = crouch * (1 - airBlend);
     const handed = side >= 0 ? 1 : -1;
     const cross = 1 - Math.abs(side);
@@ -596,10 +639,31 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     const arc = 4 * liftGun * (1 - sight);
     const cheek =
       T.MathUtils.smoothstep(sight, 0.35, 1) * shouldering * (1 - downward);
-    const height =
+    // A standing player who neither aims nor fires faces almost forward.
+    const easy = isBot ? 0 : shouldering * (1 - sight) * (1 - gait.brace) * (1 - weight);
+    // The player's hips stay low enough for a stretched leg to reach the
+    // ground. Otherwise fitPelvis would pull them down once in every step and
+    // let them jump up again.
+    const stance =
       0.905 -
-      0.075 * hill * (1 - low) -
-      (0.041 + 0.019 * pace - 0.016 * stride) * weight +
+      (0.041 + 0.019 * pace - 0.016 * stride) * weight -
+      0.049 * plant * (1 - low);
+    let sink = 0;
+    if (!isBot && !air) {
+      const span =
+        weight * contact * length * (1.2 - 0.2 * pace * Math.max(0, ahead) ** 2);
+      const along = (span * forward) / body.scale.z,
+        across = (span * Math.abs(lateral)) / body.scale.x + 0.04;
+      const level = 0.093 + Math.sqrt(0.823 ** 2 - along ** 2 - across ** 2);
+      sink =
+        0.01 * pace * weight +
+        0.01 * sprint +
+        Math.max(0, stance - level + 0.008) * weight * (1 - low) * (1 - sprint);
+    }
+    const height =
+      stance -
+      sink -
+      0.075 * hill * (1 - low) +
       (0.016 + 0.015 * pace - 0.009 * stride + 0.004 * sprint) *
         bounce *
         (1 - 0.64 * low) -
@@ -611,7 +675,6 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       0.025 * Math.abs(drive) -
       0.079 * compression -
       0.029 * Math.abs(cut) -
-      0.049 * plant * (1 - low) -
       0.029 * Math.sin(pi * gait.pivot * 0.5) * pivotWeight;
     const sway =
       -Math.cos(support) *
@@ -675,7 +738,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
           0.197 * rest +
           0.105 * downward +
           0.12 * forwardLean +
-          (isBot ? 0 : 0.13 * weight * (1 - ads) + 0.14 * settled)) -
+          (isBot
+            ? 0
+            : 0.13 * weight * (1 - ads) + 0.14 * settled + 0.13 * easy)) -
         (isBot ? 0 : (0.2 - 0.12 * ads) * hipTurn) -
         (0.078 + 0.038 * stride + 0.026 * sprint) *
           shoulders *
@@ -983,32 +1048,32 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         }
       }
     }
-    // A rifle that is not on the sights: with the stock at the shoulder while
-    // the player fires, else back at the chest with the muzzle down.
-    const offSights =
-      isBot || pistol ? 0 : shouldering * (1 - sight) * (1 - tuckGun);
-    const hipGun = offSights * gait.brace,
+    // A gun that is not on the sights: at the shoulder while the player fires,
+    // else lowered as soon as they stand.
+    const offSights = isBot ? 0 : shouldering * (1 - sight) * (1 - tuckGun);
+    const hipGun = pistol ? 0 : offSights * gait.brace,
       lowGun = offSights * (1 - gait.brace) * (1 - weight);
     if (hipGun > 0) {
       hold.position.x -= side * 0.014 * hipGun;
       hold.position.y += 0.08 * hipGun;
       hold.position.z -= 0.1 * hipGun;
     }
-    if (lowGun > 0) {
-      hold.position.x += side * 0.027 * lowGun;
-      hold.position.y -= 0.012 * lowGun;
-      hold.position.z += 0.054 * lowGun;
-      hold.rotateY(side * 0.39 * lowGun);
-      hold.rotateX(-0.38 * lowGun);
-    }
-    // Standing easy, a rifle hangs across the chest with the muzzle down.
-    // The trigger elbow stands out, the support elbow goes back past the ribs.
-    const slung = isBot || pistol ? 0 : rest * (1 - load) * (1 - swap) * (1 - ads);
-    if (slung > 0) {
-      carryPosition.set(side * 0.028, 0.248 + 0.005 * breath, -0.28);
-      carryAngles.set(-0.47, side * 1.17, -side * (mount === "grip" ? 0.71 : 0.53));
-      hold.position.lerp(carryPosition, slung);
-      hold.quaternion.slerp(carryRotation.setFromEuler(carryAngles), slung);
+    // Standing easy, a rifle hangs across the chest with the muzzle down and
+    // the support elbow back past the ribs. A pistol is held low in both hands.
+    const eased = isBot
+      ? 0
+      : Math.max(rest, lowGun) * (1 - load) * (1 - swap) * (1 - ads);
+    if (eased > 0) {
+      const grip = mount === "grip";
+      if (pistol) {
+        carryPosition.set(side * 0.02, 0.17 + 0.005 * breath, -0.41);
+        carryAngles.set(-0.72, side * 0.2, 0);
+      } else {
+        carryPosition.set(side * 0.028, 0.248 + 0.005 * breath, -0.28);
+        carryAngles.set(-0.47, side * 1.17, -side * (grip ? 0.35 : 0.53));
+      }
+      hold.position.lerp(carryPosition, eased);
+      hold.quaternion.slerp(carryRotation.setFromEuler(carryAngles), eased);
     }
     hold.rotateY(swayGun + side * 0.09 * shot.settle);
     hold.rotateZ(side * (0.23 * recoil - 0.07 * seat - 0.17 * align) + swayGun);
@@ -1091,7 +1156,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       const apart = T.MathUtils.clamp(-side * hipTurn, 0, 0.7);
       const turned =
         side *
-        ((pistol ? 0.19 : 0.27) * liftGun + (pistol ? 0.06 : 0.17) * lowered) *
+        ((pistol ? 0.19 : 0.27) * liftGun + (pistol ? 0.06 : 0.17 - 0.12 * easy) * lowered) *
         (1 - 0.5 * apart);
       upright
         .set(0, 1, 0)
@@ -1113,10 +1178,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         aim: liftGun,
         sprint: tuckGun,
         walk: patrol,
-        lowered,
+        lowered: lowered - Math.min(lowered, lowGun),
         fire: hipGun,
-        low: lowGun,
-        rest,
+        rest: Math.max(rest, lowGun),
       });
     arms.forEach((limb, i) => {
       if (treating) {

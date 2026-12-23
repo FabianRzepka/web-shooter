@@ -105,7 +105,7 @@ With Vite running, use `npm run test:operator -- --extended` to compare local tr
 
 After changing a model, its colors, or inventory items, run `npm run assets:thumbs` after the GLB export. This requires local Chrome and Blender 5.3 (or set `BLENDER` to its executable). A private Vite session gathers the visible meshes, including procedural items. Blender Eevee renders a transparent sheet. Chrome encodes the inventory atlas, five HUD weapon images, compatible attachment layers and two empty-slot outlines. Commit the generated WebP files and JSON together under `assets/build/thumbnails`. The watcher does not regenerate them.
 
-The loading screen uses `src/assets/loading.webp`, a picture of the menu depot with the current operator. Run `npm run assets:loading` with Vite running after changing either one.
+The loading screen uses `src/assets/loading.webp`, a picture of the empty menu depot. Run `npm run assets:loading` with Vite running after changing the depot.
 
 Run `npm run build` to embed the files for offline play. Base items share the atlas. Custom finishes and modifications use a cached 3D preview only in inventory and shop views. HUD slots overlay cyan WebP layers for compatible attachments on the white base weapon. `src/style.css` turns them grey. The layer list lives in `assets/build/thumbnails/hud.json`. Regenerate the whole set after changing sockets or compatibility. Run `npm run test:browser -- --no-previews` with Vite running to check the atlas and HUD.
 

@@ -185,4 +185,13 @@ The bare player went from 48,566 triangles in 12 draws to 41,721 in 10. In headl
 
 Bots kept their meshes and poses.
 
+A follow-up fixed what Fabian saw in the test build:
+
+- The jacket has a blend shape per shoulder for an arm raised in front, and `reach` slides the shoulder forward with it. Bones alone left a dent in the flank and a corner on the shoulder while aiming.
+- `collarRim` measures the edge of the collar and the lower rings of the balaclava stay inside it. The jaw used to cut through the collar whenever the head leaned.
+- `fitPelvis` pulled the hips down at every push-off, so the body jerked upwards at a sprint and in slow walks. The player's hips now ride low enough for a stretched leg. Peak acceleration of the hips fell from 59 to 12 m/s² at a sprint, measured at 100 steps per second.
+- The support hand turns on the handguard and stays in line with the forearm. Gloves narrow inside the sleeve. The pistol is held lower, and a standing player faces almost forward.
+- The bandage lies on the sleeve and winds around the forearm. The fist, the medkit and the armor plate were fitted to the new sleeve.
+- The loading picture shows the empty depot.
+
 With the rifle and a stowed pistol the bare player went from 77,684 to 53,852 triangles at 16 draws, and with kit from 111,426 to 89,934 triangles at 20 draws. The extra hand shapes add about 450 KB to the operator GLB. The operator check ran under software rendering, so GPU frame times were not measured.

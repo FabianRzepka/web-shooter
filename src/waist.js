@@ -98,10 +98,59 @@ function collarWeight(positions, i) {
     (1 - MathUtils.smoothstep(away, 0.095, 0.13))
   );
 }
+// Inner edge of the resting collar all around the neck, in metres. The angle
+// starts in front.
+export function collarRim(geometry, count = 48) {
+  const position = geometry.getAttribute("position"),
+    step = (2 * Math.PI) / count,
+    height = [],
+    radius = [];
+  const cloth = [];
+  for (let i = 0; i < position.count; i++)
+    if (collarWeight(position, i) > 0.4) {
+      const x = position.getX(i),
+        z = position.getZ(i);
+      cloth.push([Math.atan2(x, -z), position.getY(i), Math.hypot(x, z)]);
+    }
+  for (let k = 0; k < count; k++) {
+    const near = cloth.filter(([angle]) => Math.cos(angle - k * step) > 0.985);
+    const top = Math.max(...near.map(([, y]) => y));
+    height.push(top);
+    radius.push(
+      Math.min(...near.filter(([, y]) => y > top - 0.012).map(([, , r]) => r)),
+    );
+  }
+  return { step, height, radius };
+}
+
+// Bones alone leave a dent under a raised arm and a corner on top of the
+// shoulder. The asset stores where the cloth of both shoulders belongs, and each
+// side becomes a shape that is blended in as its arm comes up.
+function raisedShapes(geometry) {
+  const position = geometry.getAttribute("position");
+  for (const [stored, target] of [
+    ["raise", "position"],
+    ["raiseNormal", "normal"],
+  ]) {
+    const { array } = geometry.getAttribute(stored);
+    geometry.morphAttributes[target] = [-1, 1].map(
+      (side) =>
+        new Float32BufferAttribute(
+          array.map((v, i) =>
+            position.getX(Math.floor(i / 3)) * side > 0 ? v : 0,
+          ),
+          3,
+        ),
+    );
+    geometry.deleteAttribute(stored);
+  }
+  geometry.morphTargetsRelative = true;
+}
 export function bindWaist(mesh, pelvis, chest, collar = chest, sleeves = []) {
   const { geometry, material } = mesh;
   geometry.applyMatrix4(girth);
   jacketWeights(geometry, sleeves);
+  if (sleeves.length) raisedShapes(geometry);
   const arms = sleeves.flatMap((sleeve) => sleeve.bones);
   const torso = new SkinnedMesh(geometry, material);
   torso.bind(
@@ -120,6 +169,8 @@ export function bindWaist(mesh, pelvis, chest, collar = chest, sleeves = []) {
   torso.receiveShadow = mesh.receiveShadow;
   mesh.removeFromParent();
   chest.add(torso);
+  for (const [i, sleeve] of sleeves.entries())
+    sleeve.lift = (share) => (torso.morphTargetInfluences[i] = share);
   return torso;
 }
 
@@ -388,6 +439,7 @@ export function bindSeat(mesh, pelvis, legs) {
 // rigid, so cloth that bends at the waist would show through its lower edge.
 export function pressedJacket(geometry, sleeves = []) {
   const pressed = geometry.clone();
+  pressed.morphAttributes = geometry.morphAttributes;
   for (const [name, attribute] of Object.entries(geometry.attributes))
     if (name !== "position") pressed.setAttribute(name, attribute);
   pressed.setIndex(geometry.index);

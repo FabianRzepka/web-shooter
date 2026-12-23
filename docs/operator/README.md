@@ -25,27 +25,33 @@ Work happens on `claude/project-thread-4aznun`. Fabian has not accepted the play
 | Second agent | `46fdb07` | Rifle elbow opened while aiming, fuller sleeve cap and hands, back folds, slimmer lower upper arm |
 | Upper arm | `098f084` | Deltoid wider than the elbow in profile, creases fanning out of the bent elbow, trigger elbow clear of the ribs at rest |
 | Pose, head and vests | `8d93b05` | Rifle across the chest at rest, head ahead of the neck, straighter back while aiming, shorter empty hands, vests and pack straps fitted to the jacket |
-| Bare model after two GLB references | The commit that adds this row | New head, jacket and plain trousers. Jacket and sleeves are one mesh on 15 bones. Armed poses retuned, elbows off the body |
+| Bare model after two GLB references | `3e2b4e8` | New head, jacket and plain trousers. Jacket and sleeves are one mesh on 15 bones. Armed poses retuned, elbows off the body |
+| Fixes after Fabian's test | The commit that adds this row | Shoulder shape for raised arms, balaclava inside the collar, even running, straight support hand, lower pistol, bandage on the sleeve, empty loading picture |
 
 Open points:
 
 - Fabian's review of the bare model.
-- After that: fit vests, helmets, pack straps and the targets of field care to the new body. The stock still enters a worn vest while aiming and walking.
+- After that: fit vests, helmets and pack straps to the new body. The stock still enters a worn vest while aiming and walking.
 - Then record the rig baseline again. `npm run test:operator` reports the new head, chest and arm positions of the player until that is done. The bot must stay equal.
 - `body`, `head`, `hold` and the forearms carry fixed non-uniform scales that define the proportions. The jacket and the gloves compensate them through `metres` in [grasp.js](../../src/grasp.js).
-- The loading picture and the inventory thumbnails still show the previous player. Run `npm run assets:loading` and regenerate the thumbnails once the look is accepted.
+- The inventory thumbnails still show the previous player. Regenerate them once the look is accepted.
+- From close up the crook of a strongly bent elbow shows a small dark pocket where the cloth folds.
 - GPU frame time was never measured on real hardware. The bare player has 41,721 triangles in 10 draws. Boots (4,068 each) and the face (4,256) are the densest parts left.
 
 ## Where to change what
 
 | Part | Place |
 |---|---|
-| Jacket, sleeves, cuffs, folds | `chest` in [operator.blend](../../assets/source/operator/operator.blend). Paint `Yoke` and `Arm` again after changes near the armpit. |
+| Jacket, sleeves, cuffs, folds | `chest` in [operator.blend](../../assets/source/operator/operator.blend). Paint `Yoke` and `Arm` and fit `Raise` again after changes near the armpit. |
 | Bones of the arm and how the elbow and upper arm share them | `sleeveBones` and `sleeveShares` in [tailoring.js](../../src/tailoring.js) |
 | Elbow height for each stance and weapon | `rifleElbows` and `pistolElbows` in [hero.js](../../src/hero.js) |
-| Limit of the wrist | `wristLimit` in [grasp.js](../../src/grasp.js) |
+| Limit of the wrist for each grip | `wristLimits` in [grasp.js](../../src/grasp.js) |
+| Shoulder of a raised arm | `Raise` in the blend file, `raisedShapes` in [waist.js](../../src/waist.js), `raisedArm` in [tailoring.js](../../src/tailoring.js) |
+| Balaclava against the collar | `neckJoint` in [hero.js](../../src/hero.js), `collarRim` in [waist.js](../../src/waist.js) |
+| Height of the hips while walking and running | `sink` and `bounce` in `animate` |
+| Bandage, medkit and plates | [fieldCare.js](../../src/fieldCare.js) |
 | Elbow direction, gun position, torso turn, head | `animate` in [hero.js](../../src/hero.js). Guard player changes with `isBot`. |
-| Rifle pose at rest | `slung` in `animate`: `carryPosition`, `carryAngles` and the elbow terms that use `slung` |
+| Lowered rifle and pistol, at rest and standing | `eased` in `animate`: `carryPosition`, `carryAngles` and the `rest` rows of the elbow tables |
 | Straight back while aiming | `open` in `animate`, before the bladed turn |
 | Arm length | `armReach` with a weapon, `freeReach` for empty hands. `reach` never stretches the player's bones. |
 | Vests and pack straps | `Player` collections in [equipment](../../assets/source/equipment). The shoulder bands follow the jacket. After a change to the jacket, fit them again. |
@@ -63,6 +69,10 @@ After editing the blend file run `npm run assets:operator`. Keep the source, man
 - Elbows stand 20 to 30 degrees off the body in every armed stance. Arms stay bent and the gun close while walking and running.
 - The head must not drift sideways while aiming, and the collar touches the balaclava.
 - Tell Fabian before changing the scale of a weapon.
+- The support hand lies straight on the handguard, in line with the forearm. A pistol is held low with bent arms.
+- A standing player faces almost forward, so both arms show from behind.
+- The loading screen shows the depot without the player. The menu keeps the player.
+- Fabian checks motion in the test build. Do not render films.
 - Vests sit close to the body.
 - While aiming: support elbow wide, rifle away from the body, torso turned about 35 degrees and the head lowered to the gun.
 - The arm must read as part of the body: full at the shoulder, slimmer at the elbow, apart from the ribs.

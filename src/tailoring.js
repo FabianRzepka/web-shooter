@@ -48,6 +48,9 @@ function restingArm(side, joints) {
   };
 }
 
+// How far an upper arm is raised in front of the body, by its forward part.
+export const raisedArm = (forward) => smoothstep(forward, 0.3, 1);
+
 // Order of the bones of one arm in the skeleton of the jacket. The upper arm
 // turns in three steps, so that the crook of the elbow faces the forearm while
 // the cloth on the shoulder stays where it is. The fifth bone turns half as
@@ -121,6 +124,8 @@ export function sleeveBones(chest, side, joints) {
     W.copy(wrist).multiply(metres);
     a.subVectors(E, S).normalize();
     b.subVectors(W, E).normalize();
+    // The jacket has a second shape for a shoulder with its arm up.
+    solve.lift?.(raisedArm(-a.z));
     swing.setFromUnitVectors(rest.upper, a);
     // The collarbone carries the shoulder and rises a little with the arm.
     pose(yoke, turned.slerpQuaternions(still, swing, 0.2), rest.shoulder, S);

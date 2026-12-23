@@ -83,6 +83,7 @@ async function validate(path, spec) {
           assert(arm.length === 9 && patch.length === 12);
           assert([...arm, ...patch].every(Number.isFinite));
           assert(g.attributes._yoke && g.attributes._arm);
+          assert(g.attributes._raise && g.attributes._raise_normal);
         }
         if (node.name === "Player_mask") assert.equal(position.count, 17 * 48);
         parts[node.name] = g.index.count / 3;

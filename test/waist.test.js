@@ -10,11 +10,14 @@ import {
 import {
   bindSeat,
   bindWaist,
+  collarRim,
   kneeWeights,
   pressedJacket,
   seatWeights,
 } from "../src/waist.js";
 import { advanceGait, newGait } from "../src/movement.js";
+import { metres } from "../src/grasp.js";
+import { sleeveBones } from "../src/tailoring.js";
 
 test("Jacket follows the belt at the hem and the chest above the waist", () => {
   const body = new Group(),
@@ -204,4 +207,59 @@ test("A worn vest presses the jacket flat and carries it rigidly", () => {
   // Everything above the belt follows the chest only.
   for (const i of [1, 2, 3])
     assert.deepEqual([skinIndex.getX(i), skinWeight.getX(i)], [1, 1]);
+});
+
+test("A shoulder takes its second shape only while its own arm is raised", () => {
+  const pelvis = new Group(),
+    chest = new Group(),
+    jacket = new Mesh();
+  chest.add(jacket);
+  const { geometry } = jacket;
+  const attribute = (values, size) => new Float32BufferAttribute(values, size);
+  geometry.setAttribute("position", attribute([-0.25, 0.3, 0, 0.25, 0.3, 0], 3));
+  geometry.setAttribute("raise", attribute([0.01, 0.02, 0, 0.03, 0, 0.01], 3));
+  geometry.setAttribute("raiseNormal", attribute([0, 0.5, 0, 0.5, 0, 0], 3));
+  const joints = [0.16, 0.405, 0.018, 0.25, 0.19, 0.02, 0.34, -0.09, -0.02];
+  const sleeves = [-1, 1].map((side) => sleeveBones(chest, side, joints));
+  const torso = bindWaist(jacket, pelvis, chest, chest, sleeves);
+  const pressed = pressedJacket(torso.geometry, sleeves);
+  for (const { morphAttributes, morphTargetsRelative, attributes } of [
+    torso.geometry,
+    pressed,
+  ]) {
+    assert.ok(morphTargetsRelative && !attributes.raise);
+    const moved = morphAttributes.position.map(({ array }) => [...array]);
+    assert.deepEqual(moved[0].slice(3), [0, 0, 0]);
+    assert.deepEqual(moved[1].slice(0, 3), [0, 0, 0]);
+    assert.equal(moved[1][3], Math.fround(0.03));
+    assert.equal(morphAttributes.normal[0].getY(0), 0.5);
+  }
+  // The left arm points forwards, the right one hangs.
+  const pose = (side, elbow, wrist) =>
+    sleeves[side < 0 ? 0 : 1](
+      ...[[0.16, 0.405, 0.018], elbow, wrist].map(([x, y, z]) =>
+        new Vector3(side * x, y, z).divide(metres),
+      ),
+    );
+  pose(-1, [0.16, 0.4, -0.22], [0.1, 0.42, -0.45]);
+  pose(1, [0.25, 0.19, 0.02], [0.34, -0.09, -0.02]);
+  const [left, right] = torso.morphTargetInfluences;
+  assert.ok(left > 0.95 && right === 0, `${left} ${right}`);
+});
+
+test("The edge of the collar is found all around the neck", () => {
+  // A collar that is higher at the back, with a second layer outside.
+  const points = [];
+  for (let i = 0; i < 96; i++) {
+    const angle = (i / 96) * 2 * Math.PI,
+      top = 0.55 - 0.025 * Math.cos(angle);
+    for (const [y, radius] of [[top, 0.065], [top, 0.07], [top - 0.04, 0.08]])
+      points.push(radius * Math.sin(angle), y, -radius * Math.cos(angle));
+  }
+  const jacket = new Mesh();
+  jacket.geometry.setAttribute("position", new Float32BufferAttribute(points, 3));
+  const { height, radius } = collarRim(jacket.geometry);
+  assert.equal(height.length, 48);
+  assert.ok(Math.abs(height[0] - 0.525) < 0.003 && Math.abs(height[24] - 0.575) < 0.003);
+  assert.ok(radius.every((r) => Math.abs(r - 0.065) < 1e-4));
 });
