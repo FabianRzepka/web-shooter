@@ -212,7 +212,9 @@ export function gear(p, supply) {
   ].join();
   if ($("slots").dataset.key === key) return;
   $("slots").dataset.key = key;
-  const active = p.index === 1 || p.index === FISTS ? 1 : 0;
+  // Bare hands light the pistol slot only while it is empty.
+  const active =
+    p.index === FISTS ? (p.sidearm == null ? 1 : -1) : p.index === 1 ? 1 : 0;
   $("slots").innerHTML = [
     weaponSlot(0, p.primary, active === 0, p.mods?.[p.primary]),
     weaponSlot(1, p.sidearm, active === 1, p.mods?.[p.sidearm]),

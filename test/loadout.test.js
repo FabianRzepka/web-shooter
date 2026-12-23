@@ -6,6 +6,7 @@ import {
   stowGun,
   weight,
   FISTS,
+  toggleHands,
   compatible,
   swapMod,
 } from "../src/rules.js";
@@ -60,6 +61,31 @@ test("A full bag can swap an attached weapon without taking extra space", () => 
   p.bag = ["summit", "gear", "gear", "gear"];
   assert.ok(equipGun(p, p.bag, 0));
   assert.equal(p.bag[0], "spark+grip");
+});
+test("The hands key puts a gun away and brings the same one back", () => {
+  const p = fresh();
+  assert.equal(toggleHands(p), FISTS);
+  equipGun(p, ["spark", "kite"], 0);
+  equipGun(p, ["kite"], 0);
+  assert.equal(p.index, 1);
+  assert.equal(toggleHands(p), FISTS);
+  p.index = FISTS;
+  assert.equal(toggleHands(p, 1), 1);
+  assert.equal(toggleHands(p, 0), 0);
+  // The remembered gun may have been stowed or replaced in the meantime.
+  assert.equal(toggleHands(p, 3), 0);
+  p.sidearm = null;
+  assert.equal(toggleHands(p, 1), 0);
+});
+test("Extracting with bare hands keeps the carried gun selected", () => {
+  const a = starter(),
+    p = operator(a);
+  equipGun(p, ["kite"], 0);
+  p.index = FISTS;
+  a.kit = kitOf(p);
+  deploy(a);
+  settle(a, p, true);
+  assert.equal(a.kit.index, 1);
 });
 test("Death resets weapons, extraction retains remaining rounds", () => {
   const a = starter(),

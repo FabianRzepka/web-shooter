@@ -1,6 +1,6 @@
 // Score bar, kill feed, scoreboard and menus for team deathmatch.
 import { $, icon, weaponArt } from "./hud.js";
-import { arms, items } from "./rules.js";
+import { FISTS, arms, items } from "./rules.js";
 import {
   armorChoices,
   away,
@@ -25,7 +25,7 @@ root.innerHTML =
   '<div id="killFeed"></div>' +
   '<div id="respawn" hidden><h2></h2><p></p><div class="track"><i></i></div><div class="picks"></div></div>' +
   '<div id="matchBoard" hidden></div>' +
-  '<div id="matchHelp"><kbd>Tab</kbd> Scores　<kbd>1</kbd> / <kbd>2</kbd> Weapons　<kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd> Supplies　<kbd>Esc</kbd> Class</div>';
+  '<div id="matchHelp"><kbd>Tab</kbd> Scores　<kbd>1</kbd> / <kbd>2</kbd> Weapons　<kbd>F</kbd> Fists　<kbd>3–5</kbd> Supplies　<kbd>Esc</kbd> Class</div>';
 $("hud").append(root);
 const [blue, red] = root.querySelectorAll("#matchScore > b");
 const clock = root.querySelector("#matchScore strong"),
@@ -113,7 +113,9 @@ export function reportKill(killer, victim, gun, zone) {
   const weapon = document.createElement("i");
   weapon.innerHTML = arms[gun]
     ? icon("gun" + gun) + "<span>" + arms[gun].name + "</span>"
-    : icon("skull");
+    : gun === FISTS
+      ? icon("fist") + "<span>Fists</span>"
+      : icon("skull");
   if (zoneNames[zone]) {
     const part = document.createElement("em");
     part.className = zone;

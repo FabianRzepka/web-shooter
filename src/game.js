@@ -102,7 +102,14 @@ import { wallIndex, footprint, localRay, localPoint, pushOutside } from "./colli
 import { createFalls } from "./falls.js";
 import { elevation, terrainDistance, terrainCollider } from "./terrain.js";
 import { createBlood } from "./blood.js";
-import { swapMod, equipGun, stowGun, gunSlot, FISTS } from "./rules.js";
+import {
+  swapMod,
+  equipGun,
+  stowGun,
+  gunSlot,
+  toggleHands,
+  FISTS,
+} from "./rules.js";
 import { aimedShot, advance, zoneDamage } from "./flight.js";
 import { drawRegion } from "./region.js";
 import {
@@ -1139,9 +1146,12 @@ function hud() {
                 ? "locker"
                 : "chest"));
   else if (p.index === FISTS)
-    prompt = "Unarmed · Search a chest with <kbd>E</kbd>";
+    prompt =
+      p.primary == null && p.sidearm == null
+        ? "Unarmed · Search a chest with <kbd>E</kbd>"
+        : "";
   else if (!p.ammo[p.index])
-    prompt = spare(p) ? "<kbd>R</kbd>" : "Out of ammo • Switch weapon";
+    prompt = spare(p) ? "<kbd>R</kbd>" : "Out of ammo • Switch weapon or <kbd>F</kbd> Fists";
   if ($("action").innerHTML !== prompt) $("action").innerHTML = prompt;
   if (frame % 4 === 0) gear(p, supply);
 }
@@ -1358,9 +1368,12 @@ function message(text, duration = 1.5) {
   $("feedback").textContent = text;
   feedback = duration;
 }
+// The gun the hands key returns to.
+let lastGun = null;
 function changeGun(i) {
   if (i == null) return notify("Primary slot empty");
   if (p.index === i) return;
+  if (p.index !== FISTS) lastGun = p.index;
   p.index = i;
   weaponChanged();
 }
@@ -1443,6 +1456,8 @@ function attack() {
         start.addScaledVector(direction, event.dist),
         30,
         direction,
+        0,
+        FISTS,
       );
     return;
   }
@@ -2525,7 +2540,8 @@ function guide() {
         ["Crouch · switch shoulder", "C · V"],
         ["Fire · aim", "LMB · RMB"],
 
-        ["Primary · pistol / fists · reload", "1 · 2 · R"],
+        ["Primary · pistol · reload", "1 · 2 · R"],
+        ["Fists / back to weapon", "F"],
         ["Search · inventory · map", "E · Tab · M"],
         ["Quick use · drag to rearrange", "3 · 4 · 5"],
         ["Cancel treatment", "X"],
@@ -3579,6 +3595,7 @@ window.onkeydown = (e) => {
         "Digit4",
         "Digit5",
         "KeyR",
+        "KeyF",
       ].includes(k)
     )
       cancelSupply();
@@ -3622,6 +3639,7 @@ window.onkeydown = (e) => {
   if (!practice && !match && k === "KeyM") return tacticalMap();
   if (k === "KeyE" && near) interact();
   if (k === "KeyR") recharge();
+  if (k === "KeyF") changeGun(toggleHands(p, lastGun));
   if (k === "Digit1" || k === "Digit2")
     changeGun(k === "Digit1" ? p.primary : (p.sidearm ?? FISTS));
   if (quick) consume(quick);
