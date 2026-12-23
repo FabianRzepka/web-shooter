@@ -194,4 +194,10 @@ A follow-up fixed what Fabian saw in the test build:
 - The bandage lies on the sleeve and winds around the forearm. The fist, the medkit and the armor plate were fitted to the new sleeve.
 - The loading picture shows the empty depot.
 
+A second look from the game camera showed that the back still caved in while aiming:
+
+- The heat weights gave the side of the trunk 10 to 35% of the arm, so a raised arm pulled the whole flank forward. That share now fades out below the armpit, and `Raise` was fitted again until the outline from behind had no dents.
+- Hips and chest twist against each other while aiming and walking towards the support hand. Two bones alone shrink the waist then. A sixteenth bone, `Waist`, turns half as far as the chest and keeps the girth. The hips also turn less in that direction.
+- The gun sits about 7 cm closer to the middle, and the support hand holds the handguard 5.5 to 8 cm further forward with refitted fingers.
+
 With the rifle and a stowed pistol the bare player went from 77,684 to 53,852 triangles at 16 draws, and with kit from 111,426 to 89,934 triangles at 20 draws. The extra hand shapes add about 450 KB to the operator GLB. The operator check ran under software rendering, so GPU frame times were not measured.

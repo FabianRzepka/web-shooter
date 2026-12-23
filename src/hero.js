@@ -61,7 +61,7 @@ const playerHead = 0.65;
 // of the stances: trigger and support elbow out, then both elbows forward.
 const rifleElbows = {
   held: [0.62, 0.5, 0.1, 0.2],
-  aim: [0.5, 0.35, 0.2, 0.2],
+  aim: [0.5, 0.75, 0.2, 0.2],
   sprint: [0.72, 1.17, 0.18, -0.18],
   walk: [0.08, 0.58, 0.16, 0.17],
   lowered: [0, 0.9, 0, 0],
@@ -342,7 +342,7 @@ function reach(
   if (sleeve) {
     // The shoulder blade slides around the ribs as the arm comes up in front.
     const raised = raisedArm((shoulder.z - elbow.z) / near);
-    shoulder.x -= s * 0.035 * raised;
+    shoulder.x -= s * 0.02 * raised;
     shoulder.y += 0.003 * raised;
     shoulder.z -= 0.025 * raised;
     if (raised) solve();
@@ -565,7 +565,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         T.MathUtils.smoothstep(forward, -0.5, -0.08),
       );
       course = T.MathUtils.damp(course, target * weight, 11, dt);
-      hipTurn = (0.54 - 0.1 * ads) * course;
+      // Sidestepping towards the support hand, the hips turn less. The torso
+      // stays on the target and could not twist that far.
+      hipTurn =
+        (0.54 - ads * T.MathUtils.lerp(0.1, 0.26, Math.max(0, -side * Math.sin(course)))) *
+        course;
       const c = Math.cos(hipTurn),
         s = Math.sin(hipTurn);
       ahead = forward * c + lateral * s;
@@ -1054,7 +1058,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     const hipGun = pistol ? 0 : offSights * gait.brace,
       lowGun = offSights * (1 - gait.brace) * (1 - weight);
     if (hipGun > 0) {
-      hold.position.x -= side * 0.014 * hipGun;
+      hold.position.x -= side * 0.06 * hipGun;
       hold.position.y += 0.08 * hipGun;
       hold.position.z -= 0.1 * hipGun;
     }
@@ -1156,8 +1160,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       const apart = T.MathUtils.clamp(-side * hipTurn, 0, 0.7);
       const turned =
         side *
-        ((pistol ? 0.19 : 0.27) * liftGun + (pistol ? 0.06 : 0.17 - 0.12 * easy) * lowered) *
-        (1 - 0.5 * apart);
+        ((pistol ? 0.1 : 0.22) * liftGun + (pistol ? 0.06 : 0.17 - 0.12 * easy) * lowered) *
+        (1 - 1.2 * apart);
       upright
         .set(0, 1, 0)
         .applyQuaternion(counter.copy(chest.quaternion).invert());
@@ -1165,9 +1169,10 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       hold.position.applyQuaternion(counter);
       for (const part of [head, hold]) part.quaternion.premultiply(counter);
       chest.rotation.y -= turned;
-      if (!pistol) {
+      if (pistol) hold.translateX(-side * 0.05 * liftGun);
+      else {
         // The stock follows the shoulder back and the cheek follows the stock.
-        hold.translateX(side * 0.033 * liftGun);
+        hold.translateX(-side * 0.045 * liftGun);
         hold.translateZ(0.033 * liftGun);
       }
     }

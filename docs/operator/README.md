@@ -10,8 +10,8 @@ Every new agent checks the player with its own renders first. Do not rely on thi
 2. Start `npm run dev`. **Before editing**, run `npm run review:operator -- before`. It captures idle, rifle aim, pistol aim, sprint and vest poses from six sides, in clay and in color, under `assets/.cache/operators/review/`.
 3. Compare the captures with the [reference](referencja-modelu-v2.png) and write down what you see yourself. Confirm that a reported problem still exists before fixing it.
 4. Make one change at a time. Then run `npm run review:operator -- after` and inspect every `compare-*.png`. The camera, light and poses match, so any difference comes from the edit.
-5. Look at what the sheets do not cover: hand close-ups from both sides and below, reloads, crouching, healing, all vests and packs, and the real third-person camera.
-6. Run the checks under [Handoff checks](#handoff-checks). Report remaining defects and show Fabian the before and after sheets next to the reference.
+5. Look at what the sheets do not cover: hand close-ups from both sides and below, reloads, crouching, healing, all vests and packs, and the real third-person camera. The player is seen from behind and above, so judge the outline of the back there: aiming, and aiming while walking left, right and backwards. Views from the side hide its defects.
+6. Run the checks under [Handoff checks](#handoff-checks). Report remaining defects to Fabian. Keep the sheets for your own check.
 
 Set `CHROME_PATH` if Chrome is not installed and `RAID_URL` if the server uses another port. To compare with an older commit, check it out with `git worktree add`, serve it on another port and take the `before` captures from there.
 
@@ -25,8 +25,9 @@ Work happens on `claude/project-thread-4aznun`. Fabian has not accepted the play
 | Second agent | `46fdb07` | Rifle elbow opened while aiming, fuller sleeve cap and hands, back folds, slimmer lower upper arm |
 | Upper arm | `098f084` | Deltoid wider than the elbow in profile, creases fanning out of the bent elbow, trigger elbow clear of the ribs at rest |
 | Pose, head and vests | `8d93b05` | Rifle across the chest at rest, head ahead of the neck, straighter back while aiming, shorter empty hands, vests and pack straps fitted to the jacket |
-| Bare model after two GLB references | `3e2b4e8` | New head, jacket and plain trousers. Jacket and sleeves are one mesh on 15 bones. Armed poses retuned, elbows off the body |
-| Fixes after Fabian's test | The commit that adds this row | Shoulder shape for raised arms, balaclava inside the collar, even running, straight support hand, lower pistol, bandage on the sleeve, empty loading picture |
+| Bare model after two GLB references | `3e2b4e8` | New head, jacket and plain trousers. Jacket and sleeves are one mesh on 15 bones (16 since the waist bone). Armed poses retuned, elbows off the body |
+| Fixes after Fabian's test | `448a950` | Shoulder shape for raised arms, balaclava inside the collar, even running, straight support hand, lower pistol, bandage on the sleeve, empty loading picture |
+| Back line while aiming | The commit that adds this row | The arm no longer drags the side of the jacket, a waist bone keeps the girth in a twist, fuller shape under the raised arm, gun closer to the middle, support hand further forward with new fingers |
 
 Open points:
 
@@ -47,6 +48,7 @@ Open points:
 | Elbow height for each stance and weapon | `rifleElbows` and `pistolElbows` in [hero.js](../../src/hero.js) |
 | Limit of the wrist for each grip | `wristLimits` in [grasp.js](../../src/grasp.js) |
 | Shoulder of a raised arm | `Raise` in the blend file, `raisedShapes` in [waist.js](../../src/waist.js), `raisedArm` in [tailoring.js](../../src/tailoring.js) |
+| Girth of the jacket when hips and chest twist | `Waist` in [waist.js](../../src/waist.js), `hipTurn` in `animate` |
 | Balaclava against the collar | `neckJoint` in [hero.js](../../src/hero.js), `collarRim` in [waist.js](../../src/waist.js) |
 | Height of the hips while walking and running | `sink` and `bounce` in `animate` |
 | Bandage, medkit and plates | [fieldCare.js](../../src/fieldCare.js) |
@@ -55,7 +57,7 @@ Open points:
 | Straight back while aiming | `open` in `animate`, before the bladed turn |
 | Arm length | `armReach` with a weapon, `freeReach` for empty hands. `reach` never stretches the player's bones. |
 | Vests and pack straps | `Player` collections in [equipment](../../assets/source/equipment). The shoulder bands follow the jacket. After a change to the jacket, fit them again. |
-| Hand shape and choice of grip | `hand_*` parts in the blend file and [grasp.js](../../src/grasp.js) |
+| Hand shape and choice of grip | `hand_*` parts in the blend file and [grasp.js](../../src/grasp.js). `ahead` there sets how far forward the support hand holds each gun. |
 | Skeleton of the jacket, trousers, knees, jacket under a vest | [waist.js](../../src/waist.js) |
 
 After editing the blend file run `npm run assets:operator`. Keep the source, manifest and GLB in one commit. A reshaped weapon needs new hands.
@@ -69,10 +71,11 @@ After editing the blend file run `npm run assets:operator`. Keep the source, man
 - Elbows stand 20 to 30 degrees off the body in every armed stance. Arms stay bent and the gun close while walking and running.
 - The head must not drift sideways while aiming, and the collar touches the balaclava.
 - Tell Fabian before changing the scale of a weapon.
-- The support hand lies straight on the handguard, in line with the forearm. A pistol is held low with bent arms.
+- The support hand lies straight on the handguard, well forward and in line with the forearm. A pistol is held low with bent arms.
+- While aiming the back keeps the full outline it has when standing, also in sidesteps. The gun sits close to the body.
 - A standing player faces almost forward, so both arms show from behind.
 - The loading screen shows the depot without the player. The menu keeps the player.
-- Fabian checks motion in the test build. Do not render films.
+- Fabian checks motion in the test build. Give him only the test `index.html`: no films and no before and after sheets.
 - Vests sit close to the body.
 - While aiming: support elbow wide, rifle away from the body, torso turned about 35 degrees and the head lowered to the gun.
 - The arm must read as part of the body: full at the shoulder, slimmer at the elbow, apart from the ribs.

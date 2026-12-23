@@ -51,7 +51,36 @@ test("Jacket follows the belt at the hem and the chest above the waist", () => {
       const actual = torso
         .getVertexPosition(i, new Vector3())
         .applyMatrix4(torso.matrixWorld);
-      assert.ok(actual.distanceTo(expected) < (i === 1 ? 0.002 : 1e-8));
+      // Between the two the cloth is not straight but follows the waist bone.
+      assert.ok(actual.distanceTo(expected) < (i === 1 ? 0.012 : 1e-8));
+    }
+  }
+});
+
+test("The jacket keeps its girth when the hips turn away from the chest", () => {
+  const body = new Group(),
+    pelvis = new Group(),
+    chest = new Group();
+  body.add(pelvis, chest);
+  const jacket = new Mesh();
+  chest.add(jacket);
+  const ring = [0, 1, 2, 3].flatMap((i) => [
+    0.17 * Math.cos((i * Math.PI) / 2),
+    0.206,
+    0.17 * Math.sin((i * Math.PI) / 2),
+  ]);
+  jacket.geometry.setAttribute("position", new Float32BufferAttribute(ring, 3));
+  const torso = bindWaist(jacket, pelvis, chest);
+  for (const twist of [-1, 1]) {
+    pelvis.rotation.y = twist;
+    body.updateMatrixWorld(true);
+    for (let i = 0; i < 4; i++) {
+      const { x, z } = torso
+        .getVertexPosition(i, new Vector3())
+        .applyMatrix4(torso.matrixWorld);
+      // Two bones alone would leave 88% of it.
+      const girth = Math.hypot(x, z) / 0.17;
+      assert.ok(girth > 0.92 && girth < 1.001, String(girth));
     }
   }
 });

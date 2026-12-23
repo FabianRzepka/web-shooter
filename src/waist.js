@@ -68,10 +68,12 @@ function jacketWeights(geometry, sleeves, low = 0.091, high = 0.321) {
       lifted = sleeves.length && yoke ? yoke.getX(i) * (1 - neck) : 0,
       rest = Math.max(0, 1 - pulled - lifted - neck),
       upper = MathUtils.smoothstep(positions.getY(i), low, high);
+    // The angle grows with "upper", as if only two bones shared the cloth.
     const shares = [
-      [0, rest * (1 - upper)],
-      [1, rest * upper],
+      [0, rest * (1 - upper) ** 2],
+      [1, rest * upper ** 2],
       [2, neck],
+      [3 + sleeves.length * armBones.length, rest * 2 * upper * (1 - upper)],
     ];
     if (pulled + lifted) {
       const side = positions.getX(i) < 0 ? 0 : 1,
@@ -146,6 +148,29 @@ function raisedShapes(geometry) {
   }
   geometry.morphTargetsRelative = true;
 }
+
+// Turns half as far as the chest does over the hips. Cloth between two bones
+// alone would shrink around the waist when the body twists.
+const middle = new Vector3(0, 0.2, 0);
+class Waist extends Bone {
+  constructor(pelvis, chest) {
+    super();
+    this.pelvis = pelvis;
+    chest.add(this);
+  }
+  updateMatrixWorld() {
+    // Ragdolls write world matrices, so the angle is read from them.
+    const { matrixWorld: chest } = this.parent;
+    turned.copy(chest).invert().multiply(this.pelvis.matrixWorld);
+    turned.decompose(at, half, size);
+    half.slerp(still, 0.5);
+    at.copy(middle).applyMatrix4(turned).add(middle).multiplyScalar(0.5);
+    size.copy(middle).applyQuaternion(half);
+    this.matrixWorld
+      .compose(at.sub(size), half, size.setScalar(1))
+      .premultiply(chest);
+  }
+}
 export function bindWaist(mesh, pelvis, chest, collar = chest, sleeves = []) {
   const { geometry, material } = mesh;
   geometry.applyMatrix4(girth);
@@ -155,8 +180,8 @@ export function bindWaist(mesh, pelvis, chest, collar = chest, sleeves = []) {
   const torso = new SkinnedMesh(geometry, material);
   torso.bind(
     new Skeleton(
-      [pelvis, chest, collar, ...arms],
-      [slim, slim, slim, ...arms.map(() => new Matrix4())],
+      [pelvis, chest, collar, ...arms, new Waist(pelvis, chest)],
+      [slim, slim, slim, ...arms.map(() => new Matrix4()), slim],
     ),
     new Matrix4(),
   );

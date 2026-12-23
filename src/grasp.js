@@ -18,6 +18,8 @@ const cuff = 0.1;
 // Distance from the support socket down to the handguard's lower face.
 const drops = { 2: 0.022 };
 const drop = 0.036;
+// The player reaches further forward than the socket, less on short handguards.
+const ahead = [0.08, 0, 0.08, 0.06, 0.055];
 
 export const triggerGrip = (index) => "trigger" + (index in fitted ? index : 0);
 // Short straight magazines of the pistol and the bolt-action, or a curved one.
@@ -37,6 +39,7 @@ export function supportGrip(sockets, index, pistol, mount, out) {
   }
   out.copy(sockets.LeftHand);
   out.y += drops[index] ?? drop;
+  out.z -= ahead[index] ?? 0;
   return "guard" + (index in fitted ? index : 0);
 }
 
