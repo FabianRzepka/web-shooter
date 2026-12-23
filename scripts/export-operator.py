@@ -77,6 +77,9 @@ for family in ("Player", "Bot"):
         node = dict(name=name, mesh=len(glb["meshes"]))
         if part == "sleeve":
             node["extras"] = {k: [round(v, 5) for v in obj[k]] for k in ("rings", "armhole", "plane")}
+        elif "wrist" in obj:
+            node["extras"] = {k: [round(v, 5) for v in obj[k]] for k in ("wrist", "along")}
+            node["extras"]["side"] = int(obj["side"])
         root["children"].append(len(glb["nodes"]))
         glb["nodes"].append(node)
         glb["meshes"].append(dict(name=name, primitives=[

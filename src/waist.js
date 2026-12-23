@@ -190,7 +190,7 @@ export function pressedJacket(geometry) {
       MathUtils.smoothstep(y, 0.29, 0.33);
     const k =
       1 -
-      0.09 *
+      0.035 *
         (1 - armhole) *
         MathUtils.smoothstep(y, 0.055, 0.1) *
         (1 - MathUtils.smoothstep(y, 0.42, 0.5));

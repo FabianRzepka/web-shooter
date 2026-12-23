@@ -1,11 +1,18 @@
 import { fieldCare } from "./fieldCare.js";
 import { fabricNormals, indexOperator } from "./operatorBuffers.js";
 import { uniformDye } from "./uniform.js";
-import { playerPart, patrolBody, patrolHair } from "./assets/operator.js";
+import { gloveGeometry, playerPart, patrolBody, patrolHair } from "./assets/operator.js";
 import { equipment } from "./assets/props.js";
 import { FISTS, arms as weapons, items } from "./rules.js";
-import { fitCuff, sleeveMesh } from "./tailoring.js";
-import { grasp, shapes, showHand, supportGrip } from "./grasp.js";
+import { fitHand, sleeveMesh } from "./tailoring.js";
+import {
+  grasp,
+  handModel,
+  magazineGrip,
+  showHand,
+  supportGrip,
+  triggerGrip,
+} from "./grasp.js";
 import { helmetBadge } from "./patches.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
 import { bindSeat, bindWaist, pressedJacket } from "./waist.js";
@@ -24,7 +31,7 @@ import {
 } from "./movement.js";
 import * as T from "three";
 import { V, box, group, bake, pi, blob } from "./art.js";
-import { knitted } from "./art.js";
+import { fabric, knitted } from "./art.js";
 import { rifle } from "./models.js";
 const sides = [-1, 1],
   pants = 0x786952;
@@ -130,38 +137,18 @@ function supplyModels(chest) {
   armor.visible = med.visible = false;
   return { armor, med };
 }
-function handModel(lower) {
-  const root = group(lower);
-  const forms = {};
-  for (const name of ["fist", ...Object.keys(shapes)]) {
-    const form = group(root);
-    playerPart(form, "hand_" + name, "fabric");
-    form.visible = name === "fist";
-    forms[name] = form;
-  }
-  // The free fist hangs straight off the forearm.
-  forms.fist.matrixAutoUpdate = false;
-  return { root, forms };
-}
-
 function armModel(parent, s, isBot) {
   const upper = group(parent),
     lower = group(parent);
-  let cuff;
-  if (!isBot) {
-    lower.scale.set(0.91, 1, 0.94);
-    cuff = playerPart(lower, s < 0 ? "arm0_lower" : "arm1_lower", "fabric");
-    cuff.matrixAutoUpdate = false;
-  }
+  if (!isBot) lower.scale.set(0.91, 1, 0.94);
   return {
     upper,
     lower,
-    cuff,
     // The body scale shortens a forward reach, so the player's arms are longer.
     bone: isBot ? 0.307 : 0.322,
     height: isBot ? 0.441 : 0.453,
     sleeve: isBot ? null : sleeveMesh(parent, s),
-    hand: isBot ? null : handModel(lower),
+    hand: isBot ? null : handModel(parent, lower, s, gloveGeometry, fabric),
   };
 }
 function legModel(root, s) {
@@ -225,7 +212,7 @@ function reach(
     joint.scale.y = dir.length() / 0.305;
     joint.quaternion.setFromUnitVectors(down, dir.normalize());
   }
-  if (sleeve && draw) fitCuff(limb, s);
+  if (sleeve && draw) fitHand(limb, s);
 }
 export function hero(world, isBot = false, weaponIndex = 0) {
   const root = group(world);
@@ -754,10 +741,18 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       // Hold rifles closer in combat, so the supporting elbow stays bent. At
       // rest the gun hangs clear of the stomach and points further forward,
       // otherwise the supporting wrist folds back over the ribs.
-      hold.position.x -= side * (0.082 * rest + 0.02 * liftGun);
-      hold.position.y -= 0.03 * rest;
+      hold.position.x -= side * (0.122 * rest + 0.02 * liftGun);
+      // Low and forward enough that neither wrist has to fold back.
+      hold.position.y -= (mount === "grip" ? 0.05 : 0.1) * rest + 0.03 * (1 - rest);
       hold.position.z +=
-        0.03 * shouldering + (mount === "grip" ? 0.02 : -0.033) * rest;
+        0.03 * shouldering -
+        0.03 * liftGun +
+        (mount === "grip" ? 0.05 - 0.05 * liftGun : -0.033 * rest);
+    } else if (!isBot) {
+      // Aim with both arms almost straight.
+      hold.position.x += side * 0.03 * liftGun;
+      hold.position.y -= 0.06 * rest;
+      hold.position.z -= 0.03 * rest + 0.06 * liftGun;
     }
     hold.rotation.set(
       pitch * 0.88 -
@@ -767,9 +762,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         0.33 * load +
         0.04 * twist -
         lean -
-        (pistol ? 0.4 : isBot ? 0.29 : 0.34) * rest -
+        (pistol ? 0.4 : isBot ? 0.29 : 0.2) * rest -
         0.27 * cross,
-      side * (0.049 + 0.149 * ads + (pistol ? 0.24 : isBot ? 0.89 : 0.47) * rest + 0.16 * action) +
+      side * (0.049 + 0.149 * ads + (isBot ? (pistol ? 0.24 : 0.89) : pistol ? 0.36 : 0.65) * rest + 0.16 * action) +
         0.038 * twist,
       side * (0.052 - 0.73 * load + 0.18 * swap),
       "YXZ",
@@ -814,11 +809,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
           0.016 * lift +
           0.021 * side * pump -
           0.04 * landing,
-        (pistol ? -0.365 : isBot ? -0.322 : -0.36) + 0.035 * side * follow,
+        (pistol ? (isBot ? -0.365 : -0.43) : isBot ? -0.322 : -0.36) + 0.035 * side * follow,
       );
       carryAngles.set(
         (pistol ? -0.78 : -0.47) + 0.052 * side * follow + 0.029 * lift,
-        side * (pistol ? 0.78 : isBot ? 1.3 : 0.8) + 0.097 * pump,
+        side * (pistol ? (isBot ? 0.78 : 0.3) : isBot ? 1.3 : 0.8) + 0.097 * pump,
         side * (pistol ? 0.14 : 0.32) + 0.062 * follow,
       );
       hold.position.lerp(carryPosition, tuckGun);
@@ -873,8 +868,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       for (const model of Object.values(supplies))
         model.visible = model === prop;
     }
-    if (treating || unarmed || (supply && care))
-      for (const { hand } of arms) if (hand) showHand(hand, "fist");
+    if (treating || unarmed || (supply && care)) {
+      // Relaxed fingers, unless they hold a dressing or are about to hit.
+      const relaxed = !supply && punchTime === 0 && ads < 0.3;
+      for (const { hand } of arms) if (hand) showHand(hand, relaxed ? "open" : "fist");
+    }
     if (care?.(supply?.id, phaseUse, handed)) {
       fitHood?.();
       return;
@@ -983,8 +981,12 @@ export function hero(world, isBot = false, weaponIndex = 0) {
             0.09 * arc +
             // Keep both elbows clear of the torso and vest in every armed pose.
             0.62 +
-            (isBot ? 0 : supportHand * (1.7 - 2.05 * liftGun)) +
-            (isBot || pistol ? 0 : -0.12 * (1 - supportHand) * liftGun) +
+            (isBot
+              ? 0
+              : supportHand * (1.55 - (pistol ? 0.6 : 1.4) * liftGun -
+                  (mount === "grip" ? 0.7 : 0))) -
+            // A forearm in line with the grip keeps the firing wrist straight.
+            (isBot ? 0 : (pistol ? 0.25 : 0.72 - 0.3 * Math.max(rest, liftGun)) * (1 - supportHand)) +
             (pistol ? 1.35 : 0.12) * rest -
             (pistol ? 0.45 : 0) * liftGun * (1 - supportHand) +
             0.032 * breath +
@@ -1002,7 +1004,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         const supporting = supportHand > 0.5;
         let shape = supporting
           ? supportGrip(sockets, weaponIndex, pistol, mount, hand)
-          : "trigger";
+          : triggerGrip(weaponIndex);
         if (!supporting) {
           hand.set(
             side * (0.052 + 0.022 * cycle.lift) * cycle.reach,
@@ -1014,10 +1016,10 @@ export function hero(world, isBot = false, weaponIndex = 0) {
           targetLocal.x += side * 0.034;
           hand.lerp(targetLocal, grip);
           hand.x -= side * 0.11 * Math.sin(pi * grip);
-          if (grip > 0.35) shape = "wrap";
+          if (grip > 0.35) shape = magazineGrip(weaponIndex);
         }
         hand.x += sides[i] * cross * 0.082;
-        grasp(limb, sides[i], shape, hand, hold, weaponIndex, solve);
+        grasp(limb, sides[i], shape, hand, hold, solve);
         return;
       }
       hand.copy(sockets.RightHand);

@@ -5,7 +5,10 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { unpackGLB } from "./unpack.js";
 import { fieldFabric, mesh, projectTexture, smooth, weave } from "../art.js";
 import { jointWeights } from "../waist.js";
+import { wristWeight } from "../grasp.js";
 
+// Metres per weapon unit on the player, whose body is slimmer than it is tall.
+const seen = new T.Vector3(0.604, 0.81, 0.661);
 const templates = new Map();
 let patrol;
 
@@ -23,8 +26,10 @@ export async function loadOperator(encoded) {
       g.setAttribute("printMask", print);
       g.deleteAttribute("_print");
     }
-    // Ring positions and the armhole that the sleeve continues from.
-    if (node.userData.rings) Object.assign(g.userData, node.userData);
+    // Ring positions and the armhole that the sleeve continues from, or the
+    // wrist of a hand.
+    if (node.userData.rings || node.userData.wrist)
+      Object.assign(g.userData, node.userData);
     templates.set(node.name, g);
   });
   patrol = patrolGeometry();
@@ -39,6 +44,33 @@ export function playerPart(parent, name, fabric = "plain") {
   const part = mesh(parent, playerGeometry(name), smooth, 0, 0, 0);
   if (fabric !== "plain") weave(parent, fabric);
   return part;
+}
+
+// The gloves are never dyed or deformed on the CPU, so all previews share them.
+const gloves = new Map();
+export function gloveGeometry(name) {
+  let g = gloves.get(name);
+  if (g) return g;
+  g = playerGeometry("hand_" + name);
+  projectTexture(g, 1.52);
+  const { wrist, along } = g.userData;
+  const { position } = g.attributes;
+  const joints = new Uint8Array(4 * position.count),
+    weights = new Float32Array(4 * position.count);
+  const point = new T.Vector3(),
+    origin = new T.Vector3().fromArray(wrist ?? [0, 0, 0]),
+    axis = new T.Vector3().fromArray(along ?? [0, 0, 0]);
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i).sub(origin).multiply(seen);
+    const b = wrist ? wristWeight(-point.dot(axis)) : 0;
+    joints[4 * i + 1] = 1;
+    weights[4 * i] = 1 - b;
+    weights[4 * i + 1] = b;
+  }
+  g.setAttribute("skinIndex", new T.BufferAttribute(joints, 4));
+  g.setAttribute("skinWeight", new T.BufferAttribute(weights, 4));
+  gloves.set(name, g);
+  return g;
 }
 
 // One local vertex stream per joint. The first two indices retain the

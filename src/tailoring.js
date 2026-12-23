@@ -10,19 +10,21 @@ import { shoulderPatch, patchGeometry } from "./patches.js";
 const squash = 0.78;
 const turn = new T.Matrix4(),
   flat = new T.Matrix4().makeScale(1, squash, 1),
-  local = new T.Matrix4();
+  local = new T.Matrix4(),
+  roll = new T.Matrix4();
 
-// Keep the cuff and the free fist as round as the sleeve they continue.
-export function fitCuff({ lower, cuff, hand }, side) {
+// Keep the free hands as round as the sleeve they continue. A hand that holds a
+// weapon replaces both bones in grasp.js.
+export function fitHand({ lower, hand }, side) {
   turn.makeRotationFromQuaternion(lower.quaternion).scale(lower.scale);
   local.copy(turn).invert().multiply(flat).multiply(turn);
-  // Along the forearm nothing changes, so the cuff still meets the sleeve.
+  // Along the forearm nothing changes, so the glove still meets the sleeve.
   local.elements.splice(4, 3, 0, 1, 0);
-  cuff.matrix.copy(local);
-  cuff.matrixWorldNeedsUpdate = true;
-  const { fist } = hand.forms;
-  fist.matrix.copy(local).multiply(turn.makeScale(-side, 1, 1));
-  fist.matrixWorldNeedsUpdate = true;
+  // Relaxed hands hang with the thumb forwards, fists with the palm down.
+  roll.makeRotationY(hand.shape === "open" ? 0.95 : 0);
+  hand.palm.matrix.copy(local).multiply(turn.makeScale(-side, 1, 1)).multiply(roll);
+  hand.cuff.matrix.copy(hand.palm.matrix);
+  hand.palm.matrixWorldNeedsUpdate = hand.cuff.matrixWorldNeedsUpdate = true;
 }
 
 // The jacket ends in a flat armhole. The curve holds its edge, the cloth normal

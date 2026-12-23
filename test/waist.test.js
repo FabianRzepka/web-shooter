@@ -4,6 +4,7 @@ import { Float32BufferAttribute, Group, Mesh, Vector3 } from "three";
 import {
   bindSeat,
   bindWaist,
+  kneeWeights,
   pressedJacket,
   seatWeights,
 } from "../src/waist.js";
@@ -74,11 +75,14 @@ test("Trousers stay whole at the seam and follow their own thigh below it", () =
       const hip = new Group();
       hip.position.x = x;
       pelvis.add(hip);
-      return { hip };
+      const knee = new Group();
+      knee.position.y = -0.428;
+      hip.add(knee);
+      return { hip, knee };
     });
   const cloth = new Mesh();
   pelvis.add(cloth);
-  const points = [0, -0.14, 0.02, 0.2, -0.3, 0.05, -0.2, 0.06, 0.1];
+  const points = [0, -0.14, 0.02, 0.2, -0.24, 0.05, -0.2, 0.06, 0.1, -0.11, -0.428, -0.07, 0.11, -0.6, 0];
   cloth.geometry.setAttribute(
     "position",
     new Float32BufferAttribute(points, 3),
@@ -92,10 +96,33 @@ test("Trousers stay whole at the seam and follow their own thigh below it", () =
   legs[1].hip.rotation.x = 0.9;
   pelvis.updateMatrixWorld(true);
   const moved = seat.getVertexPosition(1, new Vector3());
-  const expected = new Vector3(0.09, -0.3, 0.05).applyMatrix4(
+  const expected = new Vector3(0.09, -0.24, 0.05).applyMatrix4(
     legs[1].hip.matrix,
   );
   assert.ok(moved.distanceTo(expected) < 1e-6);
+  // The back of a folded knee keeps its distance to the joint, the calf stays
+  // rigid on the shin.
+  legs[0].knee.rotation.x = -1.6;
+  legs[1].knee.rotation.x = -1.6;
+  pelvis.updateMatrixWorld(true);
+  const joint = legs[0].knee.getWorldPosition(new Vector3());
+  assert.ok(Math.abs(seat.getVertexPosition(3, new Vector3()).distanceTo(joint) - 0.07) < 1e-6);
+  const calf = new Vector3(0, -0.172, 0).applyMatrix4(legs[1].knee.matrixWorld);
+  assert.ok(seat.getVertexPosition(4, new Vector3()).distanceTo(calf) < 1e-6);
+});
+
+test("The knee passes smoothly from the thigh over the kneecap to the shin", () => {
+  assert.deepEqual(kneeWeights(0.2), [0, 0]);
+  assert.deepEqual(kneeWeights(0), [1, 0]);
+  assert.deepEqual(kneeWeights(-0.2), [0, 1]);
+  let last = 0;
+  for (let y = 0.2; y > -0.2; y -= 0.005) {
+    const [cap, shin] = kneeWeights(y);
+    // Turned share of the knee angle, half of it on the kneecap.
+    const share = cap / 2 + shin;
+    assert.ok(cap + shin < 1 + 1e-9 && share >= last - 1e-9 && share - last < 0.06);
+    last = share;
+  }
 });
 
 test("A worn vest presses the jacket flat and carries it rigidly", () => {
@@ -114,7 +141,7 @@ test("A worn vest presses the jacket flat and carries it rigidly", () => {
   assert.equal(positions.getX(1), Math.fround(0.2));
   // The hem and the shoulders keep their shape, the part under the vest does not.
   assert.ok(Math.abs(position.getX(0) - 0.2) < 1e-6);
-  assert.ok(position.getX(1) < 0.183 && position.getX(2) < 0.183);
+  assert.ok(position.getX(1) < 0.194 && position.getX(2) < 0.194);
   assert.ok(Math.abs(position.getX(3) - 0.2) < 1e-6);
   // Everything above the belt follows the chest only.
   for (const i of [1, 2, 3])

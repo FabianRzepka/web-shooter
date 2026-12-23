@@ -153,7 +153,7 @@ Player hands are separate flat-shaded meshes fixed to the weapon, and the arm IK
 
 The player's head is 4% smaller and sits 0.028 lower than that of the bots, clear of the collar, over a visible neck. The torso tapers from the shoulders to a lower belt. The seat is fuller, and the lower trouser legs are loose and bloused over the boots.
 
-The jacket and sleeves form one surface. The `jacket` torso is cut by a plane at each armhole, and the exporter writes that edge on the sleeve as `armhole` and `plane`. `armholeCurve` in [tailoring.js](../src/tailoring.js) starts every sleeve on the edge and shares its normals, so the shoulder line stays continuous in every pose. `squash` corrects cross-sections stretched by the body scale, `fitCuff` turns the cuff with the wrist, and `bulk` in [grasp.js](../src/grasp.js) sizes the hands.
+The jacket and sleeves form one surface. The `jacket` torso is cut by a plane at each armhole, and the exporter writes that edge on the sleeve as `armhole` and `plane`. `armholeCurve` in [tailoring.js](../src/tailoring.js) starts every sleeve on the edge and shares its normals, so the shoulder line stays continuous in every pose. `squash` corrects cross-sections stretched by the body scale, `fitHand` keeps free hands as round as the sleeve.
 
 Strafing was rebuilt. The hips turn into the course and each boot keeps its own lane, so the feet no longer collide. In the strafe test rig the largest slide of a planted foot fell from 1.53 to 0.41 m/s. Aiming leans the head to the stock instead of hunching the back, and the support elbow points down and out. Standing still shifts the weight to one leg. Sprinting needs forward input. A worn vest switches the jacket to `pressedJacket`, which is flatter and follows the chest rigidly.
 
@@ -167,6 +167,10 @@ The shoulders are broader and the sleeve is sewn on with a visible armhole seam.
 
 The menu's main light has a softer, higher-resolution shadow, because the old one drew a jagged stain on the trousers.
 
+On 2026-12-23 a second set of reference pictures reshaped the silhouette. The trousers are one skinned mesh from the belt to the boots. `bindSeat` adds a kneecap bone per leg that turns half as far as the knee, so the back of the knee folds once instead of showing a gap. The calves are slimmer and carry no ring folds. The shoulders are wider and slope less, the armhole sits further out and leans over the shoulder, and the chest narrows towards the waist.
+
+The hands were replaced again, this time with one shape per weapon and grip: `trigger0` to `trigger4`, `guard0`, `guard2`, `guard3`, `guard4`, `cup`, `wrap`, `mag0`, `mag1` and the free `open` and `fist`. A solver bent every finger joint against the distance field of the gun and kept neighbouring fingers together. Each glove reaches 8 cm into the sleeve and bends at the wrist through two bones, so the separate `arm0_lower` and `arm1_lower` glove tubes of the player are gone. Gun and elbow positions moved a little to straighten the wrists. Measured between hand and forearm with the Spark, the trigger wrist bends 27 degrees at rest instead of 61 and 30 while aiming instead of 42.
+
 Bots kept their meshes and poses.
 
-With the rifle and a stowed pistol the bare player went from 77,684 to 56,772 triangles at 18 draws, and with kit from 111,426 to 92,918 triangles at 21 to 22 draws. The operator check ran under software rendering, so GPU frame times were not measured.
+With the rifle and a stowed pistol the bare player went from 77,684 to 53,852 triangles at 16 draws, and with kit from 111,426 to 89,998 triangles at 20 draws. The extra hand shapes add about 450 KB to the operator GLB. The operator check ran under software rendering, so GPU frame times were not measured.
