@@ -578,7 +578,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         side * 0.115 * grip +
         (0.04 * Math.sin(t * 1.7) + 0.09 * rest * Math.sin(t * 0.81)) * brace,
       -0.033 * ads * side -
-        (isBot ? 0.055 : 0.17) * side * cheek -
+        (isBot ? 0.055 : 0.075) * side * cheek -
         side * 0.043 * ready +
         0.032 * rest * Math.sin(t * 1.6) -
         0.56 * chest.rotation.z,
@@ -903,7 +903,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       // Sidestepping towards the support hand turns the hips the other way, so
       // the waist twists less.
       const apart = T.MathUtils.clamp(-side * hipTurn, 0, 0.7);
-      const turned = side * (pistol ? 0.19 : 0.42) * liftGun * (1 - 0.5 * apart);
+      const turned = side * (pistol ? 0.19 : 0.27) * liftGun * (1 - 0.5 * apart);
       upright
         .set(0, 1, 0)
         .applyQuaternion(counter.copy(chest.quaternion).invert());
@@ -915,9 +915,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       chest.rotation.y -= turned;
       if (!pistol) {
         // The stock follows the shoulder back and the cheek follows the stock.
-        hold.translateX(side * 0.02 * liftGun);
-        hold.translateZ(0.03 * liftGun);
-        head.position.x += side * 0.02 * liftGun;
+        hold.translateX(side * 0.033 * liftGun);
+        hold.translateZ(0.045 * liftGun);
+        head.position.x += side * 0.018 * liftGun;
       }
     }
     fitHood?.();
@@ -944,7 +944,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
           extend = sign === punchSide ? jab : 0;
         const sway = sign * twist;
         hand.set(
-          sign * (0.282 - 0.14 * extend - 0.065 * low),
+          sign * (0.282 + 0.15 * settled - 0.14 * extend - 0.065 * low),
           -0.137 +
             0.09 * weight +
             0.14 * sprint +
@@ -987,6 +987,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
                   (mount === "grip" ? 0.7 : 0))) -
             // A forearm in line with the grip keeps the firing wrist straight.
             (isBot ? 0 : (pistol ? 0.25 : 0.72 - 0.3 * Math.max(rest, liftGun)) * (1 - supportHand)) +
+            // Open the rifle-side elbow as the stock seats against the shoulder.
+            (isBot || pistol ? 0 : 0.88 * liftGun * (1 - supportHand)) +
             (pistol ? 1.35 : 0.12) * rest -
             (pistol ? 0.45 : 0) * liftGun * (1 - supportHand) +
             0.032 * breath +

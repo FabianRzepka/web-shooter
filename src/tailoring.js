@@ -65,22 +65,22 @@ function armholeCurve(data, [nx, ny], side) {
       if (inside) {
         // Run a little way under the jacket, so no light shows through the seam.
         cloth.lerpVectors(shade[one], shade[two], part);
-        from.addScaledVector(run, -0.016).addScaledVector(cloth, -0.003);
+        from.addScaledVector(run, -0.012).addScaledVector(cloth, -0.002);
         position.setXYZ(k, from.x, from.y, from.z);
         return;
       }
-      if (s === 0) {
-        cloth.lerpVectors(shade[one], shade[two], part).normalize();
-        cloth.toArray(normals, i * 3);
-      }
+      cloth.lerpVectors(shade[one], shade[two], part).normalize();
+      if (s === 0) cloth.toArray(normals, i * 3);
       const over = Math.cos(angle);
       const span = Math.hypot(x - from.x, y - from.y, z - from.z);
       // Little cloth is pushed out under the arm, more over the deltoid.
-      const start = span * (0.5 + 0.43 * over),
-        end = span * (0.55 + 0.35 * over);
-      // The sleeve is sewn on: its cloth stands slightly proud of the jacket.
-      cloth.lerpVectors(shade[one], shade[two], part).normalize();
-      if (s > 0) from.addScaledVector(cloth, 0.0018 * (1 + over));
+      const start = span * (0.8 + 0.39 * over),
+        end = span * (0.71 + 0.35 * over);
+      // Fill the rear of the sleeve cap as the arm swings forward. Fade
+      // smoothly at both ends to keep the seam tangent to the jacket.
+      const lift = Math.max(0, -arm.z) * Math.max(0, cloth.z);
+      const cap = 16 * s * s * (1 - s) * (1 - s);
+      const fullness = cap * (0.004 + 0.002 * over + 0.008 * lift);
       const s2 = s * s,
         s3 = s2 * s;
       const p = 2 * s3 - 3 * s2 + 1,
@@ -89,9 +89,9 @@ function armholeCurve(data, [nx, ny], side) {
         e = (s3 - s2) * end;
       position.setXYZ(
         k,
-        p * from.x + q * x + g * run.x + e * arm.x,
-        p * from.y + q * y + g * run.y + e * arm.y,
-        p * from.z + q * z + g * run.z + e * arm.z,
+        p * from.x + q * x + g * run.x + e * arm.x + fullness * cloth.x,
+        p * from.y + q * y + g * run.y + e * arm.y + fullness * cloth.y,
+        p * from.z + q * z + g * run.z + e * arm.z + fullness * cloth.z,
       );
     },
   };
@@ -165,9 +165,9 @@ export function sleeveMesh(parent, side) {
   const normal = geometry.attributes.normal,
     normals = new Float32Array(steps * 3);
   // The first ring is tucked inside the jacket and the second one lies on the
-  // armhole. The cloth is free of the shoulder from the ring at 0.28 on.
+  // armhole. Blend the cap into the biceps just above the patch centre.
   const seamAt = profile[1],
-    free = 0.28;
+    free = 0.36;
   return (shoulder, elbow, wrist) => {
     a.subVectors(elbow, shoulder).normalize();
     b.subVectors(wrist, elbow).normalize();
@@ -252,9 +252,9 @@ export function sleeveMesh(parent, side) {
     fabricNormals(geometry);
     // Shade across the armhole seam as one surface.
     const shade = normal.array;
-    for (let i = 0; i < 2 * steps; i++) {
-      const own = i < steps ? 0 : 0.5,
-        at = (steps + i) * 3,
+    for (let i = 0; i < 3 * steps; i++) {
+      const own = i < 2 * steps ? 0 : 0.3,
+        at = i * 3,
         from = (i % steps) * 3;
       for (let n = 0; n < 3; n++)
         shade[at + n] = normals[from + n] + (shade[at + n] - normals[from + n]) * own;
