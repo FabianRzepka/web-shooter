@@ -1,5 +1,74 @@
 # Player model references
 
+> **Temporary folder.** Fabian keeps it while the player is being refined, so another agent can take over. After Fabian accepts the player and before the branch is merged, delete `docs/operator/` and its link in the [task index](../README.md). [Migration history](../MIGRATION_HISTORY.md) keeps the lasting record.
+
+## Start here: verify before and after
+
+Every new agent checks the player with its own renders first. Do not rely on this file, on an earlier report or on another agent's pictures.
+
+1. Run `git log --oneline -8` and `git status --short`. Read the newest commits that touch the player. Someone may have continued since this file was written.
+2. Start `npm run dev`. **Before editing**, run `npm run review:operator -- before`. It captures idle, rifle aim, pistol aim, sprint and vest poses from six sides, in clay and in color, under `assets/.cache/operators/review/`.
+3. Compare the captures with the [reference](referencja-modelu-v2.png) and write down what you see yourself. Confirm that a reported problem still exists before fixing it.
+4. Make one change at a time. Then run `npm run review:operator -- after` and inspect every `compare-*.png`. The camera, light and poses match, so any difference comes from the edit.
+5. Look at what the sheets do not cover: hand close-ups from both sides and below, reloads, crouching, healing, all vests and packs, and the real third-person camera.
+6. Run the checks under [Handoff checks](#handoff-checks). Report remaining defects and show Fabian the before and after sheets next to the reference.
+
+Set `CHROME_PATH` if Chrome is not installed and `RAID_URL` if the server uses another port. To compare with an older commit, check it out with `git worktree add`, serve it on another port and take the `before` captures from there.
+
+## Current state (2026-12-23)
+
+Work happens on `claude/project-thread-4aznun`. Fabian has not accepted the player yet.
+
+| Step | Commit | Result |
+|---|---|---|
+| Silhouette and grips | `0cf7a4c`, `fc1eab6` | Wider shoulders, one skinned trouser mesh, one fitted glove per weapon and grip |
+| Second agent | `46fdb07` | Rifle elbow opened while aiming, fuller sleeve cap and hands, back folds, slimmer lower upper arm |
+| Upper arm | The commit that adds this section | Deltoid wider than the elbow in profile, creases fanning out of the bent elbow, trigger elbow clear of the ribs at rest |
+
+Open points:
+
+- Fabian's review of the upper arm, also under the vests.
+- The armhole seam follows the reference, although Fabian once asked for fewer lines on the jacket. Ask before removing it.
+- Opening the rifle elbow raised the trigger wrist bend while aiming from 30 to 49 degrees with the Spark. The highest bends remain with the pistol at a sprint, about 70 degrees.
+- The loading picture still shows the previous player. Run `npm run assets:loading` once the look is accepted.
+- GPU frame time was never measured on real hardware. The player has 53,852 triangles in 16 draws bare and 89,998 in 20 with kit. Do not exceed that.
+
+## Where to change what
+
+| Part | Place |
+|---|---|
+| Sleeve thickness, cuff, authored creases | `sleeve` in [operator.blend](../../assets/source/operator/operator.blend), 32 vertices per ring |
+| Shoulder cap between jacket and sleeve | `armholeCurve` in [tailoring.js](../../src/tailoring.js) |
+| Creases and point of the bent elbow | `elbowFold` and `sleeveMesh` in [tailoring.js](../../src/tailoring.js) |
+| Elbow direction, gun position, torso turn, head | `animate` in [hero.js](../../src/hero.js). Guard player changes with `isBot`. |
+| Hand shape and choice of grip | `hand_*` parts in the blend file and [grasp.js](../../src/grasp.js) |
+| Trousers, kneecap bones, jacket under a vest | [waist.js](../../src/waist.js) |
+
+After editing the blend file run `npm run assets:operator`. Keep the source, manifest and GLB in one commit. A reshaped weapon needs new hands.
+
+## Decisions by Fabian
+
+- Balaclava only. The cap with a scarf was rejected. No hood, wrist watch, decorative jacket lines or strap between holster and belt.
+- Stylized realism, about 70/30. No higher texture resolution or polygon count.
+- Tall black laced boots, thin belt, one plain cargo pocket and a thigh holster close to the leg.
+- Support elbow wide, rifle away from the body, torso turned about 35 degrees while aiming and the head lowered to the gun.
+- The arm must read as part of the body: full at the shoulder, slimmer at the elbow, apart from the ribs.
+- Bots, hitboxes, damage and animation timing stay unchanged.
+
+## Handoff checks
+
+```
+npm test
+npm run assets:validate
+npm run test:operator
+npm run build
+npm run build:offline
+```
+
+Update the state above and [Migration history](../MIGRATION_HISTORY.md) with each finished round.
+
+## Reference targets
+
 Use these targets from “Doprecyzuj poprawki postaci” when reviewing the player. The [branch history](../MIGRATION_HISTORY.md) already records changes to the shoulders, trousers and weapon grips through fc1eab6. Compare the current model first. The original estimates of 4–6% wider shoulders and 10–15% less calf fabric applied to the [earlier comparison](comparison.png). Do not apply those percentages again by default.
 
 ## Visual targets

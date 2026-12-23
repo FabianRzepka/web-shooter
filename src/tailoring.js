@@ -80,7 +80,11 @@ function armholeCurve(data, [nx, ny], side) {
       // smoothly at both ends to keep the seam tangent to the jacket.
       const lift = Math.max(0, -arm.z) * Math.max(0, cloth.z);
       const cap = 16 * s * s * (1 - s) * (1 - s);
-      const fullness = cap * (0.004 + 0.002 * over + 0.008 * lift);
+      // The deltoid rounds out to the front and back of the narrower armhole.
+      const round = Math.sin(angle) ** 2;
+      const fullness =
+        cap * (0.004 + 0.002 * over + 0.008 * lift) +
+        0.122 * s * (1 - s) * (1 - s) * round;
       const s2 = s * s,
         s3 = s2 * s;
       const p = 2 * s3 - 3 * s2 + 1,
@@ -95,6 +99,20 @@ function armholeCurve(data, [nx, ny], side) {
       );
     },
   };
+}
+
+// Cloth gathers in the crook of a bent elbow and its folds spread towards the
+// outside, where they run out. `along` counts from the elbow in arm segments,
+// `out` is 1 on the point of the elbow and -1 in the crook.
+function elbowFold(along, out) {
+  const open = (1 + out) / 2;
+  const at = along / (0.07 + 0.11 * open);
+  const fade = 1 - (along / 0.45) ** 2;
+  // Shallow in the crook itself, where the rings already crowd.
+  const pinch = 0.45 + 0.55 * Math.min(1, 2.5 * open);
+  const depth = 0.38 * (1 - open ** 3) * pinch * Math.exp((-at * at) / 9) * fade;
+  // Round ridges between narrow creases.
+  return depth * (Math.hypot(Math.sin((Math.PI * at) / 2), 0.12) - 0.7);
 }
 
 // A single tube follows the bent arm. Both segments share the elbow rings,
@@ -214,17 +232,16 @@ export function sleeveMesh(parent, side) {
         let x = xAxis.x * u + zAxis.x * v,
           y = squash * (xAxis.y * u + zAxis.y * v),
           z = xAxis.z * u + zAxis.z * v;
-        if (turned && bend > 0.05) {
-          // The point of the elbow outside, compressed folds inside.
+        if (bend > 0.05 && Math.abs(t - 1) < 0.45) {
+          // The point of the elbow outside, folds fanning out of the crook.
           const out =
             (x * bulge.x + y * bulge.y + z * bulge.z) / Math.hypot(x, y, z);
+          const point = out > 0 ? 0.2 * out * out * turned * turned : 0;
           const push =
-            out > 0
-              ? 0.17 * out * out * turned * turned
-              : 0.16 * out * out * Math.sin((t - 1) * 34) * turned;
-          x *= 1 + push * bend;
-          y *= 1 + push * bend;
-          z *= 1 + push * bend;
+            1 + bend * point + Math.min(1, 1.4 * bend) * elbowFold(t - 1, out);
+          x *= push;
+          y *= push;
+          z *= push;
         }
         x += center.x + tangent.x * h;
         y += center.y + tangent.y * h;

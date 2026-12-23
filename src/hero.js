@@ -988,7 +988,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
             // A forearm in line with the grip keeps the firing wrist straight.
             (isBot ? 0 : (pistol ? 0.25 : 0.72 - 0.3 * Math.max(rest, liftGun)) * (1 - supportHand)) +
             // Open the rifle-side elbow as the stock seats against the shoulder.
-            (isBot || pistol ? 0 : 0.88 * liftGun * (1 - supportHand)) +
+            // At rest it stands off the ribs, so the arm reads apart from the body.
+            (isBot || pistol
+              ? 0
+              : (0.88 * liftGun + 0.4 * rest * (1 - liftGun)) *
+                (1 - supportHand)) +
             (pistol ? 1.35 : 0.12) * rest -
             (pistol ? 0.45 : 0) * liftGun * (1 - supportHand) +
             0.032 * breath +

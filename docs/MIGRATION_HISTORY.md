@@ -171,6 +171,8 @@ On 2026-12-23 a second set of reference pictures reshaped the silhouette. The tr
 
 The hands were replaced again, this time with one shape per weapon and grip: `trigger0` to `trigger4`, `guard0`, `guard2`, `guard3`, `guard4`, `cup`, `wrap`, `mag0`, `mag1` and the free `open` and `fist`. A solver bent every finger joint against the distance field of the gun and kept neighbouring fingers together. Each glove reaches 8 cm into the sleeve and bends at the wrist through two bones, so the separate `arm0_lower` and `arm1_lower` glove tubes of the player are gone. Gun and elbow positions moved a little to straighten the wrists. Measured between hand and forearm with the Spark, the trigger wrist bends 27 degrees at rest instead of 61 and 30 while aiming instead of 42.
 
+The upper arm was reshaped afterwards. In profile the sleeve is widest over the deltoid and narrows to the elbow, where it used to widen. `armholeCurve` rounds the cap out to the front and back of the narrower armhole, which a vest had left looking pinched. `elbowFold` replaces the ripples inside the elbow with creases that fan out of the crook as the arm bends. The trigger elbow stands off the ribs at rest and opens further while aiming. Triangles and draws did not change. `npm run review:operator` renders matched before and after sheets.
+
 Bots kept their meshes and poses.
 
 With the rifle and a stowed pistol the bare player went from 77,684 to 53,852 triangles at 16 draws, and with kit from 111,426 to 89,998 triangles at 20 draws. The extra hand shapes add about 450 KB to the operator GLB. The operator check ran under software rendering, so GPU frame times were not measured.
