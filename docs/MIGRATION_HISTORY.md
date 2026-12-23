@@ -161,8 +161,12 @@ A later pass on the same day compared the player with reference pictures. The sl
 
 Rifles are carried further from the body. At rest, in the low-ready walk and at a sprint the muzzle points more forward, so the supporting wrist no longer folds back over the ribs. Measured between the forearm and the hand, the bend fell from 92 to 48 degrees at rest, from 64 to 53 while walking and from about 120 to 80 at a sprint. The sprint assertion in `scripts/check.mjs` accepts the smaller sideways angle of the barrel.
 
+Aiming is bladed. The torso turns about 35 degrees with a rifle and 22 with a pistol, so the shoulder with the stock goes back while the head and the gun stay on the sight line. The turn is applied in `animate` after the gun is aimed: `head` and `hold` are counter-rotated around the vertical axis. It is smaller when a sidestep turns the hips the other way. The feet stand closer front to back outside aiming, because a long stagger dropped one knee pad below the other.
+
+The shoulders are broader and the sleeve is sewn on with a visible armhole seam. Each hand is now one continuous mesh made from swept capsules with a smooth union, 1,500 triangles each, instead of separate faceted fingers and a palm.
+
 The menu's main light has a softer, higher-resolution shadow, because the old one drew a jagged stain on the trousers.
 
 Bots kept their meshes and poses.
 
-With the rifle and a stowed pistol the bare player went from 77,684 to 56,188 triangles at 18 draws, and with kit from 111,426 to 92,334 triangles at 21 to 22 draws. The operator check ran under software rendering, so GPU frame times were not measured.
+With the rifle and a stowed pistol the bare player went from 77,684 to 56,772 triangles at 18 draws, and with kit from 111,426 to 92,918 triangles at 21 to 22 draws. The operator check ran under software rendering, so GPU frame times were not measured.

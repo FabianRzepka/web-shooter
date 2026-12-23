@@ -341,6 +341,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   const carryAngles = new T.Euler(0, 0, 0, "YXZ");
   const carryRotation = new T.Quaternion();
   const carryPosition = new V();
+  const counter = new T.Quaternion(),
+    upright = new V();
   function animate(
     t,
     gait,
@@ -539,13 +541,13 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     pelvis.rotation.y =
       (0.112 + 0.053 * sprint) * twist * (1 - 0.46 * plant) -
       hipTurn -
-      side * brace * (0.08 + 0.1 * ads) +
+      side * brace * (0.08 + (isBot ? 0.1 : 0.3) * ads) +
       0.81 * lag +
       gait.hipLag * weight +
       0.14 * cut;
     pelvis.rotation.z =
       (0.043 - 0.019 * stride) * sway + 0.009 * twist + 0.036 * transfer +
-      side * 0.045 * settled;
+      side * 0.024 * settled;
     chest.rotation.set(
       lean + impact * 0.42 + stagger * 0.12 - 0.087 * grip + 0.047 * seat,
       side *
@@ -630,7 +632,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       const stance =
         -s *
         side *
-        ((0.077 + 0.096 * low + 0.028 * rest) * brace +
+        ((isBot
+          ? 0.077 + 0.096 * low + 0.028 * rest
+          : // A long stagger would drop one knee pad visibly below the other.
+            0.022 + 0.018 * rest + 0.151 * low + 0.06 * ads * (1 - low)) *
+          brace +
           0.068 * plant * (1 - 0.75 * weight));
       limb.toe =
         -step.toe * weight * ahead * (1 - compact) * (1 - 0.32 * plant) -
@@ -890,6 +896,30 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         0,
         0.48 * (1 - lift) + (plate ? 0 : 0.1 * wrap),
       );
+    }
+    // Aiming is bladed: the shoulder with the stock goes back and the support
+    // shoulder forward. The torso turns under the head and the gun, which keep
+    // their place on the sight line.
+    if (!isBot && liftGun) {
+      // Sidestepping towards the support hand turns the hips the other way, so
+      // the waist twists less.
+      const apart = T.MathUtils.clamp(-side * hipTurn, 0, 0.7);
+      const turned = side * (pistol ? 0.19 : 0.42) * liftGun * (1 - 0.5 * apart);
+      upright
+        .set(0, 1, 0)
+        .applyQuaternion(counter.copy(chest.quaternion).invert());
+      counter.setFromAxisAngle(upright, turned);
+      for (const part of [head, hold]) {
+        part.position.applyQuaternion(counter);
+        part.quaternion.premultiply(counter);
+      }
+      chest.rotation.y -= turned;
+      if (!pistol) {
+        // The stock follows the shoulder back and the cheek follows the stock.
+        hold.translateX(side * 0.02 * liftGun);
+        hold.translateZ(0.03 * liftGun);
+        head.position.x += side * 0.02 * liftGun;
+      }
     }
     fitHood?.();
     arms.forEach((limb, i) => {

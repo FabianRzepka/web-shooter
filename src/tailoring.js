@@ -71,11 +71,14 @@ function armholeCurve(data, [nx, ny], side) {
         cloth.lerpVectors(shade[one], shade[two], part).normalize();
         cloth.toArray(normals, i * 3);
       }
+      const over = Math.cos(angle);
       const span = Math.hypot(x - from.x, y - from.y, z - from.z);
       // Little cloth is pushed out under the arm, more over the deltoid.
-      const over = Math.cos(angle);
       const start = span * (0.5 + 0.43 * over),
         end = span * (0.55 + 0.35 * over);
+      // The sleeve is sewn on: its cloth stands slightly proud of the jacket.
+      cloth.lerpVectors(shade[one], shade[two], part).normalize();
+      if (s > 0) from.addScaledVector(cloth, 0.0018 * (1 + over));
       const s2 = s * s,
         s3 = s2 * s;
       const p = 2 * s3 - 3 * s2 + 1,
@@ -140,7 +143,7 @@ export function sleeveMesh(parent, side) {
   patch.receiveShadow = true;
   parent.add(patch);
   const patchAt = 0.367,
-    patchOut = 0.102;
+    patchOut = 0.1045;
   const center = new T.Vector3(),
     a = new T.Vector3(),
     b = new T.Vector3(),
