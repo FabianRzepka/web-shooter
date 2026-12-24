@@ -1,0 +1,217 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buyRoom,
+  buyStash,
+  modules,
+  moduleLevel,
+  nextRoom,
+  nextStash,
+  placeModule,
+  readBase,
+  rooms,
+  sizeStash,
+  stashCells,
+  stashFits,
+  stashLevels,
+} from "../src/base.js";
+import {
+  cargoAction,
+  minCells,
+  operator,
+  profileKey,
+  readProfile,
+  rememberStorage,
+  settle,
+  starter,
+  storageGrid,
+  fitQuick,
+} from "../src/profile.js";
+import { addStack, cargoLimit, equip, used, STASH_COLUMNS } from "../src/rules.js";
+import { levelStart } from "../src/ranks.js";
+import { trade } from "../src/shop.js";
+import { perksOf } from "../src/skills.js";
+import { nextUnlocks, unlockKey } from "../src/unlocks.js";
+
+const atLevel = (level, credits = 1e7) =>
+  Object.assign(starter(credits), { xp: levelStart(level) });
+const load = (account) => {
+  rememberStorage(account);
+  const saved = JSON.stringify(account);
+  return readProfile({ getItem: (key) => (key === profileKey ? saved : null) });
+};
+const older = (stash) => {
+  const saved = JSON.parse(JSON.stringify(starter()));
+  delete saved.base;
+  saved.stash = stash;
+  return readProfile({ getItem: () => JSON.stringify(saved) });
+};
+const placedAll = (list) => {
+  const slots = storageGrid(list, minCells({ loot: list, global: true }));
+  assert.equal(new Set(slots.filter((i) => i >= 0)).size, list.length);
+  return slots;
+};
+
+test("Rooms and stash levels open by level and cost credits, one after another", () => {
+  for (const [table, next, buy, field] of [
+    [rooms, nextRoom, buyRoom, "rooms"],
+    [stashLevels, nextStash, buyStash, "stash"],
+  ]) {
+    const account = atLevel(1);
+    table.slice(1).forEach(({ level, price }, i) => {
+      account.xp = levelStart(level) - 1;
+      assert.equal(next(account).state, "level");
+      assert.equal(buy(account), false);
+      account.xp = levelStart(level);
+      account.credits = price - 1;
+      assert.equal(next(account).state, "credits");
+      assert.equal(buy(account), false);
+      account.credits = price;
+      assert.equal(next(account).number, i + 2);
+      account.inRaid = true;
+      assert.equal(buy(account), false);
+      account.inRaid = false;
+      assert.ok(buy(account));
+      assert.equal(account.credits, 0);
+      assert.equal(account.base[field], i + 2);
+    });
+    assert.equal(next(account).state, "done");
+    assert.equal(buy(account), false);
+  }
+});
+
+test("Every stash size is a whole number of rows and the shelf adds two", () => {
+  const account = atLevel(50);
+  for (const { cells } of stashLevels) {
+    assert.equal(cells % STASH_COLUMNS, 0);
+    assert.equal(stashCells(account), cells);
+    assert.equal(cargoLimit(account.stash), cells);
+    buyStash(account);
+  }
+  account.skills = ["Extra shelf"];
+  sizeStash(account);
+  assert.equal(cargoLimit(account.stash), 261);
+  assert.equal(cargoLimit(load(account).stash), 243, "a skill needs its branch");
+});
+
+test("A full stash takes nothing more and a purchase costs nothing", () => {
+  const account = atLevel(50);
+  while (addStack(account.stash, "coin"));
+  assert.equal(used(account.stash), 72);
+  const before = account.credits;
+  assert.equal(trade(account, "med"), false);
+  assert.equal(account.credits, before);
+  account.stash.splice(0, 1);
+  // One free cell holds one stack, not two.
+  assert.equal(stashFits(account, "bandage~5"), true);
+  assert.equal(stashFits(account, "bandage~5", "bandage~5"), false);
+  assert.equal(trade(account, "bandage", 10), false);
+  assert.ok(trade(account, "bandage", 5));
+  assert.equal(placedAll(account.stash).length, 72);
+});
+
+test("Older profiles get a stash that holds everything they own", () => {
+  assert.deepEqual(
+    [0, 72, 73, 145, 243].map((n) => older(Array(n).fill("coin")).base.stash),
+    [1, 1, 2, 4, 5],
+  );
+  const rich = older([...Array(300).fill("coin"), ...Array(12).fill("ak")]);
+  assert.equal(rich.base.stash, 5);
+  assert.ok(stashCells(rich) >= used(rich.stash));
+  assert.equal(rich.stash.length, 312);
+  placedAll(rich.stash);
+  // The granted space stays after things are sold.
+  const { kept } = rich.base;
+  rich.stash.splice(0, 200);
+  assert.equal(stashCells(load(rich)), kept);
+});
+
+test("Raid loot that finds no place stays in the backpack", () => {
+  const account = starter();
+  while (addStack(account.stash, "coin"));
+  account.stash.splice(0, 1);
+  const p = operator(account);
+  p.bag = ["core", "gear", "med~3"];
+  account.inRaid = true;
+  settle(account, p, true);
+  assert.equal(used(account.stash), 72);
+  assert.deepEqual([...account.stash, ...account.kit.bag].filter((id) => id !== "coin").sort(), [
+    "core",
+    "gear",
+    "med~3",
+  ]);
+  assert.equal(account.kit.bag.length, 2);
+  assert.deepEqual([...load(account).kit.bag].sort(), [...account.kit.bag].sort());
+});
+
+test("A stash over its limit keeps and shows everything and only hands out", () => {
+  const account = atLevel(20);
+  while (addStack(account.stash, "coin"));
+  // A reset skill can leave more than fits, and supplies are never lost.
+  const p = operator(account);
+  p.med = 5;
+  fitQuick(p, account.stash, {});
+  account.stash.push("helmet");
+  assert.ok(used(account.stash) > 72);
+  assert.ok(placedAll(account.stash).length > 72);
+  const loot = { loot: account.stash, global: true };
+  p.bag = ["gear"];
+  const store = { act: "bagItem", i: 0, item: "gear" };
+  assert.equal(cargoAction(p, loot, "fast", store), false);
+  const i = account.stash.indexOf("helmet");
+  assert.ok(equip(p, i, account.stash));
+  assert.equal(p.worn.helmet, "helmet");
+});
+
+test("Modules need a room, stand once, trade places and keep their level", () => {
+  const account = atLevel(50);
+  assert.equal(placeModule(account, 1, "crate"), false);
+  assert.equal(placeModule(account, 2, "crate"), false);
+  buyRoom(account);
+  buyRoom(account);
+  assert.equal(placeModule(account, 2, "toString"), false);
+  assert.ok(placeModule(account, 2, "crate"));
+  assert.equal(placeModule(account, 2, "crate"), false);
+  assert.ok(placeModule(account, 3, "rig"));
+  assert.ok(placeModule(account, 2, "rig"));
+  assert.deepEqual(account.base.modules, ["rig", "crate", null, null, null]);
+  account.base.levels.crate = 3;
+  account.base.cards = 2;
+  assert.ok(placeModule(account, 2, "decoder"));
+  assert.ok(placeModule(account, 3, null));
+  assert.equal(moduleLevel(account, "crate"), 3);
+  assert.equal(moduleLevel(account, "decoder"), 1);
+  assert.deepEqual(load(account).base, account.base);
+  // Six modules compete for five rooms.
+  assert.equal(Object.keys(modules).length, rooms.length);
+});
+
+test("A damaged save gives a valid base", () => {
+  const base = readBase(
+    {
+      rooms: 3,
+      stash: 99,
+      kept: -4,
+      modules: ["rig", "rig", "crate", "nothing"],
+      levels: { rig: 3, armor: 2, crate: 7, other: 2 },
+      cards: 4,
+    },
+    [],
+  );
+  assert.deepEqual(base, {
+    rooms: 3,
+    stash: 1,
+    modules: ["rig", null, null, null, null],
+    levels: { armor: 2 },
+    cards: 0,
+    kept: 0,
+  });
+});
+
+test("Next unlocks leave out what the base already has", () => {
+  const account = atLevel(3);
+  assert.ok(nextUnlocks(account).map(unlockKey).includes("stash:2"));
+  account.base.stash = 3;
+  assert.ok(!nextUnlocks(account).map(unlockKey).includes("stash:2"));
+  assert.deepEqual(perksOf(Object.assign(account, { skills: ["Extra shelf"] })), {});
+});

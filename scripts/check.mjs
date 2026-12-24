@@ -209,6 +209,56 @@ try {
   assert.equal(await page.locator(".msWeekly article").count(), 3);
   await page.keyboard.press("Escape");
   assert.equal(await tab(), "play");
+  // The base: buy a room and a bigger stash, place a module and swap it.
+  await run(() => {
+    const { account } = debugGame.state;
+    account.xp = 5000;
+    account.credits = 120000;
+  });
+  await page.click("[data-tab=base]");
+  assert.equal(await tab(), "base");
+  assert.ok(await page.isHidden("#start"));
+  // Every room lies on its floor inside the window, clear of the panel.
+  const panelLeft = (await page.locator(".bsPanel").boundingBox()).x;
+  for (const floor of await page.locator(".bsFloor").all()) {
+    const { x, width, y, height } = await floor.boundingBox();
+    assert.ok(x > 0 && x + width <= panelLeft && y > 0 && y + height < 900);
+  }
+  await page.click("[data-buy=room]");
+  await page.click("[data-module=crate]");
+  await page.click("[data-choose]");
+  await page.click("[data-module=decoder]");
+  assert.equal(await page.textContent(".bsPanel h3"), "Decoder");
+  await snap("base");
+  await page.click(".bsLabel[data-pick=stash]");
+  await page.click("[data-buy=stash]");
+  assert.deepEqual(
+    await run(() => {
+      const { base, credits } = JSON.parse(localStorage["outpost.profile.v1"]);
+      return [base.rooms, base.modules[0], base.stash, credits];
+    }),
+    [2, "decoder", 2, 10000],
+  );
+  // The stash shows its whole size, and a full one takes no purchase.
+  await page.click("[data-stash]");
+  assert.equal(await tab(), "stash");
+  assert.equal(await page.locator(".cargo [data-cell]").evaluateAll(
+    (cells) => cells.some((cell) => +cell.dataset.cell === 107),
+  ), true);
+  await run(() => {
+    const { stash } = debugGame.state.account;
+    while (stash.length < 108) stash.push("coin");
+  });
+  await page.click("[data-tab=shop]");
+  await page.click("[data-category=Supplies]");
+  assert.equal(await page.textContent("[data-product=bandage] button"), "Stash full");
+  await page.click("[data-category=Weapons]");
+  await run(() => {
+    const { account } = debugGame.state;
+    for (let i = account.stash.length; i--; )
+      if (account.stash[i] === "coin") account.stash.splice(i, 1);
+  });
+  await page.keyboard.press("Escape");
   // Skills: learn one and take every point back.
   await run(() => {
     const { account } = debugGame.state;
