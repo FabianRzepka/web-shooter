@@ -178,28 +178,33 @@ class Waist extends Bone {
       .premultiply(chest);
   }
 }
-// The groin panel of a heavy vest hangs from the belt line. The thigh that is
-// further forward pushes it out, so it never cuts through a raised knee.
+// The groin panel of a heavy vest hangs from the belt line. It is stiff: only a
+// thigh that touches it pushes it out, and it sinks back slowly, so it does not
+// flap with every step.
 const belt = new Vector3(0, 0.1, -0.145);
 class Apron extends Bone {
   constructor(pelvis, chest, hips) {
     super();
     this.pelvis = pelvis;
     this.hips = hips;
+    this.push = 0;
     chest.add(this);
+  }
+  settle(dt) {
+    this.push *= Math.exp(-dt / 0.7);
   }
   updateMatrixWorld() {
     const { matrixWorld: pelvis } = this.pelvis;
-    let raised = 0;
     for (const hip of this.hips) {
       turned.copy(pelvis).invert().multiply(hip.matrixWorld);
-      // The thigh points along -y of its joint.
+      // The thigh points along -y of its joint. The panel narrows downwards, so
+      // a thigh that crosses to the middle meets it earlier.
       const [, , , , out, along, ahead] = turned.elements,
-        angle = Math.atan2(ahead * metres.z, along);
-      // A thigh turned out to the side leaves room in the middle.
-      raised = Math.max(raised, angle * (1 - 0.7 * Math.abs(out)));
+        angle = Math.atan2(ahead * metres.z, along),
+        inward = out * Math.sign(hip.position.x);
+      this.push = Math.max(this.push, 1.1 * angle + 0.7 * inward - 0.4);
     }
-    turned.makeRotationX(Math.max(0, 1.05 * raised - 0.3));
+    turned.makeRotationX(this.push);
     at.copy(belt).applyMatrix4(turned);
     turned.setPosition(at.subVectors(belt, at));
     this.matrixWorld
@@ -222,16 +227,10 @@ export function bindWaist(
   if (sleeves.length) raisedShapes(geometry);
   const arms = sleeves.flatMap((sleeve) => sleeve.bones);
   const torso = new SkinnedMesh(geometry, material);
+  torso.apron = new Apron(pelvis, chest, hips);
   torso.bind(
     new Skeleton(
-      [
-        pelvis,
-        chest,
-        collar,
-        ...arms,
-        new Waist(pelvis, chest),
-        new Apron(pelvis, chest, hips),
-      ],
+      [pelvis, chest, collar, ...arms, new Waist(pelvis, chest), torso.apron],
       [slim, slim, slim, ...arms.map(() => new Matrix4()), slim, slim],
     ),
     new Matrix4(),

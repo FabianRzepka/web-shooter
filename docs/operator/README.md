@@ -29,11 +29,12 @@ Work happens on `claude/project-thread-4aznun`. Fabian accepted the bare model o
 | Fixes after Fabian's test | `448a950` | Shoulder shape for raised arms, balaclava inside the collar, even running, straight support hand, lower pistol, bandage on the sleeve, empty loading picture |
 | Back line while aiming | `a2e3ce0` | The arm no longer drags the side of the jacket, a waist bone keeps the girth in a twist, fuller shape under the raised arm, gun closer to the middle, support hand further forward with new fingers |
 | Equipment and camera | `5d65d68` | New vests and harness skinned to the jacket, slimmer packs, collar fixed after a respawn, nearer camera with a setting for the field of view, free look in a sprint |
-| Turn into the aim | `e7879a5` and the commit after it | Hips and chest turn together while aiming and the shoulders stay in place, head upright, crook of the elbow closed, higher and lighter vests with a square front, tier 3 with a collar and a groin panel, free look in every stance |
+| Turn into the aim | `e7879a5`, `62b1036` | Hips and chest turn together while aiming and the shoulders stay in place, head upright, crook of the elbow closed, higher and lighter vests with a square front, tier 3 with a collar and a groin panel, free look in every stance |
+| Rigid head, lean, arms in a run | the commit after `62b1036` | Head keeps its shape in every animation, weight on the front foot while aiming, butt at the shoulder, shorter panel moved by contact only, lower rear of the K-2 and K-3 helmets, elbows driving in turns while running |
 
 Open points:
 
-- Fabian's review of the equipment, the camera and free look.
+- Fabian's review of the equipment, the camera, free look and the last row above.
 - Next: a lighter version of the player for the bots. Plan first, with a triangle budget. Build it only after Fabian agrees.
 - `body`, `head`, `hold` and the forearms carry fixed non-uniform scales that define the proportions. The jacket and the gloves compensate them through `metres` in [grasp.js](../../src/grasp.js).
 - GPU frame time was never measured on real hardware. The bare player has 41,721 triangles in 10 draws. Boots (4,068 each) and the face (4,256) are the densest parts left.
@@ -48,12 +49,14 @@ Open points:
 | Limit of the wrist for each grip | `wristLimits` in [grasp.js](../../src/grasp.js) |
 | Shoulder of a raised arm | `Raise` in the blend file, `raisedShapes` in [waist.js](../../src/waist.js), `raisedArm` in [tailoring.js](../../src/tailoring.js) |
 | Girth of the jacket when hips and chest twist | `Waist` in [waist.js](../../src/waist.js), `hipTurn` in `animate` |
-| Balaclava against the collar | `neckJoint` in [hero.js](../../src/hero.js), `collarRim` in [waist.js](../../src/waist.js) |
-| Height of the hips while walking and running | `sink` and `bounce` in `animate` |
+| Balaclava against the collar. Only its three lowest rings may bend | `neckJoint` in [hero.js](../../src/hero.js), `collarRim` in [waist.js](../../src/waist.js) |
+| Height of the hips while walking and running | `sink`, `hipSink` and `bounce` in `animate` |
 | Bandage, medkit and plates | [fieldCare.js](../../src/fieldCare.js) |
 | Elbow direction, gun position, torso turn, head | `animate` in [hero.js](../../src/hero.js). Guard player changes with `isBot`. |
 | Lowered rifle and pistol, at rest and standing | `eased` in `animate`: `carryPosition`, `carryAngles` and the `rest` rows of the elbow tables |
-| Straight back while aiming | `open` in `animate`, before the bladed turn |
+| Lean into the gun and weight on the front foot | `into` in `animate`, before the bladed turn, and the last term of `pelvis.position.z` |
+| Place of the butt at the shoulder | `translateX` and `translateZ` after the bladed turn in `animate` |
+| Arms and gun in a run | `haul` in `animate` moves the gun and the elbows, `carry` in `chest.rotation` adds the turn of the shoulders |
 | Turn of the body while aiming | `bladed` (hips), `planted` (feet) and `turned` (chest) in `animate`. `reach` lets the player's shoulder roll forward by 2 cm at most. |
 | Groin panel of the heavy vest | `Apron` in [waist.js](../../src/waist.js) |
 | Arm length | `armReach` with a weapon, `freeReach` for empty hands. `reach` never stretches the player's bones. |
@@ -80,9 +83,13 @@ After editing the blend file run `npm run assets:operator`. Keep the source, man
 - A standing player faces almost forward, so both arms show from behind.
 - The loading screen shows the depot without the player. The menu keeps the player.
 - Fabian checks motion in the test build. Give him only the test `index.html`: no films and no before and after sheets.
-- Vests sit close to the body and are curved in profile. The hem stays clear of the belt, the front ends level between two wide straps. Tier 3 has a high collar and a groin panel. The helmets stay as they are.
+- Vests sit close to the body and are curved in profile. The hem stays clear of the belt, the front ends level between two wide straps. Tier 3 has a high collar and a groin panel. Helmets of tier 2 and 3 reach low at the back, like a high-cut combat helmet and not like a bicycle helmet. Shape from Fabian's pictures, own details, few triangles.
 - The camera is closer than before, like in PUBG and Fortnite, and the zoom while aiming is stronger. Free look works in every stance while left Alt is held.
-- While aiming: support elbow wide, rifle away from the body, the whole body turned gently (about 30 degrees) and the head upright. The shoulders and the collar must not move ahead of the trunk. The neck must not look longer than at rest from the game camera, so the head and the gun sink between the shoulders together.
+- While aiming: support elbow wide, rifle away from the body, the whole body turned gently (about 30 degrees) and the head upright. The shoulders and the collar must not move ahead of the trunk. The neck must not look longer than at rest from the game camera. The player leans forward for that, with the weight on the front foot.
+- The head is rigid. It must never deform, neither while aiming nor in another animation.
+- The stock rests at the shoulder and does not sink into the body.
+- The groin panel is short and stiff and moves only when a thigh touches it.
+- In a run the elbows and the gun move with the shoulders, in turns, not sideways together.
 - The arm must read as part of the body: full at the shoulder, slimmer at the elbow, apart from the ribs.
 - Bots, hitboxes, damage and animation timing stay unchanged.
 

@@ -311,7 +311,7 @@ test("Straps move with the cloth under them while the plates stay with the chest
   assert.ok(at.distanceTo(new Vector3(...places[0])) < 1e-3, at.toArray().join());
 });
 
-test("The groin panel hangs from the belt and gives way to a raised thigh", () => {
+test("Only a raised thigh pushes the groin panel, and it sinks back slowly", () => {
   const body = new Group(),
     pelvis = new Group(),
     chest = new Group(),
@@ -350,8 +350,13 @@ test("The groin panel hangs from the belt and gives way to a raised thigh", () =
   hips[1].rotation.x = 1;
   const raised = at();
   assert.ok(raised.z < place.z - 0.08 && raised.y > place.y, raised.toArray().join());
-  // It moves with the hips and not with the chest.
+  // It does not flap with the steps: it hardly moves until the next one.
   hips[1].rotation.x = 0;
+  torso.apron.settle(0.1);
+  const held = at();
+  assert.ok(held.distanceTo(raised) < 0.04, held.toArray().join());
+  for (let i = 0; i < 60; i++) torso.apron.settle(0.1);
+  // It moves with the hips and not with the chest.
   chest.rotation.x = -0.4;
   assert.ok(at().distanceTo(place) < 1e-3);
 });

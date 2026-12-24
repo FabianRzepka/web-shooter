@@ -315,6 +315,7 @@ export async function createFalls(walls, terrainCollider) {
       }
       // The frame of the killing shot still animates the player once.
       fall.bot.hold.visible = false;
+      fall.bot.rig.torso?.apron?.settle(dt);
       // Parents precede children, including the independent elbow groups.
       for (const { body, node, bind } of fall.parts) {
         pose

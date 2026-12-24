@@ -59,7 +59,7 @@
     "source": "assets/source/equipment/helmet.blend",
     "output": "assets/build/equipment/helmet.glb",
     "groups": {
-      "Player": 17544,
+      "Player": 12160,
       "Bot": 1124
     }
   },
@@ -67,7 +67,7 @@
     "source": "assets/source/equipment/heavyHelmet.blend",
     "output": "assets/build/equipment/heavyHelmet.glb",
     "groups": {
-      "Player": 18252,
+      "Player": 12868,
       "Bot": 5860
     }
   },

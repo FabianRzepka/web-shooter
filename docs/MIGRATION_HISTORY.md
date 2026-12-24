@@ -220,10 +220,25 @@ The packs, the helmets and all bot equipment keep their triangles.
 Fabian's test on the range showed that aiming still bent the shoulders instead of turning the player:
 
 - The support shoulder used to slide up to 8.8 cm forward to reach the handguard. It now moves by about 2 cm. The hips and the chest turn together by about 29° instead of 22° and 23°, the feet turn with them, and the gun sits 3 cm closer. Seen from the game camera, the back beside the spine stays 19 to 21 cm wide at the shoulders while the gun comes up. It used to drop from 22 to 16 cm. The head no longer leans to the side.
-- From the nearer aiming camera the neck looked longer than at rest, although the head kept its distance of about 13 cm from the shoulders. While aiming the head and the gun now settle 3 cm lower (1.8 cm with a pistol) and the shoulders no longer drop.
+- From the nearer aiming camera the neck looked longer than at rest, although the head kept its distance of about 13 cm from the shoulders. For one test build the head and the gun settled 3 cm lower while aiming, which squashed the balaclava. The list below replaces that.
 - The cloth in the crook of the elbow folds within 2.6 cm of the joint. A wider fold left a hole at its ends in a sharp bend.
 - The vests end higher above the belt, close level in front and have wider straps. The light and the heavy vest carry padded straps with buckles. The heavy vest got a collar and a groin panel. The panel hangs on a seventeenth bone, `Apron`, which swings out in front of the thigh that is further forward. Protection values did not change.
 - Holding left Alt turns the camera in every stance, not only in a sprint.
+
+The next test asked for a rigid head, a stock that stays out of the body, a calmer groin panel, helmets that reach lower at the back and livelier arms in a run:
+
+- Only the three rings of the balaclava inside the collar bend. The jaw and everything above it are rigid and keep their shape in every animation. They used to lose up to 5 cm of depth while aiming.
+- While aiming the player leans about 14° into the gun, with the weight on the front foot. The head and the gun stay level, so the jaw comes out in front of the collar and the neck does not look longer.
+- The butt of a rifle rests at the shoulder. Without a vest its lower edge used to sit 11 cm inside of the jacket and now sits under 5 cm in the soft crook of the shoulder. The gun moves forward by the thickness of the vest.
+- The groin panel is shorter and narrows at the bottom. It moves only when a thigh reaches it and sinks back within about a second.
+- The shells of the K-2 and K-3 helmets reach about 3 cm lower behind the ears and the neck. The vents are gone and the rear carries loop tape and a dial. Rivets with fewer sides pay for it.
+- In a run the elbows used to flap sideways together while the chest hardly turned. Now the shoulders turn further and the gun follows them a little later, one elbow drives back while the other comes forward. In a sprint each elbow travels 15 to 16 cm along the way of the run instead of 7 to 9 cm, and the chest turns by 22° instead of 16°. Carrying a rifle in both hands [increases the rotation of the trunk in a run](https://read.qxmd.com/read/21294016/carrying-a-rifle-with-both-hands-affects-upper-body-transverse-plane-kinematics-and-pelvis-trunk-coordination). Speed, cadence and the time to raise the gun did not change.
+- The hips ease into the depth of a slow step. The player used to squat by about 12 cm for a moment at the start of every run, and now by 9 cm and more slowly.
+
+| Player equipment | Triangles before | After |
+|---|---:|---:|
+| K-2 helmet | 17 544 | 12 160 |
+| K-3 helmet | 18 252 | 12 868 |
 
 | Player equipment | Triangles before | After |
 |---|---:|---:|
