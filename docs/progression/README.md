@@ -123,6 +123,15 @@ Kills are counted per weapon from raids and from TDM matches with a card (see st
 | Frost Circuit | 200 kills | 100 kills |
 | **Gold Prestige** (legendary) | level 50 and 300 kills | level 50 and 150 kills |
 
+Matte Black gets red details, so it reads as a reward and not as plain paint ([reference](../../assets/source/progression/matte-black-reference.webp)). The body stays matt black with the fine carbon weave. Red `#e0262c` appears only as thin lines and rings, at most 5% of the visible surface:
+
+- A line along the upper and lower edge of the handguard and an angular line framing the receiver panel.
+- A line down the butt plate and along the lower strut of the stock.
+- A ring at the foot of the magazine, on the pistol grip base, at the rear of the suppressor and at the foot of the vertical grip.
+- Kite P9: a line along the slide and a ring at the magazine base. SRR-200, Honey Badger and Ember K7: the same places where the part exists.
+
+The lines glow softly through the material, without a light, bloom or a visible trail for enemies in the dark. Lines follow the edges of the parts, never a repeating texture over the whole gun. Attachments keep their own colour except the listed rings, and the rings show only with this skin. Name, unlock condition and saved profiles stay the same.
+
 Gold Prestige belongs to one gun at a time: each gun needs its own kills. The look follows [the reference](../../assets/source/progression/gold-prestige-reference.webp): black body with fine gold engraving, polished gold handguard and grip panel, gold rings on the magazine and muzzle. Draw the engraving ourselves.
 
 Balaclava prints are legendary drawings on the lower half of the mask that follow the knit: Stitched Smile at level 25, Fangs at 35, Skull at 45. Sources: [smiles](../../assets/source/progression/mask-smiles.webp), [skull](../../assets/source/progression/mask-skull.webp), [on the head](../../assets/source/progression/mask-skull-reference.webp).
