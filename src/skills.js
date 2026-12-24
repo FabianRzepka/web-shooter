@@ -9,15 +9,13 @@ export const branches = ["Survival", "Mobility", "Scavenger"];
 // Steps: 0 opens the branch, 1 needs it, 2 is a fork after two skills and 3
 // closes the branch after four.
 const needed = [0, 1, 2, 4];
-const skill = (branch, step, name, text, perks, base) => ({
+const skill = (branch, step, name, text, perks) => ({
   id: name,
   branch,
   step,
   name,
   text,
   perks,
-  // These wait for a part of the game that does not exist yet.
-  base: !!base,
 });
 export const skills = [
   skill(0, 0, "Calm hands", "Heal 10% faster", { care: 0.9 }),
@@ -35,7 +33,7 @@ export const skills = [
   skill(2, 0, "Mission sense", "Marks nearby mission items", { sense: true }),
   skill(2, 1, "Light fingers", "Search big gear faster", { bigSearch: 0.7 }),
   skill(2, 1, "Appraiser", "See rarity before searching", { appraise: true }),
-  skill(2, 2, "Night shift", "Base works 10% faster", {}, true),
+  skill(2, 2, "Night shift", "Base works 10% faster", { craft: 0.9 }),
   skill(2, 2, "Extra shelf", "18 more stash cells", {}),
   skill(2, 3, "Safe pocket", "One small item survives death", { pocket: true }),
 ];
@@ -44,7 +42,7 @@ export const contactPerks = {
   relay: ["Good ears", "Search containers in 85% of the time", { search: 0.85 }],
   stitch: ["Field medicine", "Bandages heal 24, medkits heal 60", { bandage: 24, med: 60 }],
   broker: ["Better prices", "Gear sells for 12% of its price instead of 10%", { buyback: 0.12 }],
-  volt: ["Fast locks", "Raid crates in the base open in 8 and 12 minutes", {}, true],
+  volt: ["Fast locks", "Raid crates in the base open in 8 and 12 minutes", { crates: 0.8 }],
   barrel: ["Oiled action", "Reload in 94% of the time", { load: 0.94 }],
   hound: ["Long legs", "115 stamina instead of 100", { stamina: 115 }],
 };

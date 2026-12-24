@@ -1,0 +1,221 @@
+// What the modules of the base do: queues that run in real time, also while
+// the game is closed, crates, repairs and module levels. No DOM here, and
+// callers pass the time, so tests set the clock. Rooms live in base.js.
+import { cashRig, moduleLevel, moduleLimit, modules, stashFits, storeAll } from "./base.js";
+import { baseId, count, itemInfo, items, perk, removeUnit } from "./rules.js";
+import { perksOf } from "./skills.js";
+
+const minute = 60000;
+const times = (n, id) => Array(n).fill(id);
+const recipe = (id, n, from, level = 1) => ({ id, out: times(n, id), from, level });
+// `level` is the module level that opens a recipe.
+export const recipes = {
+  workshop: [
+    recipe("reflex", 1, { lens: 1 }),
+    recipe("lightStock", 1, { weaponParts: 1, wire: 1 }),
+    recipe("angle", 1, { weaponParts: 1, oil: 1 }),
+    recipe("comp", 1, { weaponParts: 2, oil: 1 }),
+    recipe("grip", 1, { weaponParts: 2, oil: 2 }, 2),
+    recipe("scope", 1, { lens: 1, weaponParts: 2 }, 2),
+    recipe("silencer", 1, { weaponParts: 3, oil: 3 }, 2),
+    recipe("quickBolt", 1, { weaponParts: 4, oil: 3 }, 3),
+    recipe("heavyStock", 1, { weaponParts: 4, oil: 2 }, 3),
+    recipe("greenDot", 1, { lens: 2, powerCell: 1 }, 3),
+    recipe("phantom", 1, { weaponParts: 5, oil: 4, gear: 1 }, 3),
+  ],
+  production: [
+    recipe("bandage", 4, { blood: 1 }),
+    recipe("med", 2, { antibiotics: 1 }),
+    recipe("pulse", 4, { oil: 1 }),
+    recipe("badgerMag", 2, { weaponParts: 1 }),
+    recipe("energy", 2, { weaponParts: 1 }),
+    recipe("ridge", 4, { weaponParts: 1 }),
+    recipe("repair", 1, { weaponParts: 1, wire: 1 }, 2),
+    recipe("armor", 3, { weaponParts: 2, wire: 1 }, 2),
+  ],
+  decoder: [recipe("goldKey", 1, { damagedKey: 1, gear: 1 })],
+};
+// Every crate holds one roll of the pool per item. `best` replaces the last
+// roll, so a Military crate always has something violet or gold.
+export const crates = {
+  sealedCrate: {
+    minutes: 10,
+    items: 3,
+    odds: { grey: 46, green: 37, blue: 14, violet: 2.5, gold: 0.5 },
+  },
+  militaryCrate: {
+    minutes: 15,
+    items: 4,
+    odds: { green: 28, blue: 50, violet: 19, gold: 3 },
+    best: { violet: 85, gold: 15 },
+  },
+};
+export const cratePool = {
+  grey: ["wire", "oil", "energy", "pulse", "badgerMag"],
+  green: ["med", "bandage", "weaponParts", "weaponParts", "blood", "antibiotics", "reflex", "lightStock"],
+  blue: ["gear", "cpu", "cpu", "lens", "powerCell", "repair", "comp", "angle"],
+  violet: ["watch", "drive", "surgicalKit", "silverCase", "scope", "silencer", "grip", "quickBolt"],
+  gold: ["documents", "greenDot", "phantom", "heavyStock"],
+};
+export const gradeOrder = Object.keys(cratePool);
+const draw = (odds, rng) => {
+  let roll = rng() * Object.values(odds).reduce((a, b) => a + b, 0);
+  return Object.keys(odds).find((grade) => (roll -= odds[grade]) < 0);
+};
+// The contents of a crate, the best item last.
+export function rollCrate(id, rng = Math.random) {
+  const { items: n, odds, best } = crates[id];
+  return Array.from({ length: n }, (_, i) => {
+    const pool = cratePool[draw(best && i === n - 1 ? best : odds, rng)];
+    return pool[Math.floor(rng() * pool.length)];
+  }).sort(
+    (a, b) =>
+      gradeOrder.indexOf(items[a].grade) - gradeOrder.indexOf(items[b].grade) ||
+      itemInfo(a).price - itemInfo(b).price,
+  );
+}
+
+const minutes = { workshop: 12, production: 8, armor: 10, decoder: 30 };
+// Every level adds a place in the queue and makes the module faster.
+export const levelSpeed = [1, 0.9, 0.8];
+export const upgrades = [
+  { price: 40000, from: { weaponParts: 3, cpu: 2 } },
+  { price: 100000, from: { powerCell: 2, drive: 1 } },
+];
+export const places = (account, id) => moduleLevel(account, id);
+export function jobTime(account, id, key) {
+  const p = { perks: perksOf(account) };
+  return Math.round(
+    (id === "crate" ? crates[key].minutes * perk(p, "crates") : minutes[id]) *
+      levelSpeed[moduleLevel(account, id) - 1] *
+      perk(p, "craft") *
+      minute,
+  );
+}
+
+const held = (list, id) =>
+  list.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
+const missing = ({ stash }, from) =>
+  Object.entries(from).some(([id, n]) => held(stash, id) < n);
+function pay(account, { price = 0, from }) {
+  account.credits -= price;
+  for (const [id, n] of Object.entries(from))
+    for (let i = 0; i < n; i++)
+      removeUnit(
+        account.stash,
+        account.stash.findIndex((x) => baseId(x) === id),
+      );
+}
+const intact = (id) => items[id].base ?? id;
+// A repair costs a part of the value that the item has lost.
+export const repairShare = 0.4;
+export function repairPrice(id) {
+  if (!["vest", "helmet"].includes(items[id]?.slot)) return 0;
+  const lost = itemInfo(intact(id)).price - itemInfo(id).price;
+  return lost > 0 ? Math.max(500, Math.round((lost * repairShare) / 100) * 100) : 0;
+}
+// Everything a module could start: what it takes, how long it runs and why it
+// cannot start yet ("level", "items", "credits" or "queue").
+export function choices(account, id) {
+  const list =
+    id === "crate"
+      ? Object.keys(crates).map((key) => ({ key, from: { [key]: 1 } }))
+      : id === "armor"
+        ? [...new Set(account.stash)]
+            .filter((key) => repairPrice(key))
+            .map((key) => ({ key, out: [intact(key)], from: { [key]: 1 }, price: repairPrice(key) }))
+        : (recipes[id] ?? []).map(({ id: key, ...rest }) => ({ key, ...rest }));
+  return list.map(({ level = 1, price = 0, ...rest }) => ({
+    ...rest,
+    level,
+    price,
+    time: jobTime(account, id, rest.key),
+    state:
+      moduleLevel(account, id) < level
+        ? "level"
+        : missing(account, rest.from)
+          ? "items"
+          : account.credits < price
+            ? "credits"
+            : account.base.jobs[id].length >= places(account, id)
+              ? "queue"
+              : "open",
+  }));
+}
+const running = (account, id) => account.base.modules.includes(id);
+
+// One thing at a time: a job starts when the one before it ends. A clock that
+// was moved back never makes the wait longer than the work itself.
+export function jobsOf(account, id, now) {
+  let from = now;
+  return (account.base.jobs[id] ?? []).map((job) => {
+    job.ends = Math.min(job.ends, Math.max(from, now) + job.time);
+    from = job.ends;
+    const left = Math.max(0, job.ends - now);
+    return { ...job, left, ready: !left, active: left > 0 && left <= job.time };
+  });
+}
+export function startJob(account, id, key, now, rng = Math.random) {
+  const choice = choices(account, id).find((x) => x.key === key);
+  if (account.inRaid || !running(account, id) || choice?.state !== "open") return false;
+  const { time, from, price, out } = choice,
+    last = jobsOf(account, id, now).at(-1);
+  pay(account, { from, price });
+  account.base.jobs[id].push({
+    key,
+    time,
+    ends: Math.max(now, last?.ends ?? 0) + time,
+    out: out ?? rollCrate(key, rng),
+  });
+  return true;
+}
+// Move one finished job into the stash. Returns its items, or null when it is
+// not ready or the stash has no place for all of them.
+export function takeJob(account, id, index, now) {
+  const job = jobsOf(account, id, now)[index];
+  if (account.inRaid || !job?.ready || !stashFits(account, ...job.out)) return null;
+  account.base.jobs[id].splice(index, 1);
+  storeAll(account, job.out);
+  return job.out;
+}
+
+export function nextUpgrade(account, id) {
+  const level = moduleLevel(account, id),
+    next = modules[id].cards ? null : upgrades[level - 1];
+  if (!next || level >= moduleLimit) return null;
+  return {
+    ...next,
+    level: level + 1,
+    state: missing(account, next.from)
+      ? "items"
+      : account.credits < next.price
+        ? "credits"
+        : "open",
+  };
+}
+export function upgradeModule(account, id) {
+  const next = nextUpgrade(account, id);
+  if (account.inRaid || !running(account, id) || next?.state !== "open") return false;
+  pay(account, next);
+  account.base.levels[id] = next.level;
+  return true;
+}
+// A card pays out what the rig has earned so far and then stays in it.
+export function installCard(account, now) {
+  const { base, stash } = account;
+  if (
+    account.inRaid ||
+    !running(account, "rig") ||
+    base.cards >= moduleLimit ||
+    !held(stash, "gpu")
+  )
+    return false;
+  cashRig(account, now);
+  pay(account, { from: { gpu: 1 } });
+  base.cards++;
+  base.rigSince = now;
+  return true;
+}
+// Modules with something to collect.
+export const readyModules = (account, now) =>
+  account.base.modules.filter((id) => id && jobsOf(account, id, now).some((job) => job.ready));

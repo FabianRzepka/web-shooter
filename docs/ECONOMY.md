@@ -17,6 +17,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 | Missions and their rewards | [missions.js](../src/missions.js) — `story`, `pools`, `taskPay`, `record`, `handIn`, `collect`, `renew`. Screens in [missionView.js](../src/missionView.js) |
 | Skills and contact perks | [skills.js](../src/skills.js) — `skills`, `contactPerks`, `resetPrice`, `perksOf`. Screen in [skillView.js](../src/skillView.js), plain values in `plainPerks` of [rules.js](../src/rules.js) |
 | Rooms, stash sizes and modules | [base.js](../src/base.js) — `rooms`, `stashLevels`, `modules`, `buyRoom`, `buyStash`, `placeModule`, `stashFits`, `storeAll`, `grantStash`. Screens in [baseView.js](../src/baseView.js) and [baseScene.js](../src/baseScene.js) |
+| Recipes, crates, repairs, module levels | [production.js](../src/production.js) — `recipes`, `crates`, `cratePool`, `repairShare`, `upgrades`, `levelSpeed`, `startJob`, `takeJob`. The Credit rig is `rigRates` and `rigHours` in [base.js](../src/base.js) |
 | Starting money and legacy saves | [profile.js](../src/profile.js) — `startingCredits`, `economyScale`, `economyVersion` |
 | Levels, ranks and points | [ranks.js](../src/ranks.js) — `levelStep`, `progress`, `ranks`, `pointsAt`, `credit`. Screens in [career.js](../src/career.js) |
 | XP values and calculation | [rules.js](../src/rules.js) — `xpRewards`, `killXP`, `extractionXP` |
@@ -226,7 +227,7 @@ The firing range gives no XP. Reloading the page during a raid loses the XP of t
 
 ## Missions
 
-The story has 30 missions from six contacts and pays 200–1,800 XP each, about 630 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. A finished mission that nobody collected is paid when the list changes.
+The story has 31 missions from six contacts and pays 200–1,800 XP each, about 630 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Hash power* from Volt is a side mission that opens nothing: extract with a graphics card found in that raid, which the player keeps. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. A finished mission that nobody collected is paid when the list changes.
 
 All open missions move on at once. Kills, first searches of containers, healing and extractions count in raids only, not in TDM or on the firing range, and stay after death. Items are handed in from the stash, a few at a time. The rewards wait until the player collects them. The profile keeps everything in `account.missions`.
 
@@ -255,13 +256,54 @@ Everything together costs 2,080,000 cr. The Extra shelf skill adds 18 cells to a
 
 - **Full stash.** The shop, transfers and "Store pockets" stop when the grid has no place for an item. After a raid the largest items go in first, and what does not fit stays in the backpack. Nothing is lost. A stash can hold more than its limit after a skill reset, when an attachment or a gun comes back in an exchange, or when supplies leave a shrunken quick slot. It then shows every item, gives them out and takes in nothing new.
 - **Older profiles** had an endless stash. They start with the smallest size that holds everything they own, at no cost. A profile with more than 243 cells of items keeps that space in `account.base.kept`.
-- **Modules.** Rooms 2 to 6 hold one module each and there are six kinds: Crate bench, Workshop, Production bench, Armor bench, Decoder and Credit rig. Placing and swapping is free, and a module keeps its level or graphics cards. They do not produce anything yet.
+- **Modules.** Rooms 2 to 6 hold one module each and there are six kinds: Crate bench, Workshop, Production bench, Armor bench, Decoder and Credit rig. Placing and swapping is free, and a module keeps its level or graphics cards. A module with work in its queue cannot leave the base until everything is collected.
+
+### Work
+
+Work runs in real time, also while the game is closed. Jobs of one module wait for each other. Finished things stay in the module until the player collects them, and they need a place in the stash. A clock that was moved back never makes a wait longer than the work itself.
+
+| Module | Time | Work |
+|---|---:|---|
+| Crate bench | 10 / 15 min | opens a Sealed crate (3 items) or a Military crate (4 items) |
+| Workshop | 12 min | attachments from Weapon parts, Gun oil, Copper wire and Optical lenses |
+| Production bench | 8 min | magazines, bandages, medkits, plates and repair kits |
+| Armor bench | 10 min | repairs a vest or helmet from the stash for 40% of the value it lost |
+| Decoder | 30 min | Damaged golden key + Microchip → Golden key |
+| Credit rig | — | 2,000 / 3,500 / 5,000 cr per hour with 1 / 2 / 3 graphics cards, full after 8 hours |
+
+Every recipe costs less than the same things in the shop and more than they sell for, so making gear is useful but never a way to earn. The table is `recipes`.
+
+Levels 2 and 3 of a module cost 40,000 cr, 3 Weapon parts and 2 CPUs, then 100,000 cr, 2 Power cells and a Hard drive. Each adds a place in the queue, up to three, and shortens the work to 90% and 80%. In the Workshop and the Production bench they also open recipes. Night shift takes another 10% off and Volt 20% off crates. Neither changes the Credit rig, which has no levels.
+
+An installed graphics card stays in the rig. Installing another one, or taking the rig out of its room, pays out what it has earned so far.
+
+### Things for the base
+
+| Item | ID | Value (cr) | Found in |
+|---|---|---:|---|
+| Graphics card | `gpu` | 30,000 | maintenance crates, 6% |
+| Sealed crate | `sealedCrate` | 5,000 | supply crates 8%, armory crates 5%, lockers 2% |
+| Military crate | `militaryCrate` | 20,000 | armory crates 2%, supply crates 0.5% |
+| Damaged golden key | `damagedKey` | 16,000 | 0.5% in armory, maintenance, medical and supply crates |
+
+They sell at full value, but the bulk sale leaves them alone. Opened crates are worth more than sealed ones: about 7,300 cr and 24,000 cr when everything inside is sold. A Military crate always ends with something violet or gold.
+
+**Effect on raids.** Simulated with 30,000 rolls per container on the current map (41 containers, barracks safe and tags left out):
+
+| Full map, everything extracted | Before | After |
+|---|---:|---:|
+| Valuables | 140,000 cr | 158,000 cr |
+| Graphics cards | — | 0.30 |
+| Sealed / Military crates | — | 1.13 / 0.18 |
+| Golden / Damaged golden keys | 0.09 / — | 0.09 / 0.11 |
+
+The 13% more is mostly the graphics card, and it gets spent in the base. A successful average raid takes only a part of the map. The CPU chance in supply crates went from 13% to 10% to make room. A safe holds about 345,000 cr, so damaged keys add about 40,000 cr to a perfectly searched map if every safe is reached and carried out. Estimate for a player who searches 8 of the 23 crates and extracts in 55% of raids, twice for one key: about 4,000 cr per raid.
 
 ## Skills and perks
 
 A skill costs one point, and the ten points of level 50 do not cover all 18. In every branch the second row needs one skill, the fork two and the last skill four; only one side of the fork can be learned. A full reset costs 50,000 cr. Finishing a contact adds one more perk. `operator()` puts the sum in `p.perks`, so raids and the menu use it, while TDM and the firing range have no perks. None of them raises damage, armor or maximum health.
 
-Extra shelf adds 18 stash cells. Night shift and Volt's perk wait for production in the base and have no effect yet. Mule raises the weight limit that the inventory shows, but weight itself does not slow anyone down in the current game.
+Extra shelf adds 18 stash cells. Night shift and Volt's perk speed up [work in the base](#work). Mule raises the weight limit that the inventory shows, but weight itself does not slow anyone down in the current game.
 
 ## TDM cards
 
@@ -330,7 +372,8 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Fabian found the grouped unlocks too crowded, so each level after the first now opens one item, from the Combat knife at level 2 to the Golden key at level 32. TDM gives a little XP and weapon kills through cards that refill over time, so it cannot replace raids as the main source of XP.
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
+- **2026-12-24** — Modules started to work. Crates, graphics cards and damaged keys joined the loot. The first drop chances (Sealed crates worth 7,000 cr, more Military crates) raised the valuables of a map by 18%, so both were cut.
 - **2026-12-24** — The base opened and gave the stash a size. Rooms and stash levels are the first large use for credits besides gear.
 - **2026-12-24** — Missions, skills and 14 new valuables arrived. The new items took the place of some tokens and microchips. Valuables of a whole map without the safe went from about 137,000 to 145,000 cr with tags included, computed from simulated averages per container.
 
-After changing this system, run `node --test test/base.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
+After changing this system, run `node --test test/base.test.js test/production.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

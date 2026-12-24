@@ -15,7 +15,7 @@ import { credits } from "./money.js";
 import { icon } from "./hud.js";
 
 const points = (count) => count + (count === 1 ? " point" : " points");
-const later = "Works once production opens.";
+
 // Exact numbers for the bar at the bottom.
 const facts = {
   "Calm hands": "A medkit takes 2.7 s instead of 3, a bandage 1.8 s instead of 2.",
@@ -33,7 +33,7 @@ const facts = {
   "Mission sense": "Shows containers with items for your missions within 25 m.",
   "Light fingers": "Vests, helmets and packs take 30% less time to uncover.",
   Appraiser: "The search tile shows the rarity colour before the item.",
-  "Night shift": "Work in the base takes 10% less time. " + later,
+  "Night shift": "Work in the base takes 10% less time. The Credit rig keeps its pace.",
   "Extra shelf": "18 more cells in the stash, on top of its level.",
   "Safe pocket":
     "After a failed raid the most valuable 1×1 item of your backpack goes to the stash. Legendary items do not count.",
