@@ -37,6 +37,7 @@ The tables cover each entry in `categories` with a fresh locked profile. Prices 
 | Spark AR | `spark` | 52,000 | 78,000 | 5,200 | 640 |
 | Ember K7 | `ak` | 64,000 | 96,000 | 6,400 | 780 |
 | SRR-200 | `summit` | 95,000 | 142,500 | 9,500 | 1,100 |
+| Combat knife | `knife` | 9,000 | 13,500 | 900 | — |
 
 ### Gear
 
@@ -102,11 +103,13 @@ Storage is a grid filled row by row: six cells wide for the backpack and contain
 | 3×2 | Spark AR, Ember K7 |
 | 2×2 | Honey Badger SMG, all vests, all helmets, all backpacks |
 | 2×1 | Kite P9, medkit, gold bar, repair kit, both pouches |
-| 1×1 | Magazines, plates, bandages, attachments, other valuables |
+| 1×1 | Magazines, plates, bandages, attachments, combat knife, other valuables |
 
 Pockets without a pack are one row (6×1), so rifles, SMGs, vests and helmets need a pack. The Scout pack has two rows (12 cells), the Field pack has four (24), and the Military pack has seven (42). Rarity controls the inventory glow. The black Field pack has a violet glow and the olive Military pack has a gold glow. The 1.8 kg Military pack costs more in the shop for its extra 18 cells over the Field pack.
 
 Lockers upgrade 12% of Field pack rolls to a Military pack. The base Field pack roll is 1 in 12, giving a 1% Military pack chance per locker. Searching all ten lockers on Outpost gives a 9.56% chance of at least one per raid (`1 − 0.99¹⁰`). This keeps the total backpack chance unchanged. Other containers and raiders do not drop the Military pack.
+
+Lockers, armory crates and supply crates each have an 8% chance of an extra Combat knife. It comes on top of the other rolls. The knife has its own slot beside quick use (`p.worn.melee`), so it takes no backpack cell while worn.
 
 A vehicle trunk is 6×2. Other containers add rows until their loot fits. Magazine slots sit above quick use and take only magazines, one per slot: 1 slot without a pouch, 2 with a Mag pouch, 4 with a Chest rig (`magSlots`, `p.mags`). Picked-up magazines fill free slots first. Reloads take from the slots before the backpack, and the spent magazine returns to a free slot. A smaller pouch spills extra magazines to the backpack. Quick-use slots hold up to `quickLimit` (4) units each, and the surplus goes to the backpack. Old saves move items that no longer fit in the backpack, plus quick-use surplus, to the stash. Search time grows with an item's area (`searchTime` in [loot](../src/loot.js)).
 

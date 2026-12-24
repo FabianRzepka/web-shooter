@@ -245,6 +245,7 @@ The new camera also showed the pistol and the fists from the side:
 - An aimed pistol stands on the line of sight instead of under the right shoulder, with both arms nearly straight and the elbows down. The support hand `cup` was solved again, so its fingers close over the firing hand and no longer reach past the gun.
 - Free fists come up to a guard in front of the chin when they are drawn and after a punch, and sink again after four seconds, in a sprint or while a supply is used.
 - Fists moved from F to 3 and the quick slots to 4, 5 and 6.
+- The combat knife is built in code ([knife.js](../src/knife.js)), used for the hand, the inventory and the shop. It hangs on the palm bone of the right hand. `bendWrist` turns the fist with the thumb up, so the blade points forward. The free fist now has a cuff bone and a narrower end, as the gloves on the guns already had, so it stays inside the sleeve. Cuts and stabs alternate.
 
 Bots now follow the look of the player with less detail:
 

@@ -9,6 +9,12 @@ import {
   toggleHands,
   compatible,
   swapMod,
+  equip,
+  takeOff,
+  melee,
+  fists,
+  hurt,
+  items,
 } from "../src/rules.js";
 import {
   starter,
@@ -76,6 +82,43 @@ test("The hands key puts a gun away and brings the same one back", () => {
   assert.equal(toggleHands(p, 3), 0);
   p.sidearm = null;
   assert.equal(toggleHands(p, 1), 0);
+});
+test("A knife replaces the fists and keeps its own slot", () => {
+  const a = starter(),
+    p = operator(a);
+  assert.equal(melee(p), fists);
+  equipGun(p, ["spark"], 0);
+  p.bag = ["knife", "gear"];
+  assert.ok(equip(p, 0));
+  assert.deepEqual(p.bag, ["gear"]);
+  assert.equal(p.index, 0);
+  assert.ok(melee(p).power > fists.power && melee(p).reach > fists.reach);
+  assert.equal(toggleHands(p), FISTS);
+  // Worn gear survives an extraction and a reload of the profile.
+  a.kit = kitOf(p);
+  deploy(a);
+  settle(a, p, true);
+  const restored = operator(readProfile({ getItem: () => JSON.stringify(a) }));
+  assert.equal(restored.worn.melee, "knife");
+  assert.ok(takeOff(restored, "melee"));
+  assert.deepEqual(restored.bag, ["knife"]);
+  assert.equal(melee(restored), fists);
+  // Dying costs it like the rest of the kit.
+  deploy(a);
+  settle(a, p, false);
+  assert.equal(operator(a).worn.melee, undefined);
+});
+test("Two stabs stop a target without a vest, plates soften them", () => {
+  const strikes = (worn) => {
+    const p = { ...fresh(), worn };
+    let n = 0;
+    for (; p.hp > 0; n++) hurt(p, items.knife.melee.power, "body", FISTS);
+    assert.equal(p.bleeding, false);
+    return n;
+  };
+  assert.equal(strikes({}), 2);
+  assert.ok(strikes({ vest: "basicVest" }) > 2);
+  assert.ok(strikes({ vest: "vest" }) > strikes({ vest: "basicVest" }));
 });
 test("Extracting with bare hands keeps the carried gun selected", () => {
   const a = starter(),

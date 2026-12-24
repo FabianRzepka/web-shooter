@@ -1,5 +1,5 @@
 import * as T from "three";
-import { metres, slim } from "./grasp.js";
+import { freeWrist, metres, slim } from "./grasp.js";
 
 // The jacket and both sleeves are one mesh in metres on the bones of this file.
 // The body is narrower than it is tall, so a turn in chest space would skew the
@@ -20,6 +20,17 @@ export function fitHand({ lower, hand, sleeve }, side) {
   hand.palm.matrix.copy(lower.matrix).invert().multiply(slim).multiply(place);
   hand.cuff.matrix.copy(hand.palm.matrix);
   hand.palm.matrixWorldNeedsUpdate = hand.cuff.matrixWorldNeedsUpdate = true;
+}
+
+// Turn a fist about the forearm, thumb outwards, and tip it towards its
+// knuckles, as with a knife in the hand. The cuff stays in the sleeve.
+const tip = new T.Matrix4();
+export function bendWrist({ palm }, roll, angle) {
+  palm.matrix
+    .multiply(place.makeTranslation(freeWrist))
+    .multiply(tip.makeRotationY(roll))
+    .multiply(tip.makeRotationZ(angle))
+    .multiply(place.makeTranslation(-freeWrist.x, -freeWrist.y, -freeWrist.z));
 }
 
 const { smoothstep, lerp } = T.MathUtils;
