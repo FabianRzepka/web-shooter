@@ -50,7 +50,9 @@ const faces = {
   barrel: [862, 375],
   hound: [1268, 240],
 };
-const missionsOf = (contact) => story.filter((m) => m.contact === contact);
+// The last mission of a contact comes last, side missions stand apart.
+const missionsOf = (contact) => story.filter((m) => m.contact === contact && !m.side);
+const allOf = (contact) => story.filter((m) => m.contact === contact);
 for (const id of ["stitch", "broker", "volt", "barrel"]) {
   const [x, y] = faces[id];
   missionsOf(id).forEach((m, i) => {
@@ -58,6 +60,7 @@ for (const id of ["stitch", "broker", "volt", "barrel"]) {
     places[m.id] = [x + dx, y + dy];
   });
 }
+places.hashPower = [places.spareParts[0], places.spareParts[1] - 45];
 missionsOf("hound").forEach((m, i) => {
   const [dx, dy] = [[62, 0], [98, -32], [98, 32], [134, 0]][i];
   places[m.id] = [faces.hound[0] + dx, faces.hound[1] + dy];
@@ -78,7 +81,7 @@ function treeLines(account) {
     '<g style="' +
     tone(contact) +
     '">' +
-    missionsOf(contact)
+    allOf(contact)
       .flatMap((m) =>
         (m.after.filter((x) => storyById.get(x).contact === contact).length
           ? m.after.filter((x) => storyById.get(x).contact === contact)
@@ -183,7 +186,7 @@ function node(account, m) {
 }
 function person(account, id) {
   const { name, job } = contacts[id],
-    list = missionsOf(id).map((m) => missionAt(account, "story:" + m.id)),
+    list = allOf(id).map((m) => missionAt(account, "story:" + m.id)),
     open = list.some((m) => m.state !== "locked"),
     count = list.filter((m) => m.state === "done").length;
   const [first] = missionsOf(id);
@@ -348,12 +351,13 @@ function detail(account, m) {
 const boards = {
   relay: [[21, 14], [21, 47], [21, 80], [71, 14], [71, 47], [71, 80]],
   hound: [[16, 47], [50, 22], [50, 75], [84, 47]],
+  side: [16, 80],
   other: [[16, 16], [16, 47], [50, 25], [50, 74], [84, 47]],
 };
 function board(account, id, picked) {
-  const list = missionsOf(id),
+  const list = allOf(id),
     spots = boards[id] ?? boards.other,
-    spot = new Map(list.map((m, i) => [m.id, spots[i]]));
+    spot = new Map(list.map((m, i) => [m.id, m.side ? boards.side : spots[i]]));
   const lines = list
     .flatMap((m, i) => {
       // Relay's later missions depend on other contacts, but follow one another.
@@ -396,7 +400,9 @@ function board(account, id, picked) {
           '%">' +
           (m.path
             ? "<small>Path " + m.path + " · " + (m.path === "A" ? "Hand in" : "Raid") + "</small>"
-            : "") +
+            : m.side
+              ? "<small>Side mission</small>"
+              : "") +
           '<button data-mission="' +
           m.id +
           '" aria-pressed="' +
@@ -414,9 +420,9 @@ function board(account, id, picked) {
 }
 function contactScreen(account, id, picked) {
   const { name, job } = contacts[id],
-    list = missionsOf(id),
+    list = allOf(id),
     count = list.filter((m) => done(account, m.id)).length,
-    [perkName, perkText, , later] = contactPerks[id],
+    [perkName, perkText] = contactPerks[id],
     owned = finished(account).includes(id);
   return (
     '<div class="msContact" style="' +
@@ -443,7 +449,6 @@ function contactScreen(account, id, picked) {
     "</b><p>" +
     perkText +
     ". " +
-    (later ? "Works once production opens. " : "") +
     (owned ? "" : "Finish " + (id === "relay" ? "Last broadcast" : name + "’s last mission") + " to get it.") +
     "</p></div></aside>" +
     board(account, id, picked) +

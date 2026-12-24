@@ -102,6 +102,8 @@ const shapes = {
   chip: '<path fill-rule="evenodd" d="M4 4H28V28H4ZM9 9V23H23V9ZM12 12H20V20H12Z"/>',
   gem: '<path d="M2 12L9 4H23L30 12 16 30ZM9 14L16 25 23 14Z" fill-rule="evenodd"/>',
   coin: '<circle cx="16" cy="16" r="12" stroke="currentColor" fill="none" stroke-width="4"/><path d="M16 7L23 16 16 25 9 16Z"/>',
+  crate:
+    '<path fill-rule="evenodd" d="M3 6H29V26H3ZM7 10V14H25V10ZM7 18V22H25V18ZM14 13H18V19H14Z"/>',
   key: '<path fill-rule="evenodd" d="M19 14a9 9 0 1 0-5 5l11 11h5v-6h-4v-4h-3v-3zM7 10a3 3 0 1 1 6 0 3 3 0 1 1-6 0"/>',
   bullion:
     '<path d="M2 23l4-9h13l-4 9zm16-9 4-5h6l-6 5zm0 9 5-7 6-5 2 6-9 6zM7 12l6-5h8l-5 5z"/>',

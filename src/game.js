@@ -244,6 +244,8 @@ import { sizeStash, stashFits, storeAll } from "./base.js";
 import { baseScene } from "./baseScene.js";
 import { basePicture } from "./basePictures.js";
 import { showBase } from "./baseView.js";
+import { openCrate } from "./crateView.js";
+import { readyModules } from "./production.js";
 import {
   suppressionState,
   pressure,
@@ -663,7 +665,17 @@ function showAgenda() {
   const ready = waiting(account);
   $("missionCount").hidden = !ready;
   $("missionCount").textContent = ready;
+  showBaseCount();
 }
+// Modules with finished work, on the Base tab.
+function showBaseCount() {
+  const { length } = readyModules(account, Date.now());
+  $("baseCount").hidden = !length;
+  $("baseCount").textContent = length;
+}
+setInterval(() => {
+  if (!account.inRaid) showBaseCount();
+}, 5000);
 // Tell open missions what happened. Practice and team deathmatch do not count.
 function missionEvent(event) {
   if (practice || match) return;
@@ -731,11 +743,21 @@ function openBase() {
   page = showBase(modal, account, {
     scene: (bunker ??= baseScene(renderer)),
     openStash: () => openTab("stash"),
-    changed(what) {
+    paint: paintItems,
+    reveal: (name, list) =>
+      openCrate($("veil"), name, list, { paint: paintItems, sound: levelSounds }),
+    changed(what, text) {
+      if (what === "full") {
+        notify("Not enough space in the stash");
+        return beep(150, 0.16, 0.05, "triangle", 110);
+      }
       save();
       displayKit();
       if (what === "buy") levelSounds.prize();
-      else beep(300, 0.14, 0.07, "triangle", 190);
+      else if (what === "take" || what === "cash") {
+        notify((what === "cash" ? "+" + text : text + " • In your stash"));
+        beep(660, 0.09, 0.05, "triangle", 880);
+      } else beep(300, 0.14, 0.07, "triangle", 190);
     },
   });
 }
@@ -828,6 +850,7 @@ function reset() {
   world.containers.length = staticCount;
   p = operator(account);
   stats = raidStats();
+  stats.brought = [...p.bag];
   raidStart = p.time;
   lastHit = null;
   safe = newSafe();
@@ -3242,7 +3265,13 @@ function finish(result) {
     p.xp += reward;
     credit(stats.earned, "extract", xpRewards.extract);
     credit(stats.earned, "loot", reward - xpRewards.extract);
-    missionEvent({ on: "extract", value: carried });
+    const brought = [...stats.brought];
+    const found = p.bag.filter((id) => {
+      const i = brought.indexOf(id);
+      if (i >= 0) brought.splice(i, 1);
+      return i < 0;
+    });
+    missionEvent({ on: "extract", value: carried, found });
   }
   const before = account.xp ?? 0,
     gained = p.xp,
@@ -3325,6 +3354,12 @@ const levelSounds = {
     beep(880, 0.16, 0.035, "triangle", 1320);
   },
   prize: () => chord([523, 659, 784, 1047], 75, 0.55, 0.055),
+  // An item from a crate: a click, a short chime for violet, the full one for gold.
+  find(grade) {
+    if (grade === "gold") return levelSounds.prize();
+    levelSounds.card();
+    if (grade === "violet") chord([784, 1175], 70, 0.4, 0.045);
+  },
   fanfare: () => chord([392, 523, 659, 784, 1047], 130, 0.8, 0.055),
 };
 // Each finished counter ticks once, rising in pitch down the report.
@@ -3987,6 +4022,7 @@ window.onkeydown = (e) => {
     if (mode === "classes")
       return !match ? state("menu") : match.winner ? leaveMatch() : pause();
     if ($("levelUp")) return $("levelUp").click();
+    if ($("crateOpen")) return $("crateOpen").click();
     if (mode === "missions" && page.back()) return;
     if (["map", "shop", "ranks", "missions", "skills", "base"].includes(mode))
       state("menu");
