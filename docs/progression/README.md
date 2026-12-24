@@ -8,7 +8,8 @@ Work happens on `claude/project-thread-46z4ct`. Every stage must be playable, ke
 
 | Stage | Content | Mockup | Status |
 |---|---|---|---|
-| 1 | Tabbed menu, new XP curve, shop opened by level | [menu](mockups/menu.webp) | in progress |
+| 1 | Tabbed menu, new XP curve, shop opened by level | [menu](mockups/menu.webp) | done, Fabian to try it |
+| 1b | Angular interface, TDM cards | [menu](mockups/menu-angular.webp) | in progress |
 | 2 | Weapons and Operator screens, kills per weapon, skin locks, Gold Prestige, balaclava prints | [weapons](mockups/weapons.webp) | |
 | 3 | Mission tree, contacts, daily and weekly missions, new items, skill tree | [missions](mockups/missions.webp), [contact](mockups/contact.webp), [skills](mockups/skills.webp) | |
 | 4 | Base rooms, computer, stash limit and upgrades | [base](mockups/base.webp) | |
@@ -41,11 +42,30 @@ Art: portraits, rooms and skin references are in [assets/source/progression](../
 
 The golden key is always unlocked today. Keep it buyable for profiles that existed before this change. Other valuables keep their current rule without the fee, from level 1.
 
+## Stage 1b
+
+**Angular interface.** Follow [the mockup](mockups/menu-angular.webp) on every screen: menu, stash, shop, settings, customisation, ranks, TDM setup, reports, pause. The combat HUD keeps its layout and only loses large radii.
+
+- Corners are square, at most 2 px. Circles stay only where the shape means something (crosshair, spinner, coin).
+- Panels and main buttons have one cut corner, bottom right, 14 px (8 px on small buttons and cards). The 1 px outline follows the cut. A short yellow line, 46x3 px, marks the top left of a panel.
+- Primary button: yellow gradient, two cut corners (top right, bottom left), faint diagonal stripes on the right half, a light top edge and three chevrons. Label left, large condensed capitals. Hover: brighter, chevrons move 6 px. Press: 1 px down. Smaller primary buttons drop the chevrons and stripes. All primary buttons share this colour, the mint Buy button included.
+- Secondary button: dark, left-aligned capitals, 4 px bar on the left edge that turns yellow on hover or focus.
+- Progress bars are slanted segments without radii.
+- `clip-path` cuts outlines and shadows, so focus must stay visible: use an inner focus line. Reduced motion turns the hover movement off.
+- Put the cut sizes and colours in CSS variables instead of repeating them.
+
+**TDM cards.** A card makes one TDM match count. The profile holds at most 3, one returns every 4 hours, also while the game is closed, and a new profile starts with 3. The timer runs only below 3 and never goes negative if the clock moves back. TDM stays playable without a card, for fun.
+
+- The card is spent when a match is finished. Leaving early spends nothing and gives nothing.
+- XP: 5 per kill for up to 20 kills, plus 50 for a win or 25 for a loss or draw. At most 150 XP, about half of an average raid. No credits.
+- The first 10 kills of a match with a card count towards weapon skins, for the gun that made them. Raid kills have no limit. Per-weapon counters are stored in the profile from now on, although the skins that use them arrive in stage 2.
+- The TDM button shows the three cards and the time to the next one. The match report shows the XP count-up like the raid report, or "No card, no XP".
+
 ## Stage 2
 
 Weapons: gun list on the left, large model in the centre, skins at the bottom, attachments one click away. A locked skin can be previewed and shows its condition. Operator works the same way for clothes, colours and prints.
 
-Kills are counted per weapon from raids only, from the first kill, also below the level a skin needs. A condition that is already met unlocks the skin at once. Kills count even if the raid is lost.
+Kills are counted per weapon from raids and from TDM matches with a card (see stage 1b), from the first kill, also below the level a skin needs. A condition that is already met unlocks the skin at once. Kills count even if the raid is lost.
 
 | Skin | Rifles and SMG | Kite P9 and SRR-200 |
 |---|---|---|
