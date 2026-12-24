@@ -93,8 +93,22 @@ try {
   assert.match(await page.textContent("#lookExtras"), /Hard to see on this mask/);
   await page.click("#lookExtras [data-ink=Auto]");
   assert.doesNotMatch(await page.textContent("#lookExtras"), /Hard to see/);
+  // An outfit above the level can be copied, but its colors stay locked.
+  await page.click("#lookList [data-part=Outfit]");
+  await page.click("#lookTiles [value=Crimson]");
+  assert.ok(await page.isDisabled("#lookEquip"));
+  await page.click("#lookExtras [data-edit]");
+  await page.click("#lookTiles [value=Olive]");
+  assert.match(await page.textContent("#lookState"), /Slate, Wine, Smoke unlock at level 48/);
+  assert.ok(await page.isDisabled("#lookEquip"));
+  assert.ok(await page.isDisabled("#lookExtras [data-slot='0']"));
+  // Leaving the tab drops it. Open colors can be worn and kept as an outfit.
+  await page.click("[data-tab=weapons]");
+  await page.click("[data-tab=operator]");
+  await page.click("#lookTabs [value=custom]");
   await page.click("#lookList [data-part=Shirt]");
   await page.click("#lookTiles [value=Olive]");
+  await page.click("#lookExtras [data-slot='0']");
   await page.click("#lookEquip");
   assert.deepEqual(
     await run(() => {
@@ -105,10 +119,29 @@ try {
         saved.skins[1].name,
         saved.uniform.Shirt,
         saved.uniform["Balaclava print"],
+        saved.outfits[0].Shirt,
       ];
     }),
-    ["Matte Black", "Olive", "Default"],
+    ["Matte Black", "Olive", "Default", "Olive"],
   );
+  // The level opens a timeline. It starts on the next unlock and links to it.
+  await page.click("#career");
+  assert.equal(await page.textContent(".tlPick h2"), "Combat knife");
+  assert.match(await page.textContent(".tlState"), /Opens at level 2300 XP to go/);
+  await page.keyboard.press("End");
+  assert.equal(await page.textContent(".tlPick h2"), "Gold Prestige");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.textContent(".tlPick h2"), "Crimson");
+  await page.click(".tlPick button");
+  assert.equal(await tab(), "operator");
+  assert.equal(await page.textContent("#lookName"), "Crimson");
+  await page.click("#career");
+  await page.click(".tlPick button");
+  assert.equal(await tab(), "shop");
+  await page.click("#career");
+  await page.keyboard.press("Escape");
+  assert.equal(await tab(), "play");
   await page.click("[data-tab=shop]");
   await page.keyboard.press("Escape");
   assert.equal(await tab(), "play");

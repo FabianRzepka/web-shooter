@@ -2,8 +2,9 @@
 // the level-up screen all read this one table. Skins and clothes are entries of
 // another kind, rooms follow in a later stage.
 import { arms, gunIds, items } from "./rules.js";
-import { progress } from "./ranks.js";
+import { maxLevel, progress } from "./ranks.js";
 import { skinChoice } from "./skins.js";
+import { camoOf, camoTone, garments, outfits } from "./dyes.js";
 
 // Extra ids open together with the entry and are not listed on their own.
 const item = (level, id, ...extra) => ({ level, kind: "item", id, extra });
@@ -51,24 +52,24 @@ export const unlocks = [
   item(28, "quickBolt"),
   look(29, "skin", "Urban Shard"),
   item(30, "militaryPack"),
-  look(31, "dye", "Navy"),
+  look(31, "outfit", "Night Watch"),
   item(32, "goldKey"),
-  look(33, "dye", "Forest"),
+  look(33, "outfit", "Timber"),
   look(34, "patch", "Flag"),
   look(35, "print", "Fangs"),
-  look(36, "dye", "Slate"),
+  look(36, "outfit", "Concrete"),
   look(37, "patch", "Hazard"),
-  look(38, "dye", "Rust"),
+  look(38, "outfit", "Rust Belt"),
   look(39, "patch", "Star"),
-  look(40, "camo", "Shirt camo"),
+  look(40, "outfit", "Dust"),
   look(41, "patch", "Medic"),
-  look(42, "camo", "Pants camo"),
+  look(42, "outfit", "Blackout"),
   look(43, "patch", "Wolf"),
-  look(44, "dye", "Arctic"),
+  look(44, "outfit", "Whiteout"),
   look(45, "print", "Skull"),
   look(46, "patch", "Skull"),
-  look(47, "dye", "Red"),
-  look(48, "dye", "Earth"),
+  look(47, "outfit", "Wasteland"),
+  look(48, "outfit", "Crimson"),
   look(49, "skin", "Jungle Tiger"),
   look(50, "skin", "Gold Prestige"),
 ];
@@ -88,6 +89,29 @@ const looks = new Map(
     .filter(({ kind }) => kind !== "item")
     .map((entry) => [unlockKey(entry), entry.level]),
 );
+
+// Colors and camo tones arrive with their first outfit. Everybody starts with
+// these, and the red balaclava comes with Crimson.
+const plain = ["Default", "Black", "Olive", "Tan"];
+const colorsOf = (name) => {
+  const worn = outfits[name];
+  return [
+    ...garments.map((part) => "dye:" + worn[part]),
+    ...Object.values(camoOf).map((key) => "camo:" + worn[key]),
+    ...(name === "Crimson" ? ["dye:Red"] : []),
+  ];
+};
+// Colors that an outfit opens for the custom mode.
+const opened = new Map();
+for (const { kind, id, level } of unlocks) {
+  if (kind !== "outfit") continue;
+  const fresh = [...new Set(colorsOf(id))].filter(
+    (key) => !looks.has(key) && !plain.includes(key.split(":")[1]),
+  );
+  for (const key of fresh) looks.set(key, level);
+  opened.set(id, fresh);
+}
+export const outfitColors = (name) => opened.get(name) ?? [];
 
 // Kills with one gun that open a skin for that gun: rifles and the SMG first,
 // then the Kite P9 and the SRR-200.
@@ -128,11 +152,9 @@ const lookKinds = {
   "Helmet patch": "patch",
   "Shirt camo": "camo",
   "Pants camo": "camo",
+  Outfit: "outfit",
 };
-const lookKey = (part, name) => {
-  const kind = lookKinds[part] ?? "dye";
-  return kind + ":" + (kind === "camo" ? part : name);
-};
+const lookKey = (part, name) => (lookKinds[part] ?? "dye") + ":" + name;
 export function lookState(account, part, name) {
   const key = lookKey(part, name),
     level = name === "Default" ? 1 : (looks.get(key) ?? 1);
@@ -142,6 +164,11 @@ export function lookState(account, part, name) {
       account.unlocked.includes(key) || progress(account.xp).level >= level,
   };
 }
+// Choices of a look that the profile has not opened yet.
+export const lockedLooks = (account, look) =>
+  Object.entries(look)
+    .map(([part, name]) => ({ part, name, ...lookState(account, part, name) }))
+    .filter(({ open }) => !open);
 // Skins and clothes had no conditions before. What a profile wears stays open.
 export function keepWorn(account) {
   const keys = [];
@@ -149,6 +176,10 @@ export function keepWorn(account) {
     const { name } = skinChoice(account.skins?.[gun]);
     if (!skinState(account, name, gun).open) keys.push("skin:" + name + ":" + id);
   });
+  // Camouflage was a switch before the outfits.
+  if (account.uniform)
+    for (const part of ["Shirt", "Pants"])
+      account.uniform[camoOf[part]] = camoTone(part, account.uniform);
   for (const [part, name] of Object.entries(account.uniform ?? {}))
     if (typeof name === "string" && !lookState(account, part, name).open)
       keys.push(lookKey(part, name));
@@ -167,6 +198,29 @@ export const openedBetween = (account, from, to) =>
 export const nextUnlocks = (account, limit = 5) =>
   openedBetween(account, progress(account.xp).level, Infinity).slice(0, limit);
 
+// Every level of the timeline with its entries: "open", "next" for the first
+// one still closed, or "ahead".
+export function trackLevels(account) {
+  const { level: now } = progress(account.xp);
+  let next = false;
+  return Array.from({ length: maxLevel }, (_, i) => {
+    const level = i + 1,
+      entries = unlocks.filter((entry) => entry.level === level);
+    const open =
+      level <= now ||
+      (entries.length > 0 &&
+        entries.every((entry) => account.unlocked.includes(unlockKey(entry))));
+    const first = !open && !next && entries.length > 0;
+    next ||= first;
+    return { level, entries, state: open ? "open" : first ? "next" : "ahead" };
+  });
+}
+// Filled part of the line from level 1 to the last one.
+export function trackFill(xp) {
+  const { level, share, full } = progress(xp);
+  return full ? 1 : (level - 1 + share) / (maxLevel - 1);
+}
+
 const slotTypes = {
   helmet: "Armor",
   vest: "Armor",
@@ -177,29 +231,24 @@ const slotTypes = {
 // How each kind of look reads in lists: type, rarity and where it is found.
 const lookTypes = {
   skin: ["Weapon skin", "blue", "For every weapon"],
-  dye: ["Clothes", "green", "In the Operator tab"],
-  camo: ["Clothes", "blue", "In the Operator tab"],
+  outfit: ["Outfit", "blue", "In the Operator tab"],
   patch: ["Patch", "green", "In the Operator tab"],
   print: ["Balaclava print", "gold", "In the Operator tab"],
-};
-const lookNames = {
-  "dye:Red": "Red balaclava",
-  "camo:Pants camo": "Trousers camo",
 };
 // Name, kind of thing and rarity for the menu and the level-up screen.
 export function describe(entry) {
   const { kind, id } = entry;
   if (kind !== "item") {
     const [type, grade, note] = lookTypes[kind],
-      legendary = id === "Gold Prestige";
+      legendary = id === "Gold Prestige",
+      epic = id === "Crimson";
     return {
       name:
-        lookNames[unlockKey(entry)] ??
-        id + ({ dye: " clothes", patch: " patch" }[kind] ?? ""),
+        id + (kind === "patch" ? " patch" : ""),
       type,
-      grade: legendary ? "gold" : grade,
+      grade: legendary ? "gold" : epic ? "violet" : grade,
       note: legendary ? "With enough kills" : note,
-      star: legendary || kind === "print",
+      star: legendary || epic || kind === "print",
     };
   }
   const { name, grade, gun, slot } = items[id];

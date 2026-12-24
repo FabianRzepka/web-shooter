@@ -1,4 +1,4 @@
-import { reflex, coat, weaponFinish } from "./propMesh.js";
+import { reflex, coat, redRing, weaponFinish } from "./propMesh.js";
 import { skinChoice, plainSkins } from "./skins.js";
 import { weaponAsset } from "./assets/weapons.js";
 import * as T from "three";
@@ -116,6 +116,7 @@ export function rifle(parent, variant) {
   frame.name = "Body";
   magazine.name = "Magazine";
   let trim;
+  const redRings = {};
   const bands = {};
   const parts = {};
   // Stocks sit on the butt of the frame: measure the last 12 cm of the model.
@@ -327,12 +328,28 @@ export function rifle(parent, variant) {
         set.visible = false;
       }
     }
+    if (id === "silencer" || id === "phantom" || id === "grip") {
+      // Red ring of Matte Black at the rear of the tube or the foot of the grip.
+      const set = (redRings[id] = group(root));
+      set.position.copy(part.position);
+      set.scale.copy(part.scale);
+      if (id === "grip") box(set, 0, 0, -0.169, -0.402, 0.0535, 0.006, 0.0655, 0.001);
+      else {
+        const [y, radius] = id === "phantom" ? [0, 0.0355] : [0.02, 0.0475];
+        rod(set, 0, [0, y, end + 0.031], [0, y, end + 0.023], radius, radius, 28);
+      }
+      bake(set);
+      for (const node of set.children) node.material = redRing;
+      set.visible = false;
+    }
     part.visible = false;
   }
   let ringed = null;
   const showBands = () => {
     for (const name in bands)
       bands[name].visible = name === ringed && parts.silencer.visible;
+    for (const id in redRings)
+      redRings[id].visible = ringed === "Matte Black" && parts[id].visible;
   };
   return {
     root,

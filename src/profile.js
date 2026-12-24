@@ -39,6 +39,7 @@ import {
 import { newCards, readCards } from "./cards.js";
 import { progress } from "./ranks.js";
 import { firstLevels, keepWorn } from "./unlocks.js";
+import { readOutfits } from "./dyes.js";
 
 export const profileKey = "outpost.profile.v1";
 function startingKit() {
@@ -53,13 +54,14 @@ export const economyScale = 60;
 export function starter(credits = 0) {
   return {
     armorVersion: 2,
-    economyVersion: 5,
+    economyVersion: 6,
     weaponsVersion: 2,
     unlocked: [],
     credits,
     xp: 0,
     cards: newCards(),
     kills: {},
+    outfits: readOutfits(),
     stash: setColumns([], STASH_COLUMNS),
     kit: startingKit(),
     inRaid: false,
@@ -247,11 +249,13 @@ export function readProfile(storage) {
       .map((id) => [id, result.kills?.[id]])
       .filter(([, n]) => Number.isInteger(n) && n > 0),
   );
-  // Version 5 put conditions on skins and clothes.
-  if (result.economyVersion < 5) {
+  // Version 5 put conditions on skins and clothes, version 6 replaced single
+  // colors with outfits.
+  if (result.economyVersion < 6) {
     keepWorn(result);
-    result.economyVersion = 5;
+    result.economyVersion = 6;
   }
+  result.outfits = readOutfits(result.outfits);
   // Old saves had unlimited free weapons. Retain earned loot and release their attachments.
   if (!Object.hasOwn(result.kit, "sidearm")) {
     const k = result.kit;

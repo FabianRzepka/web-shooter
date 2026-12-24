@@ -214,7 +214,7 @@ test("Profiles from the first test build keep what their level had opened", () =
     getItem: (key) =>
       key === "outpost.profile.v1" ? JSON.stringify(early) : null,
   });
-  assert.equal(account.economyVersion, 5);
+  assert.equal(account.economyVersion, 6);
   for (const id of ["vest", "grip", "silencer"])
     assert.ok(offer(account, id).open, id);
   assert.equal(offer(account, "summit").open, false);

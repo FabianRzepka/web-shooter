@@ -75,21 +75,28 @@ export function trade(account, id, quantity = 1) {
   return true;
 }
 
+// What an item does, in short lines.
+export function itemFacts(id) {
+  const data = items[id],
+    gun = arms[data.gun];
+  return gun
+    ? [
+        `${gun.power} damage · ${gun.capacity} rounds`,
+        `${gun.rpm} RPM · Full damage to ${fullDamageRange(data.gun)} m`,
+      ]
+    : [data.value ? "Resale value " + money(data.value) : data.effect];
+}
+
 export function shopView(account, category, icon, message) {
   const cards = categories[category]
     .map((id) => {
-      const data = items[id],
-        gun = arms[data.gun];
+      const data = items[id];
       const { price, level, open } = offer(account, id);
       const stored = account.stash.reduce(
         (n, item) => n + (baseId(item) === id ? count(item) : 0),
         0,
       );
-      const detail = gun
-        ? `${gun.power} damage · ${gun.capacity} rounds<br>${gun.rpm} RPM · Full damage to ${fullDamageRange(data.gun)} m`
-        : data.value
-          ? "Resale value " + money(data.value)
-          : data.effect;
+      const detail = itemFacts(id).join("<br>");
       return `<article class="stockCard ${data.grade}${open ? "" : " locked"}" data-product="${id}">
       <div class="stockMeta"><span>${open ? "" : icon("lock") + " Level " + level}</span>In stash · ${stored}</div>
       <i>${icon(data.icon)}</i>

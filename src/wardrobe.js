@@ -11,22 +11,43 @@ import {
   skinChoice,
   skinTile,
 } from "./skins.js";
-import { itemLevel, lookState, skinKills, skinState } from "./unlocks.js";
 import {
-  camoOf,
+  itemLevel,
+  lockedLooks,
+  lookState,
+  skinKills,
+  skinState,
+} from "./unlocks.js";
+import {
   inkKey,
   lookSwatch,
   readLook,
   wardrobe as looks,
   wearBadges,
 } from "./uniform.js";
-import { hardToSee, printColor, printColors } from "./dyes.js";
+import {
+  camoOf,
+  garments,
+  hardToSee,
+  outfits,
+  pickOutfit,
+  printColor,
+  printColors,
+  sameOutfit,
+  tones,
+} from "./dyes.js";
 import { progress } from "./ranks.js";
 import { findGun, parts, togglePart } from "./fitting.js";
 
 const $ = (id) => document.getElementById(id);
 const gunOrder = [1, 4, 0, 3, 2];
 const partNames = { Pants: "Trousers" };
+const hex = (color) => "#" + color.toString(16).padStart(6, "0");
+// The two views of each tab.
+const views = {
+  weapons: { parts: "Attachments", skins: "Skins" },
+  operator: { outfits: "Outfits", custom: "Custom" },
+};
 const headParts = ["Balaclava", "Balaclava print", "Helmet patch"];
 const lock = (text) => icon("lock") + text;
 // What is still missing for a locked skin.
@@ -62,6 +83,7 @@ export function wardrobePanel({
   changed,
   refit,
   paint,
+  picture,
   deny,
 }) {
   const panel = $("uniform"),
@@ -81,7 +103,8 @@ export function wardrobePanel({
     view = null,
     gun = 0,
     fitting = false,
-    part = "Balaclava";
+    custom = false,
+    part = "Outfit";
   const level = () => progress(account.xp).level;
 
   function wear(next) {
@@ -127,9 +150,12 @@ export function wardrobePanel({
     paint(list);
   }
   function operatorList() {
-    list.innerHTML = Object.entries(looks)
-      .map(
-        ([key, { kind }]) =>
+    const current = tried ?? look;
+    const kept = Object.keys(looks).filter((key) => !garments.includes(key));
+    list.innerHTML = (custom ? Object.keys(looks) : ["Outfit", ...kept])
+      .map((key) => {
+        const camo = current[camoOf[key]] ?? "Default";
+        return (
           '<button data-part="' +
           key +
           '" aria-pressed="' +
@@ -137,13 +163,33 @@ export function wardrobePanel({
           '"><i></i><b>' +
           (partNames[key] ?? key) +
           "</b><small>" +
-          (look[key] === "Default" && kind ? "None" : look[key]) +
-          (look[camoOf[key]] === "On" ? " · Camo" : "") +
-          "</small></button>",
-      )
+          (key === "Outfit"
+            ? outfitName(current)
+            : current[key] === "Default" && looks[key].kind
+              ? "None"
+              : current[key]) +
+          (camo === "Default" ? "" : " · " + camo) +
+          "</small></button>"
+        );
+      })
       .join("");
-    for (const button of list.children)
-      swatch(button.firstChild, button.dataset.part, look[button.dataset.part]);
+    for (const button of list.children) {
+      const { part: key } = button.dataset;
+      if (key === "Outfit") outfitStrip(button.firstChild, current);
+      else swatch(button.firstChild, key, current[key]);
+    }
+  }
+  const outfitName = (current) =>
+    Object.keys(outfits).find((id) => sameOutfit(outfits[id], current)) ??
+    "Custom";
+  // The three colors of an outfit in one swatch.
+  function outfitStrip(holder, current) {
+    const [a, b, c] = garments.map((key) => {
+      const { Default } = looks[key].options;
+      return looks[key].options[current[key]] ?? Default;
+    });
+    holder.className = "look";
+    holder.style.background = `linear-gradient(${a} 28%, ${b} 28% 62%, ${c} 62%)`;
   }
   function swatch(holder, key, choice) {
     const { options, kind } = looks[key];
@@ -155,7 +201,27 @@ export function wardrobePanel({
     }
   }
   function heading() {
-    title.hidden = tabs.hidden = view !== "weapons";
+    title.hidden = view !== "weapons";
+    const chosen =
+      view === "weapons"
+        ? fitting
+          ? "parts"
+          : "skins"
+        : custom
+          ? "custom"
+          : "outfits";
+    tabs.innerHTML = Object.entries(views[view])
+      .map(
+        ([value, label]) =>
+          '<button value="' +
+          value +
+          '" aria-pressed="' +
+          (value === chosen) +
+          '">' +
+          label +
+          "</button>",
+      )
+      .join("");
     if (view !== "weapons") return;
     const kills = account.kills[gunIds[gun]] ?? 0;
     const next = Object.keys(skinKills)
@@ -179,11 +245,6 @@ export function wardrobePanel({
             : " at level " + next[1].level)
         : "All skins earned") +
       "</p>";
-    for (const button of tabs.children)
-      button.setAttribute(
-        "aria-pressed",
-        (button.value === "parts") === fitting,
-      );
   }
   function tile(value, label, note, { chosen, worn, locked }) {
     const button = document.createElement("button");
@@ -281,7 +342,69 @@ export function wardrobePanel({
       : "You do not own this weapon yet.";
     equip.hidden = true;
   }
+  // Footer of the Operator tab. Everything that is tried on has to be open.
+  function lookFooter(label, current, opened) {
+    const closed = lockedLooks(account, current);
+    const need = Math.max(...closed.map((state) => state.level));
+    const names = [...new Set(closed.map((state) => state.name))];
+    footer(
+      label,
+      closed.length
+        ? lock(
+            (names.includes(label) || part === "Outfit"
+              ? "Unlocks"
+              : names.join(", ") + (names.length > 1 ? " unlock" : " unlocks")) +
+              " at level " +
+              need,
+          )
+        : opened > 1
+          ? "Unlocked at level " + opened
+          : "",
+      !closed.length,
+      Object.keys(look).every((key) => current[key] === look[key]),
+    );
+  }
+  const action = (data, value, label) => {
+    const button = document.createElement("button");
+    button.dataset[data] = value;
+    button.textContent = label;
+    extras.append(button);
+    return button;
+  };
+  function outfitTray() {
+    const current = tried ?? look;
+    const own = account.outfits
+      .map((slot, i) => [slot, "My outfit " + (i + 1), i])
+      .filter(([slot]) => slot);
+    for (const [slot, label, i] of [
+      ...own,
+      ...Object.keys(outfits).map((id) => [outfits[id], id]),
+    ]) {
+      const state =
+        i === undefined
+          ? lookState(account, "Outfit", label)
+          : { open: !lockedLooks(account, slot).length };
+      const worn = sameOutfit(slot, look);
+      const holder = tile(
+        i === undefined ? label : "own" + i,
+        label,
+        worn ? "Equipped" : state.open ? "Unlocked" : "Level " + state.level,
+        { chosen: sameOutfit(slot, current), worn, locked: !state.open },
+      );
+      picture(holder, label, slot);
+    }
+    const label = outfitName(current);
+    action("edit", "", "Edit");
+    lookFooter(
+      label === "Custom"
+        ? (own.find(([slot]) => sameOutfit(slot, current))?.[1] ?? label)
+        : label,
+      current,
+      lookState(account, "Outfit", label).level,
+    );
+  }
   function lookTray() {
+    if (part === "Outfit") return outfitTray();
     const { options, kind } = looks[part];
     const current = tried ?? look;
     for (const choice of Object.keys(options)) {
@@ -304,45 +427,59 @@ export function wardrobePanel({
     }
     const choice = current[part],
       camo = camoOf[part];
-    const states = [lookState(account, part, choice)];
-    if (camo) {
-      const state = lookState(account, camo, "On");
-      if (current[camo] === "On") states.push(state);
-      const button = document.createElement("button");
-      button.dataset.camo = camo;
-      button.setAttribute("aria-pressed", current[camo] === "On");
-      button.innerHTML = state.open ? "Camo" : lock("Camo · Level " + state.level);
-      extras.append(button);
-    }
+    if (camo) camoRow(camo, current);
     if (part === "Balaclava print" && choice !== "Default") inkRow(current);
-    const closed = states.filter(({ open }) => !open);
-    const need = Math.max(...closed.map((state) => state.level));
-    const opened = Math.max(...states.map((state) => state.level));
-    footer(
+    if (garments.includes(part)) slotRow(current);
+    lookFooter(
       choice === "Default" && kind ? "None" : choice,
-      closed.length
-        ? lock("Unlocks at level " + need)
-        : opened > 1
-          ? "Unlocked at level " + opened
-          : "",
-      !closed.length,
-      current[part] === look[part] &&
-        current[camo] === look[camo] &&
-        (part !== "Balaclava print" || current[inkKey] === look[inkKey]),
+      current,
+      lookState(account, part, choice).level,
     );
+  }
+  function row(text) {
+    extras.classList.add("inks");
+    const label = document.createElement("span");
+    label.innerHTML = text;
+    extras.append(label);
+  }
+  function camoRow(key, current) {
+    row("Camo · " + (current[key] === "Default" ? "Off" : current[key]));
+    for (const tone of ["Default", ...Object.keys(tones)]) {
+      const state = lookState(account, key, tone);
+      const button = action("tone", tone, "");
+      button.title =
+        (tone === "Default" ? "Off" : tone) +
+        (state.open ? "" : " • Level " + state.level);
+      button.setAttribute("aria-label", button.title);
+      button.setAttribute("aria-pressed", tone === current[key]);
+      if (tone === "Default") continue;
+      button.style.setProperty("--ink", hex(tones[tone]));
+      if (!state.open) button.innerHTML = icon("lock");
+    }
+  }
+  function slotRow(current) {
+    row("Save as my outfit");
+    account.outfits.forEach((slot, i) => {
+      const button = action("slot", i, i + 1);
+      button.title = slot ? "Replace my outfit " + (i + 1) : "Empty slot";
+      button.classList.toggle("filled", !!slot);
+      button.setAttribute(
+        "aria-pressed",
+        !!slot && sameOutfit(slot, current),
+      );
+      button.disabled = lockedLooks(account, pickOutfit(current)).length > 0;
+    });
   }
   // Colors of the drawing. One that is close to the mask is dimmed.
   function inkRow(current) {
-    extras.classList.add("inks");
     const faint = "Hard to see on this mask";
-    const label = document.createElement("span");
-    label.innerHTML =
+    row(
       "Color · " +
-      current[inkKey] +
-      (hardToSee(current[inkKey], current.Balaclava)
-        ? "<em>" + faint + "</em>"
-        : "");
-    extras.append(label);
+        current[inkKey] +
+        (hardToSee(current[inkKey], current.Balaclava)
+          ? "<em>" + faint + "</em>"
+          : ""),
+    );
     for (const choice of Object.keys(printColors)) {
       const button = document.createElement("button");
       const dim = hardToSee(choice, current.Balaclava);
@@ -353,7 +490,7 @@ export function wardrobePanel({
       button.classList.toggle("faint", dim);
       if (choice === "Auto") button.textContent = "A";
       const color = printColor(choice, current.Balaclava);
-      button.style.setProperty("--ink", "#" + color.toString(16).padStart(6, "0"));
+      button.style.setProperty("--ink", hex(color));
       extras.append(button);
     }
   }
@@ -383,7 +520,7 @@ export function wardrobePanel({
     tried = next;
     if (view === "weapons") showSkin(next);
     else wear(next);
-    render(false);
+    render(view === "operator");
   }
   function accept() {
     if (tried === null || equip.disabled || equip.hidden) return;
@@ -399,15 +536,16 @@ export function wardrobePanel({
     const { gun: nextGun, part: nextPart } =
       target.closest("button")?.dataset ?? {};
     if (nextGun === undefined && !nextPart) return;
-    takeOff();
     if (nextPart) {
+      dropLocked();
       part = nextPart;
       closeUp(headParts.includes(part), part === "Helmet patch");
     } else {
+      takeOff();
       gun = Number(nextGun);
       model();
     }
-    render(false);
+    render(!!nextPart);
     for (const button of list.children)
       button.setAttribute(
         "aria-pressed",
@@ -418,7 +556,17 @@ export function wardrobePanel({
   tiles.onclick = ({ target }) => {
     const value = target.closest("button")?.value;
     if (value === undefined) return;
-    if (view === "operator") return tryOn({ ...(tried ?? look), [part]: value });
+    if (view === "operator") {
+      const current = tried ?? look;
+      return tryOn({
+        ...current,
+        ...(part === "Outfit"
+          ? value.startsWith("own")
+            ? account.outfits[value.slice(3)]
+            : outfits[value]
+          : { [part]: value }),
+      });
+    }
     if (!fitting)
       return tryOn(
         value === skins[gun].name ? skins[gun] : skinChoice(value),
@@ -429,33 +577,54 @@ export function wardrobePanel({
     model();
     render();
   };
+  // A locked print or patch is only tried on while its own list is open.
+  // Clothes stay, so a copied outfit can be changed part by part.
+  function dropLocked() {
+    if (!tried) return;
+    const next = { ...tried };
+    for (const { part: key } of lockedLooks(account, tried))
+      if (looks[key]?.kind) next[key] = look[key];
+    tried = next;
+    wear(next);
+  }
   tiles.ondblclick = accept;
   equip.onclick = accept;
   extras.onclick = ({ target }) => {
     const button = target.closest("button");
     if (!button) return;
-    const { zone, camo, ink } = button.dataset;
+    const { zone, tone, ink, slot, edit } = button.dataset;
+    if (edit !== undefined) return openView("custom");
+    if (slot !== undefined) {
+      account.outfits[slot] = pickOutfit(tried ?? look);
+      changed();
+      return render();
+    }
     if (ink) {
       tryOn({ ...(tried ?? look), [inkKey]: ink });
       return extras.querySelector('[aria-pressed="true"]').focus();
     }
-    if (camo) {
-      const current = tried ?? look;
-      return tryOn({
-        ...current,
-        [camo]: current[camo] === "On" ? "Default" : "On",
-      });
+    if (tone) {
+      tryOn({ ...(tried ?? look), [camoOf[part]]: tone });
+      return extras.querySelector("[data-tone][aria-pressed=true]").focus();
     }
     const { name: skin, mask } = tried ?? skins[gun];
     const next = mask ^ (1 << zone);
     tryOn(next ? { name: skin, mask: next } : skinChoice("Default"));
   };
-  tabs.onclick = ({ target }) => {
-    if (!target.value) return;
-    takeOff();
-    fitting = target.value === "parts";
-    render(false);
-  };
+  function openView(value) {
+    if (view === "weapons") {
+      takeOff();
+      fitting = value === "parts";
+      return render(false);
+    }
+    custom = value === "custom";
+    if (custom && part === "Outfit") part = "Shirt";
+    else if (!custom && garments.includes(part)) part = "Outfit";
+    closeUp(headParts.includes(part), part === "Helmet patch");
+    render();
+    tray.scrollTop = 0;
+  }
+  tabs.onclick = ({ target }) => target.value && openView(target.value);
   // `next` is "weapons", "operator" or null to put the panel away.
   function show(next) {
     if (next === view) return;
@@ -476,10 +645,23 @@ export function wardrobePanel({
     if (next) render();
     tray.scrollTop = 0;
   }
+  // Open the place of an unlock and try it on.
+  function point({ kind, id }) {
+    if (kind === "skin") tryOn(skinChoice(id));
+    else {
+      part = { print: "Balaclava print", patch: "Patch" }[kind] ?? "Outfit";
+      custom = false;
+      closeUp(headParts.includes(part));
+      tryOn({ ...look, ...(kind === "outfit" ? outfits[id] : { [part]: id }) });
+    }
+  }
   setSkins(skins);
   wear(look);
   return {
     show,
+    point,
+    // Put the current look back after a picture of another one.
+    rewear: () => wear(view === "operator" ? (tried ?? look) : look),
     get view() {
       return view;
     },

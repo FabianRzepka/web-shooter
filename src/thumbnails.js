@@ -196,12 +196,12 @@ export function thumbnails(renderer, model, createGun) {
   const cache = new Map(),
     targets = new Map();
   const guns = [];
-  function render(id, mods) {
+  function render(id, mods, scale) {
     const mesh = thumbnailModel(id, model, guns, mods);
     const gun = items[id].gun;
     const long = gun != null && gun !== 1,
-      w = long ? 500 : 180,
-      h = long ? 166 : 144;
+      w = scale * (long ? 500 : 180),
+      h = scale * (long ? 166 : 144);
     scene.add(mesh);
     mesh.updateMatrixWorld(true);
     const bounds = new T.Box3().makeEmpty();
@@ -251,7 +251,9 @@ export function thumbnails(renderer, model, createGun) {
     for (const holder of root.querySelectorAll(
       ".workshop [data-item] > i, [data-product] > i",
     )) {
-      const { item, product, skin: shown } = holder.parentElement.dataset;
+      const { item, product, skin: shown, large } =
+        holder.parentElement.dataset;
+      const scale = large === undefined ? 1 : 3;
       const raw = item ?? product;
       const data = items[raw];
       const id = data.slot === "helmet" || data.plates ? data.base : raw;
@@ -264,6 +266,7 @@ export function thumbnails(renderer, model, createGun) {
       const frame = thumbnailArt.atlas?.frames[base];
       if (
         frame &&
+        scale === 1 &&
         (gun == null ||
           (!skinChoice(skin).mask && !Object.values(mods ?? {}).some(Boolean)))
       ) {
@@ -273,8 +276,8 @@ export function thumbnails(renderer, model, createGun) {
       const variant = gun ?? 0;
       guns[variant] ??= createGun(variant);
       if (gun != null) guns[gun].setSkin(skin);
-      const key = id + JSON.stringify([mods, skin]);
-      if (!cache.has(key)) cache.set(key, render(id, mods));
+      const key = id + JSON.stringify([mods, skin, scale]);
+      if (!cache.has(key)) cache.set(key, render(id, mods, scale));
       const img = new Image();
       img.draggable = false;
       img.alt = "";

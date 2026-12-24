@@ -1,6 +1,7 @@
 import * as T from "three";
 import { mesh } from "./art.js";
 import { patterns, skinTile } from "./skins.js";
+import { redLimit, redLines } from "./redLines.js";
 
 const grain = new Uint8Array(256 * 256);
 let seed = 123;
@@ -48,11 +49,34 @@ coat.onBeforeCompile = (shader) => {
  #include <opaque_fragment>`,
   );
 };
+export const matteRed = 0xe0262c;
+// The rings of Matte Black on attachments glow like the lines on the weapon.
+export const redRing = new T.MeshStandardMaterial({
+  color: matteRed,
+  emissive: matteRed,
+  emissiveIntensity: 0.42,
+  roughness: 0.8,
+});
 // Matte Black also dulls the bare hardware, more so with every painted zone.
 const matteColor = `
         float lens = step(diffuseColor.r*1.6, diffuseColor.b) * step(.05, diffuseColor.b);
         float dull = mix(hardware * (1. - lens) * dot(zones, vec4(.25)), 1., step(.5,painted));
-        diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(min(dot(diffuseColor.rgb, vec3(.33)) * .34, .028)), dull), paint, step(.5,painted));`;
+        diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(min(dot(diffuseColor.rgb, vec3(.33)) * .34, .028)), dull), paint, step(.5,painted));
+        // Red lines along the edges of the parts, see redLines.js.
+        vec3 flatFace = cross(dFdx(localPos), dFdy(localPos));
+        float sideways = step(.35, abs(flatFace.x) / max(length(flatFace), 1e-12));
+        vec2 at = localPos.zy;
+        float blur = .5 * max(length(dFdx(at)), length(dFdy(at))) + .00015;
+        float red = 0., halo = 0.;
+        for (int i = 0; i < ${redLimit}; i++) {
+          vec2 way = redLine[i].zw - redLine[i].xy;
+          float t = clamp(dot(at - redLine[i].xy, way) / max(dot(way, way), 1e-9), 0., 1.);
+          float off = length(at - redLine[i].xy - way * t);
+          float on = redKind[i].x * max(sideways, redKind[i].y);
+          red = max(red, on * (1. - smoothstep(-blur, blur, off - mix(.0009, .0017, redKind[i].y))));
+          halo = max(halo, on * exp(-off * 260.));
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb, redColor, red);`;
 const matteLight = [
   ["#include <roughnessmap_fragment>", "\n roughnessFactor = mix(roughnessFactor, .94, dull);"],
   ["#include <metalnessmap_fragment>", "\n metalnessFactor *= 1. - .9*dull;"],
@@ -177,13 +201,13 @@ const finishes = new Map();
 export function weaponFinish({ name, mask }, variant = 0) {
   const tile = skinTile(name);
   if (!tile) return coat;
+  const matte = name === "Matte Black";
   const amber = name === "Amber Fade";
   const frost = name === "Frost Circuit";
   const gilded = name === "Gold Prestige";
-  const key = name + mask + (amber || frost || gilded ? "-" + variant : "");
+  const key = name + mask + (matte || amber || frost || gilded ? "-" + variant : "");
   if (!finishes.has(key)) {
     const material = coat.clone();
-    const matte = name === "Matte Black";
     // The hook source is the same for every skin, so name the shader variant.
     material.customProgramCacheKey = () =>
       "skin" + (matte ? "Matte" : amber ? "Amber" : frost ? "Frost" : gilded ? "Gold" : "");
@@ -268,11 +292,23 @@ export function weaponFinish({ name, mask }, variant = 0) {
           shader.fragmentShader = shader.fragmentShader.replace(chunk, chunk + code);
       }
       if (matte) {
+        const lines = Array.from({ length: redLimit }, (_, i) => redLines[variant][i]);
+        shader.uniforms.redLine = {
+          value: lines.map((x) => new T.Vector4(...(x ? [...x.from, ...x.to] : [9, 9, 9, 9]))),
+        };
+        // Shown with the zone it belongs to, and whether it is a ring.
+        shader.uniforms.redKind = {
+          value: lines.map((x) => new T.Vector2(x && mask & (1 << x.zone) ? 1 : 0, x?.ring ?? 0)),
+        };
+        shader.uniforms.redColor = { value: new T.Color(matteRed) };
+        shader.fragmentShader =
+          `uniform vec4 redLine[${redLimit}]; uniform vec2 redKind[${redLimit}]; uniform vec3 redColor;\n` +
+          shader.fragmentShader;
         for (const [chunk, code] of matteLight)
           shader.fragmentShader = shader.fragmentShader.replace(chunk, chunk + code);
         shader.fragmentShader = shader.fragmentShader.replace(
           " outgoingLight+=vec3(.057,.07,.092)*edge+vec3(.028,.03,.032)*lightBand;",
-          " outgoingLight+=(vec3(.057,.07,.092)*edge+vec3(.028,.03,.032)*lightBand)*(1.-.8*dull);",
+          " outgoingLight+=(vec3(.057,.07,.092)*edge+vec3(.028,.03,.032)*lightBand)*(1.-.8*dull);\n outgoingLight+=redColor*(.42*red+.035*halo);",
         );
       }
     };

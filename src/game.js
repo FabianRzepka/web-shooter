@@ -131,7 +131,8 @@ import {
 import { credits } from "./money.js";
 import { countKill, refill, settleMatch } from "./cards.js";
 import { credit, progress } from "./ranks.js";
-import { playXP, rankList, showCareer, showUnlocks, xpReport } from "./career.js";
+import { playXP, showCareer, showUnlocks, xpReport } from "./career.js";
+import { showTimeline } from "./timeline.js";
 import {
   raidStats,
   extractionReport,
@@ -163,7 +164,8 @@ import {
 } from "./movement.js";
 import { lobby } from "./lobby.js";
 import { wardrobePanel } from "./wardrobe.js";
-import { lookSwatch } from "./uniform.js";
+import { lookSwatch, sampleLook, wearBadges } from "./uniform.js";
+import { loadPrints } from "./art.js";
 import * as T from "three";
 import { stairFlight, stairPace, trackStairs } from "./stairs.js";
 import { V, flat, ball, glow, pi } from "./art.js";
@@ -219,7 +221,7 @@ import boltOpen from "./assets/bolt-open.wav?url";
 import boltClose from "./assets/bolt-close.wav?url";
 import ridgeShot from "./assets/ridge-shot.wav?url";
 import ridgeQuiet from "./assets/ridge-quiet.wav?url";
-import { shopView, trade } from "./shop.js";
+import { categories, shopView, trade } from "./shop.js";
 import { openedBetween, skinWonText } from "./unlocks.js";
 import {
   suppressionState,
@@ -626,9 +628,49 @@ function paintItems(root) {
   preview ??= studio(renderer, actor);
   preview(p, account.skins, root);
   for (const holder of root.querySelectorAll("[data-look] > i")) {
-    const [kind, name] = holder.parentElement.dataset.look.split(":");
-    lookSwatch(holder, kind, name);
+    const { look, worn, large } = holder.parentElement.dataset;
+    const [kind, name] = look.split(":");
+    // Prints and outfits are always worn, patches only in the timeline.
+    if (kind !== "patch" || worn !== undefined)
+      drawLook(holder, kind, name, large !== undefined);
+    else lookSwatch(holder, kind, name);
   }
+}
+const lookPictures = new Map();
+// `own` is one of the player's outfits, which can change under its name.
+async function drawLook(holder, kind, name, large, own) {
+  const key =
+    kind + ":" + (own ? JSON.stringify(own) : name) + (large ? ":large" : "");
+  if (!lookPictures.has(key)) {
+    await loadPrints();
+    if (!lookPictures.has(key)) {
+      const { look, view } = sampleLook(kind, name, own);
+      menu.dye(look);
+      wearBadges(look);
+      lookPictures.set(key, large ? menu.snapshot(view, 900, 560) : menu.snapshot(view, 300, 190));
+      wardrobe?.rewear();
+    }
+  }
+  const img = new Image();
+  img.alt = "";
+  img.draggable = false;
+  img.src = lookPictures.get(key);
+  holder.replaceChildren(img);
+}
+// The button of the timeline leads to the place of an unlock.
+function showUnlock({ kind, id }) {
+  if (kind === "item") {
+    shopCategory = Object.keys(categories).find((name) =>
+      categories[name].includes(id),
+    );
+    openTab("shop");
+    modal
+      .querySelector('[data-product="' + id + '"]')
+      ?.scrollIntoView({ block: "center" });
+    return;
+  }
+  openTab(kind === "skin" ? "weapons" : "operator");
+  wardrobe.point({ kind, id });
 }
 function displayKit() {
   $("balance").textContent = credits(account.credits, true);
@@ -3599,8 +3641,7 @@ $("options").onclick = () => {
 };
 $("career").onclick = () => {
   state("ranks");
-  modal.innerHTML =
-    rankList(account.xp) + "<footer>" + btn("menu", "Back", true) + "</footer>";
+  showTimeline(modal, account, { go: showUnlock, paint: paintItems });
 };
 syncPreferences();
 $("sound").onclick = toggleSound;
@@ -3919,6 +3960,7 @@ wardrobe = wardrobePanel({
     beep(440, 0.06, 0.05);
   },
   paint: paintItems,
+  picture: (holder, name, own) => drawLook(holder, "outfit", name, false, own),
   deny: () => notify("Buy this part in the shop or find it in a raid"),
 });
 useSlotArt(thumbnailArt.hud);

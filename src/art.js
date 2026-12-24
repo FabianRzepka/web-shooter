@@ -148,8 +148,8 @@ function printCamo(shader) {
       vec2 r=q*1.6+vec2(17.,4.);
       float m=.6*camoNoise(r)+.4*camoNoise(r*2.3);
       float w=fwidth(n)+.006, wm=fwidth(m)+.006;
-      float mid=smoothstep(.5-w,.5+w,n);
-      float dark=smoothstep(.62-wm,.62+wm,m)*smoothstep(.43,.47,n);
+      float mid=smoothstep(.56-w,.56+w,n);
+      float dark=smoothstep(.62-wm,.62+wm,m)*smoothstep(.49,.53,n);
       vec3 print=mix(vec3(1.),vCamoTint,mid);
       print=mix(print,vCamoTint*.42,dark);
       diffuseColor.rgb*=print;
@@ -232,12 +232,16 @@ const drawings = { value: null };
 const drawing = { value: -1 };
 const ink = { value: new T.Color() };
 export const maskPrints = ["Stitched Smile", "Fangs", "Skull"];
+let loading;
+export const loadPrints = () =>
+  (loading ??= new T.TextureLoader().loadAsync(maskPrintsUrl).then((map) => {
+    map.anisotropy = 8;
+    drawings.value = map;
+  }));
 export function printMask(name, color, ready) {
   ink.value.setHex(color);
   drawing.value = maskPrints.indexOf(name);
-  if (drawing.value < 0 || drawings.value) return;
-  drawings.value = new T.TextureLoader().load(maskPrintsUrl, ready);
-  drawings.value.anisotropy = 8;
+  if (drawing.value >= 0 && !drawings.value) loadPrints().then(ready);
 }
 export const playerKnit = knit.clone();
 playerKnit.customProgramCacheKey = () => "playerKnit";

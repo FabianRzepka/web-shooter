@@ -228,15 +228,16 @@ Levels open a skin for every gun. Kills count per gun, so each gun earns its own
 
 | Look | Levels |
 |---|---|
-| Default, Black, Olive and Tan clothes | 1 |
-| Navy, Forest, Slate, Rust, Arctic, Earth clothes | 31, 33, 36, 38, 44, 48 |
-| Red balaclava | 47 |
-| Shirt camo, Trousers camo | 40, 42 |
+| Recruit outfit, and Default, Black, Olive and Tan for own outfits | 1 |
+| Outfits: Night Watch, Timber, Concrete, Rust Belt, Dust | 31, 33, 36, 38, 40 |
+| Outfits: Blackout, Whiteout, Wasteland, Crimson | 42, 44, 47, 48 |
 | Flag, Hazard, Star, Medic, Wolf, Skull patches, for the shoulder and the helmet | 34, 37, 39, 41, 43, 46 |
 | Balaclava prints: Stitched Smile, Fangs, Skull | 25, 35, 45 |
 | All colours of the prints | with the first print |
 
-Profiles from before these conditions (`economyVersion` below 5) keep the skins and clothes they wore. A kept kill skin stays open only for the gun that wore it.
+An outfit also opens its colours and its camo tone for the player's own outfits, Crimson the red balaclava too. The table is `outfits` in [dyes.js](../src/dyes.js). Three own outfits are kept in `account.outfits`.
+
+Profiles from before the outfits (`economyVersion` below 6) keep the skins and clothes they wore. The old camouflage switch becomes the tone closest to its shade. A kept kill skin stays open only for the gun that wore it.
 
 ## Design targets and historical estimates
 

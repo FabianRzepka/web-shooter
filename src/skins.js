@@ -196,6 +196,23 @@ function engravingSwatch(lines, colors) {
     for (const x of [262, 392]) ctx.fillRect(x, y, 92, 34);
   return canvas;
 }
+function redSwatch(cloth) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = cloth.width;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(cloth, 0, 0);
+  ctx.strokeStyle = "#e0262c";
+  ctx.lineWidth = 7;
+  for (const y of [60, 231, 402]) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + 80);
+    ctx.lineTo(150, y + 80);
+    ctx.lineTo(220, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+  return canvas;
+}
 // The menu shows all parts of this finish, the weapon samples only the lines.
 function circuitSwatch(lines, colors) {
   const canvas = document.createElement("canvas");
@@ -235,10 +252,18 @@ export function skinTile(name) {
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   if (name === "Matte Black") {
+    // Carbon twill under a little dust.
+    for (let y = 0; y < size; y += 4)
+      for (let x = 0; x < size; x += 4) {
+        ctx.fillStyle = (x + y) % 16 < 8 ? "#1d1e22" : "#0e0f11";
+        ctx.fillRect(x, y, 4, 4);
+      }
+    ctx.globalAlpha = 0.35;
     for (let i = 0; i < 5000; i++) {
       ctx.fillStyle = colors[1 + Math.floor(random() * 3)];
       ctx.fillRect(random() * size, random() * size, 3, 3);
     }
+    ctx.globalAlpha = 1;
   } else if (name === "Amber Fade") {
     // Swatch only. The weapon shader draws the fade along the handguard.
     ctx.fillRect(0, 0, size, size);
@@ -326,6 +351,7 @@ export function skinTile(name) {
     ctx.putImageData(pixels, 0, 0);
   }
   const tile = new CanvasTexture(canvas);
+  if (name === "Matte Black") tile.userData.swatch = redSwatch(canvas);
   if (name === "Frost Circuit")
     tile.userData.swatch = circuitSwatch(canvas, colors);
   if (name === "Gold Prestige")

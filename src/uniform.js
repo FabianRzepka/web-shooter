@@ -1,6 +1,18 @@
 import { BufferAttribute, Color } from "three";
 import { maskPrints, printMask } from "./art.js";
-import { extra, mask, palette, printColor, printColors } from "./dyes.js";
+import {
+  camoOf,
+  camoTone,
+  cloth,
+  extra,
+  garments,
+  mask,
+  outfits,
+  palette,
+  printColor,
+  printColors,
+  tones,
+} from "./dyes.js";
 import maskPrintsUrl from "./assets/mask-prints.webp";
 import {
   patchNames,
@@ -10,14 +22,14 @@ import {
 } from "./patches.js";
 
 export const fleece = {
-  base: 0x858380,
+  base: cloth.Shirt,
   shadow: 0x696968,
   seam: 0x747372,
   edge: 0x93918e,
   tape: 0x4a4948,
 };
 export const canvas = {
-  base: 0xa68056,
+  base: cloth.Pants,
   pocket: 0x916d49,
   flap: 0xaf895e,
   seam: 0x735637,
@@ -28,14 +40,6 @@ const parts = {
   Shirt: Object.values(fleece),
   Pants: Object.values(canvas),
 };
-// Camo toggle per garment ("On" / "Default" = plain). The print uses a
-// shade of the garment's own color, so every combination stays coherent.
-const camo = { Shirt: "Shirt camo", Pants: "Pants camo" };
-function camoShade(color) {
-  const light = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
-  // Dark cloth gets lighter blotches; everything else a deeper tone.
-  return light < 0.03 ? 2.6 : 0.6;
-}
 const hex = (h) => "#" + h.toString(16).padStart(6, "0");
 // Picker rows in display order: key in the saved choices, swatches.
 const rows = [
@@ -102,9 +106,11 @@ export function uniformDye(body) {
       const scale = new Color(
         Object.hasOwn(colors, selected) ? colors[selected] : base,
       );
-      const on = camo[part] && choices[camo[part]] === "On" ? 1 : 0;
-      const k = camoShade(scale);
-      const ratio = new Color(k, k * 1.02, k * 0.97);
+      // The print tints from the color of the cloth to the picked tone.
+      const tone = tones[choices[camoOf[part]]];
+      const on = tone === undefined ? 0 : 1;
+      const ratio = new Color(tone ?? 0);
+      ratio.setRGB(ratio.r / scale.r, ratio.g / scale.g, ratio.b / scale.b);
       for (const i of indices) {
         ratio.toArray(tint.array, i * 3);
         print.array[i] = on;
@@ -122,14 +128,14 @@ export function uniformDye(body) {
   };
 }
 
+export { garments };
 // Every choice of the Operator tab: key in the saved profile and its options.
 export const wardrobe = Object.fromEntries(
   rows.map(([part, options, kind]) => [part, { options, kind }]),
 );
-export const camoOf = camo;
 export const inkKey = "Print color";
 // Unknown or missing choices of a save fall back to the default. Older saves
-// stored a second color name for the camo: treat it as on.
+// stored the camo as a switch, see camoTone.
 export function readLook(saved) {
   const look = {};
   for (const [part, { options }] of Object.entries(wardrobe))
@@ -137,10 +143,8 @@ export function readLook(saved) {
   look[inkKey] = Object.hasOwn(printColors, saved?.[inkKey])
     ? saved[inkKey]
     : "Auto";
-  for (const key of Object.values(camo)) {
-    const was = saved?.[key];
-    look[key] = was && was !== "Default" ? "On" : "Default";
-  }
+  for (const part of ["Shirt", "Pants"])
+    look[camoOf[part]] = camoTone(part, saved);
   return look;
 }
 // Patches and the balaclava print live in shared materials.
@@ -153,6 +157,13 @@ export function wearBadges(look, ready) {
     ready,
   );
 }
+// Clothes that show one unlock, and where to look.
+export function sampleLook(kind, name, own) {
+  const look = readLook(own ?? (kind === "outfit" ? outfits[name] : {}));
+  if (kind === "print") look["Balaclava print"] = name;
+  else if (kind === "patch") look.Patch = name;
+  return { look, view: { print: "head", patch: "shoulder" }[kind] ?? "body" };
+}
 // Draw a color, patch or print into a picture holder.
 export function lookSwatch(holder, kind, name) {
   holder.className = "look " + kind;
@@ -161,7 +172,7 @@ export function lookSwatch(holder, kind, name) {
   else if (kind === "print") {
     style.backgroundImage = "url(" + maskPrintsUrl + ")";
     style.backgroundPosition = 50 * maskPrints.indexOf(name) + "% 50%";
-  } else if (kind === "camo")
-    style.backgroundColor = hex(name.startsWith("Shirt") ? fleece.base : canvas.base);
-  else style.backgroundColor = hex({ ...palette, ...extra.Balaclava }[name]);
+  }   else style.backgroundColor = hex(
+    { ...palette, ...extra.Balaclava, ...tones }[name],
+  );
 }

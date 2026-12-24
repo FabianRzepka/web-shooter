@@ -2,10 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   describe,
+  lockedLooks,
   lookState,
   nextUnlocks,
   openedBetween,
+  outfitColors,
   skinState,
+  trackFill,
+  trackLevels,
   unlockKey,
   unlocks,
 } from "../src/unlocks.js";
@@ -15,7 +19,16 @@ import { countKill, settleMatch } from "../src/cards.js";
 import { profileKey, readProfile, starter } from "../src/profile.js";
 import { findGun, parts, togglePart } from "../src/fitting.js";
 import { gunIds } from "../src/rules.js";
-import { extra, hardToSee, palette, printColor, printColors } from "../src/dyes.js";
+import {
+  camoTone,
+  extra,
+  hardToSee,
+  outfits,
+  palette,
+  printColor,
+  printColors,
+  tones,
+} from "../src/dyes.js";
 import { operator } from "../src/profile.js";
 
 const atLevel = (level, kills = {}) =>
@@ -102,24 +115,82 @@ test("The kill that meets a condition reports the skin once", () => {
   assert.equal(match.kills.kite, 20);
 });
 
-test("Clothes, patches and prints open by level", () => {
+test("Patches, prints and the basic colors open by level", () => {
   const open = (level, part, name) =>
     lookState(atLevel(level), part, name).open;
   for (const name of ["Default", "Black", "Olive", "Tan"])
     assert.ok(open(1, "Shirt", name), name);
-  assert.equal(open(30, "Pants", "Navy"), false);
-  assert.equal(open(31, "Pants", "Navy"), true);
-  assert.equal(open(46, "Balaclava", "Red"), false);
-  assert.equal(open(47, "Balaclava", "Red"), true);
-  assert.equal(open(39, "Shirt camo", "On"), false);
-  assert.equal(open(40, "Shirt camo", "On"), true);
-  assert.equal(open(40, "Pants camo", "On"), false);
   assert.ok(open(1, "Pants camo", "Default"));
   assert.equal(open(33, "Helmet patch", "Flag"), false);
   assert.equal(open(34, "Helmet patch", "Flag"), true);
   // The patch and the print are both called Skull.
   assert.equal(open(45, "Balaclava print", "Skull"), true);
   assert.equal(open(45, "Patch", "Skull"), false);
+});
+
+test("Every outfit opens exactly its colors and tone", () => {
+  const added = {
+    "Night Watch": [31, "dye:Navy"],
+    Timber: [33, "dye:Forest", "camo:Moss"],
+    Concrete: [36, "dye:Slate", "camo:Coal"],
+    "Rust Belt": [38, "dye:Rust", "camo:Bark"],
+    Dust: [40, "camo:Clay"],
+    Blackout: [42, "camo:Graphite"],
+    Whiteout: [44, "dye:Arctic", "camo:Stone"],
+    Wasteland: [47, "dye:Earth", "camo:Mud"],
+    Crimson: [48, "dye:Red", "dye:Wine", "camo:Smoke"],
+  };
+  const choices = [
+    ...Object.keys({ ...palette, ...extra.Balaclava }).map((x) => ["Balaclava", "dye:" + x]),
+    ...Object.keys(tones).map((x) => ["Shirt camo", "camo:" + x]),
+  ];
+  const open = (level) =>
+    choices
+      .filter(([part, key]) => lookState(atLevel(level), part, key.split(":")[1]).open)
+      .map(([, key]) => key);
+  assert.deepEqual(open(30), ["dye:Black", "dye:Olive", "dye:Tan"]);
+  assert.deepEqual(Object.keys(added), Object.keys(outfits).slice(1));
+  for (const [name, [level, ...keys]] of Object.entries(added)) {
+    const before = open(level - 1);
+    assert.deepEqual(
+      open(level).filter((key) => !before.includes(key)).sort(),
+      [...keys].sort(),
+      name,
+    );
+    assert.deepEqual([...outfitColors(name)].sort(), [...keys].sort());
+    assert.equal(lookState(atLevel(level - 1), "Outfit", name).open, false);
+    assert.ok(lookState(atLevel(level), "Outfit", name).open);
+    // The outfit itself is wearable in the custom mode from that level.
+    assert.deepEqual(lockedLooks(atLevel(level), outfits[name]), []);
+    assert.ok(lockedLooks(atLevel(level - 1), outfits[name]).length > 0);
+  }
+  assert.ok(lookState(starter(), "Outfit", "Recruit").open);
+  assert.equal(choices.length, open(50).length);
+});
+
+test("The custom mode names the colors that are still locked", () => {
+  const own = { ...outfits.Recruit, Shirt: "Wine", Pants: "Black", "Pants camo": "Moss" };
+  assert.deepEqual(
+    lockedLooks(atLevel(32), own).map(({ part, name, level }) => [part, name, level]),
+    [
+      ["Shirt", "Wine", 48],
+      ["Pants camo", "Moss", 33],
+    ],
+  );
+  assert.deepEqual(lockedLooks(atLevel(48), own), []);
+});
+
+test("The player's own outfits survive loading, broken ones do not", () => {
+  assert.deepEqual(load(starter()).outfits, [null, null, null]);
+  const old = atLevel(40);
+  delete old.outfits;
+  assert.deepEqual(load(old).outfits, [null, null, null]);
+  old.outfits = [outfits.Dust, "junk", { Shirt: "Pink", Balaclava: "Red", Pants: "Red", "Shirt camo": "On" }, outfits.Timber];
+  assert.deepEqual(load(old).outfits, [
+    outfits.Dust,
+    null,
+    { ...outfits.Recruit, Balaclava: "Red" },
+  ]);
 });
 
 test("What an older profile wears stays unlocked and nothing else does", () => {
@@ -138,19 +209,25 @@ test("What an older profile wears stays unlocked and nothing else does", () => {
     Patch: "Wolf",
   };
   const account = load(old);
-  assert.equal(account.economyVersion, 5);
+  assert.equal(account.economyVersion, 6);
   assert.ok(skinState(account, "Frost Circuit", spark).open);
   assert.equal(skinState(account, "Frost Circuit", ak).open, false);
   assert.ok(skinState(account, "Jungle Tiger", kite).open);
   assert.ok(lookState(account, "Balaclava", "Red").open);
   assert.ok(lookState(account, "Shirt", "Navy").open);
-  assert.ok(lookState(account, "Shirt camo", "On").open);
+  // The old camouflage switch became the closest tone and still shows.
+  const tone = account.uniform["Shirt camo"];
+  assert.equal(tone, camoTone("Shirt", old.uniform));
+  assert.ok(Object.hasOwn(tones, tone));
+  assert.ok(lookState(account, "Shirt camo", tone).open);
+  assert.equal(account.uniform["Pants camo"], "Default");
+  assert.deepEqual(lockedLooks(account, account.uniform), []);
   assert.ok(lookState(account, "Helmet patch", "Wolf").open);
   assert.equal(lookState(account, "Patch", "Flag").open, false);
-  assert.equal(lookState(account, "Pants camo", "On").open, false);
+  assert.equal(lookState(account, "Pants camo", "Smoke").open, false);
   // A second load adds nothing, and kept looks are not announced again.
   assert.deepEqual(load(account).unlocked, account.unlocked);
-  assert.deepEqual(openedBetween(account, 30, 31), []);
+  assert.deepEqual(openedBetween(account, 42, 43), []);
   // The conditions apply to profiles saved from now on.
   const fresh = atLevel(3);
   fresh.uniform = { Shirt: "Navy" };
@@ -190,12 +267,40 @@ test("Next unlocks mix items with skins and clothes", () => {
   assert.deepEqual(nextUnlocks(atLevel(44)).map(unlockKey), [
     "print:Skull",
     "patch:Skull",
-    "dye:Red",
-    "dye:Earth",
+    "outfit:Wasteland",
+    "outfit:Crimson",
     "skin:Jungle Tiger",
   ]);
   for (const { kind, id } of unlocks)
     if (kind === "skin") assert.ok(Object.hasOwn(patterns, id), id);
+});
+
+test("The timeline marks every level as open, next or ahead", () => {
+  const states = (account) => trackLevels(account).map(({ state }) => state);
+  const now = states(atLevel(19));
+  assert.equal(now.length, 50);
+  assert.ok(now.slice(0, 19).every((state) => state === "open"));
+  assert.equal(now[19], "next");
+  assert.ok(now.slice(20).every((state) => state === "ahead"));
+  // Level 18 has no entry yet, so level 19 is the next one.
+  const before = trackLevels(atLevel(17));
+  assert.deepEqual(before[17], { level: 18, entries: [], state: "ahead" });
+  assert.equal(before[18].state, "next");
+  assert.equal(before[0].entries.length > 1, true);
+  // What a profile already owns counts as open.
+  const owner = atLevel(19);
+  owner.unlocked.push("summit");
+  assert.deepEqual(states(owner).slice(19, 22), ["open", "next", "ahead"]);
+  assert.ok(states(atLevel(50)).every((state) => state === "open"));
+});
+
+test("The line of the timeline ends at the exact share of the level", () => {
+  assert.equal(trackFill(0), 0);
+  assert.equal(trackFill(levelStart(20)), 19 / 49);
+  const half = levelStart(19) + (levelStart(20) - levelStart(19)) / 2;
+  assert.ok(Math.abs(trackFill(half) - 18.5 / 49) < 1e-9);
+  assert.equal(trackFill(levelStart(50)), 1);
+  assert.equal(trackFill(1e9), 1);
 });
 
 test("Attachments move between a gun and the stash without loss", () => {

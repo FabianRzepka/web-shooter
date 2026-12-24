@@ -602,6 +602,56 @@ export function lobby(renderer, previewSound, previewEffect) {
   return {
     draw,
     dye: operator.dye,
+    // Picture of the operator on a transparent ground, already dressed in the
+    // look. Camera: sideways, height, size and turn.
+    snapshot(view, w, h) {
+      const [x, y, size, turn] = {
+        head: [0, 0.6, 0.42, 0],
+        body: h > 300 ? [0, 0.02, 1.5, 0] : [0, 0.3, 0.84, 0],
+        legs: [0, -0.4, 1.12, 0],
+        shoulder: [0.19, 0.36, 0.4, 0.2],
+      }[view];
+      operator.dress({ ...fresh(), index: FISTS });
+      for (const gun of profiles) gun.root.visible = false;
+      operator.root.visible = true;
+      platform.visible = dust.visible = operator.shadow.visible = false;
+      rig.rotation.set(0, Math.PI - 0.41 + turn, 0);
+      camera.top = size / 2;
+      camera.bottom = -size / 2;
+      camera.right = (size * w) / h / 2;
+      camera.left = -camera.right;
+      camera.position.set(x, y, 6);
+      camera.updateProjectionMatrix();
+      relight(true);
+      // The bench lights are meant for guns and wash out dyed cloth.
+      const lamps = [main, rim, warm, fill];
+      if (view === "body") for (const lamp of lamps) lamp.intensity *= 0.62;
+      const target = new T.WebGLRenderTarget(w, h, { samples: 4 });
+      target.texture.colorSpace = T.SRGBColorSpace;
+      const bytes = new Uint8ClampedArray(w * h * 4),
+        alpha = renderer.getClearAlpha();
+      renderer.setRenderTarget(target);
+      renderer.setClearAlpha(0);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.readRenderTargetPixels(target, 0, 0, w, h, bytes);
+      renderer.setRenderTarget(null);
+      renderer.setClearAlpha(alpha);
+      target.dispose();
+      refresh();
+      // The rows come from the bottom up.
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const pixels = new Uint8ClampedArray(bytes.length);
+      for (let row = 0; row < h; row++)
+        pixels.set(
+          bytes.subarray((h - 1 - row) * w * 4, (h - row) * w * 4),
+          row * w * 4,
+        );
+      canvas.getContext("2d").putImageData(new ImageData(pixels, w, h), 0, 0);
+      return canvas.toDataURL();
+    },
     setSkin(index, name) {
       profiles[index].setSkin(name);
       operator.guns[index].setSkin(name);

@@ -11,13 +11,13 @@ import {
   xpSources,
 } from "./ranks.js";
 import { icon } from "./hud.js";
-import { describe, nextUnlocks, unlockKey, unlocks } from "./unlocks.js";
+import { describe, nextUnlocks, unlockKey } from "./unlocks.js";
 
 const n = (value) => Math.round(value).toLocaleString("en-US");
 const points = (count) => count + (count === 1 ? " point" : " points");
 const amount = (p) =>
   p.full ? n(p.total) + " XP" : n(p.into) + " / " + n(p.step) + " XP";
-const bar = (p) =>
+export const bar = (p) =>
   '<span class="xpBar"><i style="transform:scaleX(' +
   p.share +
   ')"></i></span>';
@@ -55,8 +55,10 @@ export function showCareer(xp, card, purse) {
 
 // The holder gets its picture from the renderer that also fills the shop.
 // Skins are shown on the Spark AR, clothes and patches as swatches.
-const picture = ({ kind, id }) =>
+export const picture = ({ kind, id }, extra = "") =>
   '<span class="art" ' +
+  extra +
+  " " +
   (kind === "item"
     ? 'data-product="' + id + '"'
     : kind === "skin"
@@ -97,61 +99,6 @@ export function showUnlocks(account, panel, paint) {
         "</ul>"
       : "<p>Everything is open.</p>");
   paint(panel);
-}
-
-export function rankList(xp) {
-  const p = progress(xp);
-  return (
-    '<div class="career"><h2>Ranks</h2><div class="careerNow">' +
-    rankIcon(p.rank) +
-    "<div><strong>Level " +
-    p.level +
-    "</strong><span>" +
-    ranks[p.rank] +
-    "</span>" +
-    bar(p) +
-    "<small><span>" +
-    amount(p) +
-    "</span><span>" +
-    (p.full
-      ? "Highest level reached"
-      : n(p.step - p.into) + " XP to level " + (p.level + 1)) +
-    "</span></small></div></div><ol>" +
-    ranks
-      .map((name, i) => {
-        const at = rankLevel(i);
-        return (
-          '<li class="' +
-          (i === p.rank ? "current" : i < p.rank ? "" : "ahead") +
-          '"' +
-          (i === p.rank ? ' aria-current="true"' : "") +
-          ">" +
-          rankIcon(i) +
-          "<b>" +
-          name +
-          "</b><small>Level " +
-          at +
-          (at % pointEvery ? "" : " · +1 point") +
-          "</small></li>"
-        );
-      })
-      .join("") +
-    "</ol><h3>Unlocks</h3><ul>" +
-    unlocks
-      .filter(({ level }) => level > 1)
-      .map(
-        (entry) =>
-          "<li" +
-          (entry.level > p.level ? ' class="ahead"' : "") +
-          "><b>" +
-          entry.level +
-          "</b>" +
-          describe(entry).name +
-          "</li>",
-      )
-      .join("") +
-    "</ul></div>"
-  );
 }
 
 // `before` is the profile's experience before the raid or match, `gained` what it added.

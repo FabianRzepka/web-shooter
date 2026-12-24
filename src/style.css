@@ -1529,7 +1529,7 @@ body:not(.hub) #topbar {
   color: var(--gold);
   font-style: normal;
 }
-#lookExtras [data-ink] {
+#lookExtras :is([data-ink], [data-tone]) {
   position: relative;
   width: 36px;
   height: 32px;
@@ -1541,9 +1541,36 @@ body:not(.hub) #topbar {
   background: linear-gradient(135deg, #17191c 50%, #e4dfd0 50%);
   text-shadow: 0 0 3px #000, 0 0 3px #000;
 }
-#lookExtras [data-ink][aria-pressed="true"] {
+#lookExtras :is([data-ink], [data-tone])[aria-pressed="true"] {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
+}
+#lookExtras [data-tone="Default"] {
+  background: linear-gradient(
+      135deg,
+      transparent calc(50% - 1px),
+      #ffffff77 calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    ),
+    #11171a;
+}
+#lookExtras [data-tone] {
+  width: 29px;
+}
+#lookExtras [data-tone] svg {
+  margin: 0;
+  color: #fff;
+  opacity: 0.75;
+}
+#lookExtras [data-slot] {
+  width: 44px;
+}
+#lookExtras .filled {
+  border-color: #ffffff80;
+  color: #fff;
+}
+#lookExtras :disabled {
+  opacity: 0.4;
 }
 #lookExtras .faint {
   opacity: 0.4;
@@ -1603,11 +1630,11 @@ body:not(.hub) #topbar {
   object-fit: contain;
 }
 #uniform.operator #lookTray {
-  top: 0;
+  top: 52px;
   bottom: auto;
   left: auto;
   width: 348px;
-  max-height: 100%;
+  max-height: calc(100% - 52px);
   overflow: auto;
 }
 #uniform.operator #lookTray header {
@@ -1621,6 +1648,13 @@ body:not(.hub) #topbar {
 }
 #uniform.operator #lookTiles i {
   height: 54px;
+}
+#uniform.operator #lookTiles i:has(img) {
+  height: 74px;
+  background: linear-gradient(#26312f, #0c1113);
+}
+#uniform.operator #lookTiles img {
+  object-fit: cover;
 }
 /* Swatches of clothes, patches and balaclava prints. */
 .look {
@@ -1646,11 +1680,6 @@ body:not(.hub) #topbar {
       transparent calc(50% + 1px)
     ),
     #11171a;
-}
-.art > i.look.camo {
-  background-image: radial-gradient(ellipse 24% 15% at 30% 34%, #0000005c 95%, #0000),
-    radial-gradient(ellipse 20% 22% at 70% 68%, #0000005c 95%, #0000),
-    radial-gradient(ellipse 14% 10% at 76% 24%, #0000005c 95%, #0000);
 }
 .skinsWon {
   margin: 10px 0 0;
@@ -1685,7 +1714,7 @@ body:not(.hub) #topbar {
   #uniform #lookList {
     right: 0;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(104px, 1fr);
+    grid-auto-columns: minmax(92px, 1fr);
     gap: 6px;
     width: auto;
   }
@@ -1747,6 +1776,9 @@ body:not(.hub) #topbar {
   #lookTiles small {
     padding: 0 7px;
     font-size: 12px;
+  }
+  #uniform.operator #lookTiles img {
+    object-fit: contain;
   }
   #uniform.operator #lookEquip {
     flex: 0 0 auto;
@@ -5349,75 +5381,6 @@ body.fallen #game {
 #career .xpBar {
   grid-column: span 2;
 }
-#modal.ranks {
-  width: min(760px, 96vw);
-}
-.careerNow {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin: 18px 0;
-}
-.careerNow > .rankIcon {
-  flex: none;
-  width: 105px;
-  height: 84px;
-}
-.careerNow > div {
-  flex: 1;
-}
-.careerNow strong {
-  margin-right: 12px;
-  font: var(--title);
-  text-transform: uppercase;
-}
-.careerNow > div > span:not(.xpBar) {
-  color: #c4cacd;
-}
-.careerNow .xpBar {
-  height: 8px;
-  margin: 10px 0 8px;
-}
-.careerNow small {
-  display: flex;
-  justify-content: space-between;
-  color: #a9b3b5;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.career ol {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.career li {
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-  padding: 12px 6px 11px;
-  font-size: 14px;
-  text-align: center;
-  --fill: #0d101294;
-}
-.career li .rankIcon {
-  width: 65px;
-  height: 52px;
-  margin-bottom: 3px;
-}
-.career li small {
-  color: #a9b3b5;
-  font-size: 12px;
-}
-.career li.current {
-  --line: #ffcc3299;
-  --fill: #ffcc3214;
-}
-.career li.ahead .rankIcon {
-  opacity: 0.4;
-}
 .xpReport {
   margin-top: 16px;
 }
@@ -5959,7 +5922,8 @@ body.fallen #game {
 .stockCard,
 .dTile,
 .dTotal,
-.career li,
+.tlTrack li > button,
+.tlPick button,
 .cardLine,
 #lookList button,
 #lookTiles button,
@@ -5981,7 +5945,8 @@ body.fallen #game {
 .stockCard,
 .dTile,
 .dTotal,
-.career li,
+.tlTrack li > button,
+.tlPick button,
 .cardLine,
 #lookList button,
 #lookTiles button,
@@ -6234,36 +6199,432 @@ button:focus-visible {
     flex-wrap: wrap;
   }
 }
-.career h3 {
-  margin: 22px 0 10px;
-}
-.career ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
-  gap: 6px 14px;
-  margin: 0;
+/* The level timeline fills the screen under the top bar. */
+.hub #modal.ranks {
+  position: fixed;
+  inset: var(--bar) 0 0;
+  width: auto;
+  max-height: none;
   padding: 0;
-  list-style: none;
-  font-size: 14px;
-}
-.career ul li {
-  display: flex;
-  justify-items: start;
-  gap: 8px;
-  padding: 0;
+  overflow: hidden;
   border: 0;
-  background: none;
   clip-path: none;
-  text-align: left;
+  background: radial-gradient(ellipse 60% 55% at 40% 38%, #17302c, #080c0d 78%);
 }
-.career ul b {
-  width: 20px;
-  color: var(--gold);
-  text-align: right;
+.timeline {
+  --step: 164px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  height: 100%;
+}
+.timeline :is(.grey, .green, .blue, .violet, .gold) {
+  --rarity: #aeb6ba;
+}
+.timeline .green { --rarity: #65d997; }
+.timeline .blue { --rarity: #65baff; }
+.timeline .violet { --rarity: #ba99ff; }
+.timeline .gold { --rarity: var(--gold); }
+.tlHead {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: clamp(12px, 3.4vh, 34px) 4vw 0;
+}
+.tlHead .rankIcon {
+  flex: none;
+  width: 78px;
+  height: clamp(52px, 8vh, 74px);
+}
+.tlHead strong,
+.tlPick h2 {
+  display: block;
+  font: var(--title);
+  font-size: clamp(32px, 5vh, 46px);
+  line-height: 1;
+  text-transform: uppercase;
+}
+.tlHead span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.tlHead b {
+  font: 700 21px/1 barlow-condensed;
+  text-transform: uppercase;
+}
+.tlHead .xpBar {
+  width: min(230px, 24vw);
+  margin: 0;
+}
+.tlHead small {
+  color: #b4bdc0;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.career ul .ahead {
-  color: #98a2a6;
+.tlNext {
+  display: grid;
+  gap: 4px;
+  margin-left: auto;
+  text-align: right;
+}
+.tlNext em {
+  color: #7fe3cf;
+  font-size: 14px;
+  font-style: normal;
+}
+.tlPick {
+  display: flex;
+  gap: 40px;
+  min-height: 0;
+  padding: 0 8vw;
+}
+.tlPick article {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  align-items: center;
+  gap: clamp(20px, 5vw, 90px);
+  min-width: 0;
+  min-height: 0;
+}
+.tlPick .art {
+  height: 100%;
+  max-height: 340px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--rarity) 26%, transparent), transparent);
+}
+.tlType {
+  display: block;
+  padding-left: 10px;
+  border-left: 4px solid var(--rarity);
+  color: var(--rarity);
+  font-size: 15px;
+}
+#modal .tlPick h2 {
+  margin: 10px 0;
+  color: #fff;
+  font-size: clamp(36px, 6.6vh, 62px);
+}
+#modal .tlPick p {
+  max-width: 46ch;
+  margin: 0;
+  color: #c0c8ca;
+  font-size: 15px;
+  text-wrap: pretty;
+}
+#modal .tlPick .tlState {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: clamp(10px, 2.4vh, 22px) 0;
+  color: var(--gold);
+  font: 700 24px/1 barlow-condensed;
+  text-transform: uppercase;
+}
+#modal .tlPick .tlState.open {
+  color: #7fe3cf;
+}
+.tlState small {
+  color: #b4bdc0;
+  font: 14px barlow;
+  text-transform: none;
+}
+.tlPick button {
+  --mark: var(--gold);
+  padding: 13px 20px;
+  font: 700 19px/1 barlow-condensed;
+  text-transform: uppercase;
+  border-left: 4px solid var(--gold);
+}
+.tlTrack {
+  position: relative;
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) 60px;
+}
+.tlMove {
+  align-self: center;
+  height: 94px;
+  margin: 0 8px;
+  padding: 0;
+  border: 1px solid #ffffff26;
+  background: #0b1012;
+  font-size: 40px;
+}
+.tlScroll {
+  overflow: auto hidden;
+  scrollbar-width: none;
+  cursor: grab;
+  touch-action: pan-x;
+  user-select: none;
+  mask-image: linear-gradient(90deg, transparent, #000 70px calc(100% - 70px), transparent);
+}
+.tlScroll:active {
+  cursor: grabbing;
+}
+.tlTrack ol {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: max-content;
+  margin: 0;
+  padding: 10px calc(50vw - 60px - var(--step) / 2) 0;
+  list-style: none;
+}
+.tlTrack li[data-level] {
+  display: grid;
+  flex: 0 0 var(--step);
+  justify-items: center;
+}
+.tlTrack li > button {
+  display: grid;
+  align-content: start;
+  justify-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  width: calc(100% - 16px);
+  height: clamp(140px, 19.5vh, 176px);
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.tlTrack li.open > button {
+  --line: #3f6e63;
+}
+.tlTrack li > button[aria-pressed="true"] {
+  --line: var(--gold);
+  height: clamp(158px, 23.5vh, 212px);
+  border-width: 2px;
+}
+.tlTrack .art {
+  height: clamp(74px, 11vh, 98px);
+  margin-bottom: 7px;
+  padding: 8px;
+  border-bottom: 2px solid var(--rarity);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--rarity) 24%, transparent)), #0c1113;
+}
+.tlTrack [aria-pressed="true"] .art {
+  height: clamp(92px, 15vh, 134px);
+}
+.tlTrack .ahead .art > i {
+  opacity: 0.62;
+}
+.timeline [data-worn][data-look] {
+  padding-bottom: 0;
+}
+/* The operator fades out where the picture ends. */
+.tlPick [data-look] img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 100%;
+  margin: auto;
+  mask:
+    linear-gradient(#000 78%, transparent),
+    linear-gradient(90deg, transparent, #000 22% 78%, transparent);
+  mask-composite: intersect;
+}
+.tlTrack :is(strong, small, em) {
+  overflow: hidden;
+  padding: 0 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tlTrack strong {
+  font: 700 18px/1.1 barlow-condensed;
+  text-transform: uppercase;
+}
+.tlTrack small {
+  color: #a9b3b5;
+  font-size: 13px;
+}
+.tlTrack em {
+  color: var(--gold);
+  font-size: 13px;
+  font-style: normal;
+}
+.tlTrack .mark {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 13px;
+  height: 13px;
+  color: #a9b3b5;
+}
+.tlTrack .open .mark {
+  color: #7fe3cf;
+}
+/* Diamond with the level, joined to the card by a short stem. */
+.tlTrack li > b {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: 12px;
+  color: #9aa5a8;
+  font: 700 19px/1 barlow-condensed;
+}
+.tlTrack li > button + b::after {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  width: 2px;
+  height: 12px;
+  background: #465054;
+}
+.tlTrack li > b::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  z-index: -1;
+  transform: rotate(45deg);
+  border: 2px solid #465054;
+  background: #0b1012;
+}
+.tlTrack li.open > b {
+  color: #14181a;
+}
+.tlTrack li.open > b::before {
+  border-color: var(--gold);
+  background: var(--gold);
+}
+.tlTrack li.open > button + b::after,
+.tlTrack li.next > button + b::after {
+  background: var(--gold);
+}
+.tlTrack li.next > b {
+  color: var(--gold);
+}
+.tlTrack li.next > b::before {
+  border-color: var(--gold);
+}
+.tlTrack .tlLine {
+  --long: calc(49 * var(--step));
+  position: absolute;
+  bottom: 19px;
+  left: calc(50vw - 60px);
+  width: var(--long);
+  height: 6px;
+  background: #2a3235;
+}
+.tlLine i {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(var(--fill));
+  transform-origin: left;
+  background: linear-gradient(90deg, #d08f16, var(--gold));
+}
+.tlLine u {
+  position: absolute;
+  top: -9px;
+  left: -2px;
+  width: 4px;
+  height: 24px;
+  background: #fff;
+  transform: translateX(calc(var(--fill) * var(--long)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tlLine i {
+    animation: lineFill 0.5s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .tlLine u {
+    animation: lineMark 0.5s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .tlPick article {
+    animation: dRise 0.2s cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+@keyframes lineFill {
+  from { transform: scaleX(var(--from)); }
+}
+@keyframes lineMark {
+  from { transform: translateX(calc(var(--from) * var(--long))); }
+}
+.tlRanks {
+  position: relative;
+  height: 62px;
+  margin: clamp(6px, 2vh, 20px) 60px clamp(6px, 1.6vh, 16px);
+}
+.tlRanks::before {
+  content: "";
+  position: absolute;
+  top: 17px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: #ffffff33;
+}
+.tlRanks button {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  transform: translateX(-50%);
+}
+.tlRanks .rankIcon {
+  width: 38px;
+  height: 34px;
+  background: #0a0f10;
+}
+.tlRanks .ahead .rankIcon {
+  filter: brightness(0.6);
+}
+.tlRanks small {
+  color: #a9b3b5;
+  font-size: 13px;
+}
+.tlRanks .current small {
+  color: var(--gold);
+}
+@media (max-width: 750px) {
+  .timeline {
+    --step: 132px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding-bottom: 14px;
+  }
+  .tlHead {
+    gap: 10px;
+    padding: 14px 14px 0;
+  }
+  .tlHead .rankIcon {
+    width: 50px;
+  }
+  .tlHead .xpBar {
+    width: 110px;
+  }
+  .tlHead .tlNext + .rankIcon,
+  .tlRanks {
+    display: none;
+  }
+  .tlPick {
+    padding: 0 20px;
+  }
+  .tlPick article {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding-bottom: 14px;
+  }
+  .tlTrack {
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+  }
+  .tlMove {
+    margin: 0 4px;
+    font-size: 28px;
+  }
+  .tlTrack ol {
+    padding-inline: calc(50vw - 40px - var(--step) / 2);
+  }
+  .tlTrack .tlLine {
+    left: calc(50vw - 40px);
+  }
 }
 /* Square form controls. */
 input[type="checkbox"] {
