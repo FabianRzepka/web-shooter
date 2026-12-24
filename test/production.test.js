@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { busy, buyRoom, cashRig, placeModule, rigHours, rigRates, rigState, stashCells, stashFits, sizeStash } from "../src/base.js";
+import { busy, buyRoom, modules, cashRig, placeModule, rigHours, rigRates, rigState, stashCells, stashFits, sizeStash } from "../src/base.js";
 import {
   choices,
   cratePool,
@@ -29,6 +29,7 @@ const T0 = new Date(2026, 11, 24, 12).getTime(),
   hour = 60 * minute;
 function base(...ids) {
   const account = Object.assign(starter(1e7), { xp: levelStart(50) });
+  account.base.owned = Object.keys(modules);
   ids.forEach((id, i) => {
     buyRoom(account);
     placeModule(account, i + 2, id, T0);

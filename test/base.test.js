@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buyModule,
   buyRoom,
   buyStash,
   modules,
   moduleLevel,
+  moduleOffer,
   nextRoom,
   nextStash,
   placeModule,
@@ -163,12 +165,48 @@ test("A stash over its limit keeps and shows everything and only hands out", () 
   assert.equal(p.worn.helmet, "helmet");
 });
 
+test("A module comes from the shop before it can stand in a room", () => {
+  const account = atLevel(50);
+  assert.equal(moduleOffer(account, "crate").state, "room");
+  assert.equal(buyModule(account, "crate"), false);
+  buyRoom(account);
+  assert.equal(placeModule(account, 2, "crate"), false);
+  account.credits = modules.crate.price - 1;
+  assert.equal(moduleOffer(account, "crate").state, "credits");
+  assert.equal(buyModule(account, "crate"), false);
+  account.credits++;
+  assert.equal(buyModule(account, "toString"), false);
+  account.inRaid = true;
+  assert.equal(buyModule(account, "crate"), false);
+  account.inRaid = false;
+  assert.ok(buyModule(account, "crate"));
+  assert.equal(account.credits, 0);
+  assert.equal(moduleOffer(account, "crate").state, "owned");
+  assert.equal(buyModule(account, "crate"), false);
+  assert.ok(placeModule(account, 2, "crate"));
+  assert.equal(moduleOffer(account, "crate").state, "placed");
+  // A module that leaves the base still belongs to the player.
+  assert.ok(placeModule(account, 2, null));
+  assert.deepEqual(load(account).base.owned, ["crate"]);
+});
+
+test("Modules from the time when they were free stay with the player", () => {
+  const saved = { rooms: 3, modules: ["workshop", null], levels: { armor: 2 }, cards: 1 };
+  assert.deepEqual(readBase(saved, []).owned, ["workshop", "armor", "rig"]);
+  assert.deepEqual(readBase({ ...saved, modules: null, levels: {}, cards: 0 }, []).owned, []);
+  // Later saves say it themselves.
+  const base = readBase({ ...saved, owned: ["crate", "nothing"], modules: ["workshop", "crate"] }, []);
+  assert.deepEqual(base.owned, ["crate"]);
+  assert.deepEqual(base.modules, [null, "crate", null, null, null]);
+});
+
 test("Modules need a room, stand once, trade places and keep their level", () => {
   const account = atLevel(50);
   assert.equal(placeModule(account, 1, "crate"), false);
   assert.equal(placeModule(account, 2, "crate"), false);
   buyRoom(account);
   buyRoom(account);
+  for (const id of ["crate", "decoder", "rig"]) assert.ok(buyModule(account, id));
   assert.equal(placeModule(account, 2, "toString"), false);
   assert.ok(placeModule(account, 2, "crate"));
   assert.equal(placeModule(account, 2, "crate"), false);
@@ -201,6 +239,7 @@ test("A damaged save gives a valid base", () => {
   assert.deepEqual(base, {
     rooms: 3,
     stash: 1,
+    owned: ["crate", "armor", "rig"],
     modules: ["rig", null, null, null, null],
     levels: { armor: 2 },
     cards: 0,

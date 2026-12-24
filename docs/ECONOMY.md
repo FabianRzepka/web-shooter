@@ -254,11 +254,20 @@ Rooms and stash sizes open by level and are bought one after another in the Base
 | 4 | 20 | 300,000 cr | 189 |
 | 5 | 30 | 600,000 cr | 243 |
 
-Everything together costs 2,080,000 cr. The Extra shelf skill adds 18 cells to any stash.
+| Module | Price in the shop |
+|---|---:|
+| Crate bench | 20,000 cr |
+| Production bench | 25,000 cr |
+| Armor bench | 25,000 cr |
+| Workshop | 35,000 cr |
+| Decoder | 60,000 cr |
+| Credit rig | 80,000 cr |
+
+Rooms and stash sizes cost 2,080,000 cr together, all six modules 245,000 cr more. The module prices are a first proposal. The Extra shelf skill adds 18 cells to any stash.
 
 - **Full stash.** The shop, transfers and "Store pockets" stop when the grid has no place for an item. After a raid the largest items go in first, and what does not fit stays in the backpack. Nothing is lost. A stash can hold more than its limit after a skill reset, when an attachment or a gun comes back in an exchange, or when supplies leave a shrunken quick slot. It then shows every item, gives them out and takes in nothing new.
 - **Older profiles** had an endless stash. They start with the smallest size that holds everything they own, at no cost. A profile with more than 243 cells of items keeps that space in `account.base.kept`.
-- **Modules.** Rooms 2 to 6 hold one module each and there are six kinds: Crate bench, Workshop, Production bench, Armor bench, Decoder and Credit rig. Placing and swapping is free, and a module keeps its level or graphics cards. A module with work in its queue cannot leave the base until everything is collected.
+- **Modules.** Rooms 2 to 6 hold one module each and there are six kinds: Crate bench, Workshop, Production bench, Armor bench, Decoder and Credit rig. The shop sells each of them once, under *Base*, as soon as the player owns room 2. A module that a player used while they were still free stays theirs. Placing and swapping is free, and a module keeps its level or graphics cards. A module with work in its queue cannot leave the base until everything is collected.
 
 ### Work
 

@@ -208,11 +208,12 @@ try {
   assert.equal(await page.locator(".msWeekly article").count(), 3);
   await page.keyboard.press("Escape");
   assert.equal(await tab(), "play");
-  // The base: buy a room and a bigger stash, place a module and swap it.
+  // The base: buy a room and a bigger stash, get modules from the shop, place one
+  // and swap it.
   await run(() => {
     const { account } = debugGame.state;
     account.xp = 5000;
-    account.credits = 120000;
+    account.credits = 200000;
     window.stashBefore = [...account.stash];
   });
   await page.click("[data-tab=base]");
@@ -225,9 +226,17 @@ try {
     assert.ok(x > 0 && x + width <= panelLeft && y > 0 && y + height < 900);
   }
   await page.click("[data-buy=room]");
-  await page.click("[data-module=crate]");
+  const getModule = async (id) => {
+    await page.click("[data-shop=" + id + "]");
+    assert.equal(await tab(), "shop");
+    await page.click("[data-build=" + id + "]");
+    await page.click("[data-site=" + id + "]");
+    assert.equal(await tab(), "base");
+    await page.click("[data-module=" + id + "]");
+  };
+  await getModule("crate");
   await page.click("[data-choose]");
-  await page.click("[data-module=decoder]");
+  await getModule("decoder");
   assert.equal(await page.textContent(".bsPanel h3"), "Decoder");
   await snap("base");
   await page.click(".bsLabel[data-pick=stash]");
@@ -243,6 +252,7 @@ try {
   await run(() => {
     const { account } = debugGame.state;
     account.base.rooms = 4;
+    account.base.owned.push("rig");
     account.base.modules = ["crate", "decoder", "rig", null, null];
     account.stash.push("sealedCrate", "damagedKey", "gear", "gpu");
   });
