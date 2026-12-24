@@ -11,8 +11,11 @@ import { unwrap } from "../src/weaponUV.js";
 
 const source = "assets/source/progression/";
 // An optional metal sheet (white is metal) replaces the mask made from colors.
+// `paper` marks a sheet without transparency on a white ground: the white and
+// the soft edge next to it are no paint, the colors beside them fill in.
 const sheets = [
   { variant: 0, name: "spark-ar-gold-prestige", file: "gold-prestige/spark-uv.webp" },
+  { variant: 3, name: "ember-k7-gold-prestige", file: "gold-prestige/ember-uv.webp", paper: true },
 ];
 const out = "src/assets/skins/";
 mkdirSync(out, { recursive: true });
@@ -23,10 +26,12 @@ const data = (file) =>
   file.split(".").pop() +
   ";base64," +
   readFileSync(file).toString("base64");
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await chromium.launch(
+  process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: "chrome" },
+);
 const page = await browser.newPage();
 page.on("pageerror", (error) => console.error(error));
-for (const { variant, name, file, metal } of sheets) {
+for (const { variant, name, file, metal, paper } of sheets) {
   const { Body, Magazine } = weaponAsset(variant).geometry;
   const triangles = unwrap([
     { geometry: Body },
@@ -36,7 +41,7 @@ for (const { variant, name, file, metal } of sheets) {
   );
   if (metal && !existsSync(source + metal)) throw new Error("Missing " + metal);
   const maps = await page.evaluate(
-    async ({ sheet, metalSheet, triangles }) => {
+    async ({ sheet, metalSheet, triangles, paper }) => {
       const full = 4096,
         size = 2048;
       const pixels = async (url) => {
@@ -63,6 +68,37 @@ for (const { variant, name, file, metal } of sheets) {
       }
       shape.fill();
       const inside = shape.getImageData(0, 0, full, full).data;
+      let islands = 0,
+        blank = 0;
+      if (paper) {
+        const reach = 6,
+          white = new Uint8Array(full * full);
+        for (let i = 0; i < white.length; i++)
+          white[i] = Math.min(paint[4 * i], paint[4 * i + 1], paint[4 * i + 2]) > 200;
+        // Widen the white along the rows, then along the columns.
+        const widen = (from, along, across) => {
+          const to = new Uint8Array(from.length);
+          for (let a = 0; a < full; a++)
+            for (let b = 0, last = -Infinity, next = -1; b < full; b++) {
+              const at = a * across + b * along;
+              if (from[at]) last = b;
+              if (next < b) {
+                next = b;
+                while (next < full && next - b <= reach && !from[a * across + next * along]) next++;
+              }
+              to[at] = b - last <= reach || (next < full && next - b <= reach) ? 1 : 0;
+              if (next - b > reach) next = b;
+            }
+          return to;
+        };
+        const edge = widen(widen(white, 1, full), full, 1);
+        for (let i = 0; i < white.length; i++) {
+          if (inside[4 * i + 3] < 128) continue;
+          islands++;
+          blank += white[i];
+          if (edge[i]) inside[4 * i + 3] = 0;
+        }
+      }
       // Average the painted pixels of every 2x2 block that lie on an island.
       const n = size * size,
         color = new Float32Array(n * 3),
@@ -146,14 +182,19 @@ for (const { variant, name, file, metal } of sheets) {
           d[4 * i] = 255 * mask[2 * i];
           d[4 * i + 1] = 255 * mask[2 * i + 1];
         }, 0.8),
+        islands && blank / islands,
       ];
     },
     {
       sheet: data(source + file),
       metalSheet: metal && data(source + metal),
       triangles,
+      paper,
     },
   );
+  if (maps[2] > 0.03)
+    throw new Error(name + ": " + Math.round(100 * maps[2]) + "% of the gun is blank, check the layout");
+  if (paper) console.log("Unpainted edge of the gun:", (100 * maps[2]).toFixed(2) + "%");
   ["", "-mask"].forEach((end, i) => {
     const bytes = Buffer.from(maps[i], "base64");
     writeFileSync(out + name + end + ".webp", bytes);
