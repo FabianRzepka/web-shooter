@@ -22,7 +22,8 @@ export const bar = (p) =>
   p.share +
   ')"></i></span>';
 
-export function showCareer(xp, card, purse) {
+// `free` is the number of points that are not spent yet.
+export function showCareer(xp, card, purse, free) {
   const p = progress(xp);
   card.innerHTML =
     rankIcon(p.rank) +
@@ -44,13 +45,10 @@ export function showCareer(xp, card, purse) {
       amount(p) +
       ". Show ranks",
   );
-  purse.innerHTML = icon("point") + p.points;
+  purse.innerHTML = icon("point") + free;
   purse.title =
-    points(p.points) +
-    ". One for every " +
-    pointEvery +
-    " levels. Skills arrive in a later update.";
-  purse.setAttribute("aria-label", points(p.points));
+    "Skills. " + points(free) + " to spend, one for every " + pointEvery + " levels.";
+  purse.setAttribute("aria-label", points(free) + " to spend. Open skills");
 }
 
 // The holder gets its picture from the renderer that also fills the shop.
@@ -272,6 +270,14 @@ function celebrate(host, from, to, opened, { paint, sound }) {
     stop();
     el.remove();
   };
+}
+
+// The same celebration for experience earned in the menu. Returns nothing when
+// the level stays.
+export function cheer(host, before, gained, opened, options) {
+  const from = progress(before),
+    to = progress(before + gained);
+  if (to.level > from.level) return celebrate(host, from, to, opened, options);
 }
 
 // Fills the bar, changes the level as it passes each threshold and then shows

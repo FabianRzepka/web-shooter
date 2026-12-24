@@ -63,6 +63,7 @@ import {
   resetSearch,
   searching,
   stocked,
+  tagChance,
 } from "./loot.js";
 import {
   showMagazine,
@@ -86,7 +87,8 @@ import {
   quickItems,
   quickKey,
   assignQuick,
-  quickLimit,
+  quickMax,
+  perk,
   quickRoom,
   magOf,
   slotMags,
@@ -94,6 +96,7 @@ import {
   capacity,
   loadGun,
   unloadGun,
+  count,
   magazines,
   ammoPool,
   melee,
@@ -124,6 +127,8 @@ import {
   operator,
   readProfile,
   deploy,
+  fitQuick,
+  pocketed,
   settle,
   profileKey,
   startingCredits,
@@ -131,7 +136,17 @@ import {
 import { credits } from "./money.js";
 import { countKill, refill, settleMatch } from "./cards.js";
 import { credit, progress } from "./ranks.js";
-import { playXP, showCareer, showUnlocks, xpReport } from "./career.js";
+import {
+  cheer,
+  playXP,
+  showCareer,
+  showUnlocks,
+  xpReport,
+} from "./career.js";
+import { needs, record, renew, spares, waiting } from "./missions.js";
+import { missionReport, showDaily, showMissions } from "./missionView.js";
+import { contactPerks, freePoints, perksOf } from "./skills.js";
+import { showSkills } from "./skillView.js";
 import { showTimeline } from "./timeline.js";
 import {
   raidStats,
@@ -163,7 +178,7 @@ import {
   queueJump,
 } from "./movement.js";
 import { lobby } from "./lobby.js";
-import { wardrobePanel } from "./wardrobe.js";
+import { operatorViews, wardrobePanel } from "./wardrobe.js";
 import { lookSwatch, sampleLook, wearBadges } from "./uniform.js";
 import { loadPrints } from "./art.js";
 import * as T from "three";
@@ -621,8 +636,98 @@ function showCards() {
 }
 // Cards return while the menu is open. Older profiles may start a timer here.
 setInterval(() => {
-  if (mode === "menu") showCards();
+  if (mode === "menu") {
+    showCards();
+    showAgenda();
+  }
 }, 15000);
+// Daily and weekly missions change by the clock, but never during a raid.
+function showAgenda() {
+  const paid = renew(account);
+  if (paid.xp) {
+    save();
+    notify("Finished missions paid out • +" + paid.xp.toLocaleString("en-US") + " XP");
+    showCareer(account.xp, $("career"), $("points"), freePoints(account));
+    $("balance").textContent = credits(account.credits, true);
+  }
+  showDaily(account, $("daily"));
+  const ready = waiting(account);
+  $("missionCount").hidden = !ready;
+  $("missionCount").textContent = ready;
+}
+// Tell open missions what happened. Practice and team deathmatch do not count.
+function missionEvent(event) {
+  if (practice || match) return;
+  let ready = false;
+  for (const m of record(account, event)) {
+    stats.missions.add(m.key);
+    if (m.state !== "ready") continue;
+    ready = true;
+    notify("Mission ready • " + m.title);
+  }
+  if (ready) save();
+}
+// Skills or contacts changed while the operator stands in the menu.
+function refreshPerks() {
+  p.perks = perksOf(account);
+  p.stamina = perk(p, "stamina");
+  fitQuick(p, account.stash, p.perks);
+  account.kit = kitOf(p);
+}
+// The Missions tab and the skill tree fill the screen under the top bar.
+let page = null;
+function openMissions(reset) {
+  state("missions");
+  renew(account);
+  page = showMissions(modal, account, {
+    paint: paintItems,
+    reset,
+    changed(paid) {
+      if (paid) {
+        refreshPerks();
+        const before = account.xp - paid.xp;
+        const party = cheer(
+          $("veil"),
+          before,
+          paid.xp,
+          openedBetween(
+            account,
+            progress(before).level,
+            progress(account.xp).level,
+          ),
+          { paint: paintItems, sound: levelSounds },
+        );
+        if (party) stopCount = party;
+        else levelSounds.prize();
+        notify(
+          (paid.contact
+            ? contactPerks[paid.contact][0] + " unlocked • "
+            : "") +
+            "+" +
+            paid.xp.toLocaleString("en-US") +
+            " XP • +" +
+            credits(paid.credits),
+        );
+      } else beep(660, 0.09, 0.05, "triangle", 880);
+      save();
+      displayKit();
+    },
+  });
+}
+function openSkills() {
+  wardrobe.show(null);
+  state("skills");
+  page = showSkills(modal, account, {
+    tabs: operatorViews,
+    changed(what) {
+      refreshPerks();
+      save();
+      displayKit();
+      if (what === "learn") beep(620, 0.16, 0.06, "triangle", 1240);
+      else beep(420, 0.16, 0.05, "triangle", 260);
+    },
+  });
+}
 // Fill every [data-product] holder inside `root` with its render.
 function paintItems(root) {
   preview ??= studio(renderer, actor);
@@ -675,9 +780,10 @@ function showUnlock({ kind, id }) {
 function displayKit() {
   $("balance").textContent = credits(account.credits, true);
   $("balance").title = credits(account.credits);
-  showCareer(account.xp, $("career"), $("points"));
+  showCareer(account.xp, $("career"), $("points"), freePoints(account));
   showUnlocks(account, $("unlocks"), paintItems);
   showCards();
+  showAgenda();
   menu.equip(p);
 }
 function reset() {
@@ -1080,6 +1186,29 @@ function safeMarked() {
       : safe.phase === "opening" || stocked(safe))
   );
 }
+// Mission sense: containers nearby that hold what missions still ask for.
+let sensed = [],
+  senseTime = 0;
+function senseItems() {
+  if (practice || match || !perk(p, "sense")) return (sensed = []);
+  if (time < senseTime && senseTime - time < 1) return sensed;
+  senseTime = time + 0.4;
+  const missing = needs(account);
+  for (const id of p.bag)
+    if (missing[baseId(id)]) missing[baseId(id)] -= Math.min(count(id), missing[baseId(id)]);
+  const wanted = (id) => missing[baseId(id)] > 0;
+  return (sensed = world.containers
+    .filter(
+      (c) =>
+        Math.hypot(c.x - pos.x, c.z - pos.z) < 25 &&
+        (c.loot.some(wanted) || c.hidden?.some(wanted)),
+    )
+    .sort(
+      (a, b) =>
+        Math.hypot(a.x - pos.x, a.z - pos.z) -
+        Math.hypot(b.x - pos.x, b.z - pos.z),
+    ));
+}
 function markerLeft(angle) {
   return (
     50 +
@@ -1123,6 +1252,19 @@ function hud() {
       (bearing < -0.8 ? "‹ " : "") +
       "SAFE  2F · " +
       Math.ceil(Math.hypot(dx, dz)) +
+      " m" +
+      (bearing > 0.8 ? " ›" : "");
+  }
+  const [find] = senseItems(),
+    sense = $("itemMarker");
+  sense.hidden = !find || scoped || near === find;
+  if (!sense.hidden) {
+    const bearing = angle(Math.atan2(find.x - pos.x, pos.z - find.z) - heading);
+    sense.style.left = markerLeft(bearing);
+    sense.lastElementChild.textContent =
+      (bearing < -0.8 ? "‹ " : "") +
+      "Mission item · " +
+      Math.ceil(Math.hypot(find.x - pos.x, find.z - pos.z)) +
       " m" +
       (bearing > 0.8 ? " ›" : "");
   }
@@ -1187,7 +1329,7 @@ function hud() {
       );
     }
   } else if (!practice && (frame % 3 === 0 || frame === 1))
-    drawMap(pos.x, pos.z, yaw, safeMarked());
+    drawMap(pos.x, pos.z, yaw, safeMarked(), undefined, sensed);
   if (mode !== "play") return;
   let prompt = "";
   if (p.escape > 0)
@@ -1299,7 +1441,7 @@ function animate(ms) {
         dt,
         crouch: stance.crouch,
         side: stance.shoulder,
-        swap: Math.sin((pi * fx.swap) / 0.29),
+        swap: Math.sin((pi * fx.swap) / (0.29 * perk(p, "swap"))),
         aimPoint: focusPoint,
         supply,
       });
@@ -1462,13 +1604,14 @@ function weaponChanged() {
   fx.flash = 0;
   flashPending = false;
   reload = 0;
+  const swap = perk(p, "swap");
   // Putting the rifle away does not chamber the next round.
   bolt =
     arms[p.index]?.bolt && !chambered && p.ammo[p.index] > 0
-      ? weapon(p.index, p.mods).bolt + 0.29
+      ? weapon(p.index, p.mods).bolt + 0.29 * swap
       : 0;
-  cool = 0.21;
-  fx.swap = 0.29;
+  cool = 0.21 * swap;
+  fx.swap = 0.29 * swap;
   shotQueued = 0;
   trigger = false;
   actor.dress(p);
@@ -1866,6 +2009,7 @@ function damageBot(
       }
       credit(stats.earned, "kills", killXP(bot.raider, false));
       if (head) credit(stats.earned, "heads", xpRewards.headshot);
+      missionEvent({ on: "kill", raider: bot.raider, head });
     }
   }
   if (practice) {
@@ -1893,6 +2037,7 @@ function damageBot(
     bot.cache.position.set(x, y, z);
     bot.cache.rotation.y = bot.root.rotation.y;
     bot.cache.visible = true;
+    if (bot.raider && Math.random() < tagChance) bot.carried.push("tag");
     world.containers.push({
       x,
       z,
@@ -2051,7 +2196,7 @@ function searchStep(dt) {
   // never redraws the grid under the cursor.
   if (modal.classList.contains("dragging") || $("partsMenu")) return;
   const held = reservedCells(loot.loot);
-  const count = advanceSearch(loot, dt);
+  const count = advanceSearch(loot, dt, p);
   if (!count) return;
   // Land the found item exactly where its search tile was.
   const found = loot.loot[loot.loot.length - count];
@@ -2146,7 +2291,7 @@ function step(dt) {
     Math.sin(yaw) * dx - Math.cos(yaw) * dz,
   )
     .normalize()
-    .multiplyScalar(supply ? speed * 0.25 : speed);
+    .multiplyScalar(supply ? speed * perk(p, "careWalk") : speed);
   if (jump.grounded && gait.stairs)
     target.multiplyScalar(stairPace(gait, target, !!match));
   velocity.lerp(
@@ -2242,10 +2387,11 @@ function step(dt) {
   }
   if (reload > 0) {
     const { load, bolt: tail = 0 } = weapon(p.index, p.mods);
-    const notch = tail + (load - tail) * (1 - latchTime);
-    if (reload > notch && reload - dt <= notch)
+    const notch = tail + (load - tail) * (1 - latchTime),
+      pace = dt / perk(p, "load");
+    if (reload > notch && reload - pace <= notch)
       soundEffect("latch", 0.36, 0, 0.95);
-    reload = Math.max(0, reload - dt);
+    reload = Math.max(0, reload - pace);
     if (!reload) {
       const dropped = [];
       reloadMagazine(p, dropped);
@@ -2306,7 +2452,8 @@ function step(dt) {
   )
     near = safe;
   if (supply) {
-    const result = tickSupply(p, supply, dt, near);
+    const { id } = supply,
+      result = tickSupply(p, supply, dt, near);
     if (result !== "active") {
       const c = supply.container;
       if (c?.fx) c.fx.visible = stocked(c);
@@ -2315,6 +2462,7 @@ function step(dt) {
         actor.dress(p);
         beep(542, 0.16, 0.069, "sine", 900);
         gear(p, supply);
+        if (items[id].heal) missionEvent({ on: "heal" });
       }
     }
   }
@@ -2368,7 +2516,7 @@ function state(next) {
   const inLobby =
     next === "map" ||
     next === "shop" ||
-    next === "ranks" ||
+    ["ranks", "missions", "skills"].includes(next) ||
     (next === "classes" && !match) ||
     (next === "bag" && loot?.global) ||
     next === "menu" ||
@@ -2393,6 +2541,11 @@ function state(next) {
   modal.classList.toggle("wide", next === "bag");
   modal.classList.toggle("store", next === "shop");
   modal.classList.toggle("ranks", next === "ranks");
+  modal.classList.toggle(
+    "fullPage",
+    next === "missions" || next === "skills",
+  );
+  if (next !== "missions" && next !== "skills") page = null;
   modal.scrollTop = 0;
   modal.classList.toggle("tactical", next === "tactical");
   modal.classList.toggle("classScreen", next === "classes");
@@ -2406,16 +2559,20 @@ function state(next) {
 let wardrobe;
 function markTab() {
   const panel = wardrobe?.view ?? null;
-  $("startbar").hidden = $("unlocks").hidden = !!panel;
+  $("startbar").hidden = $("agenda").hidden = !!panel;
   const tab =
     mode === "bag"
       ? "stash"
       : mode === "shop"
         ? "shop"
+        : mode === "missions"
+          ? "missions"
+          : mode === "skills"
+            ? "operator"
         : mode === "menu"
           ? (panel ?? "play")
           : null;
-  for (const button of document.querySelectorAll("[data-tab]"))
+  for (const button of document.querySelectorAll("#topbar [data-tab]"))
     if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
 }
@@ -2427,6 +2584,7 @@ function openTab(tab) {
   }
   wardrobe.show(tab === "weapons" || tab === "operator" ? tab : null);
   if (tab === "stash") return bag({ global: true, loot: account.stash });
+  if (tab === "missions") return openMissions(true);
   state(tab === "shop" ? "shop" : "menu");
   if (tab === "shop") renderShop();
 }
@@ -2524,8 +2682,9 @@ function tacticalMap() {
     '<canvas id="chart" width="1560" height="1344" aria-label="Raid map"></canvas>' +
     '<div class="mapLegend"><span>▲ You</span><span>◇ Extraction · 4 s</span>' +
     (safeMarked() ? "<span>● Barracks safe · 2F</span>" : "") +
+    (sensed.length ? '<span class="senseDot">● Mission item</span>' : "") +
     "</div>";
-  drawMap(pos.x, pos.z, yaw, safeMarked(), $("chart"));
+  drawMap(pos.x, pos.z, yaw, safeMarked(), $("chart"), sensed);
 }
 function interact() {
   if (near !== safe || safe.phase === "open") return bag(near);
@@ -2724,6 +2883,7 @@ function bag(c) {
   if (!practice && c && !c.global && !c.ground && !c.searched) {
     p.xp += xpRewards.search;
     credit(stats.earned, "search", xpRewards.search);
+    missionEvent({ on: "search", box: c.drop ? null : c.type });
     beginSearch(c);
   }
   loot = c;
@@ -2735,7 +2895,7 @@ function bag(c) {
 function warmBag() {
   preview ??= studio(renderer, actor);
   const shelf = document.createElement("div");
-  shelf.innerHTML = inventory(p, null, account.credits);
+  shelf.innerHTML = inventory(p, null, account.credits, {});
   preview(p, account.skins, shelf);
 }
 // Slow inventory handling (combining magazines, loading or unloading a gun)
@@ -2762,7 +2922,13 @@ function cancelInvTask() {
 function renderBag() {
   const scroll = modal.scrollTop;
   const offset = modal.querySelector(".lootList")?.scrollTop || 0;
-  modal.innerHTML = inventory(p, loot, account.credits);
+  const raiding = !practice && !match;
+  modal.innerHTML = inventory(p, loot, account.credits, {
+    needs: raiding ? needs(account) : {},
+    spare: loot?.global
+      ? spares(account).reduce((sum, { id }) => sum + sellPrice(id), 0)
+      : 0,
+  });
   if (invTask) {
     const bar = document.createElement("div");
     bar.id = "invTask";
@@ -2829,7 +2995,7 @@ function inventoryAction(a, i, slot, owner) {
     const list = i.act === "take" ? loot?.loot : p.bag;
     if (!i.quick && list?.[+i.i] !== i.item) return;
     if (!i.quick && !quickRoom(p, i.item))
-      return notify("Quick slot full · max " + quickLimit);
+      return notify("Quick slot full · max " + quickMax(p));
     if (!assignQuick(p, i.item, slot)) return;
     if (!i.quick) transfer(p, list, +i.i);
     if (loot?.fx) loot.fx.visible = stocked(loot);
@@ -2910,13 +3076,16 @@ function inventoryAction(a, i, slot, owner) {
   } else if (a === "sellOne" && loot?.global && i.act === "take") {
     const id = account.stash[+i.i];
     if (!id) return;
-    account.credits += sellPrice(id);
+    const paid = sellPrice(id, perk(p, "buyback"));
+    account.credits += paid;
     account.stash.splice(+i.i, 1);
-    notify(items[id].name.split(" •")[0] + " sold · " + credits(sellPrice(id)));
+    notify(items[id].name.split(" •")[0] + " sold · " + credits(paid));
   } else if (a === "sell" && loot?.global) {
-    account.credits += value({ bag: account.stash });
-    for (let j = account.stash.length - 1; j >= 0; j--)
-      if (items[account.stash[j]].value) account.stash.splice(j, 1);
+    // Items that missions still ask for stay in the stash.
+    for (const { id, i } of spares(account).reverse()) {
+      account.credits += sellPrice(id);
+      account.stash.splice(i, 1);
+    }
   } else if (a === "unload" && loot?.global) {
     account.stash.push(...p.bag.splice(0));
   } else if (a === "drag") {
@@ -2945,7 +3114,7 @@ function inventoryAction(a, i, slot, owner) {
       );
   } else if (a === "bagItem" && quickItems.includes(baseId(p.bag[i]))) {
     if (!transfer(p, p.bag, i))
-      return notify("Quick slot full · max " + quickLimit);
+      return notify("Quick slot full · max " + quickMax(p));
   } else if (a === "bagItem" && items[p.bag[i]]?.slot) {
     if (!equip(view, i)) return notify("Free space before switching packs");
   } else if (a === "bagItem" && !loot && magOf(p.bag[i])) {
@@ -3037,9 +3206,11 @@ function finish(result) {
     p.xp += reward;
     credit(stats.earned, "extract", xpRewards.extract);
     credit(stats.earned, "loot", reward - xpRewards.extract);
+    missionEvent({ on: "extract", value: carried });
   }
   const before = account.xp ?? 0,
-    gained = p.xp;
+    gained = p.xp,
+    kept = !win && perk(p, "pocket") ? pocketed(p.bag) : null;
   settle(account, p, win);
   const bank = account.credits,
     saved = save();
@@ -3050,12 +3221,15 @@ function finish(result) {
     icon,
     before,
     gained,
-    experience: xpReport(stats.earned, before, gained),
+    experience:
+      xpReport(stats.earned, before, gained) +
+      missionReport(account, stats.missions),
   };
   if (!win)
     return fallen(result, {
       ...report,
-      lost: carried,
+      lost: carried - (kept ? saleValue([kept]) : 0),
+      kept: kept && items[kept].name.split(" •")[0],
       timeout: result === "timeout",
     });
   state("end");
@@ -3596,8 +3770,13 @@ $("training").onclick = () => {
   play();
 };
 $("start").onclick = missionMap;
-for (const button of document.querySelectorAll("[data-tab]"))
+for (const button of document.querySelectorAll("#topbar [data-tab]"))
   button.onclick = () => openTab(button.dataset.tab);
+$("daily").onclick = (e) => e.target.closest("button") && openTab("missions");
+$("points").onclick = () => {
+  if (mode === "bag") leaveBag();
+  openSkills();
+};
 $("leaveMap").onclick = () => state("menu");
 $("outpost").onclick = () => {
   $("outpost").setAttribute("aria-pressed", "true");
@@ -3654,6 +3833,12 @@ modal.onclick = (e) => {
     Object.assign(prefs, preferences());
     applyPreference("defaults");
     return settings();
+  }
+  if (mode === "missions") return page.act(b);
+  if (mode === "skills") {
+    if (!b.value || b.value === "skills") return page.act(b);
+    openTab("operator");
+    return wardrobe.openView(b.value);
   }
   if (mode === "lock" && a !== "play") return adjustKey(b.dataset.tooth ?? a);
   if (mode === "shop") {
@@ -3765,7 +3950,10 @@ window.onkeydown = (e) => {
     if (mode === "menu" && wardrobe.view) return openTab("play");
     if (mode === "classes")
       return !match ? state("menu") : match.winner ? leaveMatch() : pause();
-    if (["map", "shop", "ranks"].includes(mode)) state("menu");
+    if ($("levelUp")) return $("levelUp").click();
+    if (mode === "missions" && page.back()) return;
+    if (["map", "shop", "ranks", "missions", "skills"].includes(mode))
+      state("menu");
     else if (mode === "play") pause();
     else if (mode === "bag") leaveBag(true);
     else if (mode === "options" || mode === "guide") back();
@@ -3959,6 +4147,7 @@ wardrobe = wardrobePanel({
     displayKit();
     beep(440, 0.06, 0.05);
   },
+  skills: openSkills,
   paint: paintItems,
   picture: (holder, name, own) => drawLook(holder, "outfit", name, false, own),
   deny: () => notify("Buy this part in the shop or find it in a raid"),

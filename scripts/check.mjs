@@ -146,6 +146,73 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(await tab(), "play");
   assert.ok(await page.isVisible("#start"));
+  // Missions: hand in from the stash, take the reward and see it in the profile.
+  assert.equal(await page.locator("#daily button").count(), 3);
+  const kept = await run(() => {
+    const { account } = debugGame.state;
+    const { xp, credits, missions, skills, stash } = account;
+    const copy = structuredClone({ xp, credits, missions, skills });
+    account.missions.done = ["radioCheck", "clearSignal", "wayOut"];
+    stash.push("coin", "coin", "coin");
+    return copy;
+  });
+  await page.click("[data-tab=missions]");
+  assert.equal(await tab(), "missions");
+  assert.equal(await page.locator(".msNode").count(), 30);
+  await page.click(".msFace[data-open=broker]");
+  assert.equal(await page.textContent(".msDetail h2"), "Opening offer");
+  await page.click("[data-hand]");
+  await page.click("[data-collect]");
+  await page.click("#levelUp").catch(() => {});
+  await page.waitForFunction(
+    () => !document.querySelector("#levelUp") || document.querySelector("#levelUp").click(),
+  );
+  assert.ok(
+    await run(() => {
+      const saved = JSON.parse(localStorage["outpost.profile.v1"]);
+      return (
+        saved.missions.done.includes("openingOffer") &&
+        !saved.stash.includes("coin") &&
+        saved.xp > 0
+      );
+    }),
+  );
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".msNode").count(), 30);
+  await page.click("[data-page=weekly]");
+  assert.equal(await page.locator(".msWeekly article").count(), 3);
+  await page.keyboard.press("Escape");
+  assert.equal(await tab(), "play");
+  // Skills: learn one and take every point back.
+  await run(() => {
+    const { account } = debugGame.state;
+    account.xp = 5000;
+    account.credits = 60000;
+  });
+  await page.click("[data-tab=operator]");
+  await page.click("#lookTabs [value=skills]");
+  assert.equal(await tab(), "operator");
+  await page.click("[data-skill='Deep breath']");
+  await page.click("[data-learn]");
+  assert.equal(await run(() => debugGame.state.p.perks.recovery), 0.75);
+  assert.equal(await page.textContent("#points"), "1");
+  await page.click("[data-reset]");
+  await page.click("[data-reset]");
+  assert.deepEqual(
+    await run(() => [
+      debugGame.state.account.skills.length,
+      debugGame.state.account.credits,
+    ]),
+    [0, 10000],
+  );
+  await page.click(".skills [value=custom]");
+  assert.ok(await page.isVisible("#uniform"));
+  await page.keyboard.press("Escape");
+  await run((copy) => {
+    Object.assign(debugGame.state.account, copy);
+  }, kept);
+  await page.click("[data-tab=shop]");
+  await page.keyboard.press("Escape");
   await click("#options");
   await page.selectOption("#cross", "Mint");
   await click("#invert");

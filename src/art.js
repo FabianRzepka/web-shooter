@@ -260,16 +260,20 @@ playerKnit.onBeforeCompile = (shader) => {
       "#include <color_fragment>",
       `#include <color_fragment>
     if(drawing>-.5){
-      // Smiles sit around the mouth, the skull reaches from the nose to the chin.
-      vec2 box=drawing>1.5?vec2(.84,.150):drawing>.5?vec2(.82,.126):vec2(.84,.130);
-      float low=drawing>1.5?-.098:-.090;
+      // Smiles sit around the mouth, the skull right below the eye opening.
+      vec2 box=drawing>1.5?vec2(1.02,.150):drawing>.5?vec2(.82,.126):vec2(.84,.130);
+      float low=drawing>1.5?-.130:-.090;
       vec2 at=vec2(atan(-around.x,-around.y)/(2.*box.x)+.5,(vHeight-low)/box.y);
       vec2 inside=step(vec2(0.),at)*step(at,vec2(1.));
       vec2 tile=vec2((clamp(at.x,.01,.99)+drawing)/3.,at.y);
-      float ink=inside.x*inside.y*smoothstep(.16,.62,textureGrad(drawings,tile,dFdx(vec2(at.x/3.,at.y)),dFdy(vec2(at.x/3.,at.y))).r);
-      // The dye sits on the ribs and thins out between them.
-      vec3 dye=inkColor*.8*(1.+ribAA*.22*rib);
-      diffuseColor.rgb=mix(diffuseColor.rgb,dye,ink*(.9+ribAA*.1*rib));
+      float t=textureGrad(drawings,tile,dFdx(vec2(at.x/3.,at.y)),dFdy(vec2(at.x/3.,at.y))).r;
+      float ink=inside.x*inside.y*smoothstep(.16,.62,t);
+      // The dye sits on the ribs and thins out between them. The large skull
+      // is worn and darker, or it would outshine the face.
+      bool skull=drawing>1.5;
+      vec3 dye=inkColor*(skull?.3*(1.+ribAA*.34*rib):.8*(1.+ribAA*.22*rib));
+      float worn=skull?mix(.62,1.,smoothstep(.25,.75,t))*(.86+ribAA*.14*rib):.9+ribAA*.1*rib;
+      diffuseColor.rgb=mix(diffuseColor.rgb,dye,ink*worn);
     }`,
     );
 };

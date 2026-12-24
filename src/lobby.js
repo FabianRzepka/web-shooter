@@ -622,10 +622,10 @@ export function lobby(renderer, previewSound, previewEffect) {
       camera.left = -camera.right;
       camera.position.set(x, y, 6);
       camera.updateProjectionMatrix();
-      relight(true);
-      // The bench lights are meant for guns and wash out dyed cloth.
-      const lamps = [main, rim, warm, fill];
-      if (view === "body") for (const lamp of lamps) lamp.intensity *= 0.62;
+      // Clothes keep the depot light, so their colours match the menu. A
+      // little more fill replaces the light that the depot reflects.
+      relight(view !== "body");
+      if (view === "body") fill.intensity *= 1.7;
       const target = new T.WebGLRenderTarget(w, h, { samples: 4 });
       target.texture.colorSpace = T.SRGBColorSpace;
       const bytes = new Uint8ClampedArray(w * h * 4),

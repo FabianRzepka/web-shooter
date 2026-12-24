@@ -1,0 +1,672 @@
+// The Missions tab: the story tree, the screen of a contact and the daily and
+// weekly missions. The rules live in missions.js, pictures come from `paint`.
+import {
+  collect,
+  contacts,
+  finished,
+  goalText,
+  handIn,
+  missionAt,
+  offerOf,
+  story,
+  storyById,
+  tasksOf,
+  turnEnds,
+} from "./missions.js";
+import { contactPerks } from "./skills.js";
+import { waitText } from "./cards.js";
+import { credits } from "./money.js";
+import { items } from "./rules.js";
+import { icon } from "./hud.js";
+
+const pictures = import.meta.glob("./assets/contacts/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+const face = (id) => pictures["./assets/contacts/" + id + ".webp"];
+const room = (id) => pictures["./assets/contacts/" + id + "-room.webp"];
+const portrait = (id, extra = "") =>
+  '<img class="face" src="' + face(id) + '" alt="" draggable="false" ' + extra + ">";
+const n = (value) => value.toLocaleString("en-US");
+const tone = (id) => "--tone:" + contacts[id].color;
+
+// Places in the tree, in a field of 1528 × 480 that stretches with the window.
+const W = 1528,
+  H = 480;
+const places = {
+  radioCheck: [124, 240],
+  clearSignal: [194, 240],
+  wayOut: [264, 240],
+  signal: [737, 240],
+  blackBox: [1142, 240],
+  lastBroadcast: [1444, 240],
+};
+const faces = {
+  relay: [38, 240],
+  stitch: [417, 105],
+  broker: [417, 375],
+  volt: [862, 105],
+  barrel: [862, 375],
+  hound: [1268, 240],
+};
+const missionsOf = (contact) => story.filter((m) => m.contact === contact);
+for (const id of ["stitch", "broker", "volt", "barrel"]) {
+  const [x, y] = faces[id];
+  missionsOf(id).forEach((m, i) => {
+    const [dx, dy] = [[69, 0], [119, 0], [173, -32], [173, 32], [227, 0]][i];
+    places[m.id] = [x + dx, y + dy];
+  });
+}
+missionsOf("hound").forEach((m, i) => {
+  const [dx, dy] = [[62, 0], [98, -32], [98, 32], [134, 0]][i];
+  places[m.id] = [faces.hound[0] + dx, faces.hound[1] + dy];
+});
+const straight = ([x, y], [X, Y]) => `M${x} ${y}L${X} ${Y}`;
+const curve = ([x, y], [X, Y]) =>
+  `M${x} ${y}C${(x + X) / 2} ${y} ${(x + X) / 2} ${Y} ${X} ${Y}`;
+const done = (account, id) => account.missions.done.includes(id);
+function treeLines(account) {
+  const line = (path, lit, near) =>
+    '<path d="' +
+    path +
+    '" class="' +
+    (lit ? "lit" : near ? "near" : "") +
+    '" vector-effect="non-scaling-stroke"/>';
+  const all = finished(account);
+  const own = (contact) =>
+    '<g style="' +
+    tone(contact) +
+    '">' +
+    missionsOf(contact)
+      .flatMap((m) =>
+        (m.after.filter((x) => storyById.get(x).contact === contact).length
+          ? m.after.filter((x) => storyById.get(x).contact === contact)
+          : m.contacts
+            ? []
+            : [null]
+        ).map((from) => {
+          const open = missionAt(account, "story:" + m.id).state !== "locked";
+          return line(
+            straight(from ? places[from] : faces[contact], places[m.id]),
+            open && (!from || done(account, from)),
+          );
+        }),
+      )
+      .join("") +
+    "</g>";
+  const from = (id, contact, lit) => line(curve(places[id], faces[contact]), lit);
+  const into = (contact, hub, to) =>
+    line(
+      curve(places[missionsOf(contact).at(-1).id], places[hub]),
+      all.includes(contact),
+      to,
+    );
+  const signal = missionAt(account, "story:signal").state !== "locked",
+    box = missionAt(account, "story:blackBox").state !== "locked";
+  return (
+    '<g style="' +
+    tone("relay") +
+    '">' +
+    from("wayOut", "stitch", done(account, "wayOut")) +
+    from("wayOut", "broker", done(account, "wayOut")) +
+    from("signal", "volt", done(account, "signal")) +
+    from("signal", "barrel", done(account, "signal")) +
+    line(straight(places.blackBox, faces.hound), done(account, "blackBox")) +
+    "</g>" +
+    '<g style="--tone:var(--gold)">' +
+    into("stitch", "signal", signal) +
+    into("broker", "signal", signal) +
+    into("volt", "blackBox", box) +
+    into("barrel", "blackBox", box) +
+    into("hound", "lastBroadcast") +
+    "</g>" +
+    Object.keys(contacts).map(own).join("")
+  );
+}
+const at = ([x, y]) =>
+  "left:" + ((100 * x) / W).toFixed(2) + "%;top:" + ((100 * y) / H).toFixed(2) + "%";
+const stateText = {
+  done: "Done",
+  ready: "Reward ready",
+  open: "Available",
+  locked: "Locked",
+};
+const share = (m) =>
+  m.goals.reduce((sum, goal, i) => sum + m.n[i] / goal.n, 0) / m.goals.length;
+const statusOf = (m) =>
+  m.state === "open" && share(m) > 0 ? "In progress" : stateText[m.state];
+// What opens a locked mission.
+function lockText(m) {
+  if (m.hub) return m.hub;
+  if (m.finale) return "Finish path A or B";
+  return "Finish " + m.after.map((id) => storyById.get(id).title).join(" or ");
+}
+// Something to do here right now: a reward or items in the stash.
+const calls = (account, m) =>
+  m.state === "ready" || offerOf(account, m).some((x) => x > 0);
+
+function node(account, m) {
+  const state = missionAt(account, "story:" + m.id);
+  return (
+    '<button class="msNode ' +
+    state.state +
+    (m.hub ? " hub" : "") +
+    (calls(account, state) ? " calls" : "") +
+    '" style="' +
+    at(places[m.id]) +
+    ";" +
+    tone(m.contact) +
+    '" data-open="' +
+    m.contact +
+    '" data-mission="' +
+    m.id +
+    '" title="' +
+    m.title +
+    '" aria-label="' +
+    m.title +
+    ", " +
+    statusOf(state) +
+    '"><i></i></button>' +
+    (m.hub
+      ? '<span class="msHub ' +
+        state.state +
+        '" style="' +
+        at(places[m.id]) +
+        '"><b>' +
+        m.title +
+        "</b><small>" +
+        (state.state === "locked" ? m.hub : statusOf(state)) +
+        "</small></span>"
+      : "")
+  );
+}
+function person(account, id) {
+  const { name, job } = contacts[id],
+    list = missionsOf(id).map((m) => missionAt(account, "story:" + m.id)),
+    open = list.some((m) => m.state !== "locked"),
+    count = list.filter((m) => m.state === "done").length;
+  const [first] = missionsOf(id);
+  return (
+    '<button class="msFace' +
+    (open ? "" : " locked") +
+    '" style="' +
+    at(faces[id]) +
+    ";" +
+    tone(id) +
+    '" data-open="' +
+    id +
+    '">' +
+    portrait(id) +
+    "<span><b>" +
+    name +
+    "</b><small>" +
+    (open || !first.after.length
+      ? job + " · " + count + " of " + list.length
+      : lockText(first)) +
+    "</small></span></button>"
+  );
+}
+function tree(account) {
+  const acts = [
+    ["Act 1", "First contact", 0, 46.5],
+    ["Act 2", "The bunker network", 47.2, 74],
+    ["Act 3", "Last broadcast", 74.7, 100],
+  ];
+  return (
+    '<div class="msTree"><div class="msField"><header>' +
+    acts
+      .map(
+        ([act, name, from, to]) =>
+          '<h3 style="left:' +
+          from +
+          "%;width:" +
+          (to - from) +
+          '%">' +
+          act +
+          "<small>" +
+          name +
+          "</small></h3>",
+      )
+      .join("") +
+    '</header><div class="msMap"><svg viewBox="0 0 ' +
+    W +
+    " " +
+    H +
+    '" preserveAspectRatio="none" aria-hidden="true">' +
+    treeLines(account) +
+    "</svg>" +
+    Object.keys(contacts)
+      .map((id) => person(account, id))
+      .join("") +
+    story.map((m) => node(account, m)).join("") +
+    "</div></div></div>"
+  );
+}
+
+const pay = (m) =>
+  "+" + n(m.xp) + " XP · " + credits(m.credits);
+// Goals of a mission. Items get a tile, the rest a line with a bar.
+function goals(account, m) {
+  const offer = offerOf(account, m),
+    hands = m.goals.map((goal, i) => [goal, i]).filter(([goal]) => goal.on === "hand"),
+    others = m.goals.map((goal, i) => [goal, i]).filter(([goal]) => goal.on !== "hand");
+  return (
+    (hands.length
+      ? '<h4>Hand in from stash</h4><div class="msItems">' +
+        hands
+          .map(
+            ([goal, i]) =>
+              '<div class="' +
+              items[goal.id].grade +
+              (m.n[i] >= goal.n ? " full" : "") +
+              '" data-product="' +
+              goal.id +
+              '"><i></i><b>' +
+              items[goal.id].name +
+              "</b><span>" +
+              m.n[i] +
+              " / " +
+              goal.n +
+              (offer[i] ? "<em>" + offer[i] + " in stash</em>" : "") +
+              "</span></div>",
+          )
+          .join("") +
+        "</div>"
+      : "") +
+    (others.length
+      ? "<h4>In raids</h4>" +
+        others.map(([goal, i]) => progressLine(goalText(goal), m.n[i], goal)).join("")
+      : "")
+  );
+}
+const progressLine = (label, value, goal) =>
+  '<div class="msGoal' +
+  (value >= goal.n ? " full" : "") +
+  '"><span>' +
+  label +
+  "<em>" +
+  n(value) +
+  " / " +
+  n(goal.n) +
+  '</em></span><span class="xpBar"><i style="transform:scaleX(' +
+  value / goal.n +
+  ')"></i></span></div>';
+function actionOf(account, m, primary = "primary") {
+  const total = offerOf(account, m).reduce((a, b) => a + b, 0);
+  if (m.state === "ready")
+    return '<button class="' + primary + '" data-collect="' + m.key + '">Collect reward</button>';
+  if (total)
+    return (
+      '<button class="' +
+      primary +
+      '" data-hand="' +
+      m.key +
+      '">Hand in ' +
+      total +
+      (total === 1 ? " item" : " items") +
+      "</button>"
+    );
+  return "";
+}
+function detail(account, m) {
+  const action = actionOf(account, m);
+  const asks = m.goals.some((goal, i) => goal.on === "hand" && m.n[i] < goal.n);
+  return (
+    '<section class="msDetail" aria-live="polite"><h2>' +
+    m.title +
+    "</h2><p>“" +
+    m.quote +
+    "”</p>" +
+    goals(account, m) +
+    "<h4>Reward</h4><p class=\"msPay\">" +
+    pay(m) +
+    "</p>" +
+    (m.finale || m.id === "lastBroadcast"
+      ? '<p class="msBonus">' +
+        contactPerks[m.contact][0] +
+        ": " +
+        contactPerks[m.contact][1].toLowerCase() +
+        "</p>"
+      : "") +
+    (action ||
+      '<p class="msNote ' +
+        m.state +
+        '">' +
+        (m.state === "done"
+          ? icon("check") + "Done"
+          : m.state === "locked"
+            ? icon("lock") + lockText(m)
+            : asks
+              ? "Nothing to hand in yet. Look for these items in raids."
+              : "Progress counts in raids and stays after death.") +
+        "</p>") +
+    "</section>"
+  );
+}
+// Cards of a contact. Columns and rows in percent of the middle part.
+const boards = {
+  relay: [[21, 14], [21, 47], [21, 80], [71, 14], [71, 47], [71, 80]],
+  hound: [[16, 47], [50, 22], [50, 75], [84, 47]],
+  other: [[16, 16], [16, 47], [50, 25], [50, 74], [84, 47]],
+};
+function board(account, id, picked) {
+  const list = missionsOf(id),
+    spots = boards[id] ?? boards.other,
+    spot = new Map(list.map((m, i) => [m.id, spots[i]]));
+  const lines = list
+    .flatMap((m, i) => {
+      // Relay's later missions depend on other contacts, but follow one another.
+      const before = m.contacts ? [list[i - 1].id] : m.after.filter((x) => spot.has(x));
+      return before.map((x) => {
+        const [ax, ay] = spot.get(x),
+          [bx, by] = spot.get(m.id),
+          middle = (ax + bx) / 2;
+        return (
+          '<path d="M' +
+          (ax === bx
+            ? `${ax} ${ay}V${by}`
+            : `${ax} ${ay}H${middle}V${by}H${bx}`) +
+          '" class="' +
+          (done(account, x) &&
+          missionAt(account, "story:" + m.id).state !== "locked"
+            ? "lit"
+            : "") +
+          '" vector-effect="non-scaling-stroke"/>'
+        );
+      });
+    })
+    .join("");
+  return (
+    '<div class="msBoard"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+    lines +
+    "</svg>" +
+    list
+      .map((m) => {
+        const now = missionAt(account, "story:" + m.id),
+          [x, y] = spot.get(m.id);
+        return (
+          '<div class="msCard ' +
+          now.state +
+          (calls(account, now) ? " calls" : "") +
+          '" style="left:' +
+          x +
+          "%;top:" +
+          y +
+          '%">' +
+          (m.path
+            ? "<small>Path " + m.path + " · " + (m.path === "A" ? "Hand in" : "Raid") + "</small>"
+            : "") +
+          '<button data-mission="' +
+          m.id +
+          '" aria-pressed="' +
+          (m.id === picked) +
+          '"><b>' +
+          m.title +
+          "</b><span>" +
+          (now.state === "locked" ? icon("lock") + lockText(m) : statusOf(now)) +
+          "</span></button></div>"
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
+function contactScreen(account, id, picked) {
+  const { name, job } = contacts[id],
+    list = missionsOf(id),
+    count = list.filter((m) => done(account, m.id)).length,
+    [perkName, perkText, , later] = contactPerks[id],
+    owned = finished(account).includes(id);
+  return (
+    '<div class="msContact" style="' +
+    tone(id) +
+    '"><img class="room" src="' +
+    room(id) +
+    '" alt=""><aside><button class="msBack" data-page="story">All missions</button>' +
+    portrait(id) +
+    "<h2>" +
+    name +
+    "</h2><small>" +
+    job +
+    '</small><div class="msCount"><span class="xpBar"><i style="transform:scaleX(' +
+    count / list.length +
+    ')"></i></span>' +
+    count +
+    " of " +
+    list.length +
+    ' missions</div><div class="msPerk' +
+    (owned ? " owned" : "") +
+    '"><b>' +
+    icon(owned ? "check" : "lock") +
+    perkName +
+    "</b><p>" +
+    perkText +
+    ". " +
+    (later ? "Works once the base opens. " : "") +
+    (owned ? "" : "Finish " + (id === "relay" ? "Last broadcast" : name + "’s last mission") + " to get it.") +
+    "</p></div></aside>" +
+    board(account, id, picked) +
+    detail(account, missionAt(account, "story:" + picked)) +
+    "</div>"
+  );
+}
+const wait = (kind, now) => {
+  const ms = turnEnds(kind, now),
+    hours = Math.ceil(ms / 36e5);
+  return "New in " + (hours > 48 ? Math.floor(hours / 24) + " days" : hours > 1 ? hours + " h" : waitText(ms));
+};
+function dailies(account, now) {
+  return (
+    '<section class="msDaily"><header><h3>Daily missions</h3><small>' +
+    wait("daily", now) +
+    "</small></header><ul>" +
+    tasksOf(account, "daily")
+      .map(
+        (m) =>
+          '<li class="' +
+          m.state +
+          '" style="' +
+          tone(m.contact) +
+          '">' +
+          portrait(m.contact) +
+          "<span><b>" +
+          m.title +
+          "</b><small>" +
+          contacts[m.contact].name +
+          " · " +
+          m.goals.map((goal, i) => n(m.n[i]) + " / " + n(goal.n)).join(", ") +
+          "</small></span>" +
+          (m.state === "done"
+            ? '<em class="msOk">' + icon("check") + "Done</em>"
+            : actionOf(account, m, "msQuick") || "<em>+" + m.xp + " XP</em>") +
+          "</li>",
+      )
+      .join("") +
+    "</ul></section>"
+  );
+}
+function weeklies(account, now) {
+  return (
+    '<div class="msWeekly"><p>' +
+    wait("weekly", now) +
+    " · Progress counts in raids and stays after death.</p>" +
+    tasksOf(account, "weekly")
+      .map(
+        (m) =>
+          '<article class="' +
+          m.state +
+          '" style="' +
+          tone(m.contact) +
+          '"><header>' +
+          portrait(m.contact) +
+          "<div><h3>" +
+          m.title +
+          "</h3><small>" +
+          contacts[m.contact].name +
+          "</small></div></header>" +
+          goals(account, m) +
+          '<footer><p class="msPay">' +
+          pay(m) +
+          "</p>" +
+          (m.state === "done"
+            ? '<p class="msNote done">' + icon("check") + "Done</p>"
+            : actionOf(account, m)) +
+          "</footer></article>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+
+// The last page stays open between visits. `changed` runs after a hand-in or a
+// reward and gets what was paid, null for a hand-in.
+const seen = { page: "story", contact: null, mission: null };
+export function showMissions(root, account, { paint, changed, reset = false }) {
+  if (reset) Object.assign(seen, { page: "story", contact: null });
+  const choose = (contact, id) => {
+    const list = missionsOf(contact).map((m) => missionAt(account, "story:" + m.id));
+    seen.page = "contact";
+    seen.contact = contact;
+    seen.mission =
+      id ??
+      (list.find((m) => calls(account, m)) ??
+        list.find((m) => m.state === "open") ??
+        list.find((m) => m.state === "locked") ??
+        list.at(-1)
+      ).id;
+  };
+  function draw() {
+    const now = Date.now(),
+      field = root.querySelector(".msTree"),
+      left = field?.scrollLeft ?? 0;
+    const tabs = [
+      ["story", "Story"],
+      ["weekly", "Weekly"],
+    ];
+    root.innerHTML =
+      '<div class="missions">' +
+      (seen.page === "contact"
+        ? contactScreen(account, seen.contact, seen.mission)
+        : '<img class="room" src="' +
+          room("relay") +
+          '" alt=""><header class="msHead"><h2>Missions</h2><div>' +
+          tabs
+            .map(
+              ([id, label]) =>
+                '<button data-page="' +
+                id +
+                '" aria-pressed="' +
+                (seen.page === id) +
+                '">' +
+                label +
+                "</button>",
+            )
+            .join("") +
+          "</div></header>" +
+          (seen.page === "weekly" ? weeklies(account, now) : tree(account)) +
+          dailies(account, now)) +
+      "</div>";
+    if (left) root.querySelector(".msTree")?.scrollTo(left, 0);
+    paint(root);
+  }
+  function act(button) {
+    const { page, open, mission, hand, collect: take } = button.dataset;
+    if (page) seen.page = page;
+    else if (open) choose(open, mission);
+    else if (mission) seen.mission = mission;
+    else if (hand) {
+      if (!handIn(account, hand)) return;
+      changed(null);
+    } else if (take) {
+      const paid = collect(account, take);
+      if (!paid) return;
+      // The next open mission of the contact takes the place of this one.
+      if (seen.page === "contact") choose(seen.contact);
+      draw();
+      return changed(paid);
+    } else return;
+    draw();
+    root
+      .querySelector(
+        mission && !open ? '[data-mission="' + mission + '"]' : ".primary, [aria-pressed=true]",
+      )
+      ?.focus({ preventScroll: true });
+  }
+  root.firstChild?.remove?.();
+  draw();
+  return {
+    act,
+    draw,
+    // Escape leaves a contact first.
+    back() {
+      if (seen.page !== "contact") return false;
+      seen.page = "story";
+      draw();
+      return true;
+    },
+  };
+}
+
+// The panel beside the character in the menu.
+let dailyShown = "";
+export function showDaily(account, panel, now = Date.now()) {
+  const list = tasksOf(account, "daily");
+  const html =
+    "<header><h2>Daily missions</h2><small>" +
+    wait("daily", now) +
+    "</small></header>" +
+    list
+      .map((m) => {
+        const goal = m.goals[0];
+        return (
+          '<button data-tab="missions" class="' +
+          m.state +
+          '"><span><b>' +
+          m.title +
+          "</b><em>" +
+          (m.state === "done" ? "Done" : m.state === "ready" ? "Reward ready" : "+" + m.xp + " XP") +
+          '</em></span><span class="xpBar"><i style="transform:scaleX(' +
+          share(m) +
+          ')"></i></span><small>' +
+          n(m.n[0]) +
+          "/" +
+          n(goal.n) +
+          "</small></button>"
+        );
+      })
+      .join("");
+  if (dailyShown !== html) panel.innerHTML = dailyShown = html;
+}
+
+// Missions that moved in a raid, for the end screens. `moved` holds their keys.
+export function missionReport(account, moved) {
+  if (!moved.size) return "";
+  const list = [...moved]
+    .map((key) => missionAt(account, key))
+    .sort((a, b) => (b.state === "ready") - (a.state === "ready"));
+  const shown = list.slice(0, 4);
+  return (
+    '<section class="msReport" aria-label="Missions">' +
+    shown
+      .map(
+        (m) =>
+          '<span class="' +
+          m.state +
+          '"><b>' +
+          m.title +
+          "</b><em>" +
+          (m.state === "ready"
+            ? icon("check") + "Reward ready"
+            : m.goals
+                .map((goal, i) => n(m.n[i]) + " / " + n(goal.n))
+                .join(", ")) +
+          "</em></span>",
+      )
+      .join("") +
+    (list.length > shown.length
+      ? "<small>+" + (list.length - shown.length) + " more</small>"
+      : "") +
+    "</section>"
+  );
+}

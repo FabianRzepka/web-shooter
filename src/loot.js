@@ -1,4 +1,5 @@
 import {
+  perk,
   arms,
   limitedCargo,
   packedGun,
@@ -49,6 +50,60 @@ function weaponLoot(rng, id, elite) {
   }
   return result;
 }
+// Finds of each container type, with the chance of every item. They take the
+// place of the tokens and chips that the older rolls would give, at about the
+// same total value per raid. See docs/ECONOMY.md.
+export const finds = {
+  medical: { antibiotics: 0.22, blood: 0.28, surgicalKit: 0.08 },
+  tools: { wire: 0.4, cpu: 0.15, powerCell: 0.05, drive: 0.04, core: 0.02 },
+  arms: { weaponParts: 0.2, oil: 0.25, lens: 0.05 },
+  field: {
+    coin: 0.06,
+    cpu: 0.13,
+    wire: 0.1,
+    weaponParts: 0.1,
+    powerCell: 0.03,
+    drive: 0.02,
+    watch: 0.02,
+    silverCase: 0.01,
+    documents: 0.005,
+  },
+  locker: {
+    blood: 0.07,
+    antibiotics: 0.07,
+    coin: 0.02,
+    gear: 0.02,
+    watch: 0.02,
+    surgicalKit: 0.02,
+    silverCase: 0.01,
+    documents: 0.003,
+  },
+  // Only when the trunk would hold a chip or a token.
+  trunk: {
+    cpu: 0.3,
+    wire: 0.17,
+    oil: 0.17,
+    coin: 0.12,
+    watch: 0.11,
+    silverCase: 0.08,
+    documents: 0.05,
+  },
+};
+function addFind(list, type, rng) {
+  let taken = 0;
+  for (let i = list.length; i--; )
+    if (list[i] === "coin" || list[i] === (type === "tools" ? "core" : "gear")) {
+      list.splice(i, 1);
+      taken++;
+    }
+  if (type === "trunk" && !taken) return list;
+  let roll = rng();
+  const id = Object.keys(finds[type]).find(
+    (x) => (roll -= finds[type][x]) < 0,
+  );
+  if (id) list.push(id);
+  return list;
+}
 // Rolls are per container, once per raid. Weapons come with matching supplies.
 export function rollSupply(type, rng = Math.random) {
   const choose = (pool) => pick(rng, pool);
@@ -59,7 +114,7 @@ export function rollSupply(type, rng = Math.random) {
       choose(["bandage", "med", "armor", "gear"]),
     ];
     if (rng() < 0.45) cargo.push(choose(["grip", "angle", "coin", "armor"]));
-    return limitedCargo(cargo, 12);
+    return limitedCargo(addFind(cargo, type, rng), 12);
   }
   if (type === "cabin") return weaponLoot(rng, choose(["spark", "ak", "badger"]), false);
   if (type === "safe")
@@ -143,11 +198,14 @@ export function rollSupply(type, rng = Math.random) {
       );
     if (rng() < 0.23) out.push(choose(["reflex", "angle", "coin", "helmet"]));
   }
+  addFind(out, type, rng);
   if (type !== "locker" && rng() < 0.004) out.push("goldKey");
   if (["locker", "arms", "field"].includes(type) && rng() < 0.08)
     out.push("knife");
   return out;
 }
+// Raiders carry the tags that Hound collects.
+export const tagChance = 0.25;
 export function patrolKit(index, raider, rng = Math.random) {
   const mods = {};
   if (index === 2) {
@@ -183,12 +241,14 @@ export const searchGrades = {
   violet: 0.35,
   gold: 0.5,
 };
-export function searchTime(id) {
+export function searchTime(id, p) {
   const data = items[id];
   if (!data) return 0.4;
   let t = 0.35 + 0.25 * (area(id) - 1) + (searchGrades[data.grade] ?? 0.1);
   if (["vest", "helmet", "pack"].includes(data.slot)) t += 0.7;
   if (data.gun != null) t += 0.3;
+  t *= perk(p, "search");
+  if (["vest", "helmet", "pack"].includes(data.slot)) t *= perk(p, "bigSearch");
   return Math.round(t * 100) / 100;
 }
 export const searching = (c) => !!c?.hidden?.length;
@@ -203,12 +263,12 @@ export function beginSearch(c) {
   return c.hidden.length > 0;
 }
 // Advance the search clock; returns how many items were uncovered.
-export function advanceSearch(c, dt) {
+export function advanceSearch(c, dt, p) {
   if (!searching(c)) return 0;
   c.searchClock += dt;
   let found = 0;
-  while (c.hidden.length && c.searchClock >= searchTime(c.hidden[0])) {
-    c.searchClock -= searchTime(c.hidden[0]);
+  while (c.hidden.length && c.searchClock >= searchTime(c.hidden[0], p)) {
+    c.searchClock -= searchTime(c.hidden[0], p);
     c.loot.push(c.hidden.shift());
     found++;
   }

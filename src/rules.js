@@ -332,6 +332,22 @@ export const items = {
   },
   gear: { name: "Microchip", value: 9000, icon: "chip", grade: "blue" },
   coin: { name: "Gold token", value: 5000, icon: "coin", grade: "gold" },
+  // Found only in raids. Contacts ask for them, and they sell at full
+  // value.
+  wire: { name: "Copper wire", value: 2000, icon: "bolt", grade: "grey", exclusive: true },
+  oil: { name: "Gun oil", value: 2500, icon: "repair", grade: "grey", exclusive: true },
+  blood: { name: "Blood sample", value: 3000, icon: "med", grade: "green", exclusive: true },
+  weaponParts: { name: "Weapon parts", value: 4000, icon: "boltPart", grade: "green", exclusive: true },
+  antibiotics: { name: "Antibiotics", value: 5000, icon: "med", grade: "green", exclusive: true },
+  tag: { name: "Operator tag", value: 6000, icon: "badge", grade: "blue", exclusive: true },
+  cpu: { name: "CPU", value: 7000, icon: "chip", grade: "blue", exclusive: true },
+  lens: { name: "Optical lens", value: 8000, icon: "scope", grade: "blue", exclusive: true },
+  powerCell: { name: "Power cell", value: 9000, icon: "bolt", grade: "blue", width: 2, exclusive: true },
+  watch: { name: "Old watch", value: 11000, icon: "clock", grade: "violet", exclusive: true },
+  drive: { name: "Hard drive", value: 12000, icon: "chip", grade: "violet", exclusive: true },
+  surgicalKit: { name: "Surgical kit", value: 14000, icon: "med", grade: "violet", width: 2, exclusive: true },
+  silverCase: { name: "Silver case", value: 16000, icon: "gem", grade: "violet", exclusive: true },
+  documents: { name: "Secret documents", value: 20000, icon: "badge", grade: "gold", exclusive: true },
   bandage: {
     name: "Bandage",
     effect: "Stops bleeding and restores up to 20 health",
@@ -630,6 +646,33 @@ export function weapon(i, mods) {
   }
   return stats;
 }
+// What skills and finished contacts change. `p.perks` holds the differences and
+// exists only in raids and in the menu, see skills.js.
+const plainPerks = {
+  care: 1,
+  careWalk: 0.25,
+  plate: 1,
+  bandage: 20,
+  med: 50,
+  bleed: 1,
+  stopBleed: false,
+  stamina: 100,
+  recovery: 0.95,
+  regen: 1,
+  sprint: 1,
+  restart: 30,
+  swap: 1,
+  load: 1,
+  quick: 4,
+  kg: 35,
+  search: 1,
+  bigSearch: 1,
+  appraise: false,
+  sense: false,
+  pocket: false,
+  buyback: 0.1,
+};
+export const perk = (p, name) => p?.perks?.[name] ?? plainPerks[name];
 export function fresh() {
   return {
     hp: 100,
@@ -805,9 +848,10 @@ export const quickItems = ["med", "armor", "bandage"];
 export const quickKey = 4;
 // Each quick-use slot holds at most this many units; spares ride in the backpack
 // and have to be moved over by hand.
-export const quickLimit = 4;
+export const quickLimit = plainPerks.quick;
+export const quickMax = (p) => perk(p, "quick");
 export const quickRoom = (p, id) =>
-  Math.max(0, quickLimit - (p[baseId(id)] ?? 0));
+  Math.max(0, quickMax(p) - (p[baseId(id)] ?? 0));
 export const baseId = (id) => items[id]?.stackBase ?? id;
 export const count = (id) => items[id]?.count ?? 1;
 export const stackId = (id, n) => (n === 1 ? baseId(id) : baseId(id) + "~" + n);
@@ -1178,20 +1222,23 @@ export function hurt(p, h, zone = "body", type = 0) {
 }
 export function staminaStep(p, dt, wantsSprint) {
   if (wantsSprint && !p.exhausted && p.stamina > 0) {
-    p.stamina = Math.max(0, p.stamina - 16 * dt);
-    p.recovery = 0.95;
+    p.stamina = Math.max(0, p.stamina - 16 * perk(p, "sprint") * dt);
+    p.recovery = perk(p, "recovery");
     p.exhausted = p.stamina === 0;
     return true;
   }
   const available = Math.max(0, dt - p.recovery);
   p.recovery = Math.max(0, p.recovery - dt);
-  p.stamina = Math.min(100, p.stamina + 22 * available);
-  if (p.stamina >= 30) p.exhausted = false;
+  p.stamina = Math.min(
+    perk(p, "stamina"),
+    p.stamina + 22 * perk(p, "regen") * available,
+  );
+  if (p.stamina >= perk(p, "restart")) p.exhausted = false;
   return false;
 }
 export function tick(p, dt, distance) {
   if (p.bleeding) {
-    p.bleedTime += dt;
+    p.bleedTime += dt / perk(p, "bleed");
     const seconds = Math.floor(p.bleedTime + 1e-8);
     p.bleedTime -= seconds;
     p.hp = Math.max(0, p.hp - seconds);
@@ -1212,7 +1259,8 @@ export function supplyError(p, id, list, index) {
   }
   if (!quickItems.includes(id) || (list ? baseId(list[index]) !== id : !p[id]))
     return "No supplies left";
-  if (id === "bandage" && p.bleeding) return "";
+  if (p.bleeding && (id === "bandage" || (id === "med" && perk(p, "stopBleed"))))
+    return "";
   if (items[id].heal) return p.hp >= 100 ? "Health full" : "";
   const vest = items[p.worn.vest];
   if (!vest) return "Equip a vest first";
@@ -1220,9 +1268,9 @@ export function supplyError(p, id, list, index) {
 }
 export function use(p, id, list, index) {
   if (supplyError(p, id, list, index)) return false;
-  if (items[id].heal) p.hp = Math.min(100, p.hp + items[id].heal);
+  if (items[id].heal) p.hp = Math.min(100, p.hp + perk(p, id));
   if (id === "repair") p.worn.helmet = items[p.worn.helmet].base;
-  else if (id === "bandage") {
+  else if (id === "bandage" || (id === "med" && perk(p, "stopBleed"))) {
     p.bleeding = false;
     p.bleedTime = 0;
   } else if (id === "armor") {
@@ -1238,10 +1286,10 @@ export function value(p) {
 }
 // Valuables sell at full value. Anything the shop stocks sells at a small fraction of
 // its worn price, so found weapons and ammo never outearn the valuables.
-export const buyback = 0.1;
-export function sellPrice(id) {
+export const buyback = plainPerks.buyback;
+export function sellPrice(id, rate = buyback) {
   const { price } = itemInfo(id);
-  return items[id].value ? price : Math.round(price * buyback);
+  return items[id].value ? price : Math.round(price * rate);
 }
 export const saleValue = (list) =>
   list.reduce((sum, id) => sum + sellPrice(id), 0);
@@ -1287,6 +1335,20 @@ const kg = {
   core: 0.9,
   coin: 0.08,
   gear: 0.23,
+  wire: 0.35,
+  oil: 0.2,
+  blood: 0.05,
+  weaponParts: 0.6,
+  antibiotics: 0.1,
+  tag: 0.03,
+  cpu: 0.06,
+  lens: 0.12,
+  powerCell: 1.4,
+  watch: 0.09,
+  drive: 0.4,
+  surgicalKit: 0.9,
+  silverCase: 0.3,
+  documents: 0.25,
   scope: 0.46,
   lightStock: 0.35,
   heavyStock: 0.62,
@@ -1296,7 +1358,7 @@ const kg = {
   pulse: 0.14,
   badgerMag: 0.4,
 };
-export const weightLimit = 35;
+export const weightLimit = (p) => perk(p, "kg");
 // Shop prices in credits. See docs/ECONOMY.md for the scale and rationale.
 const prices = {
   goldKey: 200000,

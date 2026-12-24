@@ -62,9 +62,10 @@
         <button data-tab="weapons">Weapons</button>
         <button data-tab="operator">Operator</button>
         <button data-tab="shop" id="shop">Shop</button>
+        <button data-tab="missions">Missions<em id="missionCount" hidden></em></button>
       </nav>
       <div id="tools">
-        <div id="points" role="img"></div>
+        <button id="points"></button>
         <div id="funds"><i data-icon="coin"></i><b id="balance"></b></div>
         <button id="career"></button>
         <button
@@ -97,7 +98,10 @@
         >
         </button>
       </section>
-      <section id="unlocks" aria-label="Next unlocks"></section>
+      <div id="agenda">
+        <section id="daily" aria-label="Daily missions"></section>
+        <section id="unlocks" aria-label="Next unlocks"></section>
+      </div>
 
       <section id="studio" hidden></section>
       <section id="uniform" hidden aria-label="Customize">
@@ -185,6 +189,7 @@
         </div>
       </aside>
       <div id="safeMarker" hidden><i data-icon="key"></i><strong></strong></div>
+      <div id="itemMarker" hidden><i data-icon="point"></i><strong></strong></div>
       <div id="alarm" hidden></div>
       <div id="waypoint">
         <div data-icon="exit"></div>

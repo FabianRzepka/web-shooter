@@ -11,7 +11,8 @@ import {
   count,
   quickItems,
   quickKey,
-  quickLimit,
+  quickMax,
+  perk,
   magSlots,
   magOf,
   roundsIn,
@@ -124,7 +125,7 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
       : "") +
     (loot?.global && source.act === "take"
       ? '<button data-cmd="sellOne">Sell · ' +
-        money(sellPrice(source.item)) +
+        money(sellPrice(source.item, perk(p, "buyback"))) +
         "</button>"
       : "") +
     entries
@@ -211,6 +212,7 @@ function item(id, i, source, cell) {
   return (
     '<button class="pocket ' +
     data.grade +
+    (wanted[baseId(id)] ? " wanted" : "") +
     '"' +
     attr +
     ' data-act="' +
@@ -419,7 +421,9 @@ function showStats(p, element) {
       <div class="statNote">Spread diameter at 25 m, first shot standing still · Recoil per round, first 10 rounds</div>`;
   }
   const sale =
-    element.dataset.act === "gun" ? 0 : sellPrice(element.dataset.item) * qty;
+    element.dataset.act === "gun"
+      ? 0
+      : sellPrice(element.dataset.item, perk(p, "buyback")) * qty;
   panel.innerHTML += `<footer>${(info.mass * qty).toFixed(2)} kg <b>${money(info.price * qty)}</b>${sale ? `<small>Sells for ${money(sale)}</small>` : ""}</footer>`;
   const box = panel.parentElement.getBoundingClientRect(),
     at = element.getBoundingClientRect();
@@ -452,16 +456,21 @@ function equippedSlot(p, name) {
  ${attachmentRow(p, i)}
  ${id ? '<button class="unstrap" data-act="unstrap" data-slot="' + name + '" title="Move to pack">×</button>' : ""}</div>`;
 }
+// The operator and the items that missions ask for, for the tiles below.
+let searcher = null,
+  wanted = {};
 // While a container is being searched, the item being uncovered is shown as a
 // tile of its real footprint (a rifle already takes 3 cells) with a spinner and
 // a bar that fills over its search time. Its cells are reserved, so the tile
 // stays put while items are taken or added, and the item appears right there.
 function seekTile(loot) {
-  const time = searchTime(loot.hidden[0]);
+  const time = searchTime(loot.hidden[0], searcher);
   return (
     '<div style="' +
     span(loot.hidden[0]) +
-    '" class="pocket searching" title="Searching…"><div class="seekSpin"></div><b class="seekBar" style="animation-duration:' +
+    '" class="pocket searching' +
+    (perk(searcher, "appraise") ? " " + items[loot.hidden[0]].grade : "") +
+    '" title="Searching…"><div class="seekSpin"></div><b class="seekBar" style="animation-duration:' +
     time +
     "s;animation-delay:-" +
     Math.min(loot.searchClock || 0, time).toFixed(2) +
@@ -520,7 +529,11 @@ function magTiles(p) {
     return `<button class="pocket magSlot ${items[id].grade}" data-act="mag" data-mag="${k}" data-i="${k}" data-item="${id}" draggable="true"><i>${icon(items[id].icon)}</i><b class="qty rounds">${roundsIn(id)}</b></button>`;
   }).join("");
 }
-export function inventory(p, loot, credits = 0) {
+// `needs` are the items that missions ask for. `spare` is the value of the
+// valuables that the bulk sale takes.
+export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0 } = {}) {
+  searcher = p;
+  wanted = needs;
   const base = !!loot?.global;
   const cells = arrange(p);
 
@@ -530,7 +543,7 @@ export function inventory(p, loot, credits = 0) {
   const quick = p.quickSlots
     .map(
       (id, i) =>
-        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id].icon)}</i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickLimit}</b></button>`,
+        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id].icon)}</i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p)}</b></button>`,
     )
     .join("");
   const title = base
@@ -542,7 +555,7 @@ export function inventory(p, loot, credits = 0) {
         : (supplyTypes[loot?.type]?.[0] ?? "Chest");
   return `<div class="floatBar"><strong title="${money(credits)}">◈ &nbsp;${money(credits, true)}</strong><button data-act="play"><kbd>ESC</kbd> Close</button></div>
  <div class="workshop">
- <section class="kitPanel"><div class="equipmentRail"><h3>Equipment <small class="mass">${mass.toFixed(1)} / ${weightLimit} kg ${meter(mass, weightLimit)}</small></h3>
+ <section class="kitPanel"><div class="equipmentRail"><h3>Equipment <small class="mass">${mass.toFixed(1)} / ${weightLimit(p)} kg ${meter(mass, weightLimit(p))}</small></h3>
  <div class="pair">${equippedSlot(p, "primary")}${equippedSlot(p, "sidearm")}</div>
  <div class="sockets">${["helmet", "pack", "vest"].map((k) => slot(p, k)).join("")}</div>
  <div class="hotbar magBar"><h3>Magazines <small>${(p.mags ?? []).length} / ${magSlots(p)}</small></h3>${slot(p, "pouch")}${magTiles(p)}</div>
@@ -554,7 +567,7 @@ export function inventory(p, loot, credits = 0) {
    loot
      ? `<h3>${title}<small>${searching(loot) ? "Searching…" : used(loot.loot)}</small>${sort("loot")}</h3>
  <div class="lootList" data-drop="loot" data-cols="${columnsOf(loot.loot)}" style="--cols:${columnsOf(loot.loot)}">${lootGrid(loot)}</div>
- ${base ? '<button class="collect" data-act="unload">Store pockets</button><button class="collect" data-act="sell">Sell valuables · ' + money(value({ bag: loot.loot })) + "</button>" : loot.loot.length ? '<button class="collect" data-act="all">Take all</button>' : ""}`
+ ${base ? '<button class="collect" data-act="unload">Store pockets</button><button class="collect" data-act="sell">Sell valuables · ' + money(sale) + "</button>" : loot.loot.length ? '<button class="collect" data-act="all">Take all</button>' : ""}`
      : ""
  }</section>
  </div><div class="advice" id="advice">Ctrl + click to transfer · Right-click for actions${base ? "" : " · Drag outside to drop"}</div>`;
@@ -696,6 +709,7 @@ export function bindInventory(root, getState, action, notify, preview) {
         ? data.name + " · Select to equip · Drag to a free space to store"
         : data
           ? data.name +
+            (wanted[baseId(id)] ? "  •  A mission needs it" : "") +
             "  •  " +
             (data.effect || (data.value ? money(data.value) : "Supplies")) +
             (!compatible(p.index, id)

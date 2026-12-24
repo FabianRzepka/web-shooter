@@ -35,12 +35,14 @@ try {
     () => window.debugGame && !document.querySelector("#deploy").disabled,
   );
   await page.evaluate((price) => {
+    // The key goes on sale at level 32.
+    debugGame.state.account.xp = 40000;
     debugGame.state.account.credits = price;
   }, itemInfo("goldKey").price);
   await click("#shop");
   await click('[data-category="Valuables"]');
   await click('[data-id="goldKey"]');
-  await click('[data-act="openStorage"]');
+  await click("[data-tab=stash]");
   await click('.lootList [data-item="goldKey"]');
   await key("Tab");
   for (const id of ["start", "outpost", "deploy"]) await click("#" + id);

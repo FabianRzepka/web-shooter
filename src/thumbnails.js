@@ -2,6 +2,7 @@ import { thumbnailArt } from "virtual:weapon-assets";
 import { skinChoice } from "./skins.js";
 import { careModel } from "./fieldCare.js";
 import { knifeModel } from "./knife.js";
+import { isValuable, valuableModel } from "./valuables.js";
 import * as T from "three";
 import { box, cyl, ball, bake } from "./art.js";
 import { items } from "./rules.js";
@@ -35,6 +36,7 @@ export async function prepareAtlas() {
 function supplies(id) {
   if (id === "bandage" || id === "repair") return careModel(id);
   if (id === "knife") return knifeModel();
+  if (isValuable(id)) return valuableModel(id);
   const g = new T.Group();
   const ink = 0x202838,
     metal = 0x8795a1,

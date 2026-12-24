@@ -1,4 +1,12 @@
-import { FISTS, spare, plateHP, items, mounts, quickKey } from "./rules.js";
+import {
+  FISTS,
+  spare,
+  perk,
+  plateHP,
+  items,
+  mounts,
+  quickKey,
+} from "./rules.js";
 import { buildings, roads } from "./world.js";
 import { elevation } from "./terrain.js";
 import {
@@ -162,7 +170,7 @@ export function gear(p, supply) {
     track.style.setProperty("--hp", hp);
     track.closest(".line").classList.toggle("lowHealth", p.hp <= 30);
   }
-  const heal = items[supply?.id]?.heal ?? 0;
+  const heal = items[supply?.id]?.heal ? perk(p, supply.id) : 0;
   $("lifePreview").style.width = Math.min(100 - p.hp, heal) + "%";
   const bleeding = p.bleeding && p.hp > 0,
     wound = $("bleedEdges");
@@ -201,9 +209,10 @@ export function gear(p, supply) {
         ? "low"
         : "";
   nameGun(gun?.name ?? items[p.worn.melee]?.name ?? "Fists");
-  $("stamina").style.width = p.stamina + "%";
+  const breath = perk(p, "stamina");
+  $("stamina").style.width = (100 * p.stamina) / breath + "%";
   $("stamina").classList.toggle("tired", p.exhausted);
-  $("stamina").closest(".line").classList.toggle("rested", p.stamina >= 100);
+  $("stamina").closest(".line").classList.toggle("rested", p.stamina >= breath);
   $("helmetStatus").hidden = !p.worn.helmet;
   $("vestStatus").hidden = !p.worn.vest;
   const helmet = durability(p);
@@ -400,7 +409,7 @@ export function mapDraw(trees) {
     t.stroke();
   }
   const mini = $("map").getContext("2d");
-  return function (x, z, yaw, markSafe, canvas) {
+  return function (x, z, yaw, markSafe, canvas, finds = []) {
     const full = !!canvas,
       c = full ? canvas.getContext("2d") : mini;
     const exit = nearestExit({ x, z });
@@ -488,6 +497,16 @@ export function mapDraw(trees) {
       c.fill();
       c.fillRect(-0.49, -0.42, 0.98, 2.18);
       c.restore();
+    }
+    // Containers with items for missions.
+    for (const { x, z } of finds) {
+      c.fillStyle = "#7fe3cf";
+      c.strokeStyle = "#12302c";
+      c.lineWidth = 0.7;
+      c.beginPath();
+      c.arc(x, z, 2.1, 0, 7);
+      c.fill();
+      c.stroke();
     }
     for (const point of exits) {
       c.save();

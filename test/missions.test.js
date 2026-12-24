@@ -1,0 +1,191 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  allMissions,
+  collect,
+  contacts,
+  finished,
+  handIn,
+  missionAt,
+  needs,
+  offerOf,
+  pools,
+  readMissions,
+  record,
+  renew,
+  spares,
+  story,
+  storyById,
+  tasksOf,
+  turnEnds,
+} from "../src/missions.js";
+import { items } from "../src/rules.js";
+import { operator, readProfile, profileKey, starter } from "../src/profile.js";
+
+const noon = new Date(2026, 11, 24, 12).getTime(),
+  day = 24 * 3600 * 1000;
+const kill = { on: "kill", raider: false, head: false };
+const open = (account) =>
+  story.filter((m) => missionAt(account, "story:" + m.id).state === "open").map((m) => m.id);
+// Finish a story mission the way a player would.
+function finish(account, id) {
+  const key = "story:" + id;
+  assert.ok(["open", "ready"].includes(missionAt(account, key).state), id);
+  for (const goal of storyById.get(id).goals) {
+    if (goal.on === "hand") {
+      for (let i = 0; i < goal.n; i++) account.stash.push(goal.id);
+      handIn(account, key);
+    } else
+      for (let i = 0; i < 100; i++)
+        record(account, {
+          on: goal.on === "haul" ? "extract" : goal.on,
+          raider: true,
+          head: true,
+          box: goal.box ?? "field",
+          value: 1e6,
+        });
+  }
+  assert.equal(missionAt(account, key).state, "ready", id);
+  return collect(account, key);
+}
+
+test("The story has 30 missions that lead into each other", () => {
+  assert.equal(story.length, 30);
+  assert.equal(storyById.size, 30);
+  const count = (id) => story.filter((m) => m.contact === id).length;
+  assert.deepEqual(Object.keys(contacts).map(count), [6, 5, 5, 5, 5, 4]);
+  for (const m of story) {
+    assert.ok(m.goals.length && m.xp > 0 && m.credits > 0, m.id);
+    for (const from of m.after) assert.ok(storyById.has(from), from);
+    for (const goal of m.goals)
+      if (goal.on === "hand") assert.ok(items[goal.id], goal.id);
+  }
+  for (const kind of ["daily", "weekly"])
+    for (const goal of pools[kind].flat(3))
+      if (goal.on === "hand") assert.ok(items[goal.id], goal.id);
+});
+
+test("Both paths open the finale and the hubs count finished contacts", () => {
+  const account = starter();
+  assert.deepEqual(open(account), ["radioCheck"]);
+  for (const id of ["radioCheck", "clearSignal", "wayOut"]) finish(account, id);
+  assert.deepEqual(open(account), ["firstAid", "openingOffer"]);
+  finish(account, "firstAid");
+  finish(account, "cleanSupplies");
+  finish(account, "noManDown");
+  assert.equal(missionAt(account, "story:longNight").state, "open");
+  // The other path stays available.
+  assert.equal(missionAt(account, "story:fieldHospital").state, "open");
+  assert.equal(missionAt(account, "story:signal").state, "locked");
+  assert.equal(finish(account, "longNight").contact, "stitch");
+  assert.deepEqual(finished(account), ["stitch"]);
+  assert.equal(missionAt(account, "story:signal").state, "open");
+  finish(account, "signal");
+  assert.equal(missionAt(account, "story:deadCircuits").state, "open");
+  assert.equal(missionAt(account, "story:blackBox").state, "locked");
+});
+
+test("The whole story can be finished", () => {
+  const account = starter();
+  for (let i = 0; i < story.length; i++) {
+    // Raids move every open mission on, so some are ready before their turn.
+    const next = story.find((m) =>
+      ["open", "ready"].includes(missionAt(account, "story:" + m.id).state),
+    );
+    assert.ok(next, "stuck after " + i);
+    finish(account, next.id);
+  }
+  assert.equal(finished(account).length, 6);
+  const xp = story.reduce((sum, m) => sum + m.xp, 0);
+  assert.equal(account.xp, xp);
+  assert.ok(xp / 30 > 550 && xp / 30 < 650);
+});
+
+test("Items are handed in from the stash a few at a time", () => {
+  const account = starter();
+  account.missions.done.push("radioCheck", "clearSignal", "wayOut");
+  account.stash.push("coin", "coin", "gear");
+  const key = "story:openingOffer";
+  assert.deepEqual(offerOf(account, missionAt(account, key)), [2]);
+  assert.equal(handIn(account, key), 2);
+  assert.ok(!account.stash.includes("coin"));
+  assert.ok(account.stash.includes("gear"));
+  assert.equal(handIn(account, key), 0);
+  assert.equal(collect(account, key), null);
+  account.stash.push("coin", "coin");
+  assert.equal(handIn(account, key), 1);
+  assert.equal(account.stash.filter((id) => id === "coin").length, 1);
+  const { credits } = account;
+  const paid = collect(account, key);
+  assert.equal(account.credits, credits + paid.credits);
+  assert.equal(collect(account, key), null);
+});
+
+test("Only matching events count and a bulk sale keeps needed items", () => {
+  const account = starter();
+  account.missions.done.push("radioCheck");
+  assert.ok(record(account, kill).some((m) => m.key === "story:clearSignal"));
+  assert.ok(!record(account, { on: "heal" }).some((m) => m.key === "story:clearSignal"));
+  account.missions.done.push("clearSignal", "wayOut", "firstAid", "cleanSupplies");
+  account.missions.daily = account.missions.weekly = null;
+  const asked = needs(account);
+  assert.ok(asked.antibiotics > 0);
+  for (let i = 0; i <= asked.antibiotics; i++) account.stash.push("antibiotics");
+  account.stash.push("documents");
+  assert.deepEqual(
+    spares(account).map(({ id }) => id).sort(),
+    ["antibiotics", "documents"],
+  );
+});
+
+test("Daily missions change at midnight and pay what was finished", () => {
+  const account = starter();
+  renew(account, noon);
+  assert.equal(tasksOf(account, "daily").length, 3);
+  assert.equal(tasksOf(account, "weekly").length, 3);
+  assert.equal(turnEnds("daily", noon), 12 * 3600 * 1000);
+  const before = JSON.stringify(account.missions);
+  assert.deepEqual(renew(account, noon + 3600 * 1000), { xp: 0, credits: 0 });
+  assert.equal(JSON.stringify(account.missions), before);
+  const m = tasksOf(account, "daily").find((x) => x.goals[0].on !== "hand");
+  for (let i = 0; i < 100; i++)
+    record(account, {
+      on: m.goals[0].on === "haul" ? "extract" : m.goals[0].on,
+      raider: true,
+      head: true,
+      box: m.goals[0].box ?? "field",
+      value: 1e6,
+    });
+  assert.equal(missionAt(account, m.key).state, "ready");
+  const { credits } = account;
+  const paid = renew(account, noon + day);
+  assert.ok(paid.xp >= 250 && paid.credits >= 10000);
+  assert.equal(account.credits, credits + paid.credits);
+  assert.ok(tasksOf(account, "daily").every((x) => x.state === "open"));
+});
+
+test("Progress survives saving, damaged saves and older profiles", () => {
+  const account = starter();
+  renew(account);
+  record(account, { on: "search", box: "field" });
+  account.missions.done.push("radioCheck");
+  const load = (value) =>
+    readProfile({ getItem: (k) => (k === profileKey ? JSON.stringify(value) : null) });
+  const loaded = load(account);
+  assert.deepEqual(
+    allMissions(loaded).map((m) => [m.key, m.state, m.n]),
+    allMissions(account).map((m) => [m.key, m.state, m.n]),
+  );
+  const old = starter(500);
+  delete old.missions;
+  delete old.skills;
+  const read = load(old);
+  assert.deepEqual(open(read), ["radioCheck"]);
+  assert.deepEqual(read.skills, []);
+  assert.equal(operator(read).hp, 100);
+  for (const bad of [null, 5, "x", { done: 4, n: [], daily: {} }, { done: ["nope"], n: { nope: [1] } }]) {
+    const missions = readMissions(bad);
+    assert.deepEqual(missions.done, []);
+    assert.ok(allMissions({ ...starter(), missions }).length >= 30);
+  }
+});

@@ -14,6 +14,8 @@ export function raidStats() {
     earned: {},
     // Weapon skins opened by kills in this raid.
     skins: [],
+    // Keys of the missions that moved in this raid.
+    missions: new Set(),
   };
 }
 
@@ -112,6 +114,7 @@ export function deathReport({
   timeout,
   icon,
   experience,
+  kept,
 }) {
   const k = stats.killer;
   const cause = timeout
@@ -143,7 +146,11 @@ export function deathReport({
     line("Survived", seconds, "time") +
     '<div class="dTotal lost"><span>Gear lost</span>' +
     num(lost, "cr") +
-    "</div></div>" +
+    "</div>" +
+    (kept
+      ? '<div class="dLine"><span>Safe pocket</span><b>' + kept + "</b></div>"
+      : "") +
+    "</div>" +
     experience +
     "</div>"
   );

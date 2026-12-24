@@ -46,8 +46,9 @@ const hex = (color) => "#" + color.toString(16).padStart(6, "0");
 // The two views of each tab.
 const views = {
   weapons: { parts: "Attachments", skins: "Skins" },
-  operator: { outfits: "Outfits", custom: "Custom" },
+  operator: { outfits: "Outfits", custom: "Custom", skills: "Skills" },
 };
+export const operatorViews = Object.entries(views.operator);
 const headParts = ["Balaclava", "Balaclava print", "Helmet patch"];
 const lock = (text) => icon("lock") + text;
 // What is still missing for a locked skin.
@@ -85,6 +86,7 @@ export function wardrobePanel({
   paint,
   picture,
   deny,
+  skills,
 }) {
   const panel = $("uniform"),
     list = $("lookList"),
@@ -624,7 +626,10 @@ export function wardrobePanel({
     render();
     tray.scrollTop = 0;
   }
-  tabs.onclick = ({ target }) => target.value && openView(target.value);
+  tabs.onclick = ({ target }) =>
+    target.value === "skills"
+      ? skills()
+      : target.value && openView(target.value);
   // `next` is "weapons", "operator" or null to put the panel away.
   function show(next) {
     if (next === view) return;
@@ -659,6 +664,7 @@ export function wardrobePanel({
   wear(look);
   return {
     show,
+    openView,
     point,
     // Put the current look back after a picture of another one.
     rewear: () => wear(view === "operator" ? (tried ?? look) : look),

@@ -4,6 +4,10 @@
 
 Run `npm ci` once, then `npm run dev` and open [the local game](http://127.0.0.1:3000) in a desktop browser with WebGL 2. For offline play, run `npm run build:offline` and open `offline/index.html` directly. Choose **Play → Outpost → Deploy**. Open the **Stash** tab to prepare a kit or **Settings → Debug** to inspect the models first.
 
+## Missions and skills
+
+The **Missions** tab holds a story of 30 missions from six contacts and three daily and three weekly missions. Hand items in from the stash and collect rewards there. Progress counts in raids and stays after death. A small mark in the inventory shows what a mission needs. The star in the top bar opens the skill tree, with one point every five levels. Skills and contact perks work in raids only. See [Economy](docs/ECONOMY.md#missions).
+
 ## Firing range
 
 Choose **Firing range** in the main menu. Use **1** for Spark AR, **2** for Ember K7, **3** for Kite P9, **4** for SRR-200 and **5** for Honey Badger. All five start with Phantom mounted. Use **Tab** to remove it. Press **T** to cycle compatible sights, **R** to reload, **X** to return to the firing line and clear hits, or **Esc** to leave. Press **E** at the armory crate to take any item and **Tab** to change your kit. Three passive targets carry matching tiers of helmets and vests. The timer measures the first hit through the lethal hit, including pauses between shots during play. Targets respawn after 2.5 seconds. **X** also restores all targets and crate stock. Paper targets are marked at 10, 25 and 50 metres from the line. The range uses separate magazines, unlimited reserves and no raid timer. Your saved kit and stash stay unchanged.

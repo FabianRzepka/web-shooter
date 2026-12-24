@@ -1,5 +1,6 @@
 import {
   cargoLimit,
+  itemInfo,
   equipGun,
   gunIds,
   packedGun,
@@ -33,12 +34,15 @@ import {
   takeOff,
   loadout,
   quickItems,
-  quickLimit,
+  quickMax,
+  perk,
   mergeMags,
 } from "./rules.js";
 import { newCards, readCards } from "./cards.js";
 import { progress } from "./ranks.js";
 import { firstLevels, keepWorn } from "./unlocks.js";
+import { newMissions, readMissions } from "./missions.js";
+import { perksOf, readSkills } from "./skills.js";
 import { readOutfits } from "./dyes.js";
 
 export const profileKey = "outpost.profile.v1";
@@ -62,10 +66,22 @@ export function starter(credits = 0) {
     cards: newCards(),
     kills: {},
     outfits: readOutfits(),
+    missions: newMissions(),
+    skills: [],
     stash: setColumns([], STASH_COLUMNS),
     kit: startingKit(),
     inRaid: false,
   };
+}
+// Quick slots above the limit give their surplus to the stash.
+export function fitQuick(kit, stash, perks) {
+  const limit = quickMax({ perks });
+  for (const id of quickItems) {
+    let extra = Math.max(0, (kit[id] ?? 0) - limit);
+    if (extra) kit[id] = limit;
+    for (; extra > 0; extra -= stackLimit)
+      addStack(stash, stackId(id, Math.min(stackLimit, extra)));
+  }
 }
 export function kitOf(p) {
   const {
@@ -107,7 +123,9 @@ export function kitOf(p) {
 }
 export function operator(profile) {
   const kit = kitOf(profile.kit);
-  return Object.assign(fresh(), kit);
+  const p = Object.assign(fresh(), kit, { perks: perksOf(profile) });
+  p.stamina = perk(p, "stamina");
+  return p;
 }
 // v0.10 used slot 4 for the retired rifle and 5 for empty hands. Saves since
 // the Honey Badger (weaponsVersion 2) use slot 4 for it and also hold five.
@@ -256,6 +274,9 @@ export function readProfile(storage) {
     result.economyVersion = 6;
   }
   result.outfits = readOutfits(result.outfits);
+  // Missions and skills arrived later and start empty in older profiles.
+  result.missions = readMissions(result.missions);
+  result.skills = readSkills(result.skills, result.xp);
   // Old saves had unlimited free weapons. Retain earned loot and release their attachments.
   if (!Object.hasOwn(result.kit, "sidearm")) {
     const k = result.kit;
@@ -297,12 +318,7 @@ export function readProfile(storage) {
       kit.cells = [];
     }
   // Quick-use slots used to hold any amount. Move the surplus to the stash.
-  for (const id of quickItems) {
-    let extra = Math.max(0, (kit[id] ?? 0) - quickLimit);
-    if (extra) kit[id] = quickLimit;
-    for (; extra > 0; extra -= stackLimit)
-      addStack(result.stash, stackId(id, Math.min(stackLimit, extra)));
-  }
+  fitQuick(kit, result.stash, perksOf(result));
   if (Array.isArray(result.stashCells))
     positions.set(result.stash, result.stashCells);
   setColumns(result.stash, STASH_COLUMNS);
@@ -315,12 +331,21 @@ export function deploy(profile) {
   profile.kit = startingKit();
   if (order) profile.kit.quickSlots = [...order];
 }
+// The Safe pocket keeps the most valuable small item, but nothing legendary.
+export const pocketed = (bag) =>
+  bag
+    .filter((id) => area(id) === 1 && items[id].grade !== "gold")
+    .sort((a, b) => itemInfo(b).price - itemInfo(a).price)[0] ?? null;
 export function settle(profile, p, won) {
   if (!profile.inRaid) return 0;
   profile.inRaid = false;
   profile.xp = (profile.xp ?? 0) + (p.xp ?? 0);
   profile.kit.quickSlots = [...p.quickSlots];
-  if (!won) return 0;
+  if (!won) {
+    const saved = perk(p, "pocket") ? pocketed(p.bag) : null;
+    if (saved) profile.stash.push(saved);
+    return 0;
+  }
   const kept = (id) => items[id].stackBase || items[id].magBase;
   const carried = p.bag.filter(kept);
   profile.stash.push(...p.bag.filter((id) => !kept(id)));

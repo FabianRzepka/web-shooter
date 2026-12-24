@@ -13,7 +13,9 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 | What every level opens | [unlocks.js](../src/unlocks.js) — `unlocks`, `itemLevel`, `openedBetween`, `nextUnlocks` |
 | Conditions of skins and clothes | [unlocks.js](../src/unlocks.js) — `skinKills`, `skinState`, `lookState`, `keepWorn` |
 | TDM cards and kills per weapon | [cards.js](../src/cards.js) — `cardLimit`, `cardTime`, `cardXP`, `cardKills`, `refill`, `settleMatch`, `countKill` |
-| Loot pools and key chance | [loot.js](../src/loot.js) — `rollSupply` |
+| Loot pools and key chance | [loot.js](../src/loot.js) — `rollSupply`, `finds`, `tagChance` |
+| Missions and their rewards | [missions.js](../src/missions.js) — `story`, `pools`, `taskPay`, `record`, `handIn`, `collect`, `renew`. Screens in [missionView.js](../src/missionView.js) |
+| Skills and contact perks | [skills.js](../src/skills.js) — `skills`, `contactPerks`, `resetPrice`, `perksOf`. Screen in [skillView.js](../src/skillView.js), plain values in `plainPerks` of [rules.js](../src/rules.js) |
 | Starting money and legacy saves | [profile.js](../src/profile.js) — `startingCredits`, `economyScale`, `economyVersion` |
 | Levels, ranks and points | [ranks.js](../src/ranks.js) — `levelStep`, `progress`, `ranks`, `pointsAt`, `credit`. Screens in [career.js](../src/career.js) |
 | XP values and calculation | [rules.js](../src/rules.js) — `xpRewards`, `killXP`, `extractionXP` |
@@ -26,7 +28,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 - The account level puts an item on sale, see [Shop levels](#shop-levels). There is no unlock fee. A first Spark AR costs 52,000 cr from level 7. Found equipment can be used at any level.
 - Everything a profile unlocked with the old fee stays on sale below its level (`account.unlocked`). The golden key never had a fee, so profiles from before `economyVersion` 3 keep it on sale too.
 - Valuables with a `value` field sell for full value. Equipment sells for 10% of its evaluated price, rounded to whole credits. Condition, remaining rounds and stack count can change that price. A found Spark sells for 5,200 cr and five full rifle magazines sell for 2,250 cr.
-- Stackable magazines, medkits, bandages and plates support purchases of 1, 5 or 10. Stash stacks hold up to five. Right-click Sell handles individual items. The bulk action sells valuables.
+- Stackable magazines, medkits, bandages and plates support purchases of 1, 5 or 10. Stash stacks hold up to five. Right-click Sell handles individual items. The bulk action sells valuables and leaves what open missions still ask for (`spares`).
 - The golden key has a 0.4% roll per eligible container. Lockers are excluded. The initial estimate was about 7% per fully searched raid.
 
 ## Shop levels
@@ -131,6 +133,25 @@ The tables cover each entry in `categories`. Shop level is the account level tha
 | Microchip | `gear` | 9,000 | 1 | 9,000 | — |
 | Aurora core | `core` | 40,000 | 1 | 40,000 | — |
 
+These valuables come only from raids. They replace part of the Gold tokens, Microchips and Aurora cores, see `finds`. A raider carries an Operator tag in a quarter of the raids.
+
+| Item | ID | Value (cr) | Found in |
+|---|---|---:|---|
+| Copper wire | `wire` | 2,000 | maintenance crates, field containers, trunks |
+| Gun oil | `oil` | 2,500 | armory crates, trunks |
+| Blood sample | `blood` | 3,000 | medical crates, lockers |
+| Weapon parts | `weaponParts` | 4,000 | armory crates, field containers |
+| Antibiotics | `antibiotics` | 5,000 | medical crates, lockers |
+| Operator tag | `tag` | 6,000 | raiders |
+| CPU | `cpu` | 7,000 | maintenance crates, field containers, trunks |
+| Optical lens | `lens` | 8,000 | armory crates |
+| Power cell | `powerCell` | 9,000 | maintenance crates, field containers |
+| Old watch | `watch` | 11,000 | field containers, lockers and trunks |
+| Hard drive | `drive` | 12,000 | maintenance crates, field containers |
+| Surgical kit | `surgicalKit` | 14,000 | medical crates, lockers |
+| Silver case | `silverCase` | 16,000 | field containers, lockers and trunks |
+| Secret documents | `documents` | 20,000 | field containers, lockers and trunks |
+
 ## Inventory space
 
 Storage is a grid filled row by row: six cells wide for the backpack and containers, nine for the stash (`STASH_COLUMNS`, `setColumns`/`columnsOf`). Grids are drawn as joined squares. Each item has a `width` and `height` in `items` ([rules](../src/rules.js)); stacks and worn variants inherit them. Fit checks use `room()`, which packs largest items first. `layout()` in [profiles](../src/profile.js) repacks in the same order, so a passed check always gets a place.
@@ -176,7 +197,7 @@ Death or timeout retains earned kill XP and gives no extraction bonus. Eight pat
 
 ## Levels and ranks
 
-The level follows from the total XP in the profile, so saves have no extra field and older profiles start at the level their XP is worth. Going from a level to the next costs `300 + 55 × (level − 1)` XP: 300 XP for level 2, 2,940 XP for level 50 and 79,380 XP in total. Every 5 levels bring a new rank and one point, 10 points in total. Points have no use until the skill tree arrives. Levels open the shop and do not change prices or combat.
+The level follows from the total XP in the profile, so saves have no extra field and older profiles start at the level their XP is worth. Going from a level to the next costs `300 + 55 × (level − 1)` XP: 300 XP for level 2, 2,940 XP for level 50 and 79,380 XP in total. Every 5 levels bring a new rank and one point, 10 points in total. Points buy [skills](#skills-and-perks). Levels open the shop and do not change prices or combat.
 
 | Level | Rank | Points | Total XP | XP to the next level | Average raids |
 |---:|---|---:|---:|---:|---:|
@@ -192,7 +213,7 @@ The level follows from the total XP in the profile, so saves have no extra field
 | 45 | Colonel | 9 | 65,230 | 2,720 | 195 |
 | 50 | Commander | 10 | 79,380 | — | 237 |
 
-The raid counts come from an earlier simulation of 40,000 raids per player type with the current XP values and `rollSupply`. The extraction rate, kills and searched containers are assumptions, because the game does not record them. Missions will add XP in a later stage of the [progression plan](progression/README.md).
+The raid counts come from an earlier simulation of 40,000 raids per player type with the current XP values and `rollSupply`. The extraction rate, kills and searched containers are assumptions, because the game does not record them. [Missions](#missions) add XP on top.
 
 | Player | Extraction rate | Average XP per raid | Raids to level 7 | Raids to level 10 | Raids to level 50 |
 |---|---:|---:|---:|---:|---:|
@@ -201,6 +222,18 @@ The raid counts come from an earlier simulation of 40,000 raids per player type 
 | Good | 75% | 559 | 5 | 8 | 142 |
 
 The firing range gives no XP. Reloading the page during a raid loses the XP of that raid.
+
+## Missions
+
+The story has 30 missions from six contacts and pays 200–1,800 XP each, about 630 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. A finished mission that nobody collected is paid when the list changes.
+
+All open missions move on at once. Kills, first searches of containers, healing and extractions count in raids only, not in TDM or on the firing range, and stay after death. Items are handed in from the stash, a few at a time. The rewards wait until the player collects them. The profile keeps everything in `account.missions`.
+
+## Skills and perks
+
+A skill costs one point, and the ten points of level 50 do not cover all 18. In every branch the second row needs one skill, the fork two and the last skill four; only one side of the fork can be learned. A full reset costs 50,000 cr. Finishing a contact adds one more perk. `operator()` puts the sum in `p.perks`, so raids and the menu use it, while TDM and the firing range have no perks. None of them raises damage, armor or maximum health.
+
+Night shift, Extra shelf and Volt's perk wait for the base and have no effect yet. Mule raises the weight limit that the inventory shows, but weight itself does not slow anyone down in the current game.
 
 ## TDM cards
 
@@ -265,4 +298,6 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Fabian found the grouped unlocks too crowded, so each level after the first now opens one item, from the Combat knife at level 2 to the Golden key at level 32. TDM gives a little XP and weapon kills through cards that refill over time, so it cannot replace raids as the main source of XP.
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
-After changing this system, run `node --test test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
+- **2026-12-24** — Missions, skills and 14 new valuables arrived. The new items took the place of some tokens and microchips. Valuables of a whole map without the safe went from about 137,000 to 145,000 cr with tags included, computed from simulated averages per container.
+
+After changing this system, run `node --test test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
