@@ -14,6 +14,8 @@ try {
   await page.waitForFunction(
     () => window.debugGame && !document.querySelector("#deploy").disabled,
   );
+  // Older versions always enter at the same point.
+  await page.evaluate(() => debugGame.enter?.(0));
   for (const id of ["start", "outpost", "deploy"])
     await page.locator("#" + id).evaluate((el) => el.click());
   await page.waitForFunction(() => debugGame.state.mode === "play");
@@ -22,7 +24,7 @@ try {
       const results = [];
       const frame = () => new Promise(requestAnimationFrame);
       const s = debugGame.state;
-      const spawn = s.pos.z;
+      const spawn = s.pos.clone();
       // Keep patrols active but do not let an attack end the sample early.
       for (const b of s.bots)
         Object.defineProperty(b, "wait", {
@@ -30,9 +32,12 @@ try {
           set: () => {},
         });
       for (const [name, x, z, yaw] of [
-        ["spawn", 0, spawn, 0],
+        ["spawn", spawn.x, spawn.z, 0],
         ["crossroads", 0, 0, 0.65],
         ["south", 0, 0, Math.PI],
+        // Long views over the widest parts of the map.
+        ["west", 60, 40, -1.1],
+        ["north", 10, 90, 0],
       ]) {
         s.pos.set(x, 0, z);
         debugGame.look(yaw, -0.05);
