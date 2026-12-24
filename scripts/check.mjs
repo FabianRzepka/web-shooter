@@ -74,6 +74,37 @@ try {
     await page.textContent("[data-product=spark] button"),
     "Unlocks at level 7",
   );
+  // A locked skin can be tried on, but not equipped, and leaves with the tab.
+  await page.click("[data-tab=weapons]");
+  await page.click("#lookList [data-gun='1']");
+  await page.click('#lookTiles [value="Gold Prestige"]');
+  assert.ok(await page.isDisabled("#lookEquip"));
+  assert.match(await page.textContent("#lookState"), /Level 50 · 0 \/ 150 kills/);
+  await page.dblclick('#lookTiles [value="Gold Prestige"]');
+  await run(() => (debugGame.state.account.kills.kite = 15));
+  await page.click('#lookTiles [value="Matte Black"]');
+  await page.click("#lookEquip");
+  await page.click("[data-tab=operator]");
+  await page.click("#lookList [data-part='Balaclava print']");
+  await page.click("#lookTiles [value=Skull]");
+  assert.ok(await page.isDisabled("#lookEquip"));
+  await page.click("#lookList [data-part=Shirt]");
+  await page.click("#lookTiles [value=Olive]");
+  await page.click("#lookEquip");
+  assert.deepEqual(
+    await run(() => {
+      const { account } = debugGame.state;
+      const saved = JSON.parse(localStorage["outpost.profile.v1"]);
+      account.kills = {};
+      return [
+        saved.skins[1].name,
+        saved.uniform.Shirt,
+        saved.uniform["Balaclava print"],
+      ];
+    }),
+    ["Matte Black", "Olive", "Default"],
+  );
+  await page.click("[data-tab=shop]");
   await page.keyboard.press("Escape");
   assert.equal(await tab(), "play");
   assert.ok(await page.isVisible("#start"));

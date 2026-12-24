@@ -11,9 +11,16 @@ export const patterns = {
   "Amber Fade": ["#383a42", "#7a3309", "#b45a12", "#d48a26"],
   // Smoked shell, fine lines, warm grey, ice blue.
   "Frost Circuit": ["#33363b", "#b4babb", "#7d746c", "#72b2c9"],
+  // Black body, engraving, polished gold, its highlight.
+  "Gold Prestige": ["#0f1011", "#a5761f", "#d99a1c", "#ffd36a"],
 };
 // Finishes that hide the camouflage webbing.
-export const plainSkins = ["Matte Black", "Amber Fade", "Frost Circuit"];
+export const plainSkins = [
+  "Matte Black",
+  "Amber Fade",
+  "Frost Circuit",
+  "Gold Prestige",
+];
 
 // Bits correspond to the four paint channels in the imported weapon geometry.
 export const rifleZones = ["Stock", "Handguard", "Receiver", "Magazine"];
@@ -27,6 +34,7 @@ const presets = {
   "Matte Black": 15,
   "Amber Fade": 15,
   "Frost Circuit": 15,
+  "Gold Prestige": 15,
 };
 const legacy = new Map([
   ["Ember Tiger", "Jungle Tiger"],
@@ -98,6 +106,96 @@ function circuit(ctx, size, colors, random) {
   }
   ctx.globalAlpha = 1;
 }
+// Scrollwork for Gold Prestige: vines that curl into spirals and carry small
+// leaves, seamless in both directions.
+function engraving(ctx, size, colors, random) {
+  ctx.strokeStyle = ctx.fillStyle = colors[1];
+  ctx.lineCap = "round";
+  const wrapped = (draw) => {
+    for (const dx of [-size, 0, size])
+      for (const dy of [-size, 0, size]) {
+        ctx.save();
+        ctx.translate(dx, dy);
+        draw();
+        ctx.restore();
+      }
+  };
+  const leaf = (x, y, angle, length) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(length * 0.45, -length * 0.38, length, 0);
+    ctx.quadraticCurveTo(length * 0.45, length * 0.16, 0, 0);
+    ctx.fill();
+    ctx.restore();
+  };
+  const curl = (x, y, radius, start, side) => {
+    ctx.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const t = i / 60,
+        r = radius * (1 - t) ** 0.8 + 2,
+        a = start + side * t * 9.4;
+      ctx[i ? "lineTo" : "moveTo"](x + r * Math.cos(a), y + r * Math.sin(a));
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, 7);
+    ctx.fill();
+    for (let i = 0; i < 7; i++) {
+      const a = start + side * i * 0.74,
+        r = radius * (1 - (i * 0.74) / 9.4) ** 0.8;
+      leaf(
+        x + r * Math.cos(a),
+        y + r * Math.sin(a),
+        a + side * 0.75,
+        radius * 0.34,
+      );
+    }
+  };
+  // Long vines that swing up and down, with a scroll of its own size in most
+  // of the bends.
+  const rows = 5,
+    bends = 6,
+    step = size / bends,
+    tall = size / rows;
+  for (let row = 0; row < rows; row++)
+    for (let k = 0; k < bends; k++) {
+      const x = (k + ((row * 2) % 3) / 3) * step,
+        y = (row + 0.5) * tall,
+        side = k % 2 ? -1 : 1,
+        radius = tall * (0.16 + 0.24 * random()),
+        bare = random() < 0.22;
+      wrapped(() => {
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x - step / 2, y);
+        ctx.quadraticCurveTo(x, y - side * tall * 0.9, x + step / 2, y);
+        ctx.stroke();
+        leaf(x + step / 2, y, side * 0.7, tall * 0.24);
+        leaf(x + step / 2, y, Math.PI + side * 0.9, tall * 0.18);
+        ctx.lineWidth = 2.4;
+        if (!bare) curl(x, y + side * tall * 0.08, radius, -side * 1.6, side);
+      });
+    }
+}
+function engravingSwatch(lines, colors) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(lines, 0, 0, 512, 512, 0, 0, 512, 512);
+  const shine = ctx.createLinearGradient(230, 0, 330, 512);
+  [colors[1], colors[3], colors[2], "#8a5a10"].forEach((color, i) =>
+    shine.addColorStop(i / 3, color),
+  );
+  ctx.fillStyle = shine;
+  ctx.fillRect(230, 0, 282, 512);
+  ctx.fillStyle = colors[0];
+  for (const y of [60, 231, 402])
+    for (const x of [262, 392]) ctx.fillRect(x, y, 92, 34);
+  return canvas;
+}
 // The menu shows all parts of this finish, the weapon samples only the lines.
 function circuitSwatch(lines, colors) {
   const canvas = document.createElement("canvas");
@@ -126,7 +224,9 @@ export function skinTile(name) {
   if (!Object.hasOwn(patterns, name)) return null;
   if (tiles.has(name)) return tiles.get(name);
   const canvas = document.createElement("canvas");
-  const size = (canvas.width = canvas.height = 512);
+  // Fine engraving needs more pixels.
+  const size = (canvas.width = canvas.height =
+    name === "Gold Prestige" ? 1024 : 512);
   const ctx = canvas.getContext("2d");
   const colors = patterns[name];
   ctx.fillStyle = colors[0];
@@ -150,6 +250,8 @@ export function skinTile(name) {
     for (const y of [60, 231, 402]) ctx.fillRect(22, y, 58, 14);
   } else if (name === "Frost Circuit") {
     circuit(ctx, size, colors, random);
+  } else if (name === "Gold Prestige") {
+    engraving(ctx, size, colors, random);
   } else if (name === "Urban Shard" || name === "Forest Grid") {
     const grid = name === "Forest Grid";
     for (let i = 0; i < (grid ? 320 : 85); i++) {
@@ -226,6 +328,8 @@ export function skinTile(name) {
   const tile = new CanvasTexture(canvas);
   if (name === "Frost Circuit")
     tile.userData.swatch = circuitSwatch(canvas, colors);
+  if (name === "Gold Prestige")
+    tile.userData.swatch = engravingSwatch(canvas, colors);
   tile.colorSpace = SRGBColorSpace;
   tile.wrapS = tile.wrapT = RepeatWrapping;
   tile.anisotropy = 4;

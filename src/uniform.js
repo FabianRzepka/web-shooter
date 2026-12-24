@@ -1,12 +1,6 @@
 import { BufferAttribute, Color } from "three";
-import {
-  patterns,
-  skinTile,
-  skinChoice,
-  rifleZones,
-  pistolZones,
-} from "./skins.js";
-import { arms } from "./rules.js";
+import { maskPrints, printMask } from "./art.js";
+import maskPrintsUrl from "./assets/mask-prints.webp";
 import {
   patchNames,
   patchSwatch,
@@ -59,6 +53,11 @@ const hex = (h) => "#" + h.toString(16).padStart(6, "0");
 // Picker rows in display order: key in the saved choices, swatches.
 const rows = [
   ["Balaclava", { Default: hex(mask.base), ...map(colorsFor("Balaclava")) }],
+  [
+    "Balaclava print",
+    { Default: "", ...Object.fromEntries(maskPrints.map((n) => [n, n])) },
+    "print",
+  ],
   ["Shirt", { Default: hex(fleece.base), ...map(palette) }],
   ["Pants", { Default: hex(canvas.base), ...map(palette) }],
   ["Patch", badges(), "patch"],
@@ -136,161 +135,38 @@ export function uniformDye(body) {
   };
 }
 
-export function uniformPicker(
-  saved,
-  apply,
-  savedSkins,
-  applySkins,
-  inspectGun,
-  equipped,
-) {
-  const panel = document.getElementById("uniform");
-  const choices = {};
-  const buttons = [];
-  function update(changed = true) {
-    for (const { button, part, name, label } of buttons) {
-      const active = choices[part] === name;
-      button.setAttribute("aria-pressed", active);
-      if (active)
-        label.textContent =
-          (name === "Default" && !parts[part] ? "None" : name) +
-          (choices[camo[part]] === "On" ? " • Camo" : "");
-    }
-    for (const [part, box] of toggles) {
-      box.checked = choices[camo[part]] === "On";
-      box.closest("div").classList.toggle("camoOn", box.checked);
-    }
-    shoulderPatch.set(choices.Patch);
-    helmetPatch.set(choices["Helmet patch"]);
-    apply({ ...choices }, changed);
+// Every choice of the Operator tab: key in the saved profile and its options.
+export const wardrobe = Object.fromEntries(
+  rows.map(([part, options, kind]) => [part, { options, kind }]),
+);
+export const camoOf = camo;
+// Unknown or missing choices of a save fall back to the default. Older saves
+// stored a second color name for the camo: treat it as on.
+export function readLook(saved) {
+  const look = {};
+  for (const [part, { options }] of Object.entries(wardrobe))
+    look[part] = Object.hasOwn(options, saved?.[part]) ? saved[part] : "Default";
+  for (const key of Object.values(camo)) {
+    const was = saved?.[key];
+    look[key] = was && was !== "Default" ? "On" : "Default";
   }
-  const toggles = [];
-  for (const [part, options, kind] of rows) {
-    choices[part] = Object.hasOwn(options, saved?.[part])
-      ? saved[part]
-      : "Default";
-    const row = document.createElement("div");
-    row.innerHTML = `<strong>${part}<span></span></strong>`;
-    const label = row.querySelector("span");
-    if (camo[part]) {
-      // Older saves stored a second color name here: treat it as on.
-      const was = saved?.[camo[part]];
-      choices[camo[part]] = was && was !== "Default" ? "On" : "Default";
-      const toggle = document.createElement("label");
-      toggle.className = "camoToggle";
-      toggle.innerHTML = "<input type=checkbox> Camo";
-      const box = toggle.firstChild;
-      box.onchange = () => {
-        choices[camo[part]] = box.checked ? "On" : "Default";
-        update();
-      };
-      row.firstChild.append(toggle);
-      toggles.push([part, box]);
-    }
-    for (const [name, look] of Object.entries(options)) {
-      const button = document.createElement("button");
-      button.title = part + " • " + (kind && name === "Default" ? "None" : name);
-      button.setAttribute("aria-label", button.title);
-      if (kind && name === "Default") button.className = "none";
-      else if (kind === "patch") {
-        button.className = "patch";
-        button.style.backgroundImage = `url(${patchSwatch(name)})`;
-      } else {
-        button.style.backgroundColor = look;
-      }
-      button.onclick = () => {
-        choices[part] = name;
-        update();
-      };
-      row.append(button);
-      buttons.push({ button, part, name, label });
-    }
-    panel.insertBefore(row, panel.lastElementChild);
-  }
-  const picker = document.getElementById("skinPicker");
-  const weapon = document.getElementById("skinWeapon");
-  const list = document.getElementById("skinList");
-  const zones = document.getElementById("skinZones");
-  const reset = document.getElementById("uniformReset");
-  const skins = arms.map(({ name }, i) => {
-    weapon.add(new Option(name, i));
-    return skinChoice(savedSkins?.[i]);
-  });
-  applySkins([...skins], false);
-  function choose(choice) {
-    skins[weapon.selectedIndex] = skinChoice(choice);
-    applySkins([...skins], true);
-    markSkin();
-  }
-  function markSkin() {
-    const { name, mask } = skins[weapon.selectedIndex];
-    for (const button of list.children)
-      button.setAttribute("aria-pressed", button.value === name);
-    zones.hidden = !mask;
-    const labels = weapon.selectedIndex === 1 ? pistolZones : rifleZones;
-    labels.forEach((label, i) => {
-      const button = zones.children[i];
-      button.textContent = label;
-      button.setAttribute("aria-pressed", !!(mask & (1 << i)));
-    });
-  }
-  rifleZones.forEach((_, i) => {
-    const button = document.createElement("button");
-    button.onclick = () => {
-      const { name, mask } = skins[weapon.selectedIndex];
-      const next = mask ^ (1 << i);
-      choose(next ? { name, mask: next } : "Default");
-    };
-    zones.append(button);
-  });
-  function switchWeapon() {
-    inspectGun(weapon.selectedIndex);
-    markSkin();
-  }
-  weapon.onchange = switchWeapon;
-  function weapons(active) {
-    if (active && !list.childElementCount) {
-      for (const name of ["Default", ...Object.keys(patterns)]) {
-        const button = document.createElement("button");
-        button.value = name;
-        const swatch = document.createElement("i");
-        const tile = skinTile(name);
-        if (tile)
-          swatch.style.backgroundImage = "url(" + (tile.userData.swatch ?? tile.image).toDataURL() + ")";
-        button.append(swatch, name);
-        button.onclick = () => choose(name);
-        list.append(button);
-      }
-    }
-    for (const row of panel.querySelectorAll(":scope > div"))
-      row.hidden = active;
-    picker.hidden = !active;
-    reset.textContent = active ? "Reset skin" : "Reset colors";
-    if (active) switchWeapon();
-    else inspectGun(null);
-  }
-  // `next` is "weapons", "operator" or null to put the panel away.
-  let view = null;
-  function show(next) {
-    if (next === view) return;
-    if (next === "weapons")
-      weapon.selectedIndex = arms[equipped()] ? equipped() : 0;
-    if (next === "weapons" || view === "weapons") weapons(next === "weapons");
-    view = next;
-    panel.hidden = !next;
-    panel.scrollTop = 0;
-  }
-  reset.onclick = () => {
-    if (!picker.hidden) return choose("Default");
-    for (const [part] of rows) choices[part] = "Default";
-    for (const part in camo) choices[camo[part]] = "Default";
-    update();
-  };
-  update(false);
-  return {
-    show,
-    get view() {
-      return view;
-    },
-  };
+  return look;
+}
+// Patches and the balaclava print live in shared materials.
+export function wearBadges(look, ready) {
+  shoulderPatch.set(look.Patch);
+  helmetPatch.set(look["Helmet patch"]);
+  printMask(look["Balaclava print"], ready);
+}
+// Draw a color, patch or print into a picture holder.
+export function lookSwatch(holder, kind, name) {
+  holder.className = "look " + kind;
+  const { style } = holder;
+  if (kind === "patch") style.backgroundImage = "url(" + patchSwatch(name) + ")";
+  else if (kind === "print") {
+    style.backgroundImage = "url(" + maskPrintsUrl + ")";
+    style.backgroundPosition = 50 * maskPrints.indexOf(name) + "% 50%";
+  } else if (kind === "camo")
+    style.backgroundColor = hex(name.startsWith("Shirt") ? fleece.base : canvas.base);
+  else style.backgroundColor = hex({ ...palette, ...extra.Balaclava }[name]);
 }

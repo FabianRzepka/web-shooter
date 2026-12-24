@@ -1370,155 +1370,349 @@ body:not(.hub) #topbar {
   width: 25px;
   height: 25px;
 }
+/* Weapons and Operator: list, title and tray around the 3D view. */
 #uniform {
+  position: absolute;
+  inset: calc(var(--bar) + 16px) var(--left) 20px;
+  pointer-events: none;
+}
+#uniform > * {
   pointer-events: auto;
   position: absolute;
-  top: calc(var(--bar) + 20px);
-  left: var(--left);
-  width: 372px;
-  max-height: calc(100vh - var(--bar) - 40px);
+}
+#lookList {
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 8px;
+  width: 236px;
+  max-height: 100%;
   overflow: auto;
-  padding: 22px;
 }
-#skinWeapon {
+#lookList button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 4px 10px;
+  padding: 10px 14px;
+  text-align: left;
+}
+#lookList i {
+  grid-column: 1 / -1;
   width: 100%;
-  max-width: none;
-  margin: 0 0 10px;
-  padding: 10px;
-  background: #101517;
-  color: white;
-  font: inherit;
-  border: 1px solid #ffffff36;
-  border-radius: 0;
+  height: clamp(44px, 8.4vh, 78px);
 }
-#skinList {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 16px;
+#lookList b {
+  font: 700 19px/1.1 barlow-condensed;
+  text-transform: uppercase;
 }
-#skinZones {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-  margin-bottom: 16px;
+#lookList small,
+#lookTiles small {
+  color: #a9b3b5;
+  font-size: 13px;
+  white-space: nowrap;
 }
-#skinZones button {
-  padding: 8px 4px;
+#uniform small svg,
+#lookState svg,
+#lookExtras svg {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  fill: currentColor;
+}
+#uniform.operator #lookList button {
+  grid-template-columns: 38px 1fr;
+  align-items: center;
+  gap: 2px 14px;
+}
+#uniform.operator #lookList i {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  width: 38px;
+  height: 38px;
+}
+#lookTitle {
+  top: 0;
+  left: 260px;
+}
+#lookTitle h2 {
+  margin: 0;
+  font: var(--title);
+  font-size: 44px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+#lookTitle p {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 10px 0 0;
+  color: #c3cbcd;
   font-size: 14px;
-  background: #111518;
-  border: 1px solid #ffffff24;
-  color: #bfc4c6;
+  font-variant-numeric: tabular-nums;
 }
-#skinZones [aria-pressed="true"] {
-  background: #3c4035;
-  color: var(--gold);
-  border-color: #ffcc3277;
+#lookTitle .xpBar {
+  width: 170px;
 }
-#skinZones [aria-pressed="true"]::before {
-  content: "✓";
+#lookTabs {
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 8px;
 }
-#skinList button {
-  justify-content: flex-start;
-  padding: 5px;
-  gap: 12px;
-  border: 1px solid transparent;
+#lookTabs button,
+#lookExtras button {
+  padding: 9px 14px;
+  border: 1px solid #ffffff2e;
+  background: #0e1315d9;
+  font-size: 15px;
 }
-#skinList i {
-  width: 32%;
-  height: clamp(22px, 4vh, 36px);
-  border-radius: 0;
-  background: linear-gradient(120deg, #24262d 45%, #565259 45% 80%, #bf985f 80%);
-  background-size: 105px;
+#lookExtras button {
+  padding: 7px 11px;
+  font-size: 14px;
+  color: #bfc7c9;
 }
-#skinList [aria-pressed="true"] {
+#lookTabs [aria-pressed="true"],
+#lookExtras [aria-pressed="true"] {
   border-color: var(--gold);
   color: var(--gold);
 }
-#skinList [aria-pressed="true"]::after {
-  content: "✓";
+#lookTray {
+  right: 0;
+  bottom: 0;
+  left: 260px;
+  padding: 16px 18px 18px;
+}
+#lookTray header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 46px;
+  margin: 0 0 14px;
+}
+#lookTray h3 {
+  margin: 0;
+  font: 700 25px/1.05 barlow-condensed;
+  text-transform: uppercase;
+}
+#lookState {
+  color: #7fe3cf;
+  font-size: 14px;
+}
+#lookState.locked,
+#uniform .locked small {
+  color: var(--gold);
+}
+#lookExtras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-left: auto;
-  margin-right: 10px;
 }
-#uniform > div {
-  margin: 21px 0;
+#lookEquip {
+  min-width: 132px;
+}
+#lookEquip:disabled {
+  color: #9aa4a7;
+  background: #242b2e;
+  opacity: 1;
+}
+#lookTiles {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 9px;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 8px;
 }
-#uniform strong {
-  grid-column: 1 / -1;
+#lookTiles button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  gap: 2px;
+  padding: 0 0 9px;
+  text-align: left;
 }
-#uniform span {
-  float: right;
-  color: #b7bfc3;
-  font-size: 14px;
+#lookTiles i {
+  display: block;
+  width: 100%;
+  height: 62px;
+  margin-bottom: 6px;
+  background-color: #24262d;
+  background-size: 170px;
 }
-#uniform div button {
-  padding: 0;
-  aspect-ratio: 1;
-  border: 1px solid #ffffff44;
+#lookTiles b,
+#lookTiles small {
+  overflow: hidden;
+  padding: 0 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-#uniform div.camoOn button {
-  background-image: radial-gradient(ellipse 24% 15% at 30% 34%, #0000004d 95%, #0000),
-    radial-gradient(ellipse 20% 22% at 70% 68%, #0000004d 95%, #0000),
-    radial-gradient(ellipse 14% 10% at 76% 24%, #0000004d 95%, #0000);
+#lookTiles b {
+  font-size: clamp(12px, 0.95vw, 14px);
 }
-#uniform .camoToggle {
-  margin-left: 12px;
-  font-weight: 400;
-  font-size: 14px;
-  color: #b7bfc3;
-  cursor: pointer;
+#lookTiles .locked i {
+  opacity: 0.5;
 }
-#uniform .camoToggle input {
-  accent-color: var(--gold);
-  vertical-align: -2px;
-  margin: 0 3px 0 0;
+#lookTiles .worn small {
+  color: #7fe3cf;
 }
-#uniform div button.none {
-  background: linear-gradient(135deg, #0000 46%, #ffffff66 47% 53%, #0000 54%), #ffffff10;
+#lookTiles [data-product] i {
+  padding: 6px;
+  background: #0c1113;
 }
-#uniform div button.patch {
-  background-size: 82% auto;
-  background-position: center;
+:is(#lookTiles, #lookList) img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#uniform.operator #lookTray {
+  top: 0;
+  bottom: auto;
+  left: auto;
+  width: 348px;
+  max-height: 100%;
+  overflow: auto;
+}
+#uniform.operator #lookTray header {
+  flex-wrap: wrap;
+}
+#uniform.operator #lookEquip {
+  flex: 1 0 100%;
+}
+#uniform.operator #lookTiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#uniform.operator #lookTiles i {
+  height: 54px;
+}
+/* Swatches of clothes, patches and balaclava prints. */
+.look {
   background-repeat: no-repeat;
-  background-color: #0000004d;
+  background-position: center;
 }
-#uniform div [aria-pressed="true"] {
-  box-shadow: 0 0 0 2px #141a1d, 0 0 0 4px var(--gold);
+#uniform i.look.patch,
+.art > i.look.patch {
+  background-size: auto 86%;
+  background-color: #11171a;
 }
-#uniform div [aria-pressed="true"]::after {
-  content: "✓";
+#uniform i.look.print,
+.art > i.look.print {
+  background-size: 300% auto;
+  background-color: #000;
+  filter: sepia(0.35);
 }
-#uniform > div:first-of-type {
-  margin-top: 0;
+#uniform i.look.none {
+  background: linear-gradient(
+      135deg,
+      transparent calc(50% - 1px),
+      #ffffff55 calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    ),
+    #11171a;
+}
+.art > i.look.camo {
+  background-image: radial-gradient(ellipse 24% 15% at 30% 34%, #0000005c 95%, #0000),
+    radial-gradient(ellipse 20% 22% at 70% 68%, #0000005c 95%, #0000),
+    radial-gradient(ellipse 14% 10% at 76% 24%, #0000005c 95%, #0000);
+}
+.skinsWon {
+  margin: 10px 0 0;
+  color: var(--gold);
+  font-size: 16px;
+}
+@media (min-width: 751px) {
+  .hub:has(#uniform:not([hidden])) #turnHelp {
+    display: none;
+  }
+}
+@media (max-width: 1100px) and (min-width: 751px) {
+  #lookTiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-height: 800px) {
+  #lookList button {
+    padding: 7px 12px;
+  }
+  #lookTiles i {
+    height: 48px;
+  }
+  #lookTitle h2 {
+    font-size: 34px;
+  }
 }
 @media (max-width: 750px) {
   #uniform {
+    inset: calc(var(--bar) + 8px) 8px 8px;
+  }
+  #uniform #lookList {
+    right: 0;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(104px, 1fr);
+    gap: 6px;
+    width: auto;
+  }
+  #uniform #lookList button,
+  #uniform.operator #lookList button {
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 4px;
+    justify-items: start;
+    padding: 7px 9px;
+  }
+  #lookList i {
+    height: 36px;
+    width: 100%;
+  }
+  #uniform.operator #lookList i {
+    grid-row: 1;
+    width: 26px;
+    height: 26px;
+  }
+  #lookList b {
+    font-size: 15px;
+  }
+  #lookTitle {
+    top: 104px;
+    left: 4px;
+  }
+  #lookTitle h2 {
+    font-size: 28px;
+  }
+  #lookTitle p {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-top: 6px;
+  }
+  #lookTabs {
+    top: 104px;
+  }
+  #uniform #lookTray,
+  #uniform.operator #lookTray {
     top: auto;
-    bottom: 2%;
-    left: 50%;
-    width: min(94vw, 405px);
-    transform: translateX(-50%);
-    max-height: 45vh;
-    padding: 14px;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 47vh;
+    overflow: auto;
+    padding: 12px;
   }
-  #uniform > div {
-    margin: 12px 0;
+  #lookTray header {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-bottom: 10px;
   }
-  #skinList {
-    grid-template-columns: repeat(2, 1fr);
-    font-size: 13px;
-  }
-  #skinList button {
+  #uniform #lookTiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 6px;
   }
-  #skinList [aria-pressed="true"]::after {
-    display: none;
+  #lookTiles b,
+  #lookTiles small {
+    padding: 0 7px;
+    font-size: 12px;
   }
-  #uniform div button {
-    height: min(5vh, 36px);
-    aspect-ratio: auto;
+  #uniform.operator #lookEquip {
+    flex: 0 0 auto;
   }
 }
 #studio {
@@ -5101,6 +5295,10 @@ body.fallen #game {
   align-items: baseline;
   gap: 5px 8px;
 }
+#career b,
+#career small {
+  white-space: nowrap;
+}
 #career b {
   font: var(--title);
   font-size: 18px;
@@ -5713,7 +5911,7 @@ body.fallen #game {
    --fill and --mark on an element to change its look. */
 #modal,
 #unlocks,
-#uniform,
+#lookTray,
 #matchBoard,
 .brief,
 #modal.wide .workshop section {
@@ -5726,7 +5924,8 @@ body.fallen #game {
 .dTotal,
 .career li,
 .cardLine,
-#skinList button,
+#lookList button,
+#lookTiles button,
 #modal .armorRow button,
 #modal .classes button {
   --size: var(--cut-small);
@@ -5738,7 +5937,7 @@ body.fallen #game {
 }
 #modal,
 #unlocks,
-#uniform,
+#lookTray,
 #matchBoard,
 .brief,
 #modal.wide .workshop section,
@@ -5747,7 +5946,8 @@ body.fallen #game {
 .dTotal,
 .career li,
 .cardLine,
-#skinList button,
+#lookList button,
+#lookTiles button,
 #modal .armorRow button,
 #modal .classes button {
   border: 1px solid var(--line);
@@ -5779,7 +5979,8 @@ body.fallen #game {
 #modal.wide .workshop section {
   padding: 16px;
 }
-#skinList [aria-pressed="true"] {
+#lookList [aria-pressed="true"],
+#lookTiles [aria-pressed="true"] {
   --line: var(--gold);
   --fill: #ffcc321f;
 }

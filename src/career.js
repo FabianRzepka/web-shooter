@@ -11,7 +11,7 @@ import {
   xpSources,
 } from "./ranks.js";
 import { icon } from "./hud.js";
-import { describe, nextUnlocks, unlocks } from "./unlocks.js";
+import { describe, nextUnlocks, unlockKey, unlocks } from "./unlocks.js";
 
 const n = (value) => Math.round(value).toLocaleString("en-US");
 const points = (count) => count + (count === 1 ? " point" : " points");
@@ -54,13 +54,20 @@ export function showCareer(xp, card, purse) {
 }
 
 // The holder gets its picture from the renderer that also fills the shop.
-const picture = ({ id }) =>
-  '<span class="art" data-product="' + id + '"><i></i></span>';
+// Skins are shown on the Spark AR, clothes and patches as swatches.
+const picture = ({ kind, id }) =>
+  '<span class="art" ' +
+  (kind === "item"
+    ? 'data-product="' + id + '"'
+    : kind === "skin"
+      ? 'data-product="spark" data-skin="' + id + '"'
+      : 'data-look="' + kind + ":" + id + '"') +
+  "><i></i></span>";
 // The next entries of the unlock table, beside the character. `paint` draws the
 // pictures inside an element.
 export function showUnlocks(account, panel, paint) {
   const next = nextUnlocks(account);
-  const key = next.map(({ id }) => id).join() || "none";
+  const key = next.map(unlockKey).join() || "none";
   if (panel.dataset.key === key) return;
   panel.dataset.key = key;
   panel.innerHTML =
@@ -245,7 +252,7 @@ function celebrate(host, from, to, opened, { paint, sound }) {
         '">' +
         cards
           .map((entry, i) => {
-            const { name, grade, star } = describe(entry);
+            const { name, grade, note, star } = describe(entry);
             return (
               '<span class="prize ' +
               grade +
@@ -256,7 +263,9 @@ function celebrate(host, from, to, opened, { paint, sound }) {
               picture(entry) +
               "</span><b>" +
               name +
-              "</b><small>Now in the shop</small></span>"
+              "</b><small>" +
+              note +
+              "</small></span>"
             );
           })
           .join("") +

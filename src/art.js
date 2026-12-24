@@ -1,6 +1,7 @@
 import { scenery, camouflage } from "./surfaces.js";
 import { indexOperator } from "./operatorBuffers.js";
 import * as T from "three";
+import maskPrintsUrl from "./assets/mask-prints.webp";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 export const V = T.Vector3,
   pi = Math.PI;
@@ -225,6 +226,47 @@ knit.onBeforeCompile = (shader) => {
     `,
   );
 };
+// The player's balaclava can carry a drawing on its lower half. Bots keep the
+// plain knit. `drawing` is the tile of the strip, or -1 for none.
+const drawings = { value: null };
+const drawing = { value: -1 };
+export const maskPrints = ["Stitched Smile", "Fangs", "Skull"];
+export function printMask(name, ready) {
+  drawing.value = maskPrints.indexOf(name);
+  if (drawing.value < 0 || drawings.value) return;
+  drawings.value = new T.TextureLoader().load(maskPrintsUrl, ready);
+  drawings.value.anisotropy = 8;
+}
+export const playerKnit = knit.clone();
+playerKnit.customProgramCacheKey = () => "playerKnit";
+playerKnit.onBeforeCompile = (shader) => {
+  knit.onBeforeCompile(shader);
+  Object.assign(shader.uniforms, { drawings, drawing });
+  shader.vertexShader =
+    "varying float vHeight;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nvHeight=position.y;",
+    );
+  shader.fragmentShader =
+    "uniform sampler2D drawings; uniform float drawing; varying float vHeight;\n" +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+    if(drawing>-.5){
+      // Smiles sit around the mouth, the skull reaches from the nose to the chin.
+      vec2 box=drawing>1.5?vec2(.84,.150):drawing>.5?vec2(.82,.126):vec2(.84,.130);
+      float low=drawing>1.5?-.098:-.090;
+      vec2 at=vec2(atan(-around.x,-around.y)/(2.*box.x)+.5,(vHeight-low)/box.y);
+      vec2 inside=step(vec2(0.),at)*step(at,vec2(1.));
+      vec2 tile=vec2((clamp(at.x,.01,.99)+drawing)/3.,at.y);
+      float ink=inside.x*inside.y*smoothstep(.16,.62,textureGrad(drawings,tile,dFdx(vec2(at.x/3.,at.y)),dFdy(vec2(at.x/3.,at.y))).r);
+      // The dye sits on the ribs and thins out between them.
+      vec3 bone=vec3(.60,.55,.45)*(1.+ribAA*.22*rib);
+      diffuseColor.rgb=mix(diffuseColor.rgb,bone,ink*(.9+ribAA*.1*rib));
+    }`,
+    );
+};
 shell.onBeforeCompile = fabric.onBeforeCompile;
 shell.roughness = 0.54;
 shell.metalness = 0.22;
@@ -237,7 +279,7 @@ export function knitted(geo, segments) {
   }
   geo.setAttribute("wale", direction);
   projectTexture(geo, 1.52);
-  return knit;
+  return playerKnit;
 }
 export function weave(root, kind) {
   for (const child of root.children)

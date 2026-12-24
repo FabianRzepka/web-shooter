@@ -12,6 +12,8 @@ export function raidStats() {
     killer: null,
     // Experience by source, see credit() in ranks.js.
     earned: {},
+    // Weapon skins opened by kills in this raid.
+    skins: [],
   };
 }
 

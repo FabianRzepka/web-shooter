@@ -2,6 +2,7 @@
 // weapon skins. No DOM here, and callers pass the time, so tests set the clock.
 import { gunIds } from "./rules.js";
 import { credit } from "./ranks.js";
+import { skinsWon } from "./unlocks.js";
 
 export const cardLimit = 3;
 export const cardTime = 4 * 60 * 60 * 1000;
@@ -42,9 +43,12 @@ export function waitText(ms) {
   return [h && h + " h", m && m + " min"].filter(Boolean).join(" ");
 }
 
+// Count a kill for the skins of the gun. Returns the skins it opened.
 export function countKill(account, gun) {
   const id = gunIds[gun];
-  if (id) account.kills[id] = (account.kills[id] ?? 0) + 1;
+  if (!id) return [];
+  account.kills[id] = (account.kills[id] ?? 0) + 1;
+  return skinsWon(account, gun).map((name) => ({ name, gun }));
 }
 
 // Settle a finished match. `guns` lists the weapon of each kill in order.
@@ -57,8 +61,10 @@ export function settleMatch(account, guns, won, now = Date.now()) {
   for (let i = 0; i < Math.min(guns.length, cardXP.kills); i++)
     credit(earned, "kills", cardXP.kill);
   credit(earned, won ? "win" : "match", won ? cardXP.win : cardXP.other);
-  for (const gun of guns.slice(0, cardKills)) countKill(account, gun);
   const gained = Object.values(earned).reduce((n, { xp }) => n + xp, 0);
   account.xp = (account.xp ?? 0) + gained;
-  return { earned, gained };
+  const skins = guns
+    .slice(0, cardKills)
+    .flatMap((gun) => countKill(account, gun));
+  return { earned, gained, skins };
 }

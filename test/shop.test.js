@@ -46,7 +46,9 @@ test("Every shop item goes on sale at one level and costs only its price", () =>
       !/HP\d+|D\d+|^helmet\d+$/.test(id),
   );
   assert.deepEqual([...ids].sort(), baseItems.sort());
-  const listed = unlocks.flatMap(({ id, extra }) => [id, ...extra]);
+  const listed = unlocks
+    .filter(({ kind }) => kind === "item")
+    .flatMap(({ id, extra }) => [id, ...extra]);
   assert.deepEqual([...listed].sort(), [...ids].sort());
   const perLevel = {};
   for (const id of listed)
@@ -85,11 +87,11 @@ test("The menu and the level-up screen list what a level opens", () => {
     "knife",
     "badger",
     "repair",
+    "Desert Dune",
     "angle",
-    "spark",
   ]);
   assert.deepEqual(ids(openedBetween(starter(), 2, 3)), ["badger"]);
-  assert.deepEqual(ids(openedBetween(starter(), 4, 5)), []);
+  assert.deepEqual(ids(openedBetween(starter(), 17, 18)), []);
   assert.deepEqual(ids(openedBetween(starter(), 6, 9)), [
     "spark",
     "lightVest",
@@ -97,12 +99,13 @@ test("The menu and the level-up screen list what a level opens", () => {
   ]);
   const owner = starter();
   owner.unlocked = ["knife", "badger", "repair"];
-  assert.equal(nextUnlocks(owner)[0].id, "angle");
-  assert.deepEqual(nextUnlocks(atLevel(32)), []);
+  assert.equal(nextUnlocks(owner)[0].id, "Desert Dune");
+  assert.deepEqual(nextUnlocks(atLevel(50)), []);
   assert.deepEqual(describe(openedBetween(starter(), 7, 8)[0]), {
     name: "Light vest",
     grade: "green",
     type: "Armor",
+    note: "Now in the shop",
     star: false,
   });
 });
@@ -211,7 +214,7 @@ test("Profiles from the first test build keep what their level had opened", () =
     getItem: (key) =>
       key === "outpost.profile.v1" ? JSON.stringify(early) : null,
   });
-  assert.equal(account.economyVersion, 4);
+  assert.equal(account.economyVersion, 5);
   for (const id of ["vest", "grip", "silencer"])
     assert.ok(offer(account, id).open, id);
   assert.equal(offer(account, "summit").open, false);

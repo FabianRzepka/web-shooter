@@ -162,7 +162,8 @@ import {
   queueJump,
 } from "./movement.js";
 import { lobby } from "./lobby.js";
-import { uniformPicker } from "./uniform.js";
+import { wardrobePanel } from "./wardrobe.js";
+import { lookSwatch } from "./uniform.js";
 import * as T from "three";
 import { stairFlight, stairPace, trackStairs } from "./stairs.js";
 import { V, flat, ball, glow, pi } from "./art.js";
@@ -219,7 +220,7 @@ import boltClose from "./assets/bolt-close.wav?url";
 import ridgeShot from "./assets/ridge-shot.wav?url";
 import ridgeQuiet from "./assets/ridge-quiet.wav?url";
 import { shopView, trade } from "./shop.js";
-import { openedBetween } from "./unlocks.js";
+import { openedBetween, skinWonText } from "./unlocks.js";
 import {
   suppressionState,
   pressure,
@@ -624,6 +625,10 @@ setInterval(() => {
 function paintItems(root) {
   preview ??= studio(renderer, actor);
   preview(p, account.skins, root);
+  for (const holder of root.querySelectorAll("[data-look] > i")) {
+    const [kind, name] = holder.parentElement.dataset.look.split(":");
+    lookSwatch(holder, kind, name);
+  }
 }
 function displayKit() {
   $("balance").textContent = credits(account.credits, true);
@@ -1813,7 +1818,10 @@ function damageBot(
     );
     if (kill && match) match.guns.push(type);
     if (kill && !practice && !match) {
-      countKill(account, type);
+      for (const won of countKill(account, type)) {
+        stats.skins.push(won);
+        notify("Skin unlocked • " + skinWonText(won));
+      }
       credit(stats.earned, "kills", killXP(bot.raider, false));
       if (head) credit(stats.earned, "heads", xpRewards.headshot);
     }
@@ -3021,10 +3029,16 @@ function finish(result) {
     btn("retry", "New raid", true) +
     btn("home", "Menu") +
     "</footer>";
-  countReport({ onDone: tally }, before, gained, 1300);
+  countReport({ onDone: tally }, before, gained, 1300, stats.skins);
 }
 // Runs the counters and the experience bar. Leaving the screen stops both.
-function countReport(options, before, gained, delay) {
+function countReport(options, before, gained, delay, skins = []) {
+  if (skins.length) {
+    const line = document.createElement("p");
+    line.className = "skinsWon";
+    line.textContent = "Skin unlocked: " + skins.map(skinWonText).join(", ");
+    modal.querySelector(".xpReport").after(line);
+  }
   const stopNumbers = countUp(modal, options);
   const stopXP = playXP(modal, before, gained, {
     host: $("veil"),
@@ -3089,7 +3103,7 @@ function fallen(result, report) {
       btn("retry", "New raid") +
       "</footer>";
     modal.querySelector(".primary")?.focus({ preventScroll: true });
-    countReport({ delay: 520 }, report.before, report.gained, 1300);
+    countReport({ delay: 520 }, report.before, report.gained, 1300, stats.skins);
   };
 }
 const deathFocus = new V(),
@@ -3488,7 +3502,7 @@ function matchStep(dt) {
     result && xpReport(result.earned, before, result.gained),
     cardStatus(account.cards),
   );
-  if (result) countReport({}, before, result.gained, 700);
+  if (result) countReport({}, before, result.gained, 700, result.skins);
 }
 function chooseClass() {
   state("classes");
@@ -3881,30 +3895,32 @@ try {
   saveEnabled = false;
   notify("Local storage unavailable • Session only");
 }
-wardrobe = uniformPicker(
-  account.uniform,
-  (colors, changed) => {
-    actor.dye(colors);
-    menu.dye(colors);
-    if (changed) {
-      account.uniform = colors;
-      save();
-    }
+wardrobe = wardrobePanel({
+  account,
+  dress(look) {
+    actor.dye(look);
+    menu.dye(look);
+    menu.invalidate();
   },
-  account.skins,
-  (skins, changed) => {
-    skins.forEach((name, i) => {
-      actor.guns[i].setSkin(name);
-      menu.setSkin(i, name);
+  setSkins(skins) {
+    skins.forEach((skin, i) => {
+      actor.guns[i].setSkin(skin);
+      menu.setSkin(i, skin);
     });
-    if (changed) {
-      account.skins = skins;
-      save();
-    }
   },
-  menu.inspectGun,
-  () => p.index,
-);
+  inspectGun: menu.inspectGun,
+  closeUp: menu.closeUp,
+  kit: () => ({ p, stash: account.stash }),
+  changed: save,
+  refit() {
+    account.kit = kitOf(p);
+    save();
+    displayKit();
+    beep(440, 0.06, 0.05);
+  },
+  paint: paintItems,
+  deny: () => notify("Buy this part in the shop or find it in a raid"),
+});
 useSlotArt(thumbnailArt.hud);
 reset();
 await loading(88, "Compiling shaders…");

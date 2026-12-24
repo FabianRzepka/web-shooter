@@ -312,6 +312,7 @@ export function rifle(parent, variant) {
       // silencer item: start and width along the tube.
       for (const [name, color, rings] of [
         ["Amber Fade", 0xc4701a, [[-0.037, 0.01], [-0.162, 0.01]]],
+        ["Gold Prestige", 0xd99a1c, [[-0.037, 0.01], [-0.162, 0.01]]],
         ["Frost Circuit", 0x72b2c9, [variant === 1 ? [-0.002, 0.022] : [0.037, 0.026], [-0.16, 0.024]]],
       ]) {
         const set = (bands[name] = group(root));

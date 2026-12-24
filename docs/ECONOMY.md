@@ -11,6 +11,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 | Base prices, valuables, condition and resale | [rules.js](../src/rules.js) — `prices`, `items.value`, `itemInfo`, `buyback`, `sellPrice`, `saleValue` |
 | Catalog, quantities, purchase | [shop.js](../src/shop.js) — `categories`, `offer`, `batches`, `trade` |
 | What every level opens | [unlocks.js](../src/unlocks.js) — `unlocks`, `itemLevel`, `openedBetween`, `nextUnlocks` |
+| Conditions of skins and clothes | [unlocks.js](../src/unlocks.js) — `skinKills`, `skinState`, `lookState`, `keepWorn` |
 | TDM cards and kills per weapon | [cards.js](../src/cards.js) — `cardLimit`, `cardTime`, `cardXP`, `cardKills`, `refill`, `settleMatch`, `countKill` |
 | Loot pools and key chance | [loot.js](../src/loot.js) — `rollSupply` |
 | Starting money and legacy saves | [profile.js](../src/profile.js) — `startingCredits`, `economyScale`, `economyVersion` |
@@ -30,7 +31,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 
 ## Shop levels
 
-Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, Medkit, Plate, Bandage, Gold token, Microchip, Aurora core. After that a level opens one item at a time. The levels missing here are reserved for skins, clothes and rooms of the later stages in the [progression plan](progression/README.md#one-unlock-at-a-time), and the game does not show them yet.
+Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, Medkit, Plate, Bandage, Gold token, Microchip, Aurora core. After that a level opens one item at a time. The levels missing in this table open skins and clothes, listed [below](#skins-and-clothes). Level 18 is reserved for a room of the base and stays empty until that stage.
 
 | Level | Total XP | New in the shop |
 |---:|---:|---|
@@ -207,9 +208,34 @@ A card makes one TDM match count. A profile holds at most 3 cards and a new or o
 
 - A finished match spends one card. Leaving early spends nothing and gives nothing. Without a card TDM stays playable and gives no XP.
 - XP: 5 per kill for up to 20 kills, plus 50 for a win or 25 for a loss or a draw. The maximum is 150 XP, a little under half of an average raid (335 XP). TDM gives no credits.
-- The first 10 kills of a match with a card count towards weapon skins, each for the gun that made it. Raid kills count without a limit, also in a lost raid. The counters are in `account.kills`. The skins that use them come in stage 2, and kills made before this version were not recorded.
+- The first 10 kills of a match with a card count towards weapon skins, each for the gun that made it. Raid kills count without a limit, also in a lost raid. The counters are in `account.kills`. Kills made before the counters existed were not recorded.
 
 Six cards a day, the most that four-hour refills allow, give at most 900 XP. A player who uses three cards a day gets at most 450 XP.
+
+## Skins and clothes
+
+Skins and clothes cost nothing. A level or kills open them, and a locked one can be tried on in the Weapons and Operator tabs.
+
+| Weapon skin | Rifles and SMG | Kite P9 and SRR-200 |
+|---|---|---|
+| Desert Dune, Forest Grid, Night Topo, Urban Shard, Jungle Tiger | levels 5, 11, 22, 29, 49 | same |
+| Matte Black | 25 kills | 15 kills |
+| Amber Fade | 100 kills | 50 kills |
+| Frost Circuit | 200 kills | 100 kills |
+| Gold Prestige | level 50 and 300 kills | level 50 and 150 kills |
+
+Levels open a skin for every gun. Kills count per gun, so each gun earns its own Matte Black, Amber Fade, Frost Circuit and Gold Prestige.
+
+| Look | Levels |
+|---|---|
+| Default, Black, Olive and Tan clothes | 1 |
+| Navy, Forest, Slate, Rust, Arctic, Earth clothes | 31, 33, 36, 38, 44, 48 |
+| Red balaclava | 47 |
+| Shirt camo, Trousers camo | 40, 42 |
+| Flag, Hazard, Star, Medic, Wolf, Skull patches, for the shoulder and the helmet | 34, 37, 39, 41, 43, 46 |
+| Balaclava prints: Stitched Smile, Fangs, Skull | 25, 35, 45 |
+
+Profiles from before these conditions (`economyVersion` below 5) keep the skins and clothes they wore. A kept kill skin stays open only for the gun that wore it.
 
 ## Design targets and historical estimates
 
@@ -235,5 +261,6 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-18** — Fabian reduced equipment buyback from 40% to 10%. At 40% the simulation valued a full raid's equipment at around 370,000 cr, including 215,000 cr of weapons. At 10% the estimate fell to 92,000 cr, including 54,000 cr of weapons and 5,000 cr of magazines. This kept equipment income close to valuable loot.
 - **2026-12-24** — Levels replaced the one-time unlock fee of `max(5000, round(price × 1.5))`, which came to 1,623,750 cr for the whole catalog without the golden key. A first Spark AR used to cost 130,000 cr. The same change made levels slower: level 50 needs 79,380 XP instead of 27,440, the first step 300 instead of 200 and each further step 55 more instead of 15. Points come every 5 levels instead of 10. The golden key moved to level 30.
 - **2026-12-24** — Fabian found the grouped unlocks too crowded, so each level after the first now opens one item, from the Combat knife at level 2 to the Golden key at level 32. TDM gives a little XP and weapon kills through cards that refill over time, so it cannot replace raids as the main source of XP.
+- **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
 After changing this system, run `node --test test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

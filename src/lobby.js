@@ -91,6 +91,9 @@ export function lobby(renderer, previewSound, previewEffect) {
   const profiles = arms.map((_, i) => rifle(rig, i));
   const kit = fresh();
   let equipped = fresh();
+  // The Operator tab moves the camera to the head.
+  let portrait = false;
+  const headHeight = 0.62;
   const main = new T.DirectionalLight(0xffffff, 1);
   main.castShadow = true;
   Object.assign(main.shadow.camera, {
@@ -508,8 +511,12 @@ export function lobby(renderer, previewSound, previewEffect) {
     operator.shadow.rotation.x = -Math.PI / 2;
     platform.position.set(0, ground, 0);
     const aspect = w / h;
-    const height =
-      profile && !debug
+    const head = portrait && !debug && !profile;
+    const height = head
+      ? mobile
+        ? 1.35
+        : 0.8
+      : profile && !debug
         ? Math.max(
             mobile ? 1.32 : 0.77,
             [1.65, 0.68, 1.98, 1.65, 1.4][kit.index] /
@@ -530,13 +537,23 @@ export function lobby(renderer, previewSound, previewEffect) {
           (mobile ? 2.06 : 1);
     // The depot is lit once for the centred view, so only the plain weapon and
     // model views may move sideways.
-    const cx = mobile ? 0.5 : debug ? 0.677 : profile ? 0.64 : 0.5;
-    const cy = mobile ? (debug || !$("uniform").hidden ? 0.31 : 0.44) : 0.48;
+    const cx = mobile ? 0.5 : debug ? 0.677 : profile ? 0.57 : head ? 0.45 : 0.5;
+    const cy = mobile
+      ? profile
+        ? 0.37
+        : debug || head
+          ? 0.31
+          : $("uniform").hidden
+            ? 0.44
+            : 0.35
+      : profile
+        ? 0.41
+        : 0.48;
     camera.top = cy * height;
     camera.bottom = camera.top - height;
     camera.left = -cx * aspect * height;
     camera.right = camera.left + height * aspect;
-    camera.position.set(0, -pan, 6);
+    camera.position.set(0, head ? headHeight : -pan, 6);
     camera.updateProjectionMatrix();
     // Off-centre view through the same window, so the character keeps its
     // place in the layout and the depot's lane converges behind it.
@@ -553,11 +570,11 @@ export function lobby(renderer, previewSound, previewEffect) {
     stage.projectionMatrixInverse.copy(stage.projectionMatrix).invert();
     const picture = [w, h, renderer.getPixelRatio()].join();
     // Wait for the end of a window drag before lighting the depot again.
-    if (!debug && !profile && picture !== exposed && (!exposed || ms - changed > 180)) {
+    if (!debug && !profile && !head && picture !== exposed && (!exposed || ms - changed > 180)) {
       depot.expose(stage, ground);
       exposed = picture;
     }
-    const studio = debug || profile;
+    const studio = debug || profile || head;
     relight(studio);
     platform.visible = dust.visible = !studio;
     operator.shadow.visible = debug && !profile;
@@ -571,7 +588,7 @@ export function lobby(renderer, previewSound, previewEffect) {
     renderer.autoClear = false;
     renderer.clear();
     if (!debug)
-      depot.draw(ms * 0.001, { dim: profile ? 0.42 : 1, x: cx, still: calm.matches });
+      depot.draw(ms * 0.001, { dim: profile || head ? 0.42 : 1, x: cx, still: calm.matches });
     renderer.render(scene, studio ? camera : stage);
     renderer.autoClear = true;
     renderer.shadowMap.enabled = shadows;
@@ -590,14 +607,23 @@ export function lobby(renderer, previewSound, previewEffect) {
       operator.guns[index].setSkin(name);
       dirty = true;
     },
-    inspectGun(index) {
+    // Without `mods` the gun shows the parts of the carried copy.
+    inspectGun(index, mods) {
       profile = index != null;
+      Object.assign(kit, JSON.parse(JSON.stringify(equipped)));
       kit.index = index ?? equipped.index;
+      if (mods) kit.mods[index] = { ...mods };
       $("turnHelp").lastElementChild.textContent = profile
         ? "Rotate weapon"
         : "Rotate character";
       defaults();
       refresh();
+    },
+    // Show the head, from behind for the patch on the helmet.
+    closeUp(on, back) {
+      portrait = on;
+      defaults();
+      if (on && back) angle += Math.PI;
     },
     equip(p) {
       equipped = JSON.parse(JSON.stringify(p));

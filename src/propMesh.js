@@ -146,19 +146,47 @@ const frostLight = [
   ["#include <roughnessmap_fragment>", "\n roughnessFactor = mix(roughnessFactor, .24, glassy);"],
   ["#include <metalnessmap_fragment>", "\n metalnessFactor = mix(metalnessFactor, .05, on);"],
 ];
+// Gold Prestige: polished gold handguard and grip panels, gold rings on the
+// magazine and the muzzle, engraved black everywhere else.
+const magLow = [-0.262, -0.2168, -0.16, -0.272, -0.292];
+const muzzleRing = [-0.885, -0.279, -1.03, -0.78, -0.6];
+const goldColor = `
+        float front = step(.5,guard) * step(localPos.z, goldFrom);
+        float on = step(.5,painted);
+        // Finer than the camouflage, and only on the larger faces.
+        paint = texture2D(skinMap, paintUV * 3.1).rgb;
+        // Side panels of the pistol grip, inside a black rim.
+        float grip = step(gripSide, abs(localPos.x)) * step(localPos.y,-.06) * step(-.19,localPos.y);
+        grip *= smoothstep(-.034,-.031,localPos.z - .28*(-.06-localPos.y)) * (1.-smoothstep(.034,.037,localPos.z - .28*(-.06-localPos.y)));
+        grip *= zones.x * (1.-magPart);
+        float base = magPart * step(magEnd + .008, localPos.y) * (1.-step(magEnd + .024, localPos.y));
+        float ring = hardware * zones.y * (1.-smoothstep(.0045,.0055,abs(localPos.z - ringAt)));
+        float gold = clamp(max(max(front*on, grip), max(base, ring)), 0., 1.);
+        float cut = smoothstep(.02,.12,paint.r) * on * (1.-gold);
+        // Tan and brown hardware turns black as well.
+        float warmth = smoothstep(1.15,1.5,vColor.r/max(vColor.b,.001));
+        float dark = max(on, hardware * dot(zones,vec4(.25)) * max(warmth, .6*step(.03,vColor.g)));
+        vec3 body = mix(diffuseColor.rgb, bodyColor * (.75 + .9*tone), dark);
+        diffuseColor.rgb = mix(mix(body, amberDeep, cut), amberMid * (.92 + .16*tone), gold);
+        float shine = max(gold, cut * .7);`;
+const goldLight = [
+  ["#include <roughnessmap_fragment>", "\n roughnessFactor = mix(roughnessFactor, .27, shine);"],
+  ["#include <metalnessmap_fragment>", "\n metalnessFactor = mix(metalnessFactor, .62, shine);"],
+];
 const finishes = new Map();
 export function weaponFinish({ name, mask }, variant = 0) {
   const tile = skinTile(name);
   if (!tile) return coat;
   const amber = name === "Amber Fade";
   const frost = name === "Frost Circuit";
-  const key = name + mask + (amber || frost ? "-" + variant : "");
+  const gilded = name === "Gold Prestige";
+  const key = name + mask + (amber || frost || gilded ? "-" + variant : "");
   if (!finishes.has(key)) {
     const material = coat.clone();
     const matte = name === "Matte Black";
     // The hook source is the same for every skin, so name the shader variant.
     material.customProgramCacheKey = () =>
-      "skin" + (matte ? "Matte" : amber ? "Amber" : frost ? "Frost" : "");
+      "skin" + (matte ? "Matte" : amber ? "Amber" : frost ? "Frost" : gilded ? "Gold" : "");
     material.onBeforeCompile = (shader) => {
       coat.onBeforeCompile(shader);
       shader.uniforms.skinMap = { value: tile };
@@ -181,7 +209,7 @@ export function weaponFinish({ name, mask }, variant = 0) {
         vec2 paintUV = vec2(localPos.z + .68*localPos.x, localPos.y + .47*localPos.x);
         vec3 paint = texture2D(skinMap, paintUV * 2.25).rgb;
         float tone = diffuseColor.g;
-        ${matte ? matteColor : amber ? fadeColor : frost ? frostColor : "diffuseColor.rgb = mix(diffuseColor.rgb, paint * (.86 + .38*tone), step(.5,painted));"}`,
+        ${matte ? matteColor : amber ? fadeColor : frost ? frostColor : gilded ? goldColor : "diffuseColor.rgb = mix(diffuseColor.rgb, paint * (.86 + .38*tone), step(.5,painted));"}`,
         );
       if (frost) {
         shader.uniforms.blockRow = { value: new T.Vector4(...blockRow[variant]) };
@@ -204,12 +232,39 @@ export function weaponFinish({ name, mask }, variant = 0) {
         for (const [chunk, code] of frostLight)
           shader.fragmentShader = shader.fragmentShader.replace(chunk, chunk + code);
       }
-      if (amber) {
+      if (gilded) {
+        shader.uniforms.gripSide = { value: [0.0165, 0.0235, 0.0165, 0.0195, 0.0195][variant] };
+        // The pistol only has a gold rail under the muzzle.
+        shader.uniforms.goldFrom = {
+          value: variant === 1 ? -0.13 : guardSpan[variant][0] + 0.004,
+        };
+        shader.uniforms.magEnd = { value: magLow[variant] };
+        shader.uniforms.ringAt = { value: muzzleRing[variant] };
+        shader.vertexShader =
+          "varying float magPart;\n" +
+          shader.vertexShader.replace(
+            " painted = dot",
+            " magPart = paintZone.w; painted = dot",
+          );
+        shader.fragmentShader =
+          "varying float magPart; uniform float goldFrom; uniform float gripSide; uniform float magEnd; uniform float ringAt;\n" +
+          shader.fragmentShader.replace(
+            " outgoingLight+=",
+            // A soft studio reflection, as the scenes have no environment map.
+            ` vec3 bounce=reflect(-eyeDir,normal);
+ float sky=smoothstep(-.25,.55,bounce.y), strip=smoothstep(.12,.2,bounce.y)*(1.-smoothstep(.34,.5,bounce.y));
+ float glint=smoothstep(.72,.95,bounce.y)+.8*strip+.5*smoothstep(.55,.9,abs(bounce.x));
+ outgoingLight *= 1.-shine*.55*(1.-sky);
+ outgoingLight += shine * (amberMid*.16*sky + amberLight*(.26*glint+.2*edge));
+ outgoingLight+=`,
+          );
+      }
+      if (amber || gilded) {
         shader.uniforms.guardSpan = { value: new T.Vector2(...guardSpan[variant]) };
         ["bodyColor", "amberDeep", "amberMid", "amberLight"].forEach((key, i) => {
           shader.uniforms[key] = { value: new T.Color(patterns[name][i]) };
         });
-        for (const [chunk, code] of fadeLight)
+        for (const [chunk, code] of gilded ? goldLight : fadeLight)
           shader.fragmentShader = shader.fragmentShader.replace(chunk, chunk + code);
       }
       if (matte) {
