@@ -9,7 +9,7 @@ Work happens on `claude/project-thread-46z4ct`. Every stage must be playable, ke
 | Stage | Content | Mockup | Status |
 |---|---|---|---|
 | 1 | Tabbed menu, new XP curve, shop opened by level | [menu](mockups/menu.webp) | done, Fabian to try it |
-| 1b | Angular interface, TDM cards | [menu](mockups/menu-angular.webp) | in progress |
+| 1b | Angular interface, TDM cards | [menu](mockups/menu-angular.webp) | done, Fabian to try it |
 | 2 | Weapons and Operator screens, kills per weapon, skin locks, Gold Prestige, balaclava prints | [weapons](mockups/weapons.webp) | |
 | 3 | Mission tree, contacts, daily and weekly missions, new items, skill tree | [missions](mockups/missions.webp), [contact](mockups/contact.webp), [skills](mockups/skills.webp) | |
 | 4 | Base rooms, computer, stash limit and upgrades | [base](mockups/base.webp) | |
