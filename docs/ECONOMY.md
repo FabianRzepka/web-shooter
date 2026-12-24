@@ -9,7 +9,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 | Concern | Implementation |
 |---|---|
 | Base prices, valuables, condition and resale | [rules.js](../src/rules.js) — `prices`, `items.value`, `itemInfo`, `buyback`, `sellPrice`, `saleValue` |
-| Catalog, unlock fee, quantities, purchase | [shop.js](../src/shop.js) — `categories`, `offer`, `unlockFee`, `batches`, `trade` |
+| Catalog, shop levels, quantities, purchase | [shop.js](../src/shop.js) — `categories`, `shopLevels`, `offer`, `nextUnlocks`, `batches`, `trade` |
 | Loot pools and key chance | [loot.js](../src/loot.js) — `rollSupply` |
 | Starting money and legacy saves | [profile.js](../src/profile.js) — `startingCredits`, `economyScale`, `economyVersion` |
 | Levels, ranks and points | [ranks.js](../src/ranks.js) — `levelStep`, `progress`, `ranks`, `pointsAt`, `credit`. Screens in [career.js](../src/career.js) |
@@ -20,79 +20,96 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 ## Current rules
 
 - A new profile receives **100,000 cr** and a Kite P9. Legacy credits are multiplied by 60 once when the profile upgrades to `economyVersion` 2.
-- A locked shop item costs `max(5000, round(price × 1.5))` to unlock. Buying it is a separate transaction. The golden key requires no unlock. A first Spark AR costs 78,000 + 52,000 = 130,000 cr. Found equipment can be used without unlocking it.
+- The account level puts an item on sale, see [Shop levels](#shop-levels). There is no unlock fee. A first Spark AR costs 52,000 cr from level 7. Found equipment can be used at any level.
+- Everything a profile unlocked with the old fee stays on sale below its level (`account.unlocked`). The golden key never had a fee, so profiles from before `economyVersion` 3 keep it on sale too.
 - Valuables with a `value` field sell for full value. Equipment sells for 10% of its evaluated price, rounded to whole credits. Condition, remaining rounds and stack count can change that price. A found Spark sells for 5,200 cr and five full rifle magazines sell for 2,250 cr.
 - Stackable magazines, medkits, bandages and plates support purchases of 1, 5 or 10. Stash stacks hold up to five. Right-click Sell handles individual items. The bulk action sells valuables.
 - The golden key has a 0.4% roll per eligible container. Lockers are excluded. The initial estimate was about 7% per fully searched raid.
 
+## Shop levels
+
+| Level | Total XP | New in the shop |
+|---:|---:|---|
+| 1 | 0 | Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, Medkit, Plate, Bandage, Pistol mag, Gold token, Microchip, Aurora core |
+| 4 | 1,065 | Honey Badger, Combat knife, SMG mag, Repair kit, Angled grip |
+| 7 | 2,625 | Spark AR, Rifle mag, Light vest, K-2 helmet, Skeleton stock |
+| 10 | 4,680 | Chest rig, Scope ×2.0, Muzzle brake |
+| 13 | 7,230 | Ember K7, Field pack, Echo suppressor |
+| 16 | 10,275 | Heavy vest, Vertical grip |
+| 20 | 15,105 | SRR-200, Sniper mag, Tactical stock, Green dot |
+| 25 | 22,380 | K-3 helmet, Phantom suppressor, Light bolt |
+| 30 | 31,030 | Military pack, Golden key |
+
+Magazines go on sale with their first gun: Pistol mag with the Kite P9, SMG mag with the Honey Badger, Rifle mag with the Spark AR and Sniper mag with the SRR-200. The Play tab lists the next two levels that open something, and the level-up screen lists what the raid opened.
+
 ## Shop catalog
 
-The tables cover each entry in `categories` with a fresh locked profile. Prices refer to one unit at full condition. A dash means no fee or no historical shop price on record. For weapon performance and armor protection see [Combat balance](BALANCE.md).
+The tables cover each entry in `categories`. Shop level is the account level that puts the item on sale. Prices refer to one unit at full condition. A dash means no historical shop price on record. For weapon performance and armor protection see [Combat balance](BALANCE.md).
 
 ### Weapons
 
-| Item | ID | Price (cr) | Unlock once (cr) | Sell (cr) | Old price (cr) |
+| Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
 |---|---|---:|---:|---:|---:|
-| Kite P9 | `kite` | 18,000 | 27,000 | 1,800 | 210 |
-| Honey Badger | `badger` | 42,000 | 63,000 | 4,200 | — |
-| Spark AR | `spark` | 52,000 | 78,000 | 5,200 | 640 |
-| Ember K7 | `ak` | 64,000 | 96,000 | 6,400 | 780 |
-| SRR-200 | `summit` | 95,000 | 142,500 | 9,500 | 1,100 |
-| Combat knife | `knife` | 9,000 | 13,500 | 900 | — |
+| Kite P9 | `kite` | 18,000 | 1 | 1,800 | 210 |
+| Honey Badger | `badger` | 42,000 | 4 | 4,200 | — |
+| Spark AR | `spark` | 52,000 | 7 | 5,200 | 640 |
+| Ember K7 | `ak` | 64,000 | 13 | 6,400 | 780 |
+| SRR-200 | `summit` | 95,000 | 20 | 9,500 | 1,100 |
+| Combat knife | `knife` | 9,000 | 4 | 900 | — |
 
 ### Gear
 
-| Item | ID | Price (cr) | Unlock once (cr) | Sell (cr) | Old price (cr) |
+| Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
 |---|---|---:|---:|---:|---:|
-| K-1 helmet | `lightHelmet` | 14,000 | 21,000 | 1,400 | 160 |
-| K-2 helmet | `helmet` | 32,000 | 48,000 | 3,200 | 280 |
-| K-3 helmet | `heavyHelmet` | 68,000 | 102,000 | 6,800 | 480 |
-| Basic vest | `basicVest` | 12,000 | 18,000 | 1,200 | 135 |
-| Light vest | `lightVest` | 28,000 | 42,000 | 2,800 | 235 |
-| Heavy vest | `vest` | 58,000 | 87,000 | 5,800 | 390 |
-| Scout pack | `scout` | 9,000 | 13,500 | 900 | 150 |
-| Field pack | `pack` | 34,000 | 51,000 | 3,400 | 320 |
-| Military pack | `militaryPack` | 85,000 | 127,500 | 8,500 | new |
-| Mag pouch | `lightPouch` | 6,000 | 9,000 | 600 | new |
-| Chest rig | `chestRig` | 28,000 | 42,000 | 2,800 | new |
+| K-1 helmet | `lightHelmet` | 14,000 | 1 | 1,400 | 160 |
+| K-2 helmet | `helmet` | 32,000 | 7 | 3,200 | 280 |
+| K-3 helmet | `heavyHelmet` | 68,000 | 25 | 6,800 | 480 |
+| Basic vest | `basicVest` | 12,000 | 1 | 1,200 | 135 |
+| Light vest | `lightVest` | 28,000 | 7 | 2,800 | 235 |
+| Heavy vest | `vest` | 58,000 | 16 | 5,800 | 390 |
+| Scout pack | `scout` | 9,000 | 1 | 900 | 150 |
+| Field pack | `pack` | 34,000 | 13 | 3,400 | 320 |
+| Military pack | `militaryPack` | 85,000 | 30 | 8,500 | new |
+| Mag pouch | `lightPouch` | 6,000 | 1 | 600 | new |
+| Chest rig | `chestRig` | 28,000 | 10 | 2,800 | new |
 
 ### Attachments
 
-| Item | ID | Price (cr) | Unlock once (cr) | Sell (cr) | Old price (cr) |
+| Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
 |---|---|---:|---:|---:|---:|
-| Red dot | `reflex` | 12,000 | 18,000 | 1,200 | 165 |
-| Green dot | `greenDot` | 45,000 | 67,500 | 4,500 | — |
-| Scope ×2.0 | `scope` | 28,000 | 42,000 | 2,800 | 230 |
-| Vertical grip | `grip` | 24,000 | 36,000 | 2,400 | 90 |
-| Angled grip | `angle` | 14,000 | 21,000 | 1,400 | 95 |
-| Echo suppressor | `silencer` | 34,000 | 51,000 | 3,400 | 195 |
-| Phantom suppressor | `phantom` | 62,000 | 93,000 | 6,200 | — |
-| Muzzle brake | `comp` | 18,000 | 27,000 | 1,800 | — |
-| Skeleton stock | `lightStock` | 12,000 | 18,000 | 1,200 | — |
-| Tactical stock | `heavyStock` | 40,000 | 60,000 | 4,000 | — |
-| Light bolt | `quickBolt` | 40,000 | 60,000 | 4,000 | — |
+| Red dot | `reflex` | 12,000 | 1 | 1,200 | 165 |
+| Green dot | `greenDot` | 45,000 | 20 | 4,500 | — |
+| Scope ×2.0 | `scope` | 28,000 | 10 | 2,800 | 230 |
+| Vertical grip | `grip` | 24,000 | 16 | 2,400 | 90 |
+| Angled grip | `angle` | 14,000 | 4 | 1,400 | 95 |
+| Echo suppressor | `silencer` | 34,000 | 13 | 3,400 | 195 |
+| Phantom suppressor | `phantom` | 62,000 | 25 | 6,200 | — |
+| Muzzle brake | `comp` | 18,000 | 10 | 1,800 | — |
+| Skeleton stock | `lightStock` | 12,000 | 7 | 1,200 | — |
+| Tactical stock | `heavyStock` | 40,000 | 20 | 4,000 | — |
+| Light bolt | `quickBolt` | 40,000 | 25 | 4,000 | — |
 
 ### Supplies
 
-| Item | ID | Price (cr) | Unlock once (cr) | Sell (cr) | Old price (cr) |
+| Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
 |---|---|---:|---:|---:|---:|
-| Medkit | `med` | 6,500 | 9,750 | 650 | 65 |
-| Plate | `armor` | 6,500 | 9,750 | 650 | 85 |
-| Bandage | `bandage` | 1,800 | 5,000 | 180 | 30 |
-| Repair kit | `repair` | 14,000 | 21,000 | 1,400 | 120 |
-| Rifle mag | `energy` | 4,500 | 6,750 | 450 | 75 |
-| Pistol mag | `pulse` | 1,800 | 5,000 | 180 | 30 |
-| Sniper mag | `ridge` | 2,400 | 5,000 | 240 | 20 |
-| SMG mag | `badgerMag` | 4,000 | 6,000 | 400 | — |
+| Medkit | `med` | 6,500 | 1 | 650 | 65 |
+| Plate | `armor` | 6,500 | 1 | 650 | 85 |
+| Bandage | `bandage` | 1,800 | 1 | 180 | 30 |
+| Repair kit | `repair` | 14,000 | 4 | 1,400 | 120 |
+| Rifle mag | `energy` | 4,500 | 7 | 450 | 75 |
+| Pistol mag | `pulse` | 1,800 | 1 | 180 | 30 |
+| Sniper mag | `ridge` | 2,400 | 20 | 240 | 20 |
+| SMG mag | `badgerMag` | 4,000 | 4 | 400 | — |
 
 ### Valuables
 
-| Item | ID | Price (cr) | Unlock once (cr) | Sell (cr) | Old price (cr) |
+| Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
 |---|---|---:|---:|---:|---:|
-| Golden key | `goldKey` | 200,000 | — | 20,000 | 10,000 |
-| Gold token | `coin` | 5,000 | 7,500 | 5,000 | — |
-| Microchip | `gear` | 9,000 | 13,500 | 9,000 | — |
-| Aurora core | `core` | 40,000 | 60,000 | 40,000 | — |
+| Golden key | `goldKey` | 200,000 | 30 | 20,000 | 10,000 |
+| Gold token | `coin` | 5,000 | 1 | 5,000 | — |
+| Microchip | `gear` | 9,000 | 1 | 9,000 | — |
+| Aurora core | `core` | 40,000 | 1 | 40,000 | — |
 
 ## Inventory space
 
@@ -116,7 +133,7 @@ A vehicle trunk is 6×2. Other containers add rows until their loot fits. Magazi
 
 ## Example loadouts
 
-These totals use current unit prices and exclude one-time unlock fees.
+These totals use current unit prices.
 
 | Loadout | Contents | Cost (cr) |
 |---|---|---:|
@@ -139,15 +156,29 @@ Death or timeout retains earned kill XP and gives no extraction bonus. Eight pat
 
 ## Levels and ranks
 
-The level follows from the total XP in the profile, so saves have no extra field and older profiles start at the level they already earned. Level 2 costs 200 XP and each further level 15 XP more, up to 920 XP for level 50 (27,440 XP in total). A new rank comes every 5 levels and one point every 10 levels. Points have no use yet. Levels do not change items or prices.
+The level follows from the total XP in the profile, so saves have no extra field and older profiles start at the level their XP is worth. Going from a level to the next costs `300 + 55 × (level − 1)` XP: 300 XP for level 2, 2,940 XP for level 50 and 79,380 XP in total. Every 5 levels bring a new rank and one point, 10 points in total. Points have no use until the skill tree arrives. Levels open the shop and do not change prices or combat.
 
-A simulation of 40,000 raids per player type gave the estimates below. It used the current XP values and `rollSupply`. The extraction rate, kills and searched containers are assumptions, because the game does not record them.
+| Level | Rank | Points | Total XP | XP to the next level | Average raids |
+|---:|---|---:|---:|---:|---:|
+| 1 | Recruit | 0 | 0 | 300 | 0 |
+| 5 | Private | 1 | 1,530 | 520 | 5 |
+| 10 | Corporal | 2 | 4,680 | 795 | 14 |
+| 15 | Sergeant | 3 | 9,205 | 1,070 | 27 |
+| 20 | Staff Sergeant | 4 | 15,105 | 1,345 | 45 |
+| 25 | Master Sergeant | 5 | 22,380 | 1,620 | 67 |
+| 30 | Lieutenant | 6 | 31,030 | 1,895 | 93 |
+| 35 | Captain | 7 | 41,055 | 2,170 | 123 |
+| 40 | Major | 8 | 52,455 | 2,445 | 157 |
+| 45 | Colonel | 9 | 65,230 | 2,720 | 195 |
+| 50 | Commander | 10 | 79,380 | — | 237 |
 
-| Player | Extraction rate | Average XP per raid | Raids to level 10 | Raids to level 50 |
-|---|---:|---:|---:|---:|
-| Weaker | 35% | 171 | 14 | 161 |
-| Average | 55% | 335 | 7 | 82 |
-| Good | 75% | 559 | 4 | 49 |
+The raid counts come from an earlier simulation of 40,000 raids per player type with the current XP values and `rollSupply`. The extraction rate, kills and searched containers are assumptions, because the game does not record them. Missions will add XP in a later stage of the [progression plan](progression/README.md).
+
+| Player | Extraction rate | Average XP per raid | Raids to level 7 | Raids to level 10 | Raids to level 50 |
+|---|---:|---:|---:|---:|---:|
+| Weaker | 35% | 171 | 15 | 27 | 464 |
+| Average | 55% | 335 | 8 | 14 | 237 |
+| Good | 75% | 559 | 5 | 8 | 142 |
 
 TDM and the firing range give no XP. Reloading the page during a raid loses the XP of that raid.
 
@@ -173,6 +204,6 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **Before 2026-12-18** — A new player had a Kite and zero credits. The original unlock fee was `max(200, price × 4)`. One of each ordinary shop item cost roughly 8,700 cr before fees. Valuables yielded about 1,470 cr per full clear. About 12,500 cr of equipment could not be sold. The safe provided at least 12,400 cr, about eight raids. A 1% key chance per eligible container gave an estimated 17.6% per raid. Eleven kills gave about 1,100 XP with no extraction XP.
 - **2026-12-18** — The economy rescale increased prices roughly 60–150 times, widened tier gaps, revised loot and XP, introduced 100,000 starting credits, migrated legacy saves and added bulk purchases and compact currency displays. Keeping the old fee multiplier would have made the K-3 unlock alone cost 272,000 cr.
 - **2026-12-18** — Fabian reduced equipment buyback from 40% to 10%. At 40% the simulation valued a full raid's equipment at around 370,000 cr, including 215,000 cr of weapons. At 10% the estimate fell to 92,000 cr, including 54,000 cr of weapons and 5,000 cr of magazines. This kept equipment income close to valuable loot.
-- **Open idea** — XP-based access to tier 2 and 3 items, for example 500 × level in cumulative XP, remains a proposal. Current purchases use the unlock fee.
+- **2026-12-24** — Levels replaced the one-time unlock fee of `max(5000, round(price × 1.5))`, which came to 1,623,750 cr for the whole catalog without the golden key. A first Spark AR used to cost 130,000 cr. The same change made levels slower: level 50 needs 79,380 XP instead of 27,440, the first step 300 instead of 200 and each further step 55 more instead of 15. Points come every 5 levels instead of 10. The golden key moved to level 30.
 
 After changing this system, run `node --test test/ranks.test.js test/shop.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
