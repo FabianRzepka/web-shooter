@@ -3,12 +3,15 @@
 import { SRGBColorSpace, TextureLoader } from "three";
 import sparkGold from "./assets/skins/spark-ar-gold-prestige.webp";
 import sparkGoldMask from "./assets/skins/spark-ar-gold-prestige-mask.webp";
+import ridgeGold from "./assets/skins/srr-200-gold-prestige.webp";
+import ridgeGoldMask from "./assets/skins/srr-200-gold-prestige-mask.webp";
 import emberGold from "./assets/skins/ember-k7-gold-prestige.webp";
 import emberGoldMask from "./assets/skins/ember-k7-gold-prestige-mask.webp";
 
 const files = {
   "Gold Prestige": {
     0: [sparkGold, sparkGoldMask],
+    2: [ridgeGold, ridgeGoldMask],
     3: [emberGold, emberGoldMask],
   },
 };

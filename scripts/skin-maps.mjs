@@ -16,6 +16,7 @@ const source = "assets/source/progression/";
 const sheets = [
   { variant: 0, name: "spark-ar-gold-prestige", file: "gold-prestige/spark-uv.webp" },
   { variant: 3, name: "ember-k7-gold-prestige", file: "gold-prestige/ember-uv.webp", paper: true },
+  { variant: 2, name: "srr-200-gold-prestige", file: "gold-prestige/ridge-uv.webp", paper: true },
 ];
 const out = "src/assets/skins/";
 mkdirSync(out, { recursive: true });
