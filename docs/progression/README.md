@@ -98,6 +98,17 @@ Points still come every 5 levels. Magazines follow their gun and are not listed 
 
 Several levels at once play as one screen: the number rolls through them and the unlocks are collected, at most five cards and "+N more". The whole sequence is about 2.5 s, 4 s with a new rank. A click finishes the animation, a second click closes it. Reduced motion shows the final state at once with sound. Animate only transform and opacity.
 
+**Level timeline.** A click on the level in the top bar opens a full-screen track of all 50 levels in place of the old ranks list ([mockup](mockups/timeline.webp)). Ship it with stage 2.
+
+- Top: emblem, level, rank name, XP bar and amount on the left; the next rank, its level and "+1 point" on the right.
+- Middle: the selected unlock, large, with its rarity, type, name and one line of facts. Below it "Unlocked" or "Opens at level N" with the XP still missing, and one button to its place: Show in shop, Weapons, Operator or Base. A skin, print or clothes colour is shown on the gun or the operator.
+- Track: one card per level above a line that is filled gold up to the exact share of the current level, with a white marker. Opened levels have a gold diamond and a check, the next one a gold frame, later ones a lock and a slightly darker picture that stays readable. Two unlocks on one level share a card ("+ Stash 4") and the middle shows both.
+- Every card uses the real picture from the atlas. Skins show the gun in that skin and prints the mask, never a flat pattern tile. Rooms and stash rows keep their symbol until stage 4 has renders.
+- Moving: arrows on both sides, mouse wheel, drag, Left/Right and Home/End. The view opens on the next unlock and the track slides there from the current level with the line filling once, 500 ms. Cards fade out at both edges. Reduced motion skips the slide.
+- Bottom: the 11 ranks on a thin line from 1 to 50. A click jumps to that level.
+- Only cards near the view get a picture, so opening stays fast. A level whose entries have not shipped yet shows its number without a card. Level 1 shows the starting kit as one card.
+- Esc and the Play tab close it. On a 740 px window the middle becomes one column and the ranks line hides.
+
 ## Stage 2
 
 Weapons: gun list on the left, large model in the centre, skins at the bottom, attachments one click away. A locked skin can be previewed and shows its condition. Operator works the same way for clothes, colours and prints.
