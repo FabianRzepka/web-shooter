@@ -163,6 +163,17 @@ A print has its own colour, picked in Operator next to the print: Auto (default)
 
 Operator colours, camouflage and patches open as listed in [One unlock at a time](#one-unlock-at-a-time). What a profile wears now stays unlocked, weapon skins included.
 
+### Painted skins
+
+Fabian paints some skins as one flat image per gun. The first is [Gold Prestige for the Spark AR](../../assets/source/progression/gold-prestige/spark-uv.webp) ([on the model](mockups/gold-prestige-spark.webp)). A painted skin replaces the repeating tile for that gun. Guns without a painted image keep the tile.
+
+- **Mapping.** The guns have no UVs. `plan`, `layout` and the UV formula in `wear` of [weapon-uv.js](weapon-uv.js) define them. That file is a mockup tool, so port the calculation into the asset step or the model loader and cover it with a test. Templates already exist, so never change island order, scale or position. Compute UVs from the bare gun with its default magazine, before attachments are mounted.
+- **Transparency.** Alpha 0 shows the gun's original finish, alpha 1 shows the skin, values between blend the two. Blend in the shader of the existing material: `mix(original, painted, alpha)`. Do not make the gun itself transparent.
+- **Input.** A square PNG, 2048 or 4096, named `<gun>-<skin>.png`: `spark-ar`, `kite-p9`, `srr-200`, `ember-k7` or `honey-badger`. Paint outside the islands is ignored. Ship WebP at 2048 and check the size of the offline file.
+- **Edges.** Bleed the colour a few pixels past each island in the build step, so that mipmaps show no dark seams.
+- **Metal.** Gold Prestige needs metal response on its gold pixels. Derive the mask from the image, or accept an optional `<gun>-<skin>-metal.png`.
+- **Attachments** keep the current rule for skins on attachments.
+
 ## Stage 3
 
 One story tree with 30 missions: Relay (3) opens Stitch and Broker, *Signal* needs one finished contact and opens Volt and Barrel, *Black box* needs two and opens Hound, *Last broadcast* needs four. Stitch, Broker, Volt and Barrel have 5 missions, Hound 4, Relay 6. Each contact except Relay forks into a hand-in path and a raid path; either opens the contact's finale, the other stays available. All available missions progress at once. Progress survives death. Items are handed in from the stash, a few at a time.
