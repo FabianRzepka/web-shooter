@@ -1927,7 +1927,7 @@ function updateShots(dt) {
       shot.power,
       shot.velocity,
       // A module on the handguard stretches or shortens the range.
-      shot.travelled / shot.reach,
+      shot.travelled / (shot.reach ?? 1),
       shot.type,
       shot.by,
     );
