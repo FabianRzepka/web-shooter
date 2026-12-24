@@ -36,7 +36,7 @@ export const skills = [
   skill(2, 1, "Light fingers", "Search big gear faster", { bigSearch: 0.7 }),
   skill(2, 1, "Appraiser", "See rarity before searching", { appraise: true }),
   skill(2, 2, "Night shift", "Base works 10% faster", {}, true),
-  skill(2, 2, "Extra shelf", "18 more stash cells", {}, true),
+  skill(2, 2, "Extra shelf", "18 more stash cells", {}),
   skill(2, 3, "Safe pocket", "One small item survives death", { pocket: true }),
 ];
 const byId = new Map(skills.map((s) => [s.id, s]));

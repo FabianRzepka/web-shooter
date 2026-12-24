@@ -751,11 +751,12 @@ export const packOrder = (list) =>
       height(list[b]) - height(list[a]) ||
       a - b,
   );
-export function pack(list, count, slots = Array(count).fill(-1)) {
+export function pack(list, count, slots = Array(count).fill(-1), cols = COLUMNS) {
+  slots.cols ??= cols;
   for (const i of packOrder(list)) {
     const cell = slots.findIndex((_, k) => fitsAt(slots, k, list[i]));
     if (cell < 0) return null;
-    for (const k of footprint(cell, list[i])) slots[k] = i;
+    for (const k of footprint(cell, list[i], slots.cols)) slots[k] = i;
   }
   return slots;
 }
@@ -763,7 +764,7 @@ export function pack(list, count, slots = Array(count).fill(-1)) {
 export function room(list, extra = [], limit = Infinity) {
   if (!Number.isFinite(limit)) return true;
   const all = [...list, ...extra];
-  return used(all) <= limit && !!pack(all, limit);
+  return used(all) <= limit && !!pack(all, limit, undefined, columnsOf(list));
 }
 
 // Canonical variants survive JSON storage and duplicate models can carry different kits.
@@ -1133,7 +1134,13 @@ export function equip(p, i, source = p.bag) {
   if (slot === "pack" && !room(bag, [], items[id].cells)) return false;
   if (source === p.bag && slot !== "pack" && !room(rest, [], capacity(p)))
     return false;
-  if (source !== p.bag && !room(rest, [], cargoLimit(source))) return false;
+  // A stash over its limit still hands things out and takes them in exchange.
+  if (
+    source !== p.bag &&
+    !room(setColumns(rest, columnsOf(source)), [], cargoLimit(source)) &&
+    room(source, [], cargoLimit(source))
+  )
+    return false;
   set[slot] = id;
   source.splice(i, 1, ...(previous ? [previous] : []));
   if (slot === "pouch" && !spillMags(p)) {

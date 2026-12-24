@@ -16,6 +16,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 | Loot pools and key chance | [loot.js](../src/loot.js) — `rollSupply`, `finds`, `tagChance` |
 | Missions and their rewards | [missions.js](../src/missions.js) — `story`, `pools`, `taskPay`, `record`, `handIn`, `collect`, `renew`. Screens in [missionView.js](../src/missionView.js) |
 | Skills and contact perks | [skills.js](../src/skills.js) — `skills`, `contactPerks`, `resetPrice`, `perksOf`. Screen in [skillView.js](../src/skillView.js), plain values in `plainPerks` of [rules.js](../src/rules.js) |
+| Rooms, stash sizes and modules | [base.js](../src/base.js) — `rooms`, `stashLevels`, `modules`, `buyRoom`, `buyStash`, `placeModule`, `stashFits`, `storeAll`, `grantStash`. Screens in [baseView.js](../src/baseView.js) and [baseScene.js](../src/baseScene.js) |
 | Starting money and legacy saves | [profile.js](../src/profile.js) — `startingCredits`, `economyScale`, `economyVersion` |
 | Levels, ranks and points | [ranks.js](../src/ranks.js) — `levelStep`, `progress`, `ranks`, `pointsAt`, `credit`. Screens in [career.js](../src/career.js) |
 | XP values and calculation | [rules.js](../src/rules.js) — `xpRewards`, `killXP`, `extractionXP` |
@@ -229,11 +230,38 @@ The story has 30 missions from six contacts and pays 200–1,800 XP each, about 
 
 All open missions move on at once. Kills, first searches of containers, healing and extractions count in raids only, not in TDM or on the firing range, and stay after death. Items are handed in from the stash, a few at a time. The rewards wait until the player collects them. The profile keeps everything in `account.missions`.
 
+## Base
+
+Rooms and stash sizes open by level and are bought one after another in the Base tab.
+
+| Room | Level | Price |
+|---|---:|---:|
+| 1, stash and computer | 1 | free |
+| 2 | 4 | 50,000 cr |
+| 3 | 8 | 100,000 cr |
+| 4 | 12 | 170,000 cr |
+| 5 | 18 | 250,000 cr |
+| 6 | 26 | 400,000 cr |
+
+| Stash | Level | Price | Cells |
+|---|---:|---:|---:|
+| 1 | 1 | free | 72 |
+| 2 | 5 | 60,000 cr | 108 |
+| 3 | 12 | 150,000 cr | 144 |
+| 4 | 20 | 300,000 cr | 189 |
+| 5 | 30 | 600,000 cr | 243 |
+
+Everything together costs 2,080,000 cr. The Extra shelf skill adds 18 cells to any stash.
+
+- **Full stash.** The shop, transfers and "Store pockets" stop when the grid has no place for an item. After a raid the largest items go in first, and what does not fit stays in the backpack. Nothing is lost. A stash can hold more than its limit after a skill reset, when an attachment or a gun comes back in an exchange, or when supplies leave a shrunken quick slot. It then shows every item, gives them out and takes in nothing new.
+- **Older profiles** had an endless stash. They start with the smallest size that holds everything they own, at no cost. A profile with more than 243 cells of items keeps that space in `account.base.kept`.
+- **Modules.** Rooms 2 to 6 hold one module each and there are six kinds: Crate bench, Workshop, Production bench, Armor bench, Decoder and Credit rig. Placing and swapping is free, and a module keeps its level or graphics cards. They do not produce anything yet.
+
 ## Skills and perks
 
 A skill costs one point, and the ten points of level 50 do not cover all 18. In every branch the second row needs one skill, the fork two and the last skill four; only one side of the fork can be learned. A full reset costs 50,000 cr. Finishing a contact adds one more perk. `operator()` puts the sum in `p.perks`, so raids and the menu use it, while TDM and the firing range have no perks. None of them raises damage, armor or maximum health.
 
-Night shift, Extra shelf and Volt's perk wait for the base and have no effect yet. Mule raises the weight limit that the inventory shows, but weight itself does not slow anyone down in the current game.
+Extra shelf adds 18 stash cells. Night shift and Volt's perk wait for production in the base and have no effect yet. Mule raises the weight limit that the inventory shows, but weight itself does not slow anyone down in the current game.
 
 ## TDM cards
 
@@ -268,7 +296,7 @@ Kills count per gun, so each gun earns its own skins. For Forest Grid and Gold P
 | Recruit outfit, and Default, Black, Olive and Tan for own outfits | 1 |
 | Outfits: Night Watch, Timber, Concrete, Rust Belt, Dust | 5, 11, 17, 22, 27 |
 | Outfits: Blackout, Whiteout, Wasteland, Crimson, Night Raid, Deep Woods | 31, 35, 38, 40, 44, 48 |
-| Flag, Hazard, Star, Medic, Wolf, Skull patches, for the shoulder and the helmet | 24, 29, 36, 39, 42, 46 |
+| Dead Smile, Hazard, Star, Cobra, Wolf, Skull, Ace, Reaper patches, for the shoulder and the helmet | 24, 29, 36, 39, 42, 46, 47, 49 |
 | Balaclava prints: Stitched Smile, Fangs, Skull | 19, 33, 43 |
 | All colours of the prints | with the first print |
 
@@ -302,6 +330,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Fabian found the grouped unlocks too crowded, so each level after the first now opens one item, from the Combat knife at level 2 to the Golden key at level 32. TDM gives a little XP and weapon kills through cards that refill over time, so it cannot replace raids as the main source of XP.
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
+- **2026-12-24** — The base opened and gave the stash a size. Rooms and stash levels are the first large use for credits besides gear.
 - **2026-12-24** — Missions, skills and 14 new valuables arrived. The new items took the place of some tokens and microchips. Valuables of a whole map without the safe went from about 137,000 to 145,000 cr with tags included, computed from simulated averages per container.
 
-After changing this system, run `node --test test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
+After changing this system, run `node --test test/base.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

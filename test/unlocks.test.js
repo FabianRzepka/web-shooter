@@ -42,13 +42,31 @@ const load = (saved) =>
   });
 const [spark, kite, summit, ak, badger] = [0, 1, 2, 3, 4];
 
-test("No level opens two things and the gaps are known", () => {
-  const levels = unlocks.map(({ level }) => level).filter((level) => level > 1);
+const inBase = ({ kind }) => kind === "room" || kind === "stash";
+test("Apart from the base no level opens two things and the gaps are known", () => {
+  const levels = unlocks
+    .filter((entry) => !inBase(entry))
+    .map(({ level }) => level)
+    .filter((level) => level > 1);
   assert.equal(new Set(levels).size, levels.length);
   const empty = [];
   for (let level = 2; level <= 50; level++)
     if (!levels.includes(level)) empty.push(level);
-  assert.deepEqual(empty, [45, 47, 49]);
+  assert.deepEqual(empty, [45]);
+  assert.deepEqual(
+    unlocks.filter(inBase).map((entry) => entry.level + " " + unlockKey(entry)),
+    [
+      "4 room:2",
+      "5 stash:2",
+      "8 room:3",
+      "12 room:4",
+      "12 stash:3",
+      "18 room:5",
+      "20 stash:4",
+      "26 room:6",
+      "30 stash:5",
+    ],
+  );
   const keys = unlocks.map(unlockKey);
   assert.equal(new Set(keys).size, keys.length);
   for (const entry of unlocks) {
@@ -122,8 +140,8 @@ test("Patches, prints and the basic colors open by level", () => {
   for (const name of ["Default", "Black", "Olive", "Tan"])
     assert.ok(open(1, "Shirt", name), name);
   assert.ok(open(1, "Pants camo", "Default"));
-  assert.equal(open(23, "Helmet patch", "Flag"), false);
-  assert.equal(open(24, "Helmet patch", "Flag"), true);
+  assert.equal(open(23, "Helmet patch", "Dead Smile"), false);
+  assert.equal(open(24, "Helmet patch", "Dead Smile"), true);
   // The patch and the print are both called Skull.
   assert.equal(open(45, "Balaclava print", "Skull"), true);
   assert.equal(open(45, "Patch", "Skull"), false);
@@ -226,7 +244,7 @@ test("What an older profile wears stays unlocked and nothing else does", () => {
   assert.equal(account.uniform["Pants camo"], "Default");
   assert.deepEqual(lockedLooks(account, account.uniform), []);
   assert.ok(lookState(account, "Helmet patch", "Wolf").open);
-  assert.equal(lookState(account, "Patch", "Flag").open, false);
+  assert.equal(lookState(account, "Patch", "Dead Smile").open, false);
   assert.equal(lookState(account, "Pants camo", "Smoke").open, false);
   // A second load adds nothing, and kept looks are not announced again.
   assert.deepEqual(load(account).unlocked, account.unlocked);
@@ -272,7 +290,7 @@ test("Next unlocks mix items with skins and clothes", () => {
     "print:Skull",
     "outfit:Night Raid",
     "patch:Skull",
-    "outfit:Deep Woods",
+    "patch:Ace",
   ]);
   for (const { kind, id } of unlocks)
     if (kind === "skin") assert.ok(Object.hasOwn(patterns, id), id);
@@ -344,4 +362,25 @@ test("Attachments that moved to a later level stay open for older profiles", () 
   // The skin that is worn stays, although it now needs more kills.
   assert.ok(skinState(account, "Matte Black", spark).open);
   assert.equal(skinState(account, "Amber Fade", spark).open, false);
+});
+
+test("Replaced patches turn into their new drawings", () => {
+  const old = atLevel(3);
+  old.uniform = { Patch: "Flag", "Helmet patch": "Medic" };
+  old.unlocked.push("patch:Flag", "patch:Medic");
+  const account = load(old);
+  assert.equal(account.uniform.Patch, "Dead Smile");
+  assert.equal(account.uniform["Helmet patch"], "Cobra");
+  assert.ok(lookState(account, "Patch", "Dead Smile").open);
+  assert.ok(lookState(account, "Helmet patch", "Cobra").open);
+});
+
+test("Every look of the unlock lists has a picture in the atlas", async () => {
+  const { readFileSync } = await import("node:fs");
+  const frames = JSON.parse(
+    readFileSync(new URL("../src/assets/looks/looks.json", import.meta.url)),
+  );
+  for (const entry of unlocks)
+    if (["outfit", "print", "patch", "skin"].includes(entry.kind))
+      assert.ok(frames[unlockKey(entry)], unlockKey(entry));
 });

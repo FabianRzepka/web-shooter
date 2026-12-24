@@ -1,15 +1,16 @@
 // What every account level opens. The shop, "Next unlocks", the ranks view and
 // the level-up screen all read this one table. Skins and clothes are entries of
-// another kind, rooms follow in a later stage.
+// another kind, and so are the rooms and stash sizes that the base sells.
 import { arms, gunIds, items } from "./rules.js";
 import { maxLevel, progress } from "./ranks.js";
 import { skinChoice } from "./skins.js";
 import { camoOf, camoTone, garments, outfits } from "./dyes.js";
+import { rooms, stashLevels } from "./base.js";
 
 // Extra ids open together with the entry and are not listed on their own.
 const item = (level, id, ...extra) => ({ level, kind: "item", id, extra });
 const look = (level, kind, id) => ({ level, kind, id, extra: [] });
-export const unlocks = [
+const main = [
   item(1, "kite", "pulse"),
   ...[
     "lightHelmet",
@@ -46,7 +47,7 @@ export const unlocks = [
   item(21, "vest"),
   look(22, "outfit", "Rust Belt"),
   item(23, "grip"),
-  look(24, "patch", "Flag"),
+  look(24, "patch", "Dead Smile"),
   look(25, "skin", "Forest Grid"),
   item(26, "heavyHelmet"),
   look(27, "outfit", "Dust"),
@@ -61,16 +62,23 @@ export const unlocks = [
   look(36, "patch", "Star"),
   item(37, "quickBolt"),
   look(38, "outfit", "Wasteland"),
-  look(39, "patch", "Medic"),
+  look(39, "patch", "Cobra"),
   look(40, "outfit", "Crimson"),
   item(41, "phantom"),
   look(42, "patch", "Wolf"),
   look(43, "print", "Skull"),
   look(44, "outfit", "Night Raid"),
   look(46, "patch", "Skull"),
+  look(47, "patch", "Ace"),
   look(48, "outfit", "Deep Woods"),
+  look(49, "patch", "Reaper"),
   look(50, "skin", "Gold Prestige"),
 ];
+// A level lists its own item first and then what it opens in the base.
+const inBase = (kind, table) =>
+  table.slice(1).map(({ level }, i) => look(level, kind, String(i + 2)));
+const built = [...inBase("room", rooms), ...inBase("stash", stashLevels)];
+export const unlocks = [...main, ...built].sort((a, b) => a.level - b.level);
 
 const levelOf = new Map(
   unlocks
@@ -84,7 +92,7 @@ export const unlockKey = ({ kind, id }) =>
   kind === "item" ? id : kind + ":" + id;
 const looks = new Map(
   unlocks
-    .filter(({ kind }) => kind !== "item")
+    .filter((entry) => entry.kind !== "item" && !built.includes(entry))
     .map((entry) => [unlockKey(entry), entry.level]),
 );
 
@@ -174,6 +182,17 @@ export const lockedLooks = (account, look) =>
   Object.entries(look)
     .map(([part, name]) => ({ part, name, ...lookState(account, part, name) }))
     .filter(({ open }) => !open);
+// Patches that were replaced by another drawing.
+const newPatches = { Flag: "Dead Smile", Medic: "Cobra" };
+export function renamePatches({ uniform, unlocked }) {
+  for (const part of ["Patch", "Helmet patch"])
+    if (Object.hasOwn(newPatches, uniform?.[part] ?? ""))
+      uniform[part] = newPatches[uniform[part]];
+  for (const [old, next] of Object.entries(newPatches)) {
+    const i = unlocked.indexOf("patch:" + old);
+    if (i >= 0) unlocked[i] = "patch:" + next;
+  }
+}
 // Skins and clothes had no conditions before. What a profile wears stays open.
 export function keepWorn(account) {
   const keys = [];
@@ -191,6 +210,7 @@ export function keepWorn(account) {
   account.unlocked.push(...new Set(keys));
 }
 
+const baseField = { room: "rooms", stash: "stash" };
 // Entries after level `from`, up to and including level `to`. What a profile
 // already has the right to use is left out.
 export const openedBetween = (account, from, to) =>
@@ -198,7 +218,8 @@ export const openedBetween = (account, from, to) =>
     (entry) =>
       entry.level > from &&
       entry.level <= to &&
-      !account.unlocked.includes(unlockKey(entry)),
+      !account.unlocked.includes(unlockKey(entry)) &&
+      !(built.includes(entry) && +entry.id <= (account.base?.[baseField[entry.kind]] ?? 1)),
   );
 export const nextUnlocks = (account, limit = 5) =>
   openedBetween(account, progress(account.xp).level, Infinity).slice(0, limit);
@@ -214,7 +235,10 @@ export function trackLevels(account) {
     const open =
       level <= now ||
       (entries.length > 0 &&
-        entries.every((entry) => account.unlocked.includes(unlockKey(entry))));
+        entries.every(
+          (entry) =>
+            built.includes(entry) || account.unlocked.includes(unlockKey(entry)),
+        ));
     const first = !open && !next && entries.length > 0;
     next ||= first;
     return { level, entries, state: open ? "open" : first ? "next" : "ahead" };
@@ -243,6 +267,16 @@ const lookTypes = {
 // Name, kind of thing and rarity for the menu and the level-up screen.
 export function describe(entry) {
   const { kind, id } = entry;
+  if (built.includes(entry)) {
+    const stash = kind === "stash";
+    return {
+      name: stash ? "Stash " + stashLevels[id - 1].cells + " cells" : "Base room " + id,
+      type: "Base",
+      grade: "blue",
+      note: "For sale in the base",
+      star: false,
+    };
+  }
   if (kind !== "item") {
     const [type, grade, note] = lookTypes[kind],
       legendary = id === "Gold Prestige",

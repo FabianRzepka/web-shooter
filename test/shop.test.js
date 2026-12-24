@@ -87,18 +87,20 @@ test("The menu and the level-up screen list what a level opens", () => {
     "knife",
     "badger",
     "repair",
+    "2",
     "Night Watch",
-    "angle",
   ]);
   assert.deepEqual(ids(openedBetween(starter(), 2, 3)), ["badger"]);
   assert.deepEqual(ids(openedBetween(starter(), 44, 45)), []);
   assert.deepEqual(ids(openedBetween(starter(), 6, 9)), [
     "spark",
     "lightVest",
+    "3",
     "lightStock",
   ]);
   const owner = starter();
   owner.unlocked = ["knife", "badger", "repair"];
+  owner.base.rooms = 2;
   assert.equal(nextUnlocks(owner)[0].id, "Night Watch");
   assert.deepEqual(nextUnlocks(atLevel(50)), []);
   assert.deepEqual(describe(openedBetween(starter(), 7, 8)[0]), {

@@ -443,7 +443,7 @@ function contactScreen(account, id, picked) {
     "</b><p>" +
     perkText +
     ". " +
-    (later ? "Works once the base opens. " : "") +
+    (later ? "Works once production opens. " : "") +
     (owned ? "" : "Finish " + (id === "relay" ? "Last broadcast" : name + "’s last mission") + " to get it.") +
     "</p></div></aside>" +
     board(account, id, picked) +

@@ -19,6 +19,8 @@ import {
 } from "./unlocks.js";
 import { itemFacts } from "./shop.js";
 import { bar, picture } from "./career.js";
+import { rooms, stashLevels } from "./base.js";
+import { credits } from "./money.js";
 
 const n = (value) => value.toLocaleString("en-US");
 const rarity = {
@@ -28,7 +30,7 @@ const rarity = {
   violet: "Epic",
   gold: "Legendary",
 };
-const places = { item: "Show in shop", skin: "Weapons" };
+const places = { item: "Show in shop", skin: "Weapons", room: "Base", stash: "Base" };
 const lookFacts = {
   patch: "For the shoulder and the helmet",
   print: "Pick its colour in the Operator tab",
@@ -55,6 +57,9 @@ function facts({ kind, id }) {
         : "")
     );
   }
+  if (kind === "room")
+    return credits(rooms[id - 1].price) + " at the computer. Holds one more module";
+  if (kind === "stash") return credits(stashLevels[id - 1].price) + " in the base";
   return lookFacts[kind];
 }
 // Level 1 is one card with the whole starting kit.
@@ -92,7 +97,9 @@ function card({ level, state, entries }, current) {
     "</strong><small>" +
     note +
     "</small>" +
-    more.map((x) => "<em>+ " + describe(x).name + "</em>").join("") +
+    (more.length
+      ? "<em>+ " + (more.length > 1 ? more.length + " for the base" : describe(more[0]).name) + "</em>"
+      : "") +
     "</button><b>" +
     level +
     "</b></li>"
@@ -111,7 +118,7 @@ function details({ level, state, entries }, total) {
         '">' +
         picture(entry, "data-worn data-large") +
         '<div><span class="tlType">' +
-        (whole ? "Level 1" : rarity[grade] + " " + type.toLowerCase()) +
+        (whole ? "Level 1" : type === "Base" ? type : rarity[grade] + " " + type.toLowerCase()) +
         "</span><h2>" +
         (whole ? "Starting kit" : name) +
         "</h2><p>" +
@@ -122,7 +129,7 @@ function details({ level, state, entries }, total) {
         state +
         '">' +
         (state === "open"
-          ? "Unlocked"
+          ? places[entry.kind] === "Base" ? "For sale in the base" : "Unlocked"
           : "Opens at level " +
             level +
             "<small>" +
