@@ -202,7 +202,7 @@ Skills cost 1 point. The fork allows one of two. The last skill needs 4 points i
 
 | Step | Survival | Mobility | Scavenger |
 |---|---|---|---|
-| Start | Calm hands: healing 10% faster | Deep breath: stamina returns after 0.75 s (0.95) | Mission sense: marks nearby mission items |
+| Start | Calm hands: healing 10% faster | Deep breath: stamina returns after 0.75 s (0.95) | Scrounger: 1 container in 10 holds one more find. It replaced Mission sense on Fabian's wish, because mission items within 25 m are now marked for everybody |
 | Middle | Field walk: 40% walking speed while healing (25%) | Second lung: stamina returns 10% faster | Light fingers: vests, helmets and packs search faster |
 | Middle | Thick skin: bleeding takes 1 HP per 1.5 s (1 s) | Quick draw: weapon swap 10% faster | Appraiser: rarity colour shows before the item |
 | Fork | Plate carrier: plates 15% faster | Runner: sprint costs 8% less | Night shift: base works 10% faster |

@@ -208,6 +208,10 @@ try {
   assert.equal(await page.locator(".msWeekly article").count(), 3);
   await page.keyboard.press("Escape");
   assert.equal(await tab(), "play");
+  // The region map lists the open missions.
+  await click("#start");
+  assert.ok((await page.locator("#mapMissions article").count()) >= 7);
+  await click("#leaveMap");
   // The base: buy a room and a bigger stash, get modules from the shop, place one
   // and swap it.
   await run(() => {
@@ -238,6 +242,9 @@ try {
   await page.click("[data-choose]");
   await getModule("decoder");
   assert.equal(await page.textContent(".bsPanel h3"), "Decoder");
+  // The next level stands beside the list, whole and without scrolling.
+  const nextLevel = await page.locator(".bsNext").boundingBox();
+  assert.ok(nextLevel.x + nextLevel.width <= panelLeft && nextLevel.y + nextLevel.height <= 900);
   await snap("base");
   await page.click(".bsLabel[data-pick=stash]");
   await page.click("[data-buy=stash]");

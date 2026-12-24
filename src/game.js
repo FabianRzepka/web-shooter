@@ -145,7 +145,7 @@ import {
   xpReport,
 } from "./career.js";
 import { needs, record, renew, spares, waiting } from "./missions.js";
-import { missionReport, showDaily, showMissions } from "./missionView.js";
+import { missionList, missionReport, showDaily, showMissions } from "./missionView.js";
 import { contactPerks, freePoints, perksOf } from "./skills.js";
 import { showSkills } from "./skillView.js";
 import { showTimeline } from "./timeline.js";
@@ -1256,15 +1256,15 @@ function safeMarked() {
       : safe.phase === "opening" || stocked(safe))
   );
 }
-// Mission sense: containers nearby that hold what missions still ask for.
+// Containers and bodies nearby that hold what missions still ask for.
 let sensed = [],
   senseTime = 0;
 function senseItems() {
-  if (practice || match || !perk(p, "sense")) return (sensed = []);
+  if (practice || match) return (sensed = []);
   if (time < senseTime && senseTime - time < 1) return sensed;
   senseTime = time + 0.4;
   const missing = needs(account);
-  for (const id of p.bag)
+  for (const id of [...p.bag, ...account.stash])
     if (missing[baseId(id)]) missing[baseId(id)] -= Math.min(count(id), missing[baseId(id)]);
   const wanted = (id) => missing[baseId(id)] > 0;
   return (sensed = world.containers
@@ -2753,11 +2753,15 @@ function tacticalMap() {
   state("tactical");
   modal.innerHTML =
     '<header><h2>OUTPOST 07</h2><button data-act="play"><kbd>M</kbd> Close</button></header>' +
-    '<canvas id="chart" width="1560" height="1344" aria-label="Raid map"></canvas>' +
+    '<div class="mapBody"><canvas id="chart" width="1560" height="1344" aria-label="Raid map"></canvas>' +
+    '<aside class="mapMissions" aria-label="Missions"><h3>Missions</h3><div>' +
+    missionList(account, p.bag) +
+    "</div></aside></div>" +
     '<div class="mapLegend"><span>▲ You</span><span>◇ Extraction · 4 s</span>' +
     (safeMarked() ? "<span>● Barracks safe · 2F</span>" : "") +
     (sensed.length ? '<span class="senseDot">● Mission item</span>' : "") +
     "</div>";
+  paintItems(modal);
   drawMap(pos.x, pos.z, yaw, safeMarked(), $("chart"), sensed);
 }
 function interact() {
@@ -2957,7 +2961,7 @@ function bag(c) {
     p.xp += xpRewards.search;
     credit(stats.earned, "search", xpRewards.search);
     missionEvent({ on: "search", box: c.drop ? null : c.type });
-    beginSearch(c);
+    beginSearch(c, p);
   }
   loot = c;
   state("bag");
@@ -3477,6 +3481,8 @@ function missionMap() {
   $("outpost").setAttribute("aria-pressed", "false");
   $("missionInfo").hidden = true;
   $("pickLocation").hidden = false;
+  $("mapMissions").lastElementChild.innerHTML = missionList(account);
+  paintItems($("mapMissions"));
 }
 function leaveBag(escape = false) {
   cancelInvTask();

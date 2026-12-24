@@ -714,7 +714,7 @@ const plainPerks = {
   search: 1,
   bigSearch: 1,
   appraise: false,
-  sense: false,
+  extra: 0,
   pocket: false,
   buyback: 0.1,
   craft: 1,

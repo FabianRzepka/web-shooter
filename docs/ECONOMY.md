@@ -137,7 +137,7 @@ Handguard modules (Range chip `rangeChip`, Quick chip `quickChip`, Stable chip `
 | Microchip | `gear` | 9,000 | 1 | 9,000 | — |
 | Aurora core | `core` | 40,000 | 1 | 40,000 | — |
 
-These valuables come only from raids. They replace part of the Gold tokens, Microchips and Aurora cores, see `finds`. A raider carries an Operator tag in a quarter of the raids.
+These valuables come only from raids. They replace part of the Gold tokens, Microchips and Aurora cores, see `finds`. A raider carries an Operator tag in a quarter of the raids. Hound asks for tags in the story, and one daily and one weekly mission do too (1 and 3 tags).
 
 | Item | ID | Value (cr) | Found in |
 |---|---|---:|---|
@@ -312,7 +312,7 @@ The 13% more is mostly the graphics card, and it gets spent in the base. A succe
 
 ## Skills and perks
 
-A skill costs one point, and the ten points of level 50 do not cover all 18. In every branch the second row needs one skill, the fork two and the last skill four; only one side of the fork can be learned. A full reset costs 50,000 cr. Finishing a contact adds one more perk. `operator()` puts the sum in `p.perks`, so raids and the menu use it, while TDM and the firing range have no perks. None of them raises damage, armor or maximum health.
+A skill costs one point, and the ten points of level 50 do not cover all 18. In every branch the second row needs one skill, the fork two and the last skill four; only one side of the fork can be learned. A full reset costs 50,000 cr. Finishing a contact adds one more perk. `operator()` puts the sum in `p.perks`, so raids and the menu use it, while TDM and the firing range have no perks. Scrounger adds a find to one container in ten. Such a find is worth about 4,300 to 7,500 cr by container, so about 600 cr per searched container on average, computed from `finds`. None of them raises damage, armor or maximum health.
 
 Extra shelf adds 18 stash cells. Night shift and Volt's perk speed up [work in the base](#work). Mule raises the weight limit that the inventory shows, but weight itself does not slow anyone down in the current game.
 
@@ -383,6 +383,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Fabian found the grouped unlocks too crowded, so each level after the first now opens one item, from the Combat knife at level 2 to the Golden key at level 32. TDM gives a little XP and weapon kills through cards that refill over time, so it cannot replace raids as the main source of XP.
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
+- **2026-12-24** — Containers and bodies with items for open missions are marked within 25 m for everybody. The skill that did this, Mission sense, became Scrounger, and saved trees keep it in the same place.
 - **2026-12-24** — Handguard modules gave Weapon parts and Microchips a late use. They stay out of random loot, so Barrel's story is the only way to them.
 - **2026-12-24** — Modules started to work. Crates, graphics cards and damaged keys joined the loot. The first drop chances (Sealed crates worth 7,000 cr, more Military crates) raised the valuables of a map by 18%, so both were cut.
 - **2026-12-24** — The base opened and gave the stash a size. Rooms and stash levels are the first large use for credits besides gear.

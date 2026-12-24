@@ -166,3 +166,20 @@ test("Learned skills and finished contacts add up", () => {
   for (const id of ["longNight"]) account.missions.done.push(id);
   assert.deepEqual(perksOf(account), { care: 0.9, bandage: 24, med: 60 });
 });
+
+test("Scrounger takes the place of Mission sense and adds a find to some crates", () => {
+  const read = readSkills(["Mission sense", "Light fingers"], levelStart(25));
+  assert.deepEqual(read, ["Scrounger", "Light fingers"]);
+  const p = withPerks({ extra: 0.1 }),
+    open = (type, player, roll) => {
+      const c = { type, loot: ["wire"] };
+      beginSearch(c, player, () => roll);
+      return c.hidden;
+    };
+  assert.equal(open("tools", p, 0.05).length, 2);
+  assert.ok(open("tools", p, 0.05)[1] in finds.tools);
+  assert.equal(open("tools", p, 0.1).length, 1);
+  assert.equal(open("tools", fresh(), 0).length, 1);
+  // Bodies and dropped things have no pool of their own.
+  assert.equal(open(undefined, p, 0).length, 1);
+});

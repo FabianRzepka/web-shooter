@@ -112,6 +112,7 @@ export const pools = {
       task("volt", hand("wire", 3)),
       task("stitch", hand("blood", 2)),
       task("barrel", hand("weaponParts", 2)),
+      task("hound", hand("tag", 1)),
     ],
     [
       task("relay", kill(3, { head: true })),
@@ -135,6 +136,7 @@ export const pools = {
       task("stitch", hand("surgicalKit", 1), hand("antibiotics", 3)),
       task("broker", hand("watch", 1), hand("gear", 4)),
       task("barrel", hand("weaponParts", 4), hand("oil", 4)),
+      task("hound", hand("tag", 3)),
     ],
     [
       task("hound", kill(10, { raider: true })),
