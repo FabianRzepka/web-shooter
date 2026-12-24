@@ -113,6 +113,8 @@ The tables cover each entry in `categories`. Shop level is the account level tha
 | Tactical stock | `heavyStock` | 40,000 | 24 | 4,000 | — |
 | Light bolt | `quickBolt` | 40,000 | 28 | 4,000 | — |
 
+Handguard modules (Range chip `rangeChip`, Quick chip `quickChip`, Stable chip `stableChip`) are not for sale and never drop. The Workshop makes them after Barrel's mission Masterpiece (50 kills) for 6 Weapon parts, 2 Microchips and 20,000 cr. Their value of 70,000 cr only sets what they sell for, 7,000 cr.
+
 ### Supplies
 
 | Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
@@ -265,13 +267,13 @@ Work runs in real time, also while the game is closed. Jobs of one module wait f
 | Module | Time | Work |
 |---|---:|---|
 | Crate bench | 10 / 15 min | opens a Sealed crate (3 items) or a Military crate (4 items) |
-| Workshop | 12 min | attachments from Weapon parts, Gun oil, Copper wire and Optical lenses |
+| Workshop | 12 min | attachments from Weapon parts, Gun oil, Copper wire and Optical lenses, handguard modules after Masterpiece |
 | Production bench | 8 min | magazines, bandages, medkits, plates and repair kits |
 | Armor bench | 10 min | repairs a vest or helmet from the stash for 40% of the value it lost |
 | Decoder | 30 min | Damaged golden key + Microchip → Golden key |
 | Credit rig | — | 2,000 / 3,500 / 5,000 cr per hour with 1 / 2 / 3 graphics cards, full after 8 hours |
 
-Every recipe costs less than the same things in the shop and more than they sell for, so making gear is useful but never a way to earn. The table is `recipes`.
+Every recipe costs more than the things sell for and, apart from the handguard modules that no shop has, less than in the shop, so making gear is useful but never a way to earn. The table is `recipes`.
 
 Levels 2 and 3 of a module cost 40,000 cr, 3 Weapon parts and 2 CPUs, then 100,000 cr, 2 Power cells and a Hard drive. Each adds a place in the queue, up to three, and shortens the work to 90% and 80%. In the Workshop and the Production bench they also open recipes. Night shift takes another 10% off and Volt 20% off crates. Neither changes the Credit rig, which has no levels.
 
@@ -372,6 +374,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Fabian found the grouped unlocks too crowded, so each level after the first now opens one item, from the Combat knife at level 2 to the Golden key at level 32. TDM gives a little XP and weapon kills through cards that refill over time, so it cannot replace raids as the main source of XP.
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
+- **2026-12-24** — Handguard modules gave Weapon parts and Microchips a late use. They stay out of random loot, so Barrel's story is the only way to them.
 - **2026-12-24** — Modules started to work. Crates, graphics cards and damaged keys joined the loot. The first drop chances (Sealed crates worth 7,000 cr, more Military crates) raised the valuables of a map by 18%, so both were cut.
 - **2026-12-24** — The base opened and gave the stash a size. Rooms and stash levels are the first large use for credits besides gear.
 - **2026-12-24** — Missions, skills and 14 new valuables arrived. The new items took the place of some tokens and microchips. Valuables of a whole map without the safe went from about 137,000 to 145,000 cr with tags included, computed from simulated averages per container.

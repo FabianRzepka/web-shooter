@@ -1798,7 +1798,7 @@ function attack() {
       ),
     )
     .add(camera.position);
-  shots.push(aimedShot(p.index, origin, destination, gun.power));
+  shots.push(aimedShot(p.index, origin, destination, gun.power, gun));
   if (!practice) stats.shots++;
   gear(p, supply);
 }
@@ -1926,7 +1926,8 @@ function updateShots(dt) {
       at,
       shot.power,
       shot.velocity,
-      shot.travelled,
+      // A module on the handguard stretches or shortens the range.
+      shot.travelled / shot.reach,
       shot.type,
       shot.by,
     );

@@ -554,6 +554,35 @@ export const items = {
     effect: "Recovery +30% · Climb −12% · Side drift −10% · Aim −5%",
     bonus: { returnSpeed: 1.3, lift: 0.88, drift: 0.9, adsSpeed: 0.95 },
   },
+  // Handguard modules, made in the Workshop. `reach` stretches the distance
+  // over which a bullet loses damage.
+  rangeChip: {
+    name: "Range chip",
+    icon: "chip",
+    grade: "blue",
+    slot: "module",
+    exclusive: true,
+    effect: "Range +20% · Bullet speed +15% · Aim −12%",
+    bonus: { reach: 1.2, pace: 1.15, adsSpeed: 0.88 },
+  },
+  quickChip: {
+    name: "Quick chip",
+    icon: "chip",
+    grade: "blue",
+    slot: "module",
+    exclusive: true,
+    effect: "Aim +12% · Range −20%",
+    bonus: { adsSpeed: 1.12, reach: 0.8 },
+  },
+  stableChip: {
+    name: "Stable chip",
+    icon: "chip",
+    grade: "blue",
+    slot: "module",
+    exclusive: true,
+    effect: "Recoil −12% · Aim −8%",
+    bonus: { kick: 0.88, adsSpeed: 0.92 },
+  },
   quickBolt: {
     name: "Light bolt",
     icon: "boltPart",
@@ -617,6 +646,7 @@ export function compatible(index, id) {
   if (index === FISTS && mounts.includes(slot)) return false;
   if (slot === "stock") return !!arms[index]?.auto;
   if (slot === "bolt") return index === 2;
+  if (slot === "module") return index !== 1;
   if (index === 1) return slot !== "grip" && id !== "scope" && id !== "comp";
   // The sniper keeps its own scope and stock, and takes no grip or brake.
   if (index === 2) return id === "silencer" || id === "phantom" || !mounts.includes(slot);
@@ -631,7 +661,7 @@ export function mountsFor(index) {
   );
 }
 export const clothing = ["helmet", "vest", "pack", "pouch", "melee"];
-export const mounts = ["optic", "grip", "muzzle", "stock", "bolt"];
+export const mounts = ["optic", "grip", "muzzle", "stock", "bolt", "module"];
 export const slotNames = {
   helmet: "Helmet",
   vest: "Vest",
@@ -643,6 +673,7 @@ export const slotNames = {
   muzzle: "Muzzle",
   stock: "Stock",
   bolt: "Bolt",
+  module: "Handguard",
 };
 export const alertRadius = (gun) => 32 * gun.noise;
 // What an attack without a gun does. A worn knife replaces the fists.
@@ -651,7 +682,7 @@ export const melee = (p) => items[p.worn.melee]?.melee ?? fists;
 export function weapon(i, mods) {
   if (i === FISTS)
     return { name: "Fists", load: 1, spread: 0, zoom: 1, delay: fists.delay };
-  const stats = { ...arms[i], noise: 1, sway: 1, zoom: i === 2 ? 3.5 : 1.25 };
+  const stats = { ...arms[i], noise: 1, sway: 1, reach: 1, zoom: i === 2 ? 3.5 : 1.25 };
   for (const id of Object.values(mods[i])) {
     for (const [k, v] of Object.entries(items[id].bonus)) {
       if (k === "zoom") stats.zoom = v;
@@ -1389,6 +1420,9 @@ const kg = {
   lightStock: 0.35,
   heavyStock: 0.62,
   quickBolt: 0.3,
+  rangeChip: 0.1,
+  quickChip: 0.1,
+  stableChip: 0.3,
   energy: 0.45,
   ridge: 0.15,
   pulse: 0.14,
@@ -1423,6 +1457,10 @@ const prices = {
   reflex: 12000,
   greenDot: 45000,
   comp: 18000,
+  // Not for sale. The price sets what a found one sells for.
+  rangeChip: 70000,
+  quickChip: 70000,
+  stableChip: 70000,
   lightStock: 12000,
   heavyStock: 40000,
   quickBolt: 40000,

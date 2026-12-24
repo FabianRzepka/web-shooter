@@ -39,6 +39,7 @@ const labels = {
   grip: "Grip",
   stock: "Stock",
   bolt: "Bolt",
+  module: "Handguard",
 };
 // Dust drifting through the light around the character.
 function motes() {

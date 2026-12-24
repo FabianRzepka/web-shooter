@@ -4,13 +4,16 @@ export const projectileRange = 170;
 export const fullDamageRange = (type) =>
   type === 2 ? projectileRange : (arms[type]?.fullRange ?? 25);
 const profiles = arms.map((g) => ({ pace: g.pace, fall: 9.81 }));
-export function projectile(type, position, direction, power) {
-  const { pace, fall } = profiles[type];
+// `gun` carries what handguard modules change, see weapon() in rules.js.
+export function projectile(type, position, direction, power, gun) {
+  const { fall } = profiles[type],
+    pace = gun?.pace ?? profiles[type].pace;
   return {
     type,
     position: position.clone(),
     velocity: direction.clone().normalize().multiplyScalar(pace),
     power,
+    reach: gun?.reach ?? 1,
     fall,
     travelled: 0,
     range: projectileRange,
@@ -18,12 +21,13 @@ export function projectile(type, position, direction, power) {
 }
 // Use the camera's aim point without moving the spawn point through nearby scenery.
 // A partial arc correction keeps short and medium-range hits near the marker.
-export function aimedShot(type, origin, point, power) {
+export function aimedShot(type, origin, point, power, gun) {
   const delta = point.clone().sub(origin);
-  const { pace, fall } = profiles[type];
+  const { fall } = profiles[type],
+    pace = gun?.pace ?? profiles[type].pace;
   const duration = Math.min(delta.length(), 42) / pace;
   delta.y += 0.5 * fall * duration * duration;
-  return projectile(type, origin, delta, power);
+  return projectile(type, origin, delta, power, gun);
 }
 // Sweep the entire segment so thin objects are still hit between rendered frames.
 export function advance(shot, dt, trace) {
@@ -38,18 +42,22 @@ export function advance(shot, dt, trace) {
   shot.travelled = (shot.travelled ?? 0) + event.dist;
   return { ...event, done: event.contact || shot.range < 0.0001 };
 }
-export function zoneDamage(power, zone, distance = 0, type = 0) {
+export function zoneDamage(power, zone, distance = 0, type = 0, reach = 1) {
+  distance /= reach;
   const limit = fullDamageRange(type),
     { drop60 = 0.7, drop100 = 0.5 } = arms[type] ?? {};
   const drop =
-    limit === projectileRange || distance <= limit
+    distance <= limit + 1e-6
       ? 1
-      : distance <= 60
-        ? 1 - ((1 - drop60) * (distance - limit)) / (60 - limit)
-        : Math.max(
-            drop100,
-            drop60 - ((drop60 - drop100) * (distance - 60)) / 40,
-          );
+      : // Only a sniper rifle with a shorter reach gets here.
+        limit > 60
+        ? Math.max(drop100, 1 - ((1 - drop100) * (distance - limit)) / 100)
+        : distance <= 60
+          ? 1 - ((1 - drop60) * (distance - limit)) / (60 - limit)
+          : Math.max(
+              drop100,
+              drop60 - ((drop60 - drop100) * (distance - 60)) / 40,
+            );
   const legMultiplier = arms[type]?.penetration
     ? 0.8
     : arms[type]?.auto

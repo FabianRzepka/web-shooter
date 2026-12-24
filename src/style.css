@@ -8718,3 +8718,8 @@ input:focus-visible {
     max-height: 56%;
   }
 }
+/* The box of the handguard module sits below the grip side of the gun. */
+#lookSlots [value="module"] {
+  grid-area: 3 / 2;
+  margin-bottom: 12px;
+}

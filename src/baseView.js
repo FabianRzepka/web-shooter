@@ -29,6 +29,7 @@ import {
   takeJob,
   upgradeModule,
 } from "./production.js";
+import { contacts, storyById } from "./missions.js";
 import { roomCentre } from "./baseScene.js";
 import { baseId, count, items, used } from "./rules.js";
 import { credits } from "./money.js";
@@ -318,23 +319,27 @@ export function showBase(root, account, { scene, changed, openStash, paint, reve
       (places(account, id) > account.base.jobs[id].length ? "" : "<em>Queue full</em>") +
       '</h4><div class="bsMenu">' +
       list
-        .map(({ key, out, from, price, level, time, state }) => {
-          const shown = out?.[0] ?? key;
+        .map(({ key, out, from, price, level, time, state, mission }) => {
+          const shown = out?.[0] ?? key,
+            closed = state === "level" || state === "mission";
           return (
             '<div class="' +
-            (state === "level" ? "locked" : "") +
+            (closed ? "locked" : "") +
             '">' +
             tile(id === "armor" ? key : shown) +
             "<b>" +
             (id === "armor" ? items[key].name : crate ? nameOf(key) : madeText(out)) +
             '</b><small>' +
-            (state === "level"
-              ? icon("lock") + "Module level " + level
+            (closed
+              ? icon("lock") +
+                (mission && state === "mission"
+                  ? contacts[storyById.get(mission).contact].name + ": " + storyById.get(mission).title
+                  : "Module level " + level)
               : (id === "armor" ? "" : crate ? "<span>" + held(key) + " in stash</span>" : needs(from)) +
                 (price ? '<span class="' + (state === "credits" ? "short" : "") + '">' + credits(price) + "</span>" : "") +
                 "<span>" + minutesOf(time) + "</span>") +
             "</small>" +
-            (state === "level"
+            (closed
               ? ""
               : '<button data-start="' +
                 key +

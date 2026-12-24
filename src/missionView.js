@@ -332,6 +332,9 @@ function detail(account, m) {
         contactPerks[m.contact][1].toLowerCase() +
         "</p>"
       : "") +
+    (m.id === "masterpiece"
+      ? '<p class="msBonus">Handguard modules: make them in the Workshop of the base</p>'
+      : "") +
     (action ||
       '<p class="msNote ' +
         m.state +

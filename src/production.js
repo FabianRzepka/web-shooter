@@ -8,7 +8,7 @@ import { perksOf } from "./skills.js";
 const minute = 60000;
 const times = (n, id) => Array(n).fill(id);
 const recipe = (id, n, from, level = 1) => ({ id, out: times(n, id), from, level });
-// `level` is the module level that opens a recipe.
+// `level` is the module level that opens a recipe, `mission` a story mission.
 export const recipes = {
   workshop: [
     recipe("reflex", 1, { lens: 1 }),
@@ -18,6 +18,11 @@ export const recipes = {
     recipe("grip", 1, { weaponParts: 2, oil: 2 }, 2),
     recipe("scope", 1, { lens: 1, weaponParts: 2 }, 2),
     recipe("silencer", 1, { weaponParts: 3, oil: 3 }, 2),
+    ...["rangeChip", "quickChip", "stableChip"].map((id) => ({
+      ...recipe(id, 1, { weaponParts: 6, gear: 2 }),
+      price: 20000,
+      mission: "masterpiece",
+    })),
     recipe("quickBolt", 1, { weaponParts: 4, oil: 3 }, 3),
     recipe("heavyStock", 1, { weaponParts: 4, oil: 2 }, 3),
     recipe("greenDot", 1, { lens: 2, powerCell: 1 }, 3),
@@ -75,6 +80,10 @@ export function rollCrate(id, rng = Math.random) {
   );
 }
 
+// The mission that opens a recipe, for items that no shop sells.
+export const recipeMission = (id) =>
+  Object.values(recipes).flat().find((x) => x.id === id)?.mission;
+
 const minutes = { workshop: 12, production: 8, armor: 10, decoder: 30 };
 // Every level adds a place in the queue and makes the module faster.
 export const levelSpeed = [1, 0.9, 0.8];
@@ -115,7 +124,7 @@ export function repairPrice(id) {
   return lost > 0 ? Math.max(500, Math.round((lost * repairShare) / 100) * 100) : 0;
 }
 // Everything a module could start: what it takes, how long it runs and why it
-// cannot start yet ("level", "items", "credits" or "queue").
+// cannot start yet ("mission", "level", "items", "credits" or "queue").
 export function choices(account, id) {
   const list =
     id === "crate"
@@ -130,8 +139,9 @@ export function choices(account, id) {
     level,
     price,
     time: jobTime(account, id, rest.key),
-    state:
-      moduleLevel(account, id) < level
+    state: rest.mission && !account.missions.done.includes(rest.mission)
+      ? "mission"
+      : moduleLevel(account, id) < level
         ? "level"
         : missing(account, rest.from)
           ? "items"

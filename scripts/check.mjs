@@ -279,6 +279,38 @@ try {
       return stash.includes("goldKey") && !stash.includes("gpu") && base.cards === 1;
     }),
   );
+  // Handguard modules wait for the last mission of Barrel.
+  await run(() => {
+    const { account } = debugGame.state;
+    account.base.rooms = 5;
+    account.base.modules[3] = "workshop";
+    account.stash.push(...Array(6).fill("weaponParts"), "gear", "gear");
+  });
+  await page.click("[data-tab=play]");
+  await page.click("[data-tab=base]");
+  await page.click(".bsLabel[data-pick='5']");
+  assert.equal(await page.locator("[data-start=rangeChip]").count(), 0);
+  assert.match(await page.textContent(".bsPanel"), /Barrel: Masterpiece/);
+  await run(() => {
+    const { account } = debugGame.state;
+    account.missions.done.push("masterpiece");
+    account.credits += 20000;
+  });
+  await page.click(".bsLabel[data-pick='4']");
+  await page.click(".bsLabel[data-pick='5']");
+  const saved = await funds();
+  await page.click("[data-start=rangeChip]");
+  assert.equal(saved - (await funds()), 20000);
+  await run(() => {
+    const { account } = debugGame.state;
+    account.base.jobs.workshop[0].ends -= 12 * 6e4;
+  });
+  await page.click("[data-take='0']");
+  assert.ok(await run(() => {
+    const { account } = debugGame.state;
+    account.missions.done.splice(account.missions.done.indexOf("masterpiece"), 1);
+    return account.stash.includes("rangeChip");
+  }));
   await page.click(".bsLabel[data-pick=stash]");
   // The stash shows its whole size, and a full one takes no purchase.
   await page.click("[data-stash]");

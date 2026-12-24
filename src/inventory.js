@@ -1,4 +1,4 @@
-import { zoneDamage } from "./flight.js";
+import { fullDamageRange, projectileRange, zoneDamage } from "./flight.js";
 import { raiseTime, spreadRadius } from "./movement.js";
 import { supplyTypes, searching, searchTime } from "./loot.js";
 import {
@@ -292,12 +292,19 @@ const metrics = [
     true,
   ],
   ["Alert radius", " m", alertRadius, true],
+  [
+    "Full damage to",
+    " m",
+    (g, i) => Math.min(projectileRange, fullDamageRange(i) * g.reach),
+    false,
+  ],
+  ["Bullet speed", " m/s", (g) => g.pace, false],
 ].map(([label, unit, read, lower]) => ({
   label,
   unit,
   read,
   lower,
-  max: Math.max(...stockGuns.map(read)),
+  max: Math.max(...stockGuns.map((gun, i) => read(gun, i))),
 }));
 
 // Rows of bars. The change is shown against `from`, the bare gun by default.
@@ -356,7 +363,7 @@ function attachmentRow(p, index) {
         const label =
           slotNames[k] +
           (id ? " · " + items[id].name + " · Remove" : " · Drop attachment");
-        return `<button class="socket mount ${id ? items[id].grade : "vacant"}" data-owner="${index}" data-slot="${k}" data-act="remove" aria-label="${label}"  ${id ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id]?.icon ?? ({ muzzle: "silencer", bolt: "boltPart" }[k] ?? k))}</i></button>`;
+        return `<button class="socket mount ${id ? items[id].grade : "vacant"}" data-owner="${index}" data-slot="${k}" data-act="remove" aria-label="${label}"  ${id ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id]?.icon ?? ({ muzzle: "silencer", bolt: "boltPart", module: "chip" }[k] ?? k))}</i></button>`;
       })
       .join("") +
     "</div>"
@@ -373,6 +380,8 @@ const bonusRows = {
   drift: ["Horizontal recoil", true],
   returnSpeed: ["Recoil recovery", false],
   noise: ["Noise", true],
+  reach: ["Range", false],
+  pace: ["Bullet speed", false],
 };
 function modStats(item) {
   return (
@@ -413,7 +422,7 @@ function showStats(p, element) {
     const damage = [25, 60, 100]
       .map(
         (distance) =>
-          `<span>${distance} m <b>${zoneDamage(gun.power, "body", distance, index)}</b></span>`,
+          `<span>${distance} m <b>${zoneDamage(gun.power, "body", distance, index, gun.reach)}</b></span>`,
       )
       .join("");
     panel.innerHTML = `<h3>${gun.name}<small>${gun.kind} · ${gun.rpm} RPM</small></h3>
