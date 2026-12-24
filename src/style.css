@@ -4573,7 +4573,7 @@ body.fallen #game {
 }
 #matchHelp {
   position: absolute;
-  left: 50%;
+  left: 45.6%;
   bottom: 24px;
   transform: translateX(-50%);
   white-space: nowrap;

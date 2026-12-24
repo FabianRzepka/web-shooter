@@ -45,7 +45,8 @@ Your profile is local to this browser and origin. Credits from earlier builds ar
 | Hold left Alt | Look up to 100° to either side while standing, walking or sprinting. The operator keeps the direction. Let go to bring the camera back. Aiming or firing turns the operator to the view. |
 | Left and right mouse buttons | Fire, aim |
 | 1 | Select the equipped rifle or sniper |
-| 2 | Select the pistol or fists |
+| 2 | Select the pistol, or fists when no pistol is equipped |
+| F | Put the weapon away and fight with fists. Press again to bring the same weapon back. |
 | 3, 4, 5 | Use medkit, plate or bandage. Drag supplies to rearrange these slots. Press X to cancel. |
 | R | Reload |
 | M | Open or close the raid map. The raid pauses while the map is open. |

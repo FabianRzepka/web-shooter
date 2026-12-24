@@ -5,6 +5,7 @@ import {
   packedGun,
   arms,
   FISTS,
+  toggleHands,
   stowGun,
   capacity,
   items,
@@ -287,7 +288,9 @@ export function settle(profile, p, won) {
   const kept = (id) => items[id].stackBase || items[id].magBase;
   const carried = p.bag.filter(kept);
   profile.stash.push(...p.bag.filter((id) => !kept(id)));
-  profile.kit = kitOf({ ...p, bag: carried, cells: [] });
+  // Leaving with the gun put away still shows it in the lobby and next raid.
+  const index = p.index === FISTS ? toggleHands(p) : p.index;
+  profile.kit = kitOf({ ...p, index, bag: carried, cells: [] });
   return 0;
 }
 

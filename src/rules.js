@@ -221,6 +221,13 @@ export const gunIds = ["spark", "kite", "summit", "ak", "badger"];
 // Magazine pool of a gun: rifles share 0, the Honey Badger has its own.
 export const ammoPool = (i) => arms[i]?.pool ?? (arms[i]?.auto ? 0 : i);
 export const gunSlot = (i) => (i === 1 ? "sidearm" : "primary");
+// The hands key puts the gun away, then brings the same one back if the
+// operator still carries it.
+export function toggleHands(p, last = null) {
+  if (p.index !== FISTS) return FISTS;
+  if (last != null && p[gunSlot(last)] === last) return last;
+  return p.primary ?? p.sidearm ?? FISTS;
+}
 // One plate stops two ordinary hits: each hit spends half a plate.
 export const plateHP = 26;
 export const plateHit = plateHP / 2;
