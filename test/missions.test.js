@@ -43,17 +43,18 @@ function finish(account, id) {
           head: true,
           box: goal.box ?? "field",
           value: 1e6,
+          found: ["gpu"],
         });
   }
   assert.equal(missionAt(account, key).state, "ready", id);
   return collect(account, key);
 }
 
-test("The story has 30 missions that lead into each other", () => {
-  assert.equal(story.length, 30);
-  assert.equal(storyById.size, 30);
+test("The story has 31 missions that lead into each other", () => {
+  assert.equal(story.length, 31);
+  assert.equal(storyById.size, 31);
   const count = (id) => story.filter((m) => m.contact === id).length;
-  assert.deepEqual(Object.keys(contacts).map(count), [6, 5, 5, 5, 5, 4]);
+  assert.deepEqual(Object.keys(contacts).map(count), [6, 5, 5, 6, 5, 4]);
   for (const m of story) {
     assert.ok(m.goals.length && m.xp > 0 && m.credits > 0, m.id);
     for (const from of m.after) assert.ok(storyById.has(from), from);

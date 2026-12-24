@@ -204,6 +204,8 @@ test("A damaged save gives a valid base", () => {
     modules: ["rig", null, null, null, null],
     levels: { armor: 2 },
     cards: 0,
+    jobs: { crate: [], workshop: [], production: [], armor: [], decoder: [] },
+    rigSince: null,
     kept: 0,
   });
 });

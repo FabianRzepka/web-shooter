@@ -1,6 +1,7 @@
 // The base: rooms and stash levels bought at its computer, and which module
-// stands in which room. No DOM here. The modules start to work in a later stage.
-import { area, limitedCargo, addStack, cargoLimit, pack, setColumns, STASH_COLUMNS, used } from "./rules.js";
+// stands in which room, with the Credit rig. No DOM here. The other modules work
+// in production.js.
+import { area, items, limitedCargo, addStack, cargoLimit, pack, setColumns, STASH_COLUMNS, used } from "./rules.js";
 import { progress } from "./ranks.js";
 
 // The first room holds the stash and the computer and is there from the start.
@@ -32,16 +33,33 @@ export const modules = {
 export const moduleLimit = 3;
 
 // `modules` has one place per room after the first. `levels` belongs to the
-// module, so a swapped one keeps it, and so do the `cards` in the Credit rig. `kept` is the space granted to a profile
-// that owned more than the largest stash holds.
+// module, so a swapped one keeps it, and so do the `cards` in the Credit rig.
+// `jobs` holds the queue of every module, `rigSince` the time from which the rig
+// earns. `kept` is the space granted to a profile that owned more than the
+// largest stash holds.
 export const newBase = () => ({
   rooms: 1,
   stash: 1,
   modules: rooms.slice(1).map(() => null),
   levels: {},
   cards: 0,
+  jobs: Object.fromEntries(
+    Object.keys(modules)
+      .filter((id) => !modules[id].cards)
+      .map((id) => [id, []]),
+  ),
+  rigSince: null,
   kept: 0,
 });
+const hour = 3600000;
+// A saved job needs items that still exist and a time that makes sense.
+const goodJob = (job) =>
+  typeof job?.key === "string" &&
+  between(job.time, 1, hour) &&
+  Number.isFinite(job.ends) &&
+  Array.isArray(job.out) &&
+  between(job.out.length, 1, 8) &&
+  job.out.every((id) => typeof id === "string" && Object.hasOwn(items, id));
 const between = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
 
 const fits = (list, cells) =>
@@ -66,6 +84,13 @@ export function readBase(saved, stash) {
   if (between(saved.cards, 0, moduleLimit)) base.cards = saved.cards;
   for (const id of Object.keys(modules))
     if (!modules[id].cards && between(saved.levels?.[id], 2, moduleLimit)) base.levels[id] = saved.levels[id];
+  for (const id of Object.keys(base.jobs))
+    if (Array.isArray(saved.jobs?.[id]))
+      base.jobs[id] = saved.jobs[id]
+        .filter(goodJob)
+        .slice(0, moduleLimit)
+        .map(({ key, time, ends, out }) => ({ key, time, ends, out }));
+  if (Number.isFinite(saved.rigSince)) base.rigSince = saved.rigSince;
   base.modules = base.modules.map((_, i) => {
     const id = saved.modules?.[i];
     return i < base.rooms - 1 &&
@@ -130,15 +155,48 @@ export function buyStash(account) {
 }
 
 export const moduleLevel = ({ base }, id) => base.levels[id] ?? 1;
+// Credits per hour with 0 to 3 graphics cards. The rig stops when it is full.
+export const rigRates = [0, 2000, 3500, 5000];
+export const rigHours = 8;
+export function rigState({ base }, now) {
+  const rate = base.modules.includes("rig") ? rigRates[base.cards] : 0,
+    limit = rate * rigHours;
+  // A rig from an older save, or a clock that was moved back, starts now.
+  if (rate && !(base.rigSince <= now && base.rigSince !== null)) base.rigSince = now;
+  const time = rate ? Math.min(now - base.rigSince, rigHours * hour) : 0;
+  return {
+    rate,
+    limit,
+    earned: Math.floor((time / hour) * rate),
+    left: rate ? rigHours * hour - time : 0,
+  };
+}
+export function cashRig(account, now) {
+  const { earned } = rigState(account, now);
+  if (!earned || account.inRaid) return 0;
+  account.credits += earned;
+  account.base.rigSince = now;
+  return earned;
+}
+
+export const busy = ({ base }, id) => !!base.jobs[id]?.length;
 // Put a module in room 2 to 6, or clear the room with null. A module that
-// stands elsewhere trades places with the one it replaces.
-export function placeModule(account, room, id) {
+// stands elsewhere trades places with the one it replaces. A module with work in
+// its queue stays in the base, and a rig that leaves pays out first.
+export function placeModule(account, room, id, now = Date.now()) {
   const { base } = account,
     place = room - 2;
   if (!between(room, 2, base.rooms)) return false;
   if (id !== null && !Object.hasOwn(modules, id)) return false;
   if (base.modules[place] === id) return false;
   const from = id === null ? -1 : base.modules.indexOf(id);
+  const leaving = from < 0 ? base.modules[place] : null;
+  if (busy(account, leaving)) return false;
+  if (leaving === "rig") {
+    cashRig(account, now);
+    base.rigSince = null;
+  }
+  if (id === "rig" && from < 0) base.rigSince = now;
   if (from >= 0) base.modules[from] = base.modules[place];
   base.modules[place] = id;
   return true;

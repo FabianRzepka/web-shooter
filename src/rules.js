@@ -358,6 +358,11 @@ export const items = {
   surgicalKit: { name: "Surgical kit", value: 14000, icon: "med", grade: "violet", width: 2, exclusive: true },
   silverCase: { name: "Silver case", value: 16000, icon: "gem", grade: "violet", exclusive: true },
   documents: { name: "Secret documents", value: 20000, icon: "badge", grade: "gold", exclusive: true },
+  // For the modules of the base.
+  gpu: { name: "Graphics card", value: 30000, icon: "chip", grade: "violet", width: 2, exclusive: true, forBase: true },
+  sealedCrate: { name: "Sealed crate", value: 5000, icon: "crate", grade: "green", width: 2, height: 2, exclusive: true, forBase: true },
+  militaryCrate: { name: "Military crate", value: 20000, icon: "crate", grade: "violet", width: 2, height: 2, exclusive: true, forBase: true },
+  damagedKey: { name: "Damaged golden key", value: 16000, icon: "key", grade: "violet", exclusive: true, forBase: true },
   bandage: {
     name: "Bandage",
     effect: "Stops bleeding and restores up to 20 health",
@@ -682,6 +687,8 @@ const plainPerks = {
   sense: false,
   pocket: false,
   buyback: 0.1,
+  craft: 1,
+  crates: 1,
 };
 export const perk = (p, name) => p?.perks?.[name] ?? plainPerks[name];
 export function fresh() {
@@ -1375,6 +1382,10 @@ const kg = {
   surgicalKit: 0.9,
   silverCase: 0.3,
   documents: 0.25,
+  gpu: 1.2,
+  sealedCrate: 4,
+  militaryCrate: 6,
+  damagedKey: 0.06,
   scope: 0.46,
   lightStock: 0.35,
   heavyStock: 0.62,

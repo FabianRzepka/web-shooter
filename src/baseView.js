@@ -1,30 +1,59 @@
 // The Base tab: labels and floors over the picture of the bunker, and a panel
-// for the chosen room. The rules live in base.js, the picture in baseScene.js.
+// for the chosen room. The rules live in base.js and production.js, the picture in
+// baseScene.js.
 import {
+  busy,
   buyRoom,
   buyStash,
+  cashRig,
   moduleLevel,
   moduleLimit,
   modules,
   nextRoom,
   nextStash,
   placeModule,
+  rigHours,
+  rigRates,
+  rigState,
   rooms,
   stashCells,
   stashLevels,
 } from "./base.js";
+import {
+  choices,
+  installCard,
+  jobsOf,
+  nextUpgrade,
+  places,
+  startJob,
+  takeJob,
+  upgradeModule,
+} from "./production.js";
 import { roomCentre } from "./baseScene.js";
-import { used } from "./rules.js";
+import { baseId, count, items, used } from "./rules.js";
 import { credits } from "./money.js";
 import { icon } from "./hud.js";
 
 const n = (value) => value.toLocaleString("en-US");
 const floor = 2.42;
 let picked = "computer";
+// 3:20 below an hour, 1 h 5 min above.
+export function clock(ms) {
+  const s = Math.ceil(ms / 1000),
+    m = Math.ceil(s / 60);
+  return s < 3600
+    ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
+    : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+}
+const minutesOf = (ms) => (ms % 60000 ? clock(ms) : ms / 60000 + " min");
+const nameOf = (id) => items[id].name.split(" •")[0];
+// "2 × Medkit" for a list of equal items.
+const madeText = (out) => (out.length > 1 ? out.length + " × " : "") + nameOf(out[0]);
 
 // `scene` draws the bunker, `changed` saves and plays a sound, `openStash`
-// leads to the Stash tab.
-export function showBase(root, account, { scene, changed, openStash }) {
+// leads to the Stash tab, `paint` fills item pictures and `reveal` shows what
+// was in a crate.
+export function showBase(root, account, { scene, changed, openStash, paint, reveal }) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let fresh = null,
     choosing = false;
@@ -90,6 +119,18 @@ export function showBase(root, account, { scene, changed, openStash }) {
     "</b><small>" +
     note +
     "</small></button>";
+  // What a module does right now, on its label.
+  const ready = (id) => jobsOf(account, id, Date.now()).some((job) => job.ready);
+  function noteOf(id) {
+    const now = Date.now();
+    if (id === "rig") {
+      const { rate, earned, left } = rigState(account, now);
+      return !rate ? "No graphics card" : left ? "+" + credits(earned) : "Full · " + credits(earned);
+    }
+    if (ready(id)) return id === "crate" ? "Ready to open" : "Ready";
+    const job = jobsOf(account, id, now).find((x) => x.active);
+    return job ? clock(job.left) + " left" : "Idle";
+  }
   function room(number) {
     const { rooms: owned } = account.base,
       next = nextRoom(account);
@@ -112,7 +153,7 @@ export function showBase(root, account, { scene, changed, openStash }) {
           label("computer", "1.9 2.6 0.6", "Computer", next.state === "done" ? "All rooms bought" : "Buy rooms", "mint")
         : state === "mine"
           ? id
-            ? label(number, "0 3.25 -0.6", modules[id].name, "Room " + number)
+            ? label(number, "0 3.25 -0.6", modules[id].name, noteOf(id), ready(id) ? "gold" : "")
             : label(number, "0 1.5 0", "Empty room", "Choose a module", "gold")
           : state === "next"
             ? label(
@@ -215,6 +256,168 @@ export function showBase(root, account, { scene, changed, openStash }) {
       '<p class="bsNote">Raid loot that does not fit stays in your backpack.</p>'
     );
   }
+  const tile = (id) => '<span class="bsTile ' + items[id].grade + '" data-product="' + id + '"><i></i></span>';
+  const held = (id) =>
+    account.stash.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
+  const needs = (from) =>
+    Object.entries(from)
+      .map(([id, need]) => {
+        const have = held(id);
+        return (
+          '<span class="' + (have < need ? "short" : "") + '">' + nameOf(id) + " " + Math.min(have, need) + "/" + need + "</span>"
+        );
+      })
+      .join("");
+  function queue(id) {
+    const jobs = jobsOf(account, id, Date.now()),
+      free = places(account, id) - jobs.length;
+    return (
+      '<div class="bsQueue">' +
+      jobs
+        .map((job, i) => {
+          const crate = id === "crate";
+          return (
+            '<div class="' +
+            (job.ready ? "ready" : "") +
+            '">' +
+            tile(crate ? job.key : job.out[0]) +
+            "<b>" +
+            (crate ? nameOf(job.key) : madeText(job.out)) +
+            '</b><small data-job="' +
+            i +
+            '">' +
+            jobText(id, job) +
+            "</small>" +
+            (job.ready
+              ? '<button class="primary" data-take="' + i + '">' + (crate ? "Open crate" : "Collect") + "</button>"
+              : '<span class="xpBar"><i style="transform:scaleX(' + jobShare(job) + ')"></i></span>') +
+            "</div>"
+          );
+        })
+        .join("") +
+      Array(Math.max(0, free)).fill('<div class="free">Free place</div>').join("") +
+      "</div>"
+    );
+  }
+  const jobShare = (job) => (job.ready || job.active ? 1 - job.left / job.time : 0);
+  const jobText = (id, job) =>
+    job.ready
+      ? id === "crate" ? "Ready to open" : "Ready"
+      : job.active
+        ? clock(job.left) + " left"
+        : "Waiting · " + minutesOf(job.time);
+  // Everything the module can start.
+  function menu(id) {
+    const list = choices(account, id);
+    if (!list.length)
+      return '<p class="bsNote">Nothing to repair. Put damaged vests and helmets in the stash first.</p>';
+    const crate = id === "crate";
+    return (
+      "<h4>" +
+      ({ crate: "Crates", armor: "Repair" }[id] ?? "Make") +
+      (places(account, id) > account.base.jobs[id].length ? "" : "<em>Queue full</em>") +
+      '</h4><div class="bsMenu">' +
+      list
+        .map(({ key, out, from, price, level, time, state }) => {
+          const shown = out?.[0] ?? key;
+          return (
+            '<div class="' +
+            (state === "level" ? "locked" : "") +
+            '">' +
+            tile(id === "armor" ? key : shown) +
+            "<b>" +
+            (id === "armor" ? items[key].name : crate ? nameOf(key) : madeText(out)) +
+            '</b><small>' +
+            (state === "level"
+              ? icon("lock") + "Module level " + level
+              : (id === "armor" ? "" : crate ? "<span>" + held(key) + " in stash</span>" : needs(from)) +
+                (price ? '<span class="' + (state === "credits" ? "short" : "") + '">' + credits(price) + "</span>" : "") +
+                "<span>" + minutesOf(time) + "</span>") +
+            "</small>" +
+            (state === "level"
+              ? ""
+              : '<button data-start="' +
+                key +
+                '"' +
+                (state === "open" ? "" : " disabled") +
+                ' aria-label="' + (crate ? "Unlock " : id === "armor" ? "Repair " : "Make ") + nameOf(shown) + '">' +
+                ({ crate: "Unlock", armor: "Repair" }[id] ?? "Make") +
+                "</button>") +
+            "</div>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+  function upgrade(id) {
+    const next = nextUpgrade(account, id);
+    if (!next) return "";
+    return (
+      '<section class="bsDeal"><h4>Level ' +
+      next.level +
+      "</h4><p>" +
+      next.level +
+      " places in the queue, faster work" +
+      (["workshop", "production"].includes(id) && choices(account, id).some((x) => x.level === next.level)
+        ? " and new things to make"
+        : "") +
+      '.</p><small class="bsNeeds">' +
+      needs(next.from) +
+      '</small><button class="primary" data-upgrade="' +
+      id +
+      '"' +
+      (next.state === "open" ? "" : " disabled") +
+      ">Upgrade · " +
+      credits(next.price) +
+      "</button>" +
+      (next.state === "credits"
+        ? '<p class="bsMissing">' + credits(next.price - account.credits) + " missing</p>"
+        : "") +
+      "</section>"
+    );
+  }
+  const rigText = ({ earned, limit, left }) => [
+    credits(earned) + " / " + credits(limit),
+    left ? "Full in " + clock(left) : "Full. Collect to start it again.",
+  ];
+  function rig() {
+    const { cards } = account.base,
+      state = rigState(account, Date.now()),
+      [sum, note] = rigText(state),
+      spare = held("gpu");
+    return (
+      '<div class="bsCards">' +
+      Array.from({ length: moduleLimit }, (_, i) =>
+        i < cards ? tile("gpu") : '<span class="bsTile empty">Empty</span>',
+      ).join("") +
+      "</div>" +
+      (state.rate
+        ? '<div class="msGoal"><span>' +
+          credits(state.rate) +
+          ' per hour<em data-rig="sum">' +
+          sum +
+          '</em></span><span class="xpBar"><i data-rig="bar" style="transform:scaleX(' +
+          state.earned / state.limit +
+          ')"></i></span></div><p data-rig="note">' +
+          note +
+          '</p><button class="primary" data-cash' +
+          (state.earned ? "" : " disabled") +
+          ">Collect</button>"
+        : "") +
+      (cards < moduleLimit
+        ? "<button data-card" +
+          (spare ? "" : " disabled") +
+          ">Install graphics card · " +
+          spare +
+          ' in stash</button><p class="bsNote">' +
+          (spare
+            ? "An installed card stays in the rig. It then earns " + credits(rigRates[cards + 1]) + " per hour for " + rigHours + " hours."
+            : "Graphics cards turn up in maintenance crates.") +
+          "</p>"
+        : "")
+    );
+  }
   function moduleRoom(number) {
     if (number > account.base.rooms)
       return "<h3>New room</h3><p>The concrete is dry and the power is on.</p>" + roomDeal();
@@ -231,10 +434,11 @@ export function showBase(root, account, { scene, changed, openStash }) {
         ["Room " + number, level(id)].filter(Boolean).join(" · ") +
         "</p><p>" +
         modules[id].text +
-        '.</p><p class="bsSoon">' +
-        icon("lock") +
-        "Production is not running yet. It arrives with the next update.</p>" +
-        "<button data-choose>Change module</button>"
+        ".</p>" +
+        (id === "rig" ? rig() : queue(id) + menu(id) + upgrade(id)) +
+        (busy(account, id)
+          ? '<p class="bsNote">Collect its work before you change this module.</p>'
+          : "<button data-choose>Change module</button>")
       );
     return (
       "<h3>" +
@@ -263,7 +467,44 @@ export function showBase(root, account, { scene, changed, openStash }) {
     );
   }
 
+  // Work that ends changes the panel, the rest only moves clocks and bars.
+  const phase = () =>
+    account.base.modules
+      .map((id) =>
+        id === "rig"
+          ? !!rigState(account, Date.now()).earned
+          : id && jobsOf(account, id, Date.now()).map((job) => [job.ready, job.active]).join(),
+      )
+      .join("|");
+  let shownPhase, ticked;
+  function tick() {
+    if (phase() !== shownPhase) return draw();
+    account.base.modules.forEach((id, i) => {
+      const note = id && root.querySelector('.bsLabel[data-pick="' + (i + 2) + '"] small');
+      if (note) note.textContent = noteOf(id);
+    });
+    const id = !choosing && moduleIn(picked);
+    if (id === "rig") {
+      const state = rigState(account, Date.now()),
+        [sum, note] = rigText(state),
+        part = (name) => root.querySelector('[data-rig="' + name + '"]');
+      if (!part("sum")) return;
+      part("sum").textContent = sum;
+      part("note").textContent = note;
+      part("bar").style.transform = "scaleX(" + state.earned / state.limit + ")";
+    } else if (id)
+      jobsOf(account, id, Date.now()).forEach((job, i) => {
+        const text = root.querySelector('[data-job="' + i + '"]');
+        if (!text || job.ready) return;
+        text.textContent = jobText(id, job);
+        text.parentElement.querySelector(".xpBar i").style.transform = "scaleX(" + jobShare(job) + ")";
+      });
+  }
+
+  let shown;
   function draw() {
+    const scroll = root.querySelector(".bsPanel")?.scrollTop ?? 0;
+    shownPhase = phase();
     root.innerHTML =
       '<div class="base">' +
       rooms.map((_, i) => room(i + 1)).join("") +
@@ -271,12 +512,17 @@ export function showBase(root, account, { scene, changed, openStash }) {
       (picked === "computer" ? computer() : picked === "stash" ? stash() : moduleRoom(picked)) +
       "</aside></div>";
     fresh = null;
+    paint(root.querySelector(".bsPanel"));
+    if (shown === picked + "" + choosing) root.querySelector(".bsPanel").scrollTop = scroll;
+    shown = picked + "" + choosing;
     place();
   }
   draw();
   return {
     act(button) {
-      const { pick, buy, module, stash: open } = button.dataset;
+      const { pick, buy, module, stash: open, start, take, upgrade: raise, cash, card } = button.dataset,
+        now = Date.now(),
+        id = moduleIn(picked);
       if (open !== undefined) return openStash();
       if (pick) {
         choosing = false;
@@ -295,6 +541,27 @@ export function showBase(root, account, { scene, changed, openStash }) {
           fresh = picked;
           changed("place");
         }
+      } else if (start) {
+        if (!startJob(account, id, start, now)) return;
+        changed("start");
+      } else if (take !== undefined) {
+        const { key } = account.base.jobs[id][take] ?? {},
+          out = takeJob(account, id, +take, now);
+        if (!out) return changed("full");
+        changed(id === "crate" ? "open" : "take", madeText(out));
+        if (id === "crate") reveal(nameOf(key), out);
+      } else if (raise) {
+        if (!upgradeModule(account, raise)) return;
+        fresh = picked;
+        changed("buy");
+      } else if (cash !== undefined) {
+        const paid = cashRig(account, now);
+        if (!paid) return;
+        changed("cash", credits(paid));
+      } else if (card !== undefined) {
+        if (!installCard(account, now)) return;
+        fresh = picked;
+        changed("card");
       } else choosing = button.dataset.choose !== undefined;
       const focus = [...Object.entries(button.dataset)][0];
       draw();
@@ -308,7 +575,13 @@ export function showBase(root, account, { scene, changed, openStash }) {
         )
         ?.focus({ preventScroll: true });
     },
-    draw: (ms) => scene.draw(ms * 0.001, calm.matches),
+    draw(ms) {
+      scene.draw(ms * 0.001, calm.matches);
+      const second = Math.floor(Date.now() / 1000);
+      if (second === ticked) return;
+      ticked = second;
+      tick();
+    },
     resize: place,
   };
 }

@@ -4,6 +4,19 @@ import * as T from "three";
 import { ball, bake, box, cyl } from "./art.js";
 
 const half = Math.PI / 2;
+// A box from a raid that only the Crate bench opens.
+function crate(block, body, dark, steel, tape) {
+  block(body, 0, -0.1, 0, 1.12, 0.56, 0.8);
+  block(dark, 0, 0.28, 0, 1.16, 0.2, 0.84);
+  block(steel, 0, 0.17, 0, 1.18, 0.03, 0.86);
+  for (const x of [-0.36, 0.36]) {
+    block(dark, x, -0.1, 0.4, 0.1, 0.56, 0.05);
+    block(steel, x, 0.17, 0.43, 0.14, 0.2, 0.05);
+  }
+  block(tape, 0, 0.385, 0, 0.2, 0.012, 0.85);
+  block(tape, 0, 0.24, 0.425, 0.2, 0.28, 0.012);
+  for (const x of [-0.6, 0.6]) block(steel, x, -0.02, 0, 0.05, 0.08, 0.34);
+}
 const models = {
   wire(g, block, tube) {
     for (let i = 0; i < 5; i++) {
@@ -173,6 +186,52 @@ const models = {
     block(0x6c7880, 0, 0.42, 0, 0.39, 0.06, 0.09);
     for (const x of [-0.47, 0.47])
       for (const y of [-0.31, 0.25]) block(0x86939b, x, y, 0.02, 0.09, 0.09, 0.25);
+  },
+  gpu(g, block, tube) {
+    block(0x1d7a4c, 0, -0.05, -0.09, 1.5, 0.62, 0.05);
+    block(0x2a3238, 0.03, 0, 0.06, 1.46, 0.66, 0.2);
+    block(0x7b5cff, 0.03, 0.36, 0.06, 1.3, 0.05, 0.12);
+    for (const x of [-0.36, 0.38]) {
+      tube(0x11161a, x, 0, 0.165, 0.28, 0.03).rotation.x = half;
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        const blade = block(0x59646c, x + Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0.185, 0.2, 0.06, 0.02);
+        blade.rotation.z = a + 0.5;
+      }
+      tube(0xcfd8dc, x, 0, 0.2, 0.075, 0.03).rotation.x = half;
+    }
+    block(0xb9c3c8, -0.76, -0.03, 0.03, 0.04, 0.78, 0.3);
+    for (const y of [-0.14, 0.12]) block(0x1b2024, -0.785, y, 0.03, 0.02, 0.14, 0.18);
+    block(0xe6b93c, 0.1, -0.4, -0.09, 0.62, 0.12, 0.045);
+  },
+  damagedKey(g, block) {
+    const gold = 0xb58a35,
+      rust = 0x6d4a2a;
+    // A broken bow, a cracked blade with a gap and one tooth left.
+    const ring = new T.Mesh(
+      new T.TorusGeometry(0.26, 0.08, 10, 28, Math.PI * 1.62),
+      new T.MeshStandardMaterial({ color: gold }),
+    );
+    ring.rotation.z = 0.5;
+    g.add(ring);
+    block(gold, 0.5, 0, 0, 0.5, 0.14, 0.13);
+    const tip = block(gold, 1.0, -0.06, 0, 0.38, 0.14, 0.13);
+    tip.rotation.z = -0.22;
+    block(gold, 0.95, -0.18, 0, 0.13, 0.22, 0.13);
+    block(rust, 0.42, 0.01, 0.066, 0.16, 0.12, 0.012);
+    block(rust, 1.06, -0.07, 0.066, 0.12, 0.09, 0.012);
+    block(0x2fb6c9, 0.62, 0.0, 0.07, 0.1, 0.07, 0.02);
+  },
+  sealedCrate(g, block) {
+    crate(block, 0x5b6f4a, 0x44543a, 0x9aa37f, 0xd9a62e);
+  },
+  militaryCrate(g, block) {
+    crate(block, 0x3a4148, 0x2a3036, 0x8d979d, 0x9a6cff);
+    // Reinforced corners and a lock with a display.
+    for (const x of [-0.56, 0.56])
+      for (const z of [-0.4, 0.4]) block(0x8d979d, x, 0, z, 0.12, 0.86, 0.12);
+    block(0x161b1f, 0, 0.05, 0.43, 0.34, 0.26, 0.06);
+    block(0x9a6cff, 0, 0.09, 0.465, 0.24, 0.09, 0.01);
   },
   documents(g, block) {
     const page = block(0xf1ecdb, 0.05, 0.05, -0.03, 0.78, 1.0, 0.03);

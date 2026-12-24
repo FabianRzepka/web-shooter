@@ -55,11 +55,11 @@ function weaponLoot(rng, id, elite) {
 // same total value per raid. See docs/ECONOMY.md.
 export const finds = {
   medical: { antibiotics: 0.22, blood: 0.28, surgicalKit: 0.08 },
-  tools: { wire: 0.4, cpu: 0.15, powerCell: 0.05, drive: 0.04, core: 0.02 },
-  arms: { weaponParts: 0.2, oil: 0.25, lens: 0.05 },
+  tools: { wire: 0.4, cpu: 0.15, powerCell: 0.05, drive: 0.04, core: 0.02, gpu: 0.06 },
+  arms: { weaponParts: 0.2, oil: 0.25, lens: 0.05, sealedCrate: 0.05, militaryCrate: 0.02 },
   field: {
     coin: 0.06,
-    cpu: 0.13,
+    cpu: 0.1,
     wire: 0.1,
     weaponParts: 0.1,
     powerCell: 0.03,
@@ -67,6 +67,8 @@ export const finds = {
     watch: 0.02,
     silverCase: 0.01,
     documents: 0.005,
+    sealedCrate: 0.08,
+    militaryCrate: 0.005,
   },
   locker: {
     blood: 0.07,
@@ -77,6 +79,7 @@ export const finds = {
     surgicalKit: 0.02,
     silverCase: 0.01,
     documents: 0.003,
+    sealedCrate: 0.02,
   },
   // Only when the trunk would hold a chip or a token.
   trunk: {
@@ -102,6 +105,8 @@ function addFind(list, type, rng) {
     (x) => (roll -= finds[type][x]) < 0,
   );
   if (id) list.push(id);
+  // Nothing left of the older roll: a container is never empty.
+  else if (!list.length) list.push("wire");
   return list;
 }
 // Rolls are per container, once per raid. Weapons come with matching supplies.
@@ -202,8 +207,11 @@ export function rollSupply(type, rng = Math.random) {
   if (type !== "locker" && rng() < 0.004) out.push("goldKey");
   if (["locker", "arms", "field"].includes(type) && rng() < 0.08)
     out.push("knife");
+  if (type !== "locker" && rng() < damagedKeyChance) out.push("damagedKey");
   return out;
 }
+// Works after 30 minutes in the Decoder, together with a Microchip.
+export const damagedKeyChance = 0.005;
 // Raiders carry the tags that Hound collects.
 export const tagChance = 0.25;
 export function patrolKit(index, raider, rng = Math.random) {

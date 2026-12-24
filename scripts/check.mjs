@@ -183,7 +183,7 @@ try {
   });
   await page.click("[data-tab=missions]");
   assert.equal(await tab(), "missions");
-  assert.equal(await page.locator(".msNode").count(), 30);
+  assert.equal(await page.locator(".msNode").count(), 31);
   await page.click(".msFace[data-open=broker]");
   assert.equal(await page.textContent(".msDetail h2"), "Opening offer");
   await page.click("[data-hand]");
@@ -203,7 +203,7 @@ try {
     }),
   );
   await page.keyboard.press("Escape");
-  assert.equal(await page.locator(".msNode").count(), 30);
+  assert.equal(await page.locator(".msNode").count(), 31);
   await page.click("[data-page=weekly]");
   assert.equal(await page.locator(".msWeekly article").count(), 3);
   await page.keyboard.press("Escape");
@@ -213,6 +213,7 @@ try {
     const { account } = debugGame.state;
     account.xp = 5000;
     account.credits = 120000;
+    window.stashBefore = [...account.stash];
   });
   await page.click("[data-tab=base]");
   assert.equal(await tab(), "base");
@@ -238,6 +239,47 @@ try {
     }),
     [2, "decoder", 2, 10000],
   );
+  // Work in real time: a job, a crate that opens and the Credit rig.
+  await run(() => {
+    const { account } = debugGame.state;
+    account.base.rooms = 4;
+    account.base.modules = ["crate", "decoder", "rig", null, null];
+    account.stash.push("sealedCrate", "damagedKey", "gear", "gpu");
+  });
+  await page.click("[data-tab=play]");
+  await page.click("[data-tab=base]");
+  await page.click(".bsLabel[data-pick='3']");
+  await page.click("[data-start=goldKey]");
+  assert.match(await page.textContent(".bsQueue small"), /^(30:00|29:5\d) left$/);
+  assert.equal(await page.locator("[data-choose]").count(), 0);
+  await page.click(".bsLabel[data-pick='2']");
+  await page.click("[data-start=sealedCrate]");
+  await run(() => {
+    const { base } = debugGame.state.account;
+    base.jobs.crate[0].ends -= 6e5;
+    base.jobs.decoder[0].ends -= 18e5;
+  });
+  // The panel notices on its own that the work is done.
+  await page.click("[data-take='0']");
+  assert.equal(await page.locator("#crateOpen .find").count(), 3);
+  await page.click("#crateOpen");
+  await page.click("#crateOpen");
+  assert.equal(await page.locator("#crateOpen").count(), 0);
+  await page.click(".bsLabel[data-pick='3']");
+  await page.click("[data-take='0']");
+  await page.click(".bsLabel[data-pick='4']");
+  await page.click("[data-card]");
+  const purse = await funds();
+  await run(() => (debugGame.state.account.base.rigSince -= 9 * 36e5));
+  await page.click("[data-cash]");
+  assert.equal((await funds()) - purse, 16000);
+  assert.ok(
+    await run(() => {
+      const { stash, base } = JSON.parse(localStorage["outpost.profile.v1"]);
+      return stash.includes("goldKey") && !stash.includes("gpu") && base.cards === 1;
+    }),
+  );
+  await page.click(".bsLabel[data-pick=stash]");
   // The stash shows its whole size, and a full one takes no purchase.
   await page.click("[data-stash]");
   assert.equal(await tab(), "stash");
@@ -246,7 +288,7 @@ try {
   ), true);
   await run(() => {
     const { stash } = debugGame.state.account;
-    while (stash.length < 108) stash.push("coin");
+    for (let i = 0; i < 108; i++) stash.push("coin");
   });
   await page.click("[data-tab=shop]");
   await page.click("[data-category=Supplies]");
@@ -254,8 +296,8 @@ try {
   await page.click("[data-category=Weapons]");
   await run(() => {
     const { account } = debugGame.state;
-    for (let i = account.stash.length; i--; )
-      if (account.stash[i] === "coin") account.stash.splice(i, 1);
+    // The crate gave random items. Later steps need the stash as it was.
+    account.stash.splice(0, Infinity, ...window.stashBefore);
   });
   await page.keyboard.press("Escape");
   // Skills: learn one and take every point back.

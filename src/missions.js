@@ -16,7 +16,7 @@ export const contacts = {
 const hand = (id, n) => ({ on: "hand", id, n });
 const kill = (n, filter = {}) => ({ on: "kill", n, ...filter });
 const search = (n, box) => ({ on: "search", n, box });
-const extract = (n, value = 0) => ({ on: "extract", n, value });
+const extract = (n, value = 0, id) => ({ on: "extract", n, value, id });
 const haul = (n) => ({ on: "haul", n });
 const heal = (n) => ({ on: "heal", n });
 
@@ -36,7 +36,8 @@ export function goalText(goal) {
   if (on === "extract")
     return (
       (n === 1 ? "Extract once" : "Extract " + n + " times") +
-      (goal.value ? " with loot worth " + cr(goal.value) : "")
+      (goal.value ? " with loot worth " + cr(goal.value) : "") +
+      (goal.id ? " with a " + items[goal.id].name.toLowerCase() + " found in that raid" : "")
     );
   if (on === "haul") return "Extract loot worth " + cr(n) + " in total";
   if (on === "heal") return "Use " + many(n, "bandage") + " or medkits";
@@ -46,7 +47,7 @@ export function goalText(goal) {
 
 // `after` lists the missions that open this one: any of them is enough.
 // `contacts` is the number of contacts whose missions have to be finished.
-// `path` marks the two sides of a fork.
+// `path` marks the two sides of a fork, `side` a mission that opens nothing.
 const mission = (id, contact, title, quote, after, goals, xp, credits, more) => ({
   id,
   contact,
@@ -83,6 +84,7 @@ export const story = [
   mission("powerGrid", "volt", "Power grid", "Cells and processors. With those I can run the whole floor.", ["spareParts"], [hand("powerCell", 2), hand("cpu", 3)], 600, 60000, { path: "A" }),
   mission("lightsOut", "volt", "Lights out", "Raiders cut my cables. Return the favour.", ["spareParts"], [kill(8, { raider: true })], 600, 40000, { path: "B" }),
   mission("fullPower", "volt", "Full power", "Last pieces. Then we switch it on together.", ["powerGrid", "lightsOut"], [hand("drive", 2), hand("gear", 4)], 900, 90000, { finale: true }),
+  mission("hashPower", "volt", "Hash power", "Somebody left good graphics cards in the maintenance crates. Carry one out. It is yours to keep.", ["spareParts"], [extract(1, 0, "gpu")], 600, 40000, { side: true }),
 
   mission("cleanWork", "barrel", "Clean work", "A dry gun is a dead gun. Bring me oil.", ["signal"], [hand("oil", 3)], 400, 20000),
   mission("testFire", "barrel", "Test fire", "Shoot something other than a cardboard target.", ["cleanWork"], [kill(12)], 500, 25000),
@@ -307,7 +309,10 @@ function gain(goal, event) {
     return Number((!goal.raider || event.raider) && (!goal.head || event.head));
   if (goal.on === "search")
     return Number(goal.box ? goal.box === event.box : !!event.box);
-  if (goal.on === "extract") return Number(event.value >= goal.value);
+  if (goal.on === "extract")
+    return Number(
+      event.value >= goal.value && (!goal.id || !!event.found?.includes(goal.id)),
+    );
   return 1;
 }
 // Move every open mission on. Returns the ones that changed.
@@ -377,13 +382,14 @@ export function needs(account) {
       });
   return list;
 }
-// Valuables the bulk sale may take. It leaves what missions still ask for.
+// Valuables the bulk sale may take. It leaves what missions still ask for and
+// what the base can use.
 export function spares(account) {
   const keep = needs(account);
   return account.stash
     .map((id, i) => ({ id, i }))
     .filter(({ id }) => {
-      if (!items[id].value) return false;
+      if (!items[id].value || items[id].forBase) return false;
       if (!(keep[id] > 0)) return true;
       keep[id]--;
       return false;
