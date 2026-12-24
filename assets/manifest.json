@@ -25,7 +25,7 @@
       "source": "assets/source/weapons/kite.blend",
       "output": "assets/build/weapons/kite.glb",
       "root": "Kite",
-      "parts": { "Body": 1835, "Magazine": 66 },
+      "parts": { "Body": 4536, "Magazine": 118 },
       "sockets": {
         "Socket_Muzzle": [0, 0.02, -0.286],
         "Socket_Optic": [0, 0.053, 0.00746],
