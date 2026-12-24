@@ -329,8 +329,7 @@ export function lobby(renderer, previewSound, previewEffect) {
     clock = 0;
     gait = newGait();
     viewer.hidden = !debug;
-    $("customize").hidden = debug;
-    $("startbar").hidden = debug;
+    $("topbar").hidden = $("startbar").hidden = $("unlocks").hidden = debug;
     $("turnHelp").lastElementChild.textContent = debug
       ? "Drag to rotate • Scroll to zoom • Right-drag to pan"
       : "Rotate character";
@@ -342,7 +341,6 @@ export function lobby(renderer, previewSound, previewEffect) {
     refresh();
     if (debug) panel();
   }
-  $("debug").onclick = () => open(true);
   const canvas = renderer.domElement;
   const active = () =>
     document.body.classList.contains("lobby") && $("veil").hidden;
@@ -530,8 +528,10 @@ export function lobby(renderer, previewSound, previewEffect) {
                   : 2.6) /
             zoom) *
           (mobile ? 2.06 : 1);
-    const cx = mobile ? 0.5 : debug ? 0.677 : w <= 1000 ? 0.73 : 0.71;
-    const cy = mobile ? (debug || !$("uniform").hidden ? 0.255 : 0.463) : 0.48;
+    // The depot is lit once for the centred view, so only the plain weapon and
+    // model views may move sideways.
+    const cx = mobile ? 0.5 : debug ? 0.677 : profile ? 0.64 : 0.5;
+    const cy = mobile ? (debug || !$("uniform").hidden ? 0.31 : 0.44) : 0.48;
     camera.top = cy * height;
     camera.bottom = camera.top - height;
     camera.left = -cx * aspect * height;
@@ -606,6 +606,7 @@ export function lobby(renderer, previewSound, previewEffect) {
         refresh();
       }
     },
+    inspect: () => open(true),
     close: () => open(false),
     get debug() {
       return debug;

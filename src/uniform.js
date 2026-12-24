@@ -145,8 +145,6 @@ export function uniformPicker(
   equipped,
 ) {
   const panel = document.getElementById("uniform");
-  const trigger = document.getElementById("customize");
-  const menu = document.getElementById("startbar");
   const choices = {};
   const buttons = [];
   function update(changed = true) {
@@ -213,8 +211,6 @@ export function uniformPicker(
   const weapon = document.getElementById("skinWeapon");
   const list = document.getElementById("skinList");
   const zones = document.getElementById("skinZones");
-  const outfitTab = document.getElementById("outfitTab");
-  const weaponTab = document.getElementById("weaponTab");
   const reset = document.getElementById("uniformReset");
   const skins = arms.map(({ name }, i) => {
     weapon.add(new Option(name, i));
@@ -269,36 +265,32 @@ export function uniformPicker(
     for (const row of panel.querySelectorAll(":scope > div"))
       row.hidden = active;
     picker.hidden = !active;
-    outfitTab.setAttribute("aria-pressed", !active);
-    weaponTab.setAttribute("aria-pressed", active);
     reset.textContent = active ? "Reset skin" : "Reset colors";
     if (active) switchWeapon();
     else inspectGun(null);
   }
-  weaponTab.onclick = () => weapons(true);
-  outfitTab.onclick = () => weapons(false);
-  function show(open) {
-    if (!picker.hidden) weapons(false);
-    if (open) weapon.selectedIndex = arms[equipped()] ? equipped() : 0;
-    menu.hidden = trigger.hidden = open;
-    panel.hidden = !open;
-    (open ? panel.querySelector('[aria-pressed="true"]') : trigger).focus();
+  // `next` is "weapons", "operator" or null to put the panel away.
+  let view = null;
+  function show(next) {
+    if (next === view) return;
+    if (next === "weapons")
+      weapon.selectedIndex = arms[equipped()] ? equipped() : 0;
+    if (next === "weapons" || view === "weapons") weapons(next === "weapons");
+    view = next;
+    panel.hidden = !next;
+    panel.scrollTop = 0;
   }
-  trigger.onclick = () => show(true);
-  document.getElementById("uniformDone").onclick = () => show(false);
   reset.onclick = () => {
     if (!picker.hidden) return choose("Default");
     for (const [part] of rows) choices[part] = "Default";
     for (const part in camo) choices[camo[part]] = "Default";
     update();
   };
-  window.addEventListener("keydown", (event) => {
-    if (
-      !panel.hidden &&
-      event.key === "Escape" &&
-      document.getElementById("veil").hidden
-    )
-      show(false);
-  });
   update(false);
+  return {
+    show,
+    get view() {
+      return view;
+    },
+  };
 }

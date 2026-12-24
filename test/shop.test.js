@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { categories, offer, trade, unlockFee, batches } from "../src/shop.js";
+import {
+  batches,
+  categories,
+  nextUnlocks,
+  offer,
+  openedBetween,
+  shopLevels,
+  trade,
+} from "../src/shop.js";
+import { levelStart } from "../src/ranks.js";
 import {
   starter,
   deploy,
@@ -18,7 +27,11 @@ import {
 } from "../src/rules.js";
 import { credits } from "../src/money.js";
 
-test("Standard stock has a separate permanent unlock and purchase", () => {
+const atLevel = (level, credits = 0) =>
+  Object.assign(starter(credits), { xp: levelStart(level) });
+const load = (data) => readProfile({ getItem: () => JSON.stringify(data) });
+
+test("Every shop item goes on sale at one level and costs only its price", () => {
   const ids = Object.values(categories).flat();
   const baseItems = Object.keys(items).filter(
     (id) =>
@@ -28,82 +41,122 @@ test("Standard stock has a separate permanent unlock and purchase", () => {
       !items[id].magBase &&
       !/HP\d+|D\d+|^helmet\d+$/.test(id),
   );
-  assert.deepEqual(ids.sort(), baseItems.sort());
-  for (const id of ids.filter((id) => id !== "goldKey")) {
-    const account = starter(500000);
-    const { cost, price } = offer(account, id);
-    assert.equal(price, itemInfo(id).price);
-    assert.equal(cost, Math.max(5000, Math.round(1.5 * price)));
-    assert.equal(trade(account, id, "Buy"), false);
-    assert.ok(trade(account, id, "Unlock"));
-    assert.equal(trade(account, id, "Unlock"), false);
-    assert.deepEqual(account.stash, []);
-    assert.ok(trade(account, id, "Buy"));
-    assert.deepEqual(account.stash, [id]);
-    assert.equal(account.credits, 500000 - cost - price);
-  }
+  assert.deepEqual([...ids].sort(), baseItems.sort());
+  assert.deepEqual(Object.values(shopLevels).flat().sort(), [...ids].sort());
+  for (const [key, list] of Object.entries(shopLevels))
+    for (const id of list) {
+      const level = Number(key),
+        { price } = itemInfo(id);
+      if (level > 1) {
+        const early = atLevel(level - 1, 500000);
+        assert.equal(offer(early, id).open, false);
+        assert.equal(trade(early, id), false);
+        assert.equal(early.credits, 500000);
+      }
+      const account = atLevel(level, 500000);
+      assert.deepEqual(offer(account, id), { price, level, open: true });
+      assert.ok(trade(account, id));
+      assert.deepEqual(account.stash, [id]);
+      assert.equal(account.credits, 500000 - price);
+    }
 });
 
-test("A golden key costs 200,000 immediately, survives storage and cannot be bought during a raid", () => {
-  const account = starter(199999);
-  assert.deepEqual(offer(account, "goldKey"), {
-    action: "Buy",
-    cost: 200000,
-    price: 200000,
-  });
-  assert.equal(offer(account, "bullion"), null);
-  assert.ok(!trade(account, "goldKey", "Buy"));
-  account.credits++;
-  assert.ok(!trade(account, "goldKey", "Unlock"));
-  assert.ok(trade(account, "goldKey", "Buy"));
-  assert.equal(account.credits, 0);
+test("Magazines go on sale with their first gun", () => {
+  const level = (id) => offer(starter(), id).level;
+  assert.equal(level("pulse"), level("kite"));
+  assert.equal(level("badgerMag"), level("badger"));
+  assert.equal(level("energy"), level("spark"));
+  assert.equal(level("ridge"), level("summit"));
+});
+
+test("The menu and the level-up screen list what a level opens", () => {
   assert.deepEqual(
-    readProfile({ getItem: () => JSON.stringify(account) }).stash,
-    ["goldKey"],
+    nextUnlocks(starter()).map(({ level }) => level),
+    [4, 7],
   );
+  assert.deepEqual(openedBetween(starter(), 3, 4), shopLevels[4]);
+  assert.deepEqual(openedBetween(starter(), 4, 6), []);
+  assert.deepEqual(openedBetween(starter(), 6, 10), [
+    ...shopLevels[7],
+    ...shopLevels[10],
+  ]);
+  const owner = starter();
+  owner.unlocked = ["badger", "knife", "badgerMag", "repair", "angle"];
+  assert.equal(nextUnlocks(owner)[0].level, 7);
+  assert.deepEqual(nextUnlocks(atLevel(30)), []);
+});
+
+test("A golden key costs 200,000, survives storage and cannot be bought during a raid", () => {
+  const account = atLevel(30, 199999);
+  assert.equal(offer(account, "goldKey").price, 200000);
+  assert.equal(offer(account, "bullion"), null);
+  assert.ok(!trade(account, "goldKey"));
+  account.credits++;
+  assert.ok(trade(account, "goldKey"));
+  assert.equal(account.credits, 0);
+  assert.deepEqual(load(account).stash, ["goldKey"]);
   account.credits = 200000;
   deploy(account);
-  assert.ok(!trade(account, "goldKey", "Buy"));
+  assert.ok(!trade(account, "goldKey"));
 });
 
-test("Legacy profiles keep credits and unlocks survive death and reload", () => {
+test("Older profiles keep what they unlocked and the golden key", () => {
+  const old = starter(500000);
+  old.economyVersion = 2;
+  old.unlocked = ["ak", "vest"];
+  const account = load(old);
+  for (const id of ["ak", "vest", "goldKey"]) assert.ok(offer(account, id).open);
+  assert.equal(offer(account, "spark").open, false);
+  assert.ok(trade(account, "ak"));
+  // Loading again must not add the key twice.
+  assert.deepEqual(load(account).unlocked, ["ak", "vest", "goldKey"]);
+  // Profiles created after the change start without it.
+  assert.equal(offer(load(starter()), "goldKey").open, false);
+  assert.equal(
+    offer(readProfile({ getItem: () => null }), "goldKey").open,
+    false,
+  );
+  // The oldest saves held only a credit balance.
+  const oldest = readProfile({
+    getItem: (key) => (key === "outpost.credits" ? "100" : null),
+  });
+  assert.equal(oldest.credits, 6000);
+  assert.ok(offer(oldest, "goldKey").open);
+});
+
+test("Legacy profiles keep credits, and purchases survive death and reload", () => {
   // 390 credits before the economy rescale become 23,400.
   const old = starter(390);
   delete old.unlocked;
   delete old.economyVersion;
-  const load = (data) => readProfile({ getItem: () => JSON.stringify(data) });
   const account = load(old);
-  assert.equal(trade(account, "spark", "Unlock"), false);
-  assert.equal(trade(account, "vestHP5", "Unlock"), false);
-  assert.ok(trade(account, "med", "Unlock"));
-  assert.equal(account.credits, 23400 - 9750);
+  assert.equal(account.credits, 23400);
+  assert.equal(trade(account, "spark"), false);
+  assert.equal(trade(account, "vestHP5"), false);
   deploy(account);
-  assert.equal(trade(account, "med", "Buy"), false);
+  assert.equal(trade(account, "med"), false);
   settle(account, fresh(), false);
   const saved = load(account);
-  assert.ok(trade(saved, "med", "Buy"));
-  assert.ok(trade(saved, "med", "Buy"));
-  assert.equal(trade(saved, "med", "Buy"), false);
-  assert.equal(saved.credits, 650);
-  assert.equal(load(saved).credits, 650);
-  assert.deepEqual(saved.stash, ["med~2"]);
+  assert.ok(trade(saved, "med"));
+  assert.ok(trade(saved, "med"));
+  assert.ok(trade(saved, "med"));
+  assert.equal(trade(saved, "med"), false);
+  assert.equal(saved.credits, 3900);
+  assert.equal(load(saved).credits, 3900);
+  assert.deepEqual(saved.stash, ["med~3"]);
 });
 
 test("Supplies can be bought in batches that stack in the stash", () => {
-  const account = starter(100000);
-  assert.ok(trade(account, "energy", "Unlock"));
+  const account = atLevel(7, 100000);
   assert.deepEqual(batches("energy"), [1, 5, 10]);
   assert.deepEqual(batches("spark"), [1]);
-  const before = account.credits;
-  assert.ok(trade(account, "energy", "Buy", 10));
-  assert.equal(account.credits, before - 10 * 4500);
+  assert.ok(trade(account, "energy", 10));
+  assert.equal(account.credits, 100000 - 10 * 4500);
   assert.deepEqual(account.stash, ["energy~5", "energy~5"]);
-  assert.equal(trade(account, "energy", "Buy", 3), false);
-  account.unlocked.push("spark");
-  assert.equal(trade(account, "spark", "Buy", 5), false);
+  assert.equal(trade(account, "energy", 3), false);
+  assert.equal(trade(account, "spark", 5), false);
   account.credits = 4500 * 5 - 1;
-  assert.equal(trade(account, "energy", "Buy", 5), false);
-  assert.equal(unlockFee(1800), 5000);
+  assert.equal(trade(account, "energy", 5), false);
 });
 
 test("New profiles start funded, gear sells at the buyback rate and valuables at full value", () => {

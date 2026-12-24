@@ -124,6 +124,11 @@ export function resizeHud() {
     "--inventory-scale",
     Math.min(1, innerWidth / 1240, innerHeight / 840),
   );
+  // The stash in the menu shares the height with the tab bar.
+  document.documentElement.style.setProperty(
+    "--hub-scale",
+    Math.min(1, innerWidth / 1240, (innerHeight - 72) / 800),
+  );
   const s = Math.min(1.25, innerWidth / 1230, innerHeight / 710);
   document.documentElement.style.setProperty("--s", s);
 }

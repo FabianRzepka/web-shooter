@@ -81,7 +81,7 @@ export function extractionReport({
     clock(seconds) +
     "</span>" +
     "<h2>Extracted</h2>" +
-    "<p>Supplies retained. Loot moved to Global Inventory.</p></header>" +
+    "<p>Supplies retained. Loot moved to your stash.</p></header>" +
     '<div class="dTiles">' +
     tile(icon("skull"), "Eliminations", kills, "int") +
     tile(icon("bolt"), "Damage dealt", stats.dealt, "int") +

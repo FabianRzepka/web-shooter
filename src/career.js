@@ -10,6 +10,8 @@ import {
   xpSources,
 } from "./ranks.js";
 import { icon } from "./hud.js";
+import { items } from "./rules.js";
+import { nextUnlocks } from "./shop.js";
 
 const n = (value) => Math.round(value).toLocaleString("en-US");
 const points = (count) => count + (count === 1 ? " point" : " points");
@@ -43,8 +45,42 @@ export function showCareer(xp, card, purse) {
       ". Show ranks",
   );
   purse.innerHTML = icon("point") + p.points;
-  purse.title = points(p.points) + ". One for every " + pointEvery + " levels.";
+  purse.title =
+    points(p.points) +
+    ". One for every " +
+    pointEvery +
+    " levels. Skills arrive in a later update.";
   purse.setAttribute("aria-label", points(p.points));
+}
+
+// What the coming levels put on sale, beside the character.
+export function showUnlocks(account, panel) {
+  const next = nextUnlocks(account);
+  panel.innerHTML =
+    "<h2>Next unlocks</h2>" +
+    (next.length
+      ? next
+          .map(
+            ({ level, ids }) =>
+              "<section><h3>Level " +
+              level +
+              "</h3><ul>" +
+              ids
+                .map(
+                  (id) =>
+                    '<li class="' +
+                    items[id].grade +
+                    '"><i>' +
+                    icon(items[id].icon) +
+                    "</i>" +
+                    items[id].name +
+                    "</li>",
+                )
+                .join("") +
+              "</ul></section>",
+          )
+          .join("")
+      : "<p>Everything in the shop is open.</p>");
 }
 
 export function rankList(xp) {
@@ -122,7 +158,7 @@ export function xpReport(earned, before, gained) {
   );
 }
 
-function celebrate(host, from, to) {
+function celebrate(host, from, to, opened) {
   const promoted = to.rank > from.rank,
     earned = to.points - from.points;
   const el = document.createElement("button");
@@ -142,7 +178,12 @@ function celebrate(host, from, to) {
     "</strong><b>" +
     ranks[to.rank] +
     "</b>" +
-    (earned ? "<small>+" + points(earned) + "</small>" : "");
+    (earned ? "<small>+" + points(earned) + "</small>" : "") +
+    (opened.length
+      ? "<small class=\"opened\">Now in the shop<span>" +
+        opened.map((id) => items[id].name).join(" · ") +
+        "</span></small>"
+      : "");
   host.append(el);
   let timer;
   const close = () => {
@@ -152,7 +193,7 @@ function celebrate(host, from, to) {
     setTimeout(() => el.remove(), 200);
   };
   el.onclick = close;
-  timer = setTimeout(close, promoted ? 3400 : 2400);
+  timer = setTimeout(close, (promoted ? 3400 : 2400) + (opened.length ? 1600 : 0));
   return () => {
     clearTimeout(timer);
     el.remove();
@@ -165,7 +206,7 @@ export function playXP(
   root,
   before,
   gained,
-  { host, delay = 900, onLevel, onRank } = {},
+  { host, delay = 900, onLevel, onRank, opened = () => [] } = {},
 ) {
   const box = root.querySelector(".xpReport");
   const start = progress(before),
@@ -216,7 +257,7 @@ export function playXP(
     announce();
     if (end.level > start.level && host) {
       if (end.rank > start.rank) onRank?.();
-      clear = celebrate(host, start, end);
+      clear = celebrate(host, start, end, opened(start.level, end.level));
     }
   };
   requestAnimationFrame(frame);

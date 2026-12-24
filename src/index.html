@@ -9,7 +9,7 @@
       /*css*/
     </style>
   </head>
-  <body class="lobby">
+  <body class="lobby hub">
     <dialog id="boot" aria-labelledby="bootTitle">
       <div class="scene"></div>
       <div class="card">
@@ -54,34 +54,19 @@
     <div id="red"></div>
     <div id="pinned" hidden></div>
     <div id="pinMarks"><i></i><i></i><i></i><i></i></div>
-    <main id="lobby">
-      <section id="startbar">
-        <div class="build"><i data-icon="badge"></i> PLAYTEST 0.12</div>
-        <h1>OUTPOST <span>07</span></h1>
-        <div class="raidInfo">
-          <i data-icon="exit"></i> Extraction <b></b><i data-icon="clock"></i> 8
-          min <b></b><i data-icon="bot"></i> 12 bots
-        </div>
-        <div class="launch">
-          <button id="start">
-            <i data-icon="play"></i> Start mission <i data-icon="enter"></i>
-          </button>
-          <button id="tdm"><i data-icon="skull"></i>TDM 8 vs 8</button>
-          <button id="storage">
-            <i data-icon="pack"></i>Global inventory
-          </button>
-          <button id="shop"><i data-icon="coin"></i>Shop</button>
-          <button id="training"><i data-icon="optic"></i>Firing range</button>
-          <button id="guide"><i data-icon="keys"></i>Controls</button>
-          <button id="debug"><i data-icon="cube"></i>Debug</button>
-        </div>
-        <a id="download" href="./pobierz.html" hidden
-          ><i data-icon="download"></i>Download game and source</a
-        >
-      </section>
+    <header id="topbar">
+      <strong>OUTPOST <span>07</span></strong>
+      <nav aria-label="Main menu">
+        <button data-tab="play" aria-current="page">Play</button>
+        <button data-tab="stash" id="storage">Stash</button>
+        <button data-tab="weapons">Weapons</button>
+        <button data-tab="operator">Operator</button>
+        <button data-tab="shop" id="shop">Shop</button>
+      </nav>
       <div id="tools">
         <div id="points" role="img"></div>
         <div id="funds"><i data-icon="coin"></i><b id="balance"></b></div>
+        <button id="career"></button>
         <button
           id="options"
           title="Settings"
@@ -94,21 +79,23 @@
           aria-label="Sound"
           data-icon="volume"
         ></button>
-        <button id="career"></button>
       </div>
+    </header>
+    <main id="lobby">
+      <section id="startbar">
+        <a id="download" href="./pobierz.html" hidden
+          ><i data-icon="download"></i>Download game and source</a
+        >
+        <button id="training">Firing range</button>
+        <button id="tdm">TDM 8 vs 8</button>
+        <button id="start">
+          Play <small>Extraction · 8 min · 12 bots</small>
+        </button>
+      </section>
+      <section id="unlocks" aria-label="Next unlocks"></section>
 
       <section id="studio" hidden></section>
-      <button id="customize" aria-label="Customize outfit and weapons" title="Customize outfit and weapons" aria-controls="uniform">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-          <path d="M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5z"/>
-          <path d="M11 12h4"/>
-        </svg>
-      </button>
-      <section id="uniform" hidden aria-label="Customize outfit and weapons">
-        <nav>
-          <button id="outfitTab" aria-pressed="true">Outfit</button>
-          <button id="weaponTab" aria-pressed="false">Weapons</button>
-        </nav>
+      <section id="uniform" hidden aria-label="Customize">
         <section id="skinPicker" hidden>
           <select id="skinWeapon" aria-label="Weapon model"></select>
           <section id="skinList" aria-label="Weapon skins"></section>
@@ -116,7 +103,6 @@
         </section>
         <footer>
           <button id="uniformReset">Reset colors</button>
-          <button id="uniformDone">Done</button>
         </footer>
       </section>
       <div id="turnHelp">

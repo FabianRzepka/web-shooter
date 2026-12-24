@@ -50,7 +50,7 @@ export const economyScale = 60;
 export function starter(credits = 0) {
   return {
     armorVersion: 2,
-    economyVersion: 2,
+    economyVersion: 3,
     weaponsVersion: 2,
     unlocked: [],
     credits,
@@ -167,7 +167,9 @@ export function readProfile(storage) {
   const saved = storage.getItem(profileKey);
   if (!saved) {
     const legacy = Math.max(0, Number(storage.getItem("outpost.credits")) || 0);
-    return starter(legacy ? legacy * economyScale : startingCredits);
+    const profile = starter(legacy ? legacy * economyScale : startingCredits);
+    if (legacy) profile.unlocked.push("goldKey");
+    return profile;
   }
   const result = JSON.parse(saved);
   if (!Array.isArray(result.unlocked)) result.unlocked = [];
@@ -219,6 +221,12 @@ export function readProfile(storage) {
   if (!result.economyVersion) {
     result.credits = Math.round(result.credits * economyScale);
     result.economyVersion = 2;
+  }
+  // Version 3 opens the shop by level. The golden key never needed an unlock
+  // before, so profiles from that time can keep buying it.
+  if (result.economyVersion < 3) {
+    if (!result.unlocked.includes("goldKey")) result.unlocked.push("goldKey");
+    result.economyVersion = 3;
   }
   // Old saves had unlimited free weapons. Retain earned loot and release their attachments.
   if (!Object.hasOwn(result.kit, "sidearm")) {

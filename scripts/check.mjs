@@ -58,6 +58,25 @@ try {
     () => window.debugGame && !document.querySelector("#deploy").disabled,
   );
   await snap("menu");
+  const tab = () =>
+    run(() => document.querySelector("[aria-current=page]").dataset.tab);
+  assert.equal(await tab(), "play");
+  for (const name of ["stash", "weapons", "shop", "operator", "stash", "shop"]) {
+    await page.click("[data-tab=" + name + "]");
+    assert.equal(await tab(), name);
+    // Panels replace the mode buttons, dialogs open on top of them.
+    const panel = ["weapons", "operator"].includes(name);
+    assert.equal(await page.isVisible("#uniform"), panel);
+    assert.equal(await page.isVisible("#start"), !panel);
+    assert.equal(await page.isVisible("#modal"), !panel);
+  }
+  assert.equal(
+    await page.textContent("[data-product=spark] button"),
+    "Unlocks at level 7",
+  );
+  await page.keyboard.press("Escape");
+  assert.equal(await tab(), "play");
+  assert.ok(await page.isVisible("#start"));
   await click("#options");
   await page.selectOption("#cross", "Mint");
   await click("#invert");
@@ -128,7 +147,8 @@ try {
     }
     gear(p);
   });
-  await click("#debug");
+  await click("#options");
+  await click('[data-act="debug"]');
   await page.selectOption("#weaponView", "5");
   for (const slot of ["helmet", "pack", "vest"])
     await click("[data-wear=" + slot + "]");

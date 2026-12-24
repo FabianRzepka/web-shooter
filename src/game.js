@@ -129,7 +129,7 @@ import {
 } from "./profile.js";
 import { credits } from "./money.js";
 import { credit } from "./ranks.js";
-import { playXP, rankList, showCareer, xpReport } from "./career.js";
+import { playXP, rankList, showCareer, showUnlocks, xpReport } from "./career.js";
 import {
   raidStats,
   extractionReport,
@@ -216,7 +216,7 @@ import boltOpen from "./assets/bolt-open.wav?url";
 import boltClose from "./assets/bolt-close.wav?url";
 import ridgeShot from "./assets/ridge-shot.wav?url";
 import ridgeQuiet from "./assets/ridge-quiet.wav?url";
-import { shopView, trade } from "./shop.js";
+import { openedBetween, shopView, trade } from "./shop.js";
 import {
   suppressionState,
   pressure,
@@ -613,6 +613,7 @@ function displayKit() {
   $("balance").textContent = credits(account.credits, true);
   $("balance").title = credits(account.credits);
   showCareer(account.xp, $("career"), $("points"));
+  showUnlocks(account, $("unlocks"));
   menu.equip(p);
 }
 function reset() {
@@ -2304,6 +2305,11 @@ function state(next) {
     next === "menu" ||
     (["guide", "options"].includes(next) && menuOrigin === "menu");
   document.body.classList.toggle("lobby", inLobby);
+  document.body.classList.toggle(
+    "hub",
+    inLobby && next !== "map" && next !== "classes",
+  );
+  markTab();
   $("hud").hidden = inLobby || next === "dead";
   document.body.classList.toggle("fallen", next === "dead");
   stopCount?.();
@@ -2324,6 +2330,35 @@ function state(next) {
   if (next !== "play" && document.pointerLockElement)
     document.exitPointerLock();
   if (next !== "play") document.body.style.cursor = "";
+}
+// The tabs of the main menu. Stash and shop are dialogs over the lobby, weapons
+// and operator are panels beside the 3D view.
+let wardrobe;
+function markTab() {
+  const panel = wardrobe?.view ?? null;
+  $("startbar").hidden = $("unlocks").hidden = !!panel;
+  const tab =
+    mode === "bag"
+      ? "stash"
+      : mode === "shop"
+        ? "shop"
+        : mode === "menu"
+          ? (panel ?? "play")
+          : null;
+  for (const button of document.querySelectorAll("[data-tab]"))
+    if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+}
+function openTab(tab) {
+  if (boot.open || !document.body.classList.contains("hub")) return;
+  if (mode === "bag") {
+    if (tab === "stash") return;
+    leaveBag();
+  }
+  wardrobe.show(tab === "weapons" || tab === "operator" ? tab : null);
+  if (tab === "stash") return bag({ global: true, loot: account.stash });
+  state(tab === "shop" ? "shop" : "menu");
+  if (tab === "shop") renderShop();
 }
 function enableAudio() {
   if (!audio && window.AudioContext) {
@@ -2556,7 +2591,15 @@ function applyPreference(id) {
 }
 function settings() {
   state("options");
-  ui("Settings", "", btn("defaults", "Restore defaults") + btn("back", "Done", true));
+  ui(
+    "Settings",
+    "",
+    btn("defaults", "Restore defaults") +
+      (menuOrigin === "menu"
+        ? btn("guide", "Controls") + btn("debug", "Debug")
+        : "") +
+      btn("back", "Done", true),
+  );
   modal.querySelector("footer").before(settingsPanel(prefs, applyPreference));
 }
 function toggleSound() {
@@ -2591,6 +2634,7 @@ function guide() {
 }
 function back() {
   if (menuOrigin === "pause") pause();
+  else if (mode === "guide") settings();
   else state("menu");
 }
 
@@ -2967,6 +3011,7 @@ function countReport(options, before, gained, delay) {
     delay,
     onLevel: () => beep(740, 0.28, 0.06, "triangle", 1480),
     onRank: () => beep(392, 0.9, 0.07, "triangle", 1175),
+    opened: (from, to) => openedBetween(account, from, to),
   });
   stopCount = () => {
     stopNumbers();
@@ -3443,11 +3488,8 @@ $("training").onclick = () => {
   play();
 };
 $("start").onclick = missionMap;
-$("shop").onclick = () => {
-  state("shop");
-  renderShop();
-};
-$("storage").onclick = () => bag({ global: true, loot: account.stash });
+for (const button of document.querySelectorAll("[data-tab]"))
+  button.onclick = () => openTab(button.dataset.tab);
 $("leaveMap").onclick = () => state("menu");
 $("outpost").onclick = () => {
   $("outpost").setAttribute("aria-pressed", "true");
@@ -3494,10 +3536,6 @@ $("career").onclick = () => {
   modal.innerHTML =
     rankList(account.xp) + "<footer>" + btn("menu", "Back", true) + "</footer>";
 };
-$("guide").onclick = () => {
-  menuOrigin = "menu";
-  guide();
-};
 syncPreferences();
 $("sound").onclick = toggleSound;
 modal.onclick = (e) => {
@@ -3512,24 +3550,20 @@ modal.onclick = (e) => {
   }
   if (mode === "lock" && a !== "play") return adjustKey(b.dataset.tooth ?? a);
   if (mode === "shop") {
-    if (a === "closeShop") return state("menu");
-    if (a === "openStorage") return bag({ global: true, loot: account.stash });
-    const { category, id, trade: action } = b.dataset,
+    const { category, id } = b.dataset,
       qty = Number(b.dataset.qty) || 1;
     if (category) {
       shopCategory = category;
       return renderShop();
     }
-    if (e.detail > 1 && action === "Buy") return;
-    if (trade(account, id, action, qty)) {
+    if (e.detail > 1) return;
+    if (trade(account, id, qty)) {
       const saved = save();
       displayKit();
-      const result =
-        action === "Unlock" ? " unlocked." : " added to global inventory.";
       renderShop(
         (qty > 1 ? qty + "× " : "") +
           items[id].name +
-          result +
+          " added to your stash." +
           (saved ? "" : " Session only — storage unavailable."),
       );
     }
@@ -3573,6 +3607,11 @@ modal.onclick = (e) => {
       btn("cancel", "Back", true) + btn("home", "Leave raid"),
     );
   }
+  if (a === "debug") {
+    openTab("play");
+    return menu.inspect();
+  }
+  if (a === "guide" && mode === "options") return guide();
   if (a === "guide" || a === "options") {
     menuOrigin = "pause";
     return a === "guide" ? guide() : settings();
@@ -3586,7 +3625,7 @@ window.onkeydown = (e) => {
   if (
     mode === "menu" &&
     !menu.debug &&
-    $("uniform").hidden &&
+    !wardrobe.view &&
     k === "Enter" &&
     document.activeElement === document.body
   )
@@ -3616,6 +3655,7 @@ window.onkeydown = (e) => {
       menu.close();
       return;
     }
+    if (mode === "menu" && wardrobe.view) return openTab("play");
     if (mode === "classes")
       return !match ? state("menu") : match.winner ? leaveMatch() : pause();
     if (["map", "shop", "ranks"].includes(mode)) state("menu");
@@ -3789,7 +3829,7 @@ try {
   saveEnabled = false;
   notify("Local storage unavailable • Session only");
 }
-uniformPicker(
+wardrobe = uniformPicker(
   account.uniform,
   (colors, changed) => {
     actor.dye(colors);
