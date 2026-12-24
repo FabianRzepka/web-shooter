@@ -544,7 +544,7 @@ export function wardrobePanel({
         worn ? "Equipped" : state.open ? "Unlocked" : "Level " + state.level,
         { chosen: sameOutfit(slot, current), worn, locked: !state.open },
       );
-      picture(holder, label, slot);
+      picture(holder, label, i === undefined ? null : slot);
     }
     const label = outfitName(current);
     action("edit", "", "Edit");

@@ -11,6 +11,7 @@
     "assets:thumbs": "node scripts/thumbs.mjs",
     "assets:skins": "node scripts/skin-maps.mjs",
     "assets:base": "node scripts/base-pictures.mjs",
+    "assets:looks": "node scripts/look-pictures.mjs",
     "test:operator": "node scripts/check-operator.mjs",
     "review:operator": "node scripts/operator-review.mjs",
     "assets:validate": "node scripts/assets.mjs validate",

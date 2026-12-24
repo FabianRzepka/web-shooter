@@ -648,9 +648,13 @@ export function lobby(renderer, previewSound, previewEffect) {
         head: [0, 0.6, 0.42, 0],
         body: h > 300 ? [0, 0.02, 1.5, 0] : [0, 0.3, 0.84, 0],
         legs: [0, -0.4, 1.12, 0],
-        shoulder: [0.19, 0.36, 0.4, 0.2],
+        shoulder: [-0.13, 0.32, 0.19, 1.15],
       }[view];
       operator.dress({ ...fresh(), index: FISTS });
+      // A new frame, or three.js keeps the bones and colours of the last picture.
+      renderer.info.render.frame++;
+      // The arms and the patch on them only move with the pose.
+      operator.animate(0, newGait(), { dt: 0, rest: 1 });
       for (const gun of profiles) gun.root.visible = false;
       operator.root.visible = true;
       platform.visible = dust.visible = operator.shadow.visible = false;

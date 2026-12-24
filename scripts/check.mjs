@@ -156,12 +156,11 @@ try {
   assert.match(await page.textContent(".tlState"), /Opens at level 2300 XP to go/);
   await page.keyboard.press("End");
   assert.equal(await page.textContent(".tlPick h2"), "Gold Prestige");
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("ArrowLeft");
-  assert.equal(await page.textContent(".tlPick h2"), "Skull patch");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.textContent(".tlPick h2"), "Ace patch");
   await page.click(".tlPick button");
   assert.equal(await tab(), "operator");
-  assert.equal(await page.textContent("#lookName"), "Skull");
+  assert.equal(await page.textContent("#lookName"), "Ace");
   await page.click("#career");
   await page.click(".tlPick button");
   assert.equal(await tab(), "shop");

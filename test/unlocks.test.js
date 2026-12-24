@@ -374,3 +374,13 @@ test("Replaced patches turn into their new drawings", () => {
   assert.ok(lookState(account, "Patch", "Dead Smile").open);
   assert.ok(lookState(account, "Helmet patch", "Cobra").open);
 });
+
+test("Every look of the unlock lists has a picture in the atlas", async () => {
+  const { readFileSync } = await import("node:fs");
+  const frames = JSON.parse(
+    readFileSync(new URL("../src/assets/looks/looks.json", import.meta.url)),
+  );
+  for (const entry of unlocks)
+    if (["outfit", "print", "patch", "skin"].includes(entry.kind))
+      assert.ok(frames[unlockKey(entry)], unlockKey(entry));
+});

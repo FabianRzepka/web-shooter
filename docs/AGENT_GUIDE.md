@@ -35,7 +35,7 @@ Use Node.js 22 or 24 and npm from the repository root. In PowerShell, use `npm.c
 - Edit source files and [build.mjs](../build.mjs) or [vite.config.js](../vite.config.js) as appropriate. Preserve the `/*css*/` and `/*js*/` placeholders in `src/index.html`, third-party licenses and the shared asset inputs for development and production. Run `npm run build` for static hosting and `npm run build:offline` for `offline/index.html`. Both output directories are ignored.
 - Follow the [Blender workflow](BLENDER.md) for asset changes. Use the narrowest applicable exporter. Keep the corresponding source, manifest and validated output together. Keep temporary work in `assets/.cache/`.
 
-- The Base tab lights its bunker only when a room, a module or the window changes and then draws a texture. The unlock lists use renders in `src/assets/base`. After changing how a room looks, run `npm run assets:base` with a running dev server (`RAID_URL` for another port).
+- The Base tab lights its bunker only when a room, a module or the window changes and then draws a texture. The unlock lists use renders in `src/assets/base`. After changing how a room looks, run `npm run assets:base` with a running dev server (`RAID_URL` for another port). Outfits, prints, patches and weapon skins of those lists come from one atlas in `src/assets/looks`. After changing or adding one, run `npm run assets:looks` the same way.
 
 ## Verification
 

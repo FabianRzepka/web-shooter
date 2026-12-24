@@ -182,6 +182,7 @@ import { lobby } from "./lobby.js";
 import { operatorViews, wardrobePanel } from "./wardrobe.js";
 import { lookSwatch, sampleLook, wearBadges } from "./uniform.js";
 import { loadPrints } from "./art.js";
+import { lookPicture } from "./lookPictures.js";
 import * as T from "three";
 import { stairFlight, stairPace, trackStairs } from "./stairs.js";
 import { V, flat, ball, glow, pi } from "./art.js";
@@ -756,6 +757,12 @@ function openSkills() {
 // Fill every [data-product] holder inside `root` with its render.
 function paintItems(root) {
   preview ??= studio(renderer, actor);
+  // The large picture of a skin is rendered live.
+  for (const { dataset } of root.querySelectorAll('[data-large][data-look^="skin:"]')) {
+    dataset.product = "spark";
+    dataset.skin = dataset.look.slice(5);
+    delete dataset.look;
+  }
   preview(p, account.skins, root);
   for (const holder of root.querySelectorAll("[data-look] > i")) {
     const { look, worn, large } = holder.parentElement.dataset;
@@ -771,12 +778,17 @@ function paintItems(root) {
   }
 }
 const lookPictures = new Map();
+// The operator has no pose before the first picture of the lobby.
+let lobbyReady;
+const lobbyDrawn = new Promise((done) => (lobbyReady = done));
 // `own` is one of the player's outfits, which can change under its name.
 async function drawLook(holder, kind, name, large, own) {
   const key =
     kind + ":" + (own ? JSON.stringify(own) : name) + (large ? ":large" : "");
+  const ready = !own && !large && (await lookPicture(kind + ":" + name));
+  if (ready) lookPictures.set(key, ready);
   if (!lookPictures.has(key)) {
-    await loadPrints();
+    await Promise.all([loadPrints(), lobbyDrawn]);
     if (!lookPictures.has(key)) {
       const { look, view } = sampleLook(kind, name, own);
       menu.dye(look);
@@ -4210,12 +4222,29 @@ await loading(90, "Preparing first frame…");
 renderWorld(effectScale());
 await loading(97, "Loading lobby…");
 menu.draw(performance.now());
+lobbyReady();
 await loading(100, "Ready");
 boot.close();
 $("deploy").disabled = false;
 requestAnimationFrame(animate);
 if (__DEV__)
   window.debugGame = {
+    // Source of the atlas in src/assets/looks.
+    async lookPicture(kind, name) {
+      if (kind === "skin") {
+        const root = document.createElement("div");
+        root.innerHTML = '<span data-product="spark" data-skin="' + name + '"><i></i></span>';
+        paintItems(root);
+        return root.querySelector("img")?.src;
+      }
+      await loadPrints();
+      const { look, view } = sampleLook(kind, name);
+      menu.dye(look);
+      wearBadges(look);
+      const picture = menu.snapshot(view, 300, 190);
+      wardrobe.rewear();
+      return picture;
+    },
     basePicture: (...args) => (bunker ??= baseScene(renderer)).picture(...args),
     get state() {
       return {
