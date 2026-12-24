@@ -1681,31 +1681,145 @@ body:not(.hub) #topbar {
 #lookTiles .rare b {
   color: var(--gold);
 }
-/* Attachments stand in one row. The first of every kind names the group. */
-.parts #lookTiles {
-  display: flex;
+/* Mounts of the gun: a box for each around the model, a line to its place. */
+#lookSlots {
+  top: 84px;
+  right: 284px;
+  left: 260px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 200px));
+  grid-template-rows: auto 1fr auto;
+  justify-content: space-between;
+  pointer-events: none;
 }
-.parts #lookTiles button {
+#lookSlots[hidden],
+#lookLines[hidden] {
+  display: none;
+}
+#lookSlots button {
   position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: 150px;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  height: 62px;
+  padding: 5px 10px 5px 6px;
+  text-align: left;
+  pointer-events: auto;
 }
-.parts #lookTiles [data-kind]:not(:first-child) {
-  margin-left: 14px;
+#lookSlots [value="stock"],
+#lookSlots [value="bolt"] {
+  grid-area: 1 / 1;
 }
-.parts #lookTiles [data-kind]::before {
-  content: attr(data-kind);
-  position: absolute;
-  z-index: 1;
-  top: 5px;
-  left: 8px;
-  color: #c3cbcd;
+#lookSlots [value="optic"] {
+  grid-area: 1 / 2;
+}
+#lookSlots [value="muzzle"] {
+  grid-area: 1 / 3;
+}
+#lookSlots [value="grip"] {
+  grid-area: 3 / 3;
+  margin-bottom: 12px;
+}
+#lookSlots i {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 48px;
+}
+#lookSlots img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#lookSlots svg {
+  width: 20px;
+  height: 20px;
+  opacity: 0.6;
+}
+#lookSlots small {
+  align-self: end;
+  color: #a9b3b5;
   font-size: 12px;
 }
-.parts #lookTiles i {
-  height: 76px;
-  padding: 20px 6px 4px;
+#lookSlots b {
+  align-self: start;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#lookSlots em {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  color: #a9b3b5;
+  font-size: 12px;
+  font-style: normal;
+}
+#lookSlots .vacant b {
+  color: #a9b3b5;
+  font-weight: 500;
+}
+#lookSlots .changed b {
+  color: var(--mint);
+}
+#lookSlots [aria-pressed="true"] {
+  --fill: #2f2b18;
+  --line: var(--gold);
+}
+#uniform > #lookLines {
+  inset: 0;
+  width: 100%;
+  pointer-events: none;
+}
+#lookLines path {
+  fill: none;
+  stroke: #ffffff66;
+}
+#lookLines circle {
+  fill: #0b0f11;
+  stroke: #ffffffb0;
+  stroke-width: 1.5;
+}
+#lookLines .on path,
+#lookLines .on circle {
+  stroke: var(--gold);
+}
+#lookLines .on circle {
+  fill: var(--gold);
+}
+/* Parts of the open slot, with what each one changes. */
+.parts #lookTiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.parts #lookTiles button {
+  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
+  column-gap: 4px;
+  min-height: 84px;
+  padding: 8px 8px 8px 0;
+}
+.parts #lookTiles button > i {
+  grid-row: 1 / 4;
+  align-self: center;
+  height: 66px;
+  margin: 0;
+  background: none;
+}
+.parts #lookTiles#lookTiles .none {
+  width: 40px;
+  height: 40px;
+  justify-self: center;
+}
+.parts #lookTiles em {
+  padding: 3px 8px 0;
+  color: #c3cbcd;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.3;
 }
 #lookStats {
   top: 52px;
@@ -1867,8 +1981,14 @@ body:not(.hub) #topbar {
     gap: 2px 4px;
     font-size: 12px;
   }
-  .parts #lookTiles i {
-    height: 60px;
+  #lookSlots {
+    top: 66px;
+  }
+  #lookSlots button {
+    height: 54px;
+  }
+  #lookSlots i {
+    height: 42px;
   }
 }
 @media (max-width: 750px) {
@@ -1947,17 +2067,36 @@ body:not(.hub) #topbar {
   #uniform.operator #lookEquip {
     flex: 0 0 auto;
   }
-  .parts #lookTiles button {
-    flex: 0 0 104px;
+  .parts #lookTiles#lookTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .parts #lookTiles {
-    overflow-x: auto;
+  .parts #lookTiles button {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  #uniform > #lookLines {
+    display: none;
+  }
+  #lookSlots {
+    right: 0;
+    left: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  #lookSlots button {
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0 0 8px !important;
+    padding: 5px 8px;
+  }
+  #lookSlots :is(i, em) {
+    display: none;
   }
   #lookStats {
     top: 140px;
     width: 190px;
   }
-  #lookStats .measure:nth-of-type(n + 7) {
+  #lookStats .measure:nth-of-type(n + 5) {
     display: none;
   }
 }
@@ -6116,6 +6255,7 @@ body.fallen #game {
 .cardLine,
 #lookList button,
 #lookTiles button,
+#lookSlots button,
 #modal .armorRow button,
 #modal .classes button,
 .msPerk,
@@ -6143,6 +6283,7 @@ body.fallen #game {
 .cardLine,
 #lookList button,
 #lookTiles button,
+#lookSlots button,
 #modal .armorRow button,
 #modal .classes button,
 #daily,

@@ -91,6 +91,8 @@ export function lobby(renderer, previewSound, previewEffect) {
   const profiles = arms.map((_, i) => rifle(rig, i));
   const kit = fresh();
   let equipped = fresh();
+  // Receives the places of the mounts after every picture of a gun.
+  let mounted = null;
   // The Operator tab moves the camera to the head.
   let portrait = false;
   const headHeight = 0.62;
@@ -189,6 +191,42 @@ export function lobby(renderer, previewSound, previewEffect) {
     dirty = true;
   }
   refresh();
+  // Middle of everything that can sit on a mount, in the space of the gun.
+  const middles = new Map();
+  function middle(gun, slot) {
+    const key = kit.index + slot;
+    if (!middles.has(key)) {
+      const around = new T.Box3(),
+        box = new T.Box3();
+      for (const id in gun.parts)
+        if (items[id].slot === slot && compatible(kit.index, id))
+          gun.parts[id].traverse((node) => {
+            if (!node.isMesh) return;
+            node.geometry.boundingBox ?? node.geometry.computeBoundingBox();
+            box.copy(node.geometry.boundingBox);
+            for (let at = node; at !== gun.root; at = at.parent) {
+              at.updateMatrix();
+              box.applyMatrix4(at.matrix);
+            }
+            around.union(box);
+          });
+      middles.set(key, around.getCenter(new T.Vector3()));
+    }
+    return middles.get(key);
+  }
+  // Mounts of the shown gun in pixels of the window.
+  function mountPlaces(w, h) {
+    const gun = profiles[kit.index];
+    return Object.fromEntries(
+      mountsFor(kit.index).map((slot) => {
+        const point = middle(gun, slot)
+          .clone()
+          .applyMatrix4(gun.root.matrixWorld)
+          .project(camera);
+        return [slot, [((point.x + 1) * w) / 2, ((1 - point.y) * h) / 2]];
+      }),
+    );
+  }
   function panel() {
     const option = (id, label, options, selected) =>
       "<label>" +
@@ -592,6 +630,7 @@ export function lobby(renderer, previewSound, previewEffect) {
     renderer.render(scene, studio ? camera : stage);
     renderer.autoClear = true;
     renderer.shadowMap.enabled = shadows;
+    if (profile && !debug) mounted?.(mountPlaces(w, h));
     if (debug)
       $("diag").textContent =
         renderer.info.render.triangles.toLocaleString("en-US") +
@@ -657,16 +696,20 @@ export function lobby(renderer, previewSound, previewEffect) {
       operator.guns[index].setSkin(name);
       dirty = true;
     },
-    // Without `mods` the gun shows the parts of the carried copy.
-    inspectGun(index, mods) {
+    // Without `mods` the gun shows the parts of the carried copy. `places`
+    // gets the mounts on the screen whenever the picture changes.
+    inspectGun(index, mods, places) {
+      const same = profile && index === kit.index;
       profile = index != null;
+      mounted = places;
       Object.assign(kit, JSON.parse(JSON.stringify(equipped)));
       kit.index = index ?? equipped.index;
       if (mods) kit.mods[index] = { ...mods };
       $("turnHelp").lastElementChild.textContent = profile
         ? "Rotate weapon"
         : "Rotate character";
-      defaults();
+      // A gun keeps its angle while parts are tried on.
+      if (!same) defaults();
       refresh();
     },
     // Show the head, from behind for the patch on the helmet.

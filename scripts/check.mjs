@@ -88,6 +88,9 @@ try {
   await page.click("#lookTabs [value=parts]");
   await page.click("#lookTiles [value=reflex]");
   assert.ok(await page.isVisible("#lookStats .gain"));
+  // Every slot lists only its own parts.
+  await page.click("#lookSlots [value=muzzle]");
+  assert.equal(await page.locator("#lookTiles [value=reflex]").count(), 0);
   await page.click("#lookTiles [value=phantom]");
   assert.ok(await page.isDisabled("#lookEquip"));
   assert.match(await page.textContent("#lookState"), /Phantom suppressor at level 41/);
@@ -97,6 +100,8 @@ try {
   await page.click("#lookEquip");
   assert.ok((await funds()) < rich);
   assert.ok(await page.isHidden("#lookEquip"));
+  assert.match(await page.textContent("#lookSlots [value=optic]"), /Red dot/);
+  await page.click("#lookSlots [value=optic]");
   assert.match(await page.textContent("#lookTiles [value=reflex]"), /Fitted/);
   // The shop keeps its place and size in every category.
   await page.click("[data-tab=shop]");

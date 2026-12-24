@@ -8,6 +8,7 @@ import {
   itemInfo,
   items,
   mounts,
+  mountsFor,
   slotNames,
   weapon,
 } from "./rules.js";
@@ -109,6 +110,8 @@ export function wardrobePanel({
     equip = $("lookEquip"),
     more = $("lookMore"),
     figures = $("lookStats"),
+    slots = $("lookSlots"),
+    lines = $("lookLines"),
     title = $("lookTitle"),
     tabs = $("lookTabs");
   let look = readLook(account.uniform),
@@ -118,6 +121,7 @@ export function wardrobePanel({
     view = null,
     gun = 0,
     fitting = false,
+    mount = "optic",
     trial = null,
     custom = false,
     part = "Outfit";
@@ -341,20 +345,83 @@ export function wardrobePanel({
     trial
       ? mounts.filter((slot) => trial[slot] !== fittedMods()[slot])
       : [];
+  // One box for every mount of the gun, joined with its place on the model.
+  function slotBoxes(worn, list) {
+    slots.replaceChildren(
+      ...mountsFor(gun).map((slot) => {
+        const box = document.createElement("button"),
+          id = worn[slot],
+          fits = list.filter((item) => items[item.id].slot === slot).length;
+        box.value = slot;
+        box.setAttribute("aria-pressed", slot === mount);
+        box.classList.toggle("vacant", !id);
+        box.classList.toggle("changed", id !== fittedMods()[slot]);
+        if (id) box.dataset.product = id;
+        box.innerHTML =
+          "<i>" +
+          (id ? "" : icon("plus")) +
+          "</i><small>" +
+          slotNames[slot] +
+          "</small><b>" +
+          (id ? items[id].name : "Empty") +
+          "</b><em>" +
+          fits +
+          (fits === 1 ? " part" : " parts") +
+          "</em>";
+        return box;
+      }),
+    );
+    paint(slots);
+  }
+  // Lines from the boxes to the mounts. `places` are in window pixels.
+  function join(places) {
+    if (slots.hidden) return;
+    const from = lines.getBoundingClientRect();
+    lines.innerHTML = [...slots.children]
+      .map((box) => {
+        const rect = box.getBoundingClientRect(),
+          [x, y] = places[box.value] ?? [];
+        if (x === undefined) return "";
+        const above = rect.bottom < y,
+          startX = Math.min(rect.right - 14, Math.max(rect.left + 14, x)),
+          startY = above ? rect.bottom : rect.top;
+        const at = [startX, startY, x, y].map((n, i) =>
+          (n - (i % 2 ? from.top : from.left)).toFixed(1),
+        );
+        return (
+          '<g class="' +
+          (box.value === mount ? "on" : "") +
+          '"><path d="M' +
+          at.slice(0, 2) +
+          "L" +
+          at.slice(2) +
+          '"/><circle cx="' +
+          at[2] +
+          '" cy="' +
+          at[3] +
+          '" r="4"/></g>'
+        );
+      })
+      .join("");
+  }
   function partTray() {
     const { p, stash } = kit();
     const held = findGun(p, stash, gun),
       list = parts(p, stash, gun),
-      worn = trial ?? fittedMods();
+      fitted = fittedMods(),
+      worn = trial ?? fitted;
     const closed = (id) =>
       itemLevel(id) > level() && !account.unlocked.includes(id);
-    let group = null;
+    if (!mountsFor(gun).includes(mount)) mount = mountsFor(gun)[0];
+    slotBoxes(worn, list);
+    tile("", "None", fitted[mount] ? "" : "Fitted", {
+      chosen: !worn[mount],
+      worn: !fitted[mount],
+    }).className = "look none";
     for (const item of list) {
-      const { slot } = items[item.id],
-        first = slot !== group;
-      group = slot;
+      if (items[item.id].slot !== mount) continue;
       const locked = !item.fitted && !item.stored && closed(item.id);
-      tile(
+      const button = tile(
         item.id,
         item.name,
         item.fitted
@@ -364,37 +431,37 @@ export function wardrobePanel({
             : locked
               ? "Level " + itemLevel(item.id)
               : credits(itemInfo(item.id).price),
-        { chosen: worn[slot] === item.id, worn: item.fitted, locked },
-      ).parentElement.dataset.product = item.id;
-      // The first part of every kind carries its name.
-      if (first) tiles.lastChild.dataset.kind = slotNames[slot];
+        { chosen: worn[mount] === item.id, worn: item.fitted, locked },
+      ).parentElement;
+      button.dataset.product = item.id;
+      const effect = document.createElement("em");
+      effect.textContent = items[item.id].effect;
+      button.append(effect);
     }
     paint(tiles);
-    const slots = changedSlots(),
-      added = slots.map((slot) => worn[slot]).filter(Boolean),
+    const changes = changedSlots(),
+      added = changes.map((slot) => worn[slot]).filter(Boolean),
       // Parts that are neither fitted nor in the stash have to be bought.
       buy = added.filter((id) => !stash.includes(id)),
       locked = buy.filter(closed),
       price = buy.reduce((sum, id) => sum + itemInfo(id).price, 0);
     name.textContent = added.length
       ? added.map((id) => items[id].name).join(" + ")
-      : slots.length
+      : changes.length
         ? "Taken off"
-        : "Attachments";
+        : slotNames[mount];
     const needs = locked.length
       ? locked.map((id) => items[id].name + " at level " + itemLevel(id)).join(", ")
       : "";
     condition.classList.toggle("locked", !!needs || !held);
-    condition.innerHTML = !slots.length
-      ? "Click any part to try it on, click it again to take it off."
+    condition.innerHTML = !changes.length
+      ? "Click a part to try it on"
       : needs
         ? lock("Unlocks: " + needs)
-        : !held
-          ? "You do not own this weapon yet"
-          : added.length === 1
-            ? items[added[0]].effect
-            : "";
-    equip.hidden = !slots.length;
+        : held
+          ? ""
+          : "You do not own this weapon yet";
+    equip.hidden = !changes.length;
     equip.disabled = !held || !!needs || price > account.credits;
     equip.textContent = needs
       ? "Locked"
@@ -403,15 +470,17 @@ export function wardrobePanel({
         : added.length
           ? "Fit"
           : "Take off";
-    if (slots.length) action("undo", "", "Reset");
-    const now = weapon(gun, { [gun]: fittedMods() });
+    if (changes.length) action("undo", "", "Reset");
+    const now = weapon(gun, { [gun]: fitted });
     figures.innerHTML =
       "<h3>" +
       arms[gun].name +
       "<small>" +
-      (slots.length ? "Compared with the parts fitted now" : "Compared with no attachments") +
+      (changes.length ? "Compared with the parts fitted now" : "Compared with no attachments") +
       "</small></h3>" +
-      (slots.length ? stats(gun, weapon(gun, { [gun]: worn }), now) : stats(gun, now));
+      (changes.length ? stats(gun, weapon(gun, { [gun]: worn }), now) : stats(gun, now));
+    // The boxes keep clear of the tray below them.
+    slots.style.bottom = lines.style.bottom = tray.offsetHeight + "px";
   }
   function acceptParts() {
     const { p, stash } = kit(),
@@ -608,7 +677,8 @@ export function wardrobePanel({
     extras.replaceChildren();
     more.replaceChildren();
     const trying = view === "weapons" && fitting;
-    figures.hidden = !trying;
+    figures.hidden = slots.hidden = !trying;
+    lines.toggleAttribute("hidden", !trying);
     tray.classList.toggle("parts", trying);
     heading();
     if (view === "weapons") {
@@ -622,7 +692,7 @@ export function wardrobePanel({
     if (inside)
       [...tiles.children].find((x) => x.value === focus)?.focus({ preventScroll: true });
   }
-  const model = () => inspectGun(gun, trial ?? fittedMods());
+  const model = () => inspectGun(gun, trial ?? fittedMods(), join);
   function dropTrial() {
     if (!trial) return;
     trial = null;
@@ -688,14 +758,21 @@ export function wardrobePanel({
       return tryOn(
         value === skins[gun].name ? skins[gun] : skinChoice(value),
       );
-    const next = { ...(trial ?? fittedMods()) },
-      { slot } = items[value];
-    if (next[slot] === value) delete next[slot];
-    else next[slot] = value;
+    const next = { ...(trial ?? fittedMods()) };
+    if (!value || next[mount] === value) delete next[mount];
+    else next[mount] = value;
     trial = next;
     if (!changedSlots().length) trial = null;
     model();
     render(false);
+  };
+  slots.onclick = ({ target }) => {
+    const box = target.closest("button");
+    if (!box) return;
+    mount = box.value;
+    model();
+    render(false);
+    slots.querySelector("[aria-pressed=true]").focus({ preventScroll: true });
   };
   // A locked print or patch is only tried on while its own list is open.
   // Clothes stay, so a copied outfit can be changed part by part.
@@ -740,6 +817,7 @@ export function wardrobePanel({
       takeOff();
       dropTrial();
       fitting = value === "parts";
+      model();
       return render(false);
     }
     custom = value === "custom";

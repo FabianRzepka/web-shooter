@@ -40,7 +40,7 @@ import {
 } from "./rules.js";
 import { newCards, readCards } from "./cards.js";
 import { progress } from "./ranks.js";
-import { firstLevels, keepWorn, secondLevels } from "./unlocks.js";
+import { firstLevels, keepWorn, renamePatches, secondLevels } from "./unlocks.js";
 import { newMissions, readMissions } from "./missions.js";
 import { perksOf, readSkills } from "./skills.js";
 import { readOutfits } from "./dyes.js";
@@ -267,6 +267,7 @@ export function readProfile(storage) {
       .map((id) => [id, result.kills?.[id]])
       .filter(([, n]) => Number.isInteger(n) && n > 0),
   );
+  renamePatches(result);
   // Version 5 put conditions on skins and clothes, version 6 replaced single
   // colors with outfits and version 7 moved the clothes to earlier levels and
   // tied the weapon skins to kills.

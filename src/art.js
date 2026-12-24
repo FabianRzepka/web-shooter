@@ -260,9 +260,9 @@ playerKnit.onBeforeCompile = (shader) => {
       "#include <color_fragment>",
       `#include <color_fragment>
     if(drawing>-.5){
-      // Smiles sit around the mouth, the skull right below the eye opening.
+      // Smiles sit on the mouth, the skull right below the eye opening.
       vec2 box=drawing>1.5?vec2(1.02,.150):drawing>.5?vec2(.82,.126):vec2(.84,.130);
-      float low=drawing>1.5?-.130:-.090;
+      float low=drawing>1.5?-.130:-.128;
       vec2 at=vec2(atan(-around.x,-around.y)/(2.*box.x)+.5,(vHeight-low)/box.y);
       vec2 inside=step(vec2(0.),at)*step(at,vec2(1.));
       vec2 tile=vec2((clamp(at.x,.01,.99)+drawing)/3.,at.y);
