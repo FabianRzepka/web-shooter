@@ -240,6 +240,12 @@ From behind, the lean still read as a hunch and hid the turn of the body. Fabian
 - The trunk leans about 6° while aiming instead of 12° and turns by about 35° instead of 29°. The shoulder behind the stock is drawn 2 cm back.
 - The aiming camera stands 1.8 m behind the player instead of 2.3 m and 0.64 m to the side instead of 0.36 m. It sees the player at an angle of about 20° instead of 9°, so the shoulder, the arm and the whole gun show. The magnification of the sights did not change.
 
+The new camera also showed the pistol and the fists from the side:
+
+- An aimed pistol stands on the line of sight instead of under the right shoulder, with both arms nearly straight and the elbows down. The support hand `cup` was solved again, so its fingers close over the firing hand and no longer reach past the gun.
+- Free fists come up to a guard in front of the chin when they are drawn and after a punch, and sink again after four seconds, in a sprint or while a supply is used.
+- Fists moved from F to 3 and the quick slots to 4, 5 and 6.
+
 Bots now follow the look of the player with less detail:
 
 - The body is one skinned mesh on the same 13 joints with a lighter copy of the player's jacket, trousers, boots, gloves and balaclava. It replaces 13 rigid segments and a separate hair mesh. Vests, helmets and packs are the player's models with fewer triangles.

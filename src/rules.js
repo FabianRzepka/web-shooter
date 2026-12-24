@@ -789,6 +789,8 @@ export function stowGun(p, slot, dst) {
 export const magazines = ["energy", "pulse", "ridge", "badgerMag"];
 export const stackLimit = 5;
 export const quickItems = ["med", "armor", "bandage"];
+// Keys 1 and 2 hold the guns, 3 the hands. Quick use starts here.
+export const quickKey = 4;
 // Each quick-use slot holds at most this many units; spares ride in the backpack
 // and have to be moved over by hand.
 export const quickLimit = 4;

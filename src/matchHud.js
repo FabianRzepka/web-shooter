@@ -25,7 +25,7 @@ root.innerHTML =
   '<div id="killFeed"></div>' +
   '<div id="respawn" hidden><h2></h2><p></p><div class="track"><i></i></div><div class="picks"></div></div>' +
   '<div id="matchBoard" hidden></div>' +
-  '<div id="matchHelp"><kbd>Tab</kbd> Scores　<kbd>1</kbd> / <kbd>2</kbd> Weapons　<kbd>F</kbd> Fists　<kbd>3–5</kbd> Supplies　<kbd>Esc</kbd> Class</div>';
+  '<div id="matchHelp"><kbd>Tab</kbd> Scores　<kbd>3</kbd> Fists　<kbd>4–6</kbd> Supplies　<kbd>Esc</kbd> Class</div>';
 $("hud").append(root);
 const [blue, red] = root.querySelectorAll("#matchScore > b");
 const clock = root.querySelector("#matchScore strong"),

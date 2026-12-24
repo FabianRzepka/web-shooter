@@ -69,13 +69,15 @@ const rifleElbows = {
 };
 const pistolElbows = {
   held: [0.62, 0.5, 0.1, 0.2],
-  aim: [0.3, 0.35, 0.2, 0.2],
+  aim: [-0.4, -0.3, 0.2, 0.2],
   sprint: [0.5, 1.3, -0.1, -0.1],
   walk: [0.15, 1.2, 0, -0.15],
   lowered: [0.5, 0.9, 0, 0],
   fire: [0, 0, 0, 0],
   rest: [0.4, 0.4, 0, -0.05],
 };
+// Seconds until raised fists go down again.
+const guardHold = 4;
 const elbows = [0, 0, 0, 0];
 function settleElbows(table, stances) {
   elbows.fill(0);
@@ -441,10 +443,14 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     activeGun = null,
     unarmed = false,
     punchTime = 0,
-    punchSide = 1;
+    punchSide = 1,
+    // The fists come up when they are drawn and after every punch.
+    guardTime = 0,
+    guard = 0;
   function punch() {
     punchTime = 0.36;
     punchSide *= -1;
+    guardTime = guardHold;
   }
   hold.scale.setScalar(0.81);
   const tip = group(hold);
@@ -469,6 +475,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   function dress(p) {
     const kit = p.worn;
     pistol = p.index === 1;
+    if (p.index === FISTS && !unarmed) guardTime = guardHold;
     unarmed = p.index === FISTS;
     if (activeGun !== guns[p.index]) resetShot();
     activeGun = guns[p.index];
@@ -988,10 +995,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         0.05 * liftGun +
         (mount === "grip" ? 0.05 - 0.05 * liftGun : -0.033 * rest);
     } else if (!isBot) {
-      // Aim with both arms almost straight.
-      hold.position.x += side * (0.03 * liftGun - 0.085 * (shouldering - liftGun));
-      hold.position.y += 0.01 * rest;
-      hold.position.z += 0.13 * rest + 0.09 * (shouldering - liftGun) - 0.06 * liftGun;
+      // Aim with both arms almost straight, the sights below the eye and the
+      // elbows down. Further out the trigger arm bows sideways.
+      hold.position.x -= side * (0.058 * liftGun + 0.085 * (shouldering - liftGun));
+      hold.position.y += 0.01 * rest + 0.037 * liftGun;
+      hold.position.z += 0.13 * rest + 0.09 * (shouldering - liftGun) - 0.088 * liftGun;
     }
     hold.rotation.set(
       pitch * 0.88 -
@@ -1140,9 +1148,22 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       );
     punchTime = Math.max(0, punchTime - dt);
     const jab = Math.sin(Math.PI * Math.pow(1 - punchTime / 0.36, 0.62));
+    guardTime = Math.max(0, guardTime - dt);
+    guard = T.MathUtils.damp(
+      guard,
+      unarmed && guardTime && !supply ? (1 - rest) * (1 - sprint) * (1 - airBlend) : 0,
+      punchTime ? 24 : 9,
+      dt,
+    );
     if (unarmed) {
       chest.rotation.y =
-        -shoulders * 0.18 + punchSide * jab * 0.41 - 0.12 * rest - 0.14 * low;
+        -shoulders * 0.18 * (1 - 0.6 * guard) +
+        punchSide * jab * 0.41 -
+        0.12 * rest -
+        0.14 * low -
+        handed * 0.3 * guard;
+      chest.rotation.x -= 0.07 * guard;
+      head.rotation.x += 0.05 * guard;
       head.rotation.y =
         -chest.rotation.y * 0.8 + 0.06 * Math.sin(t * 1.1) * rest;
     }
@@ -1157,7 +1178,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     }
     if (treating || unarmed || (supply && care)) {
       // Relaxed fingers, unless they hold a dressing or are about to hit.
-      const relaxed = !supply && punchTime === 0 && ads < 0.3;
+      const relaxed = !supply && punchTime === 0 && guard < 0.3;
       for (const { hand } of arms) if (hand) showHand(hand, relaxed ? "open" : "fist");
     }
     if (care?.(supply?.id, phaseUse, handed)) {
@@ -1259,14 +1280,12 @@ export function hero(world, isBot = false, weaponIndex = 0) {
           extend = sign === punchSide ? jab : 0;
         const sway = sign * twist;
         hand.set(
-          sign * (0.375 + 0.0656 * settled - 0.2 * extend - 0.1 * low),
+          sign * (0.375 + 0.0656 * settled - 0.1 * low),
           -0.137 +
             0.03 * settled +
             0.09 * weight +
             0.14 * sprint +
-            0.33 * ads +
             0.21 * low +
-            0.48 * extend +
             0.052 * Math.abs(sway) +
             0.012 * breath * (1 - 0.8 * settled) +
             sign * 0.004 * rest,
@@ -1275,13 +1294,42 @@ export function hero(world, isBot = false, weaponIndex = 0) {
             sign * 0.012 * rest -
             0.17 * low +
             0.31 * sway -
-            0.15 * sprint -
-            0.21 * ads -
-            0.44 * extend,
+            0.15 * sprint,
         );
+        // Both fists in front of the chin, the support side leading.
+        const front = sign === handed ? 0 : 1;
+        hand.lerp(
+          targetLocal.set(
+            sign * (0.17 - 0.03 * front),
+            0.52 - 0.03 * front + 0.01 * breath + 0.012 * bounce,
+            -0.33 - 0.13 * front + 0.03 * sway,
+          ),
+          guard,
+        );
+        // A punch lands straight ahead, however far the chest has turned.
+        const across = sign * 0.03,
+          facing = chest.rotation.y;
+        targetLocal
+          .set(
+            across * Math.cos(facing) + 0.57 * Math.sin(facing),
+            0.46,
+            across * Math.sin(facing) - 0.57 * Math.cos(facing),
+          )
+          .divide(limb.space);
+        hand.lerp(targetLocal, extend);
         // Resting arms hang with the elbow behind the line of the arm.
-        const free = Math.max(weight, airBlend) * (1 - ads) * (1 - extend);
-        reach(limb, sign, hand, 0, 0.15 * settled, 0, 0, -0.42 * settled, !free);
+        const free = Math.max(weight, airBlend) * (1 - guard) * (1 - extend);
+        reach(
+          limb,
+          sign,
+          hand,
+          0,
+          0.15 * settled - 0.12 * guard,
+          0,
+          extend,
+          -0.42 * settled,
+          !free,
+        );
         if (free) {
           // Loose at a walk, folded and driving from the shoulder at a run.
           const back = Math.max(0, sway),

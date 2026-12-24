@@ -83,6 +83,7 @@ import {
   addStack,
   baseId,
   quickItems,
+  quickKey,
   assignQuick,
   quickLimit,
   quickRoom,
@@ -1156,7 +1157,7 @@ function hud() {
         ? "Unarmed · Search a chest with <kbd>E</kbd>"
         : "";
   else if (!p.ammo[p.index])
-    prompt = spare(p) ? "<kbd>R</kbd>" : "Out of ammo • Switch weapon or <kbd>F</kbd> Fists";
+    prompt = spare(p) ? "<kbd>R</kbd>" : "Out of ammo • Switch weapon or <kbd>3</kbd> Fists";
   if ($("action").innerHTML !== prompt) $("action").innerHTML = prompt;
   if (frame % 4 === 0) gear(p, supply);
 }
@@ -2565,9 +2566,9 @@ function guide() {
         ["Fire · aim", "LMB · RMB"],
 
         ["Primary · pistol · reload", "1 · 2 · R"],
-        ["Fists / back to weapon", "F"],
+        ["Fists / back to weapon", "3"],
         ["Search · inventory · map", "E · Tab · M"],
-        ["Quick use · drag to rearrange", "3 · 4 · 5"],
+        ["Quick use · drag to rearrange", "4 · 5 · 6"],
         ["Cancel treatment", "X"],
         ["Pause · back", "Esc"],
       ]
@@ -3051,7 +3052,7 @@ function practiceGun(i) {
   weaponChanged();
 }
 function showRangeGun(i) {
-  $("weaponKeys").innerHTML = rangeGuns
+  $("weaponKeys").innerHTML = [...rangeGuns, FISTS]
     .map(
       (g, n) =>
         '<span class="' +
@@ -3059,7 +3060,7 @@ function showRangeGun(i) {
         '"><kbd>' +
         (n + 1) +
         "</kbd> " +
-        arms[g].name +
+        (arms[g]?.name ?? "Fists") +
         "</span>",
     )
     .join("");
@@ -3541,7 +3542,7 @@ modal.onclick = (e) => {
 window.onkeydown = (e) => {
   if (boot.open) return;
   const k = e.code;
-  const quick = /^Digit[3-5]$/.test(k) && p?.quickSlots[+k.at(-1) - 3];
+  const quick = /^Digit[4-6]$/.test(k) && p?.quickSlots[+k.at(-1) - quickKey];
   if (
     mode === "menu" &&
     !menu.debug &&
@@ -3591,6 +3592,10 @@ window.onkeydown = (e) => {
       changeGun(k === "Digit1" ? p.primary : (p.sidearm ?? FISTS));
       renderBag();
     }
+    if (k === "Digit3") {
+      changeGun(toggleHands(p, lastGun));
+      renderBag();
+    }
     if (quick) {
       inventoryAction(quick);
     }
@@ -3620,8 +3625,8 @@ window.onkeydown = (e) => {
         "Digit3",
         "Digit4",
         "Digit5",
+        "Digit6",
         "KeyR",
-        "KeyF",
       ].includes(k)
     )
       cancelSupply();
@@ -3630,6 +3635,7 @@ window.onkeydown = (e) => {
     if (k === "Tab") return bag(null);
     if (k === "KeyE" && near) return bag(near);
     if (/^Digit[1-5]$/.test(k)) return practiceGun(rangeGuns[+k.at(-1) - 1]);
+    if (k === "Digit6") return changeGun(toggleHands(p, lastGun));
     if (k === "KeyX") return resetPractice();
     if (k === "KeyT" && p.index !== FISTS) {
       if (!compatible(p.index, "reflex")) return message("Fixed scope", 0.8);
@@ -3657,15 +3663,12 @@ window.onkeydown = (e) => {
   const steadies = aim && arms[p.index]?.bolt;
   if (jump.grounded && !steadies && (k === "ShiftLeft" || k === "ShiftRight"))
     stance.low = false;
-  if (k === "KeyV") {
-    stance.side *= -1;
-    message(stance.side < 0 ? "Left shoulder" : "Right shoulder", 0.54);
-  }
+  if (k === "KeyV") stance.side *= -1;
   if (k === "Tab") bag(null);
   if (!practice && !match && k === "KeyM") return tacticalMap();
   if (k === "KeyE" && near) interact();
   if (k === "KeyR") recharge();
-  if (k === "KeyF") changeGun(toggleHands(p, lastGun));
+  if (k === "Digit3") changeGun(toggleHands(p, lastGun));
   if (k === "Digit1" || k === "Digit2")
     changeGun(k === "Digit1" ? p.primary : (p.sidearm ?? FISTS));
   if (quick) consume(quick);

@@ -46,8 +46,8 @@ Your profile is local to this browser and origin. Credits from earlier builds ar
 | Left and right mouse buttons | Fire, aim |
 | 1 | Select the equipped rifle or sniper |
 | 2 | Select the pistol, or fists when no pistol is equipped |
-| F | Put the weapon away and fight with fists. Press again to bring the same weapon back. |
-| 3, 4, 5 | Use medkit, plate or bandage. Drag supplies to rearrange these slots. Press X to cancel. |
+| 3 | Put the weapon away and fight with fists. Press again to bring the same weapon back. |
+| 4, 5, 6 | Use medkit, plate or bandage. Drag supplies to rearrange these slots. Press X to cancel. |
 | R | Reload |
 | M | Open or close the raid map. The raid pauses while the map is open. |
 | E, Tab | Search a container, open or close inventory |

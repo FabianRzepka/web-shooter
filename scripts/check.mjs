@@ -455,7 +455,7 @@ try {
     p.bag = ["med"];
     actor.dress(p);
   }, onePlateVest);
-  await page.keyboard.press("4");
+  await page.keyboard.press("5");
   await page.waitForSelector("#supply:not([hidden])");
   await run(() => debugGame.step(0.32));
   await snap("plating");
@@ -468,7 +468,7 @@ try {
     }),
     [onePlateVest, 2, null],
   );
-  await page.keyboard.press("4");
+  await page.keyboard.press("5");
   await page.waitForFunction(() => debugGame.state.p.armor === 1);
   assert.equal(await run(() => debugGame.state.p.worn.vest), "lightVest");
   await page.keyboard.press("Tab");
@@ -485,7 +485,7 @@ try {
     [42, ["med"]],
   );
   await click(".bagGrid [data-item=med]");
-  await page.keyboard.press("3");
+  await page.keyboard.press("4");
   await page.waitForFunction(() => debugGame.state.p.hp === 92);
   assert.equal(await run(() => debugGame.state.p.med), 0);
   await run(() => {

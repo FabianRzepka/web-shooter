@@ -4683,6 +4683,12 @@ body.fallen #game {
   height: 50px;
   width: 48px;
 }
+/* Hands: a hint rather than a slot of its own. */
+#slots .slot.melee {
+  width: 38px;
+  padding: 14px 7px 7px;
+  opacity: 0.8;
+}
 #slots .slot.weapon img {
   grid-area: 1 / 1;
   min-width: 0;
@@ -5064,7 +5070,9 @@ body.fallen #game {
 #slots .slot.weapon:not(.active) img {
   opacity: 0.5;
 }
+#slots .slot.melee.active,
 #slots .slot.weapon.active {
+  opacity: 1;
   background: #1a212bcc;
   border-color: #ffffffd9;
   box-shadow: none;
