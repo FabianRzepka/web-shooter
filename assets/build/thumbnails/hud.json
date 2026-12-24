@@ -9,7 +9,10 @@
     "phantom",
     "comp",
     "lightStock",
-    "heavyStock"
+    "heavyStock",
+    "rangeChip",
+    "quickChip",
+    "stableChip"
   ],
   "1": [
     "reflex",
@@ -20,7 +23,10 @@
   "2": [
     "silencer",
     "phantom",
-    "quickBolt"
+    "quickBolt",
+    "rangeChip",
+    "quickChip",
+    "stableChip"
   ],
   "3": [
     "reflex",
@@ -32,7 +38,10 @@
     "phantom",
     "comp",
     "lightStock",
-    "heavyStock"
+    "heavyStock",
+    "rangeChip",
+    "quickChip",
+    "stableChip"
   ],
   "4": [
     "reflex",
@@ -44,6 +53,9 @@
     "phantom",
     "comp",
     "lightStock",
-    "heavyStock"
+    "heavyStock",
+    "rangeChip",
+    "quickChip",
+    "stableChip"
   ]
 }

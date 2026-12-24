@@ -202,7 +202,7 @@ Skills cost 1 point. The fork allows one of two. The last skill needs 4 points i
 
 | Step | Survival | Mobility | Scavenger |
 |---|---|---|---|
-| Start | Calm hands: healing 10% faster | Deep breath: stamina returns after 0.75 s (0.95) | Mission sense: marks nearby mission items |
+| Start | Calm hands: healing 10% faster | Deep breath: stamina returns after 0.75 s (0.95) | Scrounger: 1 container in 10 holds one more find. It replaced Mission sense on Fabian's wish, because mission items within 25 m are now marked for everybody |
 | Middle | Field walk: 40% walking speed while healing (25%) | Second lung: stamina returns 10% faster | Light fingers: vests, helmets and packs search faster |
 | Middle | Thick skin: bleeding takes 1 HP per 1.5 s (1 s) | Quick draw: weapon swap 10% faster | Appraiser: rarity colour shows before the item |
 | Fork | Plate carrier: plates 15% faster | Runner: sprint costs 8% less | Night shift: base works 10% faster |
@@ -227,7 +227,7 @@ New items, found only in raids. They replace part of the current loot, so a succ
 
 Rooms open at levels 1, 4, 8, 12, 18 and 26 for 0, 50,000, 100,000, 170,000, 250,000 and 400,000 cr. Stash: 72, 108, 144, 189 and 243 cells at levels 1, 5, 12, 20 and 30 for 0, 60,000, 150,000, 300,000 and 600,000 cr. Existing profiles get enough room for everything they own. The base is a dark bunker in the style of the menu hangar.
 
-Modules (one per room, 3 levels except the Credit rig): Crate bench (10 or 15 min), Workshop (12 min), Production bench (magazines and medical supplies, 8 min), Armor bench, Decoder, Credit rig. The first room holds the stash and the computer, so six modules compete for five rooms. A module can be swapped for another and keeps its level or cards. The Production bench joins the former Ammo press and Medical station, because they worked almost the same. The Decoder replaced the Comms room, so the fourth daily mission and the mission swap are gone. Time also passes while the game is closed.
+Modules (one per room, 3 levels except the Credit rig): Crate bench (10 or 15 min), Workshop (12 min), Production bench (magazines and medical supplies, 8 min), Armor bench, Decoder, Credit rig. The first room holds the stash and the computer, so six modules compete for five rooms. On Fabian's wish (24 December) modules are bought in the shop first, for 20,000 to 80,000 cr, and then placed in a room. Prices are in `docs/ECONOMY.md`. A module can be swapped for another and keeps its level or cards. The Production bench joins the former Ammo press and Medical station, because they worked almost the same. The Decoder replaced the Comms room, so the fourth daily mission and the mission swap are gone. Time also passes while the game is closed.
 
 **Decoder.** One damaged key or keycard and one microchip become a working one in 30 minutes. Damaged ones drop more often than working ones, cannot open anything and stay useful without giving away where a card door or safe is. Start with a damaged golden key. Damaged keycards follow with the bunker and its doors. The drop chance is not set yet: check in `docs/ECONOMY.md` how many extra safes it opens before choosing it.
 

@@ -113,6 +113,8 @@ The tables cover each entry in `categories`. Shop level is the account level tha
 | Tactical stock | `heavyStock` | 40,000 | 24 | 4,000 | — |
 | Light bolt | `quickBolt` | 40,000 | 28 | 4,000 | — |
 
+Handguard modules (Range chip `rangeChip`, Quick chip `quickChip`, Stable chip `stableChip`) are not for sale and never drop. The Workshop makes them after Barrel's mission Masterpiece (50 kills) for 6 Weapon parts, 2 Microchips and 20,000 cr. Their value of 70,000 cr only sets what they sell for, 7,000 cr.
+
 ### Supplies
 
 | Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
@@ -135,7 +137,7 @@ The tables cover each entry in `categories`. Shop level is the account level tha
 | Microchip | `gear` | 9,000 | 1 | 9,000 | — |
 | Aurora core | `core` | 40,000 | 1 | 40,000 | — |
 
-These valuables come only from raids. They replace part of the Gold tokens, Microchips and Aurora cores, see `finds`. A raider carries an Operator tag in a quarter of the raids.
+These valuables come only from raids. They replace part of the Gold tokens, Microchips and Aurora cores, see `finds`. A raider carries an Operator tag in a quarter of the raids. Hound asks for tags in the story, and one daily and one weekly mission do too (1 and 3 tags).
 
 | Item | ID | Value (cr) | Found in |
 |---|---|---:|---|
@@ -252,11 +254,20 @@ Rooms and stash sizes open by level and are bought one after another in the Base
 | 4 | 20 | 300,000 cr | 189 |
 | 5 | 30 | 600,000 cr | 243 |
 
-Everything together costs 2,080,000 cr. The Extra shelf skill adds 18 cells to any stash.
+| Module | Price in the shop |
+|---|---:|
+| Crate bench | 20,000 cr |
+| Production bench | 25,000 cr |
+| Armor bench | 25,000 cr |
+| Workshop | 35,000 cr |
+| Decoder | 60,000 cr |
+| Credit rig | 80,000 cr |
+
+Rooms and stash sizes cost 2,080,000 cr together, all six modules 245,000 cr more. The module prices are a first proposal. The Extra shelf skill adds 18 cells to any stash.
 
 - **Full stash.** The shop, transfers and "Store pockets" stop when the grid has no place for an item. After a raid the largest items go in first, and what does not fit stays in the backpack. Nothing is lost. A stash can hold more than its limit after a skill reset, when an attachment or a gun comes back in an exchange, or when supplies leave a shrunken quick slot. It then shows every item, gives them out and takes in nothing new.
 - **Older profiles** had an endless stash. They start with the smallest size that holds everything they own, at no cost. A profile with more than 243 cells of items keeps that space in `account.base.kept`.
-- **Modules.** Rooms 2 to 6 hold one module each and there are six kinds: Crate bench, Workshop, Production bench, Armor bench, Decoder and Credit rig. Placing and swapping is free, and a module keeps its level or graphics cards. A module with work in its queue cannot leave the base until everything is collected.
+- **Modules.** Rooms 2 to 6 hold one module each and there are six kinds: Crate bench, Workshop, Production bench, Armor bench, Decoder and Credit rig. The shop sells each of them once, under *Base*, as soon as the player owns room 2. A module that a player used while they were still free stays theirs. Placing and swapping is free, and a module keeps its level or graphics cards. A module with work in its queue cannot leave the base until everything is collected.
 
 ### Work
 
@@ -265,13 +276,13 @@ Work runs in real time, also while the game is closed. Jobs of one module wait f
 | Module | Time | Work |
 |---|---:|---|
 | Crate bench | 10 / 15 min | opens a Sealed crate (3 items) or a Military crate (4 items) |
-| Workshop | 12 min | attachments from Weapon parts, Gun oil, Copper wire and Optical lenses |
+| Workshop | 12 min | attachments from Weapon parts, Gun oil, Copper wire and Optical lenses, handguard modules after Masterpiece |
 | Production bench | 8 min | magazines, bandages, medkits, plates and repair kits |
 | Armor bench | 10 min | repairs a vest or helmet from the stash for 40% of the value it lost |
 | Decoder | 30 min | Damaged golden key + Microchip → Golden key |
 | Credit rig | — | 2,000 / 3,500 / 5,000 cr per hour with 1 / 2 / 3 graphics cards, full after 8 hours |
 
-Every recipe costs less than the same things in the shop and more than they sell for, so making gear is useful but never a way to earn. The table is `recipes`.
+Every recipe costs more than the things sell for and, apart from the handguard modules that no shop has, less than in the shop, so making gear is useful but never a way to earn. The table is `recipes`.
 
 Levels 2 and 3 of a module cost 40,000 cr, 3 Weapon parts and 2 CPUs, then 100,000 cr, 2 Power cells and a Hard drive. Each adds a place in the queue, up to three, and shortens the work to 90% and 80%. In the Workshop and the Production bench they also open recipes. Night shift takes another 10% off and Volt 20% off crates. Neither changes the Credit rig, which has no levels.
 
@@ -301,7 +312,7 @@ The 13% more is mostly the graphics card, and it gets spent in the base. A succe
 
 ## Skills and perks
 
-A skill costs one point, and the ten points of level 50 do not cover all 18. In every branch the second row needs one skill, the fork two and the last skill four; only one side of the fork can be learned. A full reset costs 50,000 cr. Finishing a contact adds one more perk. `operator()` puts the sum in `p.perks`, so raids and the menu use it, while TDM and the firing range have no perks. None of them raises damage, armor or maximum health.
+A skill costs one point, and the ten points of level 50 do not cover all 18. In every branch the second row needs one skill, the fork two and the last skill four; only one side of the fork can be learned. A full reset costs 50,000 cr. Finishing a contact adds one more perk. `operator()` puts the sum in `p.perks`, so raids and the menu use it, while TDM and the firing range have no perks. Scrounger adds a find to one container in ten. Such a find is worth about 4,300 to 7,500 cr by container, so about 600 cr per searched container on average, computed from `finds`. None of them raises damage, armor or maximum health.
 
 Extra shelf adds 18 stash cells. Night shift and Volt's perk speed up [work in the base](#work). Mule raises the weight limit that the inventory shows, but weight itself does not slow anyone down in the current game.
 
@@ -372,6 +383,8 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Fabian found the grouped unlocks too crowded, so each level after the first now opens one item, from the Combat knife at level 2 to the Golden key at level 32. TDM gives a little XP and weapon kills through cards that refill over time, so it cannot replace raids as the main source of XP.
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
+- **2026-12-24** — Containers and bodies with items for open missions are marked within 25 m for everybody. The skill that did this, Mission sense, became Scrounger, and saved trees keep it in the same place.
+- **2026-12-24** — Handguard modules gave Weapon parts and Microchips a late use. They stay out of random loot, so Barrel's story is the only way to them.
 - **2026-12-24** — Modules started to work. Crates, graphics cards and damaged keys joined the loot. The first drop chances (Sealed crates worth 7,000 cr, more Military crates) raised the valuables of a map by 18%, so both were cut.
 - **2026-12-24** — The base opened and gave the stash a size. Rooms and stash levels are the first large use for credits besides gear.
 - **2026-12-24** — Missions, skills and 14 new valuables arrived. The new items took the place of some tokens and microchips. Valuables of a whole map without the safe went from about 137,000 to 145,000 cr with tags included, computed from simulated averages per container.

@@ -1,5 +1,5 @@
-// The base: rooms and stash levels bought at its computer, and which module
-// stands in which room, with the Credit rig. No DOM here. The other modules work
+// The base: rooms and stash levels bought at its computer, modules bought in the
+// shop, and which module stands in which room, with the Credit rig. No DOM here. The other modules work
 // in production.js.
 import { area, items, limitedCargo, addStack, cargoLimit, pack, setColumns, STASH_COLUMNS, used } from "./rules.js";
 import { progress } from "./ranks.js";
@@ -22,17 +22,18 @@ export const stashLevels = [
 ];
 export const shelfCells = 18;
 export const modules = {
-  crate: { name: "Crate bench", text: "Opens sealed crates from raids" },
-  workshop: { name: "Workshop", text: "Makes weapon attachments" },
-  production: { name: "Production bench", text: "Makes magazines and medical supplies" },
-  armor: { name: "Armor bench", text: "Repairs vests and helmets" },
-  decoder: { name: "Decoder", text: "Turns a damaged key into a working one" },
+  crate: { name: "Crate bench", text: "Opens sealed crates from raids", price: 20000 },
+  workshop: { name: "Workshop", text: "Makes weapon attachments", price: 35000 },
+  production: { name: "Production bench", text: "Makes magazines and medical supplies", price: 25000 },
+  armor: { name: "Armor bench", text: "Repairs vests and helmets", price: 25000 },
+  decoder: { name: "Decoder", text: "Turns a damaged key into a working one", price: 60000 },
   // Runs on graphics cards instead of levels.
-  rig: { name: "Credit rig", text: "Earns credits with graphics cards", cards: true },
+  rig: { name: "Credit rig", text: "Earns credits with graphics cards", price: 80000, cards: true },
 };
 export const moduleLimit = 3;
 
-// `modules` has one place per room after the first. `levels` belongs to the
+// `owned` lists the modules from the shop. `modules` has one place per room after
+// the first. `levels` belongs to the
 // module, so a swapped one keeps it, and so do the `cards` in the Credit rig.
 // `jobs` holds the queue of every module, `rigSince` the time from which the rig
 // earns. `kept` is the space granted to a profile that owned more than the
@@ -40,6 +41,7 @@ export const moduleLimit = 3;
 export const newBase = () => ({
   rooms: 1,
   stash: 1,
+  owned: [],
   modules: rooms.slice(1).map(() => null),
   levels: {},
   cards: 0,
@@ -91,11 +93,20 @@ export function readBase(saved, stash) {
         .slice(0, moduleLimit)
         .map(({ key, time, ends, out }) => ({ key, time, ends, out }));
   if (Number.isFinite(saved.rigSince)) base.rigSince = saved.rigSince;
+  // Modules were free at first. What a player already used stays theirs.
+  base.owned = Object.keys(modules).filter((id) =>
+    Array.isArray(saved.owned)
+      ? saved.owned.includes(id)
+      : saved.modules?.includes?.(id) ||
+        base.levels[id] ||
+        base.jobs[id]?.length ||
+        (modules[id].cards && base.cards),
+  );
   base.modules = base.modules.map((_, i) => {
     const id = saved.modules?.[i];
     return i < base.rooms - 1 &&
       typeof id === "string" &&
-      Object.hasOwn(modules, id) &&
+      base.owned.includes(id) &&
       saved.modules.indexOf(id) === i
       ? id
       : null;
@@ -154,6 +165,32 @@ export function buyStash(account) {
   return true;
 }
 
+// What the shop does with a module: "open", "credits", "room" before the first
+// room for modules, "owned" and "placed".
+export function moduleOffer({ base, credits }, id) {
+  const { price } = modules[id];
+  return {
+    price,
+    state: base.modules.includes(id)
+      ? "placed"
+      : base.owned.includes(id)
+        ? "owned"
+        : base.rooms < 2
+          ? "room"
+          : credits < price
+            ? "credits"
+            : "open",
+  };
+}
+export function buyModule(account, id) {
+  if (!Object.hasOwn(modules, id) || account.inRaid) return false;
+  const { state, price } = moduleOffer(account, id);
+  if (state !== "open") return false;
+  account.credits -= price;
+  account.base.owned.push(id);
+  return true;
+}
+
 export const moduleLevel = ({ base }, id) => base.levels[id] ?? 1;
 // Credits per hour with 0 to 3 graphics cards. The rig stops when it is full.
 export const rigRates = [0, 2000, 3500, 5000];
@@ -187,7 +224,7 @@ export function placeModule(account, room, id, now = Date.now()) {
   const { base } = account,
     place = room - 2;
   if (!between(room, 2, base.rooms)) return false;
-  if (id !== null && !Object.hasOwn(modules, id)) return false;
+  if (id !== null && !base.owned.includes(id)) return false;
   if (base.modules[place] === id) return false;
   const from = id === null ? -1 : base.modules.indexOf(id);
   const leaving = from < 0 ? base.modules[place] : null;

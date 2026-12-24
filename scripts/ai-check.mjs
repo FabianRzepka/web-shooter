@@ -125,18 +125,19 @@ try {
       }
       const remaining = active.filter((b) => b.hp > 0).length;
       // Rivals who want to leave find their way past the sandbags.
+      // One at a time, because they fight each other.
       const rivals = active.filter((b) => b.raider);
-      for (const b of active) if (!b.raider) b.hp = 0;
+      for (const b of active) b.hp = 0;
       rivals.forEach((b, k) => {
         const x = s.way.x - Math.sign(s.way.x) * 34;
-        Object.assign(b, { hp: 100, x, z: s.way.z + 2 * k - 2, elapsed: 1e4, visited: [{}, {}, {}] });
-        Object.assign(b, { order: "idle", path: [], target: null, alert: false, pauseTime: 0 });
-        Object.assign(b, { team: "leaving", escaped: false });
+        Object.assign(b, { hp: 100, x, z: s.way.z + 2 * k - 2, elapsed: 1e4 });
+        Object.assign(b, { order: "idle", path: [], target: null, alert: false });
+        Object.assign(b, { pauseTime: 0, visited: [{}, {}, {}], escaped: false });
         b.root.visible = true;
         b.root.position.set(b.x, 0, b.z);
+        for (let i = 0; i < 60 * 40 && !b.escaped; i++) debugGame.step(1 / 60);
+        b.hp = 0;
       });
-      for (let i = 0; i < 60 * 60 && !rivals.every((b) => b.escaped); i++)
-        debugGame.step(1 / 60);
       const escaped = rivals.filter((b) => b.escaped).length;
       return {
         escaped,

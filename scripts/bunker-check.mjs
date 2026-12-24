@@ -43,6 +43,8 @@ try {
     }));
     let locked = 0;
     for (let i = 0; i < 60 * 180; i++) {
+      // A rival may find the player, and a lost raid stops everybody.
+      s.p.hp = 100;
       debugGame.step(1 / 60);
       own.forEach((b, k) => {
         if (b.hp <= 0) return;
@@ -61,9 +63,10 @@ try {
         if (x > sealed.x0 && x < sealed.x1 && z > sealed.z0 + 0.2) locked++;
       });
     }
-    return { count: own.length, locked, tracks: tracks.map(({ crossed, walked, stuck }) => ({ crossed, walked: Math.round(walked), stuck })) };
+    return { mode: debugGame.state.mode, count: own.length, locked, tracks: tracks.map(({ crossed, walked, stuck }) => ({ crossed, walked: Math.round(walked), stuck })) };
   });
   console.log("Guards", JSON.stringify(guards));
+  assert.equal(guards.mode, "play");
   assert.equal(guards.count, 5);
   assert.equal(guards.locked, 0);
   assert.ok(guards.tracks.every((t) => t.stuck < 90));

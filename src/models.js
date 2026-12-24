@@ -90,6 +90,42 @@ export function stockModel(id) {
     if (node.isMesh && node.material.vertexColors) node.material = coat;
   return root;
 }
+// Handguard modules: one small box for every gun, clipped to the top of the
+// handguard behind the front sight. The supporting hand holds the sides. The
+// lamp shows which one it is.
+export const chipLights = { rangeChip: 0x3f9dff, quickChip: 0x4fe07a, stableChip: 0xffb02e };
+const chipPlaces = {
+  0: [0, 0.079, -0.44],
+  2: [0, 0.102, -0.62],
+  3: [0, 0.083, -0.385],
+  4: [0, 0.079, -0.355],
+};
+export function chipModel(id, root = new T.Group()) {
+  const glow = new T.MeshStandardMaterial({
+    color: chipLights[id],
+    emissive: chipLights[id],
+    emissiveIntensity: 1.1,
+  });
+  box(root, ink, 0, 0.009, 0, 0.034, 0.018, 0.086, 0.004);
+  box(root, slate, 0, 0.0185, 0.004, 0.024, 0.004, 0.058, 0.0015);
+  for (const z of [-0.036, 0.036]) box(root, steel, 0, -0.002, z, 0.042, 0.02, 0.01, 0.002);
+  for (const z of [-0.016, -0.004, 0.008]) box(root, ink, 0.005, 0.0208, z, 0.01, 0.002, 0.005);
+  bake(root);
+  for (const node of root.children)
+    if (node.isMesh && node.material.vertexColors) node.material = coat;
+  // Strips on both sides and the top, and the rear end that the player sees.
+  for (const [x, y, z, w, h, d] of [
+    [-0.0175, 0.012, 0, 0.003, 0.006, 0.056],
+    [0.0175, 0.012, 0, 0.003, 0.006, 0.056],
+    [-0.006, 0.0205, 0.006, 0.005, 0.003, 0.046],
+    [0, 0.011, 0.0435, 0.02, 0.008, 0.003],
+  ]) {
+    const lamp = new T.Mesh(new T.BoxGeometry(w, h, d), glow);
+    lamp.position.set(x, y, z);
+    root.add(lamp);
+  }
+  return root;
+}
 // Cosmetic webbing on the stock. Kept separate from functional mods.
 function fieldTrim(root, variant) {
   const wrap = group(root);
@@ -360,6 +396,13 @@ export function rifle(parent, variant) {
     }
     part.visible = false;
   }
+  if (chipPlaces[variant])
+    for (const id in chipLights) {
+      const part = (parts[id] = group(root));
+      part.userData.tailored = true;
+      chipModel(id, part).position.set(...chipPlaces[variant]);
+      part.visible = false;
+    }
   let ringed = null;
   const showBands = () => {
     for (const name in bands)

@@ -261,11 +261,19 @@ export function searchTime(id, p) {
 }
 export const searching = (c) => !!c?.hidden?.length;
 export const stocked = (c) => !!c && (c.loot.length > 0 || searching(c));
+// One more find of the container's own pool.
+function extraFind(type, rng) {
+  const pool = finds[type],
+    ids = Object.keys(pool);
+  let roll = rng() * ids.reduce((sum, id) => sum + pool[id], 0);
+  return ids.find((id) => (roll -= pool[id]) < 0) ?? ids[0];
+}
 // Hide the contents the first time the player opens the container. Returns
 // true when there is something to uncover.
-export function beginSearch(c) {
+export function beginSearch(c, p, rng = Math.random) {
   if (c.searched) return false;
   c.searched = true;
+  if (finds[c.type] && rng() < perk(p, "extra")) c.loot.push(extraFind(c.type, rng));
   c.hidden = c.loot.splice(0);
   c.searchClock = 0;
   return c.hidden.length > 0;

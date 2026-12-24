@@ -12,7 +12,7 @@ export const skillIcons = {
   Runner: '<path d="M3 16v3h18v-2c0-2-2-3-5-3.500L11 8 8 10H3v6h9"/><path d="M12 11.500l2-1.500M14.500 13.500l1.500-1.500"/>',
   Mule: '<path d="M6 9h12l3 11H3Z"/><circle cx="12" cy="6" r="3"/><path d="M12 12v5M9.500 14.500h5"/>',
   "Second wind": '<path d="M13 2L5 13h6l-1 9 9-12h-6Z"/>',
-  "Mission sense": '<path d="M12 21c5-5 7-8 7-11a7 7 0 0 0-14 0c0 3 2 6 7 11Z"/><path d="M12 6v4M12 13v.500"/>',
+  Scrounger: '<path d="M4 10l8-4 8 4v8l-8 4-8-4Z"/><path d="M4 10l8 4 8-4M12 14v8"/><path d="M19 1v6M16 4h6"/>',
   "Light fingers": '<path d="M8 12V5a1.500 1.500 0 0 1 3 0v6V3.500a1.500 1.500 0 0 1 3 0V11V5a1.500 1.500 0 0 1 3 0v9c0 4-2 7-6 7-3 0-4-1-5.500-3.500L3.500 14c1-1.500 2.500-1 4.500 1Z"/>',
   Appraiser: '<path d="M7 5h10l4 5-9 10L3 10ZM3 10h18M9 10l3 10 3-10-3-5Z"/>',
   "Night shift": '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500Z"/><path d="M16 4v4h4"/>',

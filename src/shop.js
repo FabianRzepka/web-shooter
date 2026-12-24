@@ -2,7 +2,7 @@ import { fullDamageRange } from "./flight.js";
 import { credits } from "./money.js";
 import { progress } from "./ranks.js";
 import { itemLevel } from "./unlocks.js";
-import { stashFits } from "./base.js";
+import { moduleOffer, modules, stashFits } from "./base.js";
 import {
   addStack,
   arms,
@@ -46,6 +46,8 @@ export const categories = {
   Supplies: [...quickItems, "repair", ...magazines],
   Valuables: ["goldKey", "coin", "gear", "core"],
 };
+// Modules of the base are not items, so they have their own shelf.
+export const shelves = [...Object.keys(categories), "Base"];
 const catalog = new Set(Object.values(categories).flat());
 const money = (n) => credits(n);
 // Stackable supplies can be bought in batches. Everything else comes one at a time.
@@ -89,8 +91,33 @@ export function itemFacts(id) {
     : [data.effect ?? "Resale value " + money(data.value)];
 }
 
+function moduleCards(account) {
+  return Object.entries(modules)
+    .map(([id, { name, text }]) => {
+      const { price, state } = moduleOffer(account, id);
+      const mine = state === "placed" || state === "owned";
+      const label = {
+        placed: "In room " + (account.base.modules.indexOf(id) + 2),
+        owned: "Place in base",
+        room: "Buy a room first",
+      }[state];
+      return `<article class="stockCard moduleCard" data-look="module:${id}">
+      <div class="stockMeta">${mine ? "Yours" : "Module"}</div>
+      <i></i>
+      <strong>${name}</strong><small>${text}</small>
+      <div class="unitPrice">${mine ? "Bought" : `Price <b>${money(price)}</b>`}</div>
+      ${
+        label
+          ? `<button data-site="${id}">${label}</button>`
+          : `<button data-trade="Buy" data-build="${id}" ${state === "open" ? "" : "disabled"}>Buy · ${money(price)}</button>`
+      }
+    </article>`;
+    })
+    .join("");
+}
+
 export function shopView(account, category, icon, message) {
-  const cards = categories[category]
+  const cards = category === "Base" ? moduleCards(account) : categories[category]
     .map((id) => {
       const data = items[id];
       const fits = Object.fromEntries(
@@ -123,12 +150,12 @@ export function shopView(account, category, icon, message) {
     })
     .join("");
   return `<div class="storeHead"><h2>SHOP</h2><p>New items go on sale as you level up. Found gear works at any level.</p></div>
-    <nav>${Object.keys(categories)
+    <nav>${shelves
       .map(
         (name) =>
           `<button data-category="${name}" aria-pressed="${category === name}">${name}</button>`,
       )
       .join("")}</nav>
     <div class="stockGrid">${cards}</div>
-    <footer><span role="status">${message || "Sell loot in the Stash: valuables at full value, gear at " + Math.round(buyback * 100) + "%."}</span></footer>`;
+    <footer><span role="status">${message || (category === "Base" ? "One module per room. A module keeps its level when you move it." : "Sell loot in the Stash: valuables at full value, gear at " + Math.round(buyback * 100) + "%.")}</span></footer>`;
 }

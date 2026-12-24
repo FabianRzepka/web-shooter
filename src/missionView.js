@@ -16,7 +16,7 @@ import {
 import { contactPerks } from "./skills.js";
 import { waitText } from "./cards.js";
 import { credits } from "./money.js";
-import { items } from "./rules.js";
+import { baseId, count, items } from "./rules.js";
 import { icon } from "./hud.js";
 
 const pictures = import.meta.glob("./assets/contacts/*.webp", {
@@ -295,6 +295,60 @@ const progressLine = (label, value, goal) =>
   '</em></span><span class="xpBar"><i style="transform:scaleX(' +
   value / goal.n +
   ')"></i></span></div>';
+// The open missions beside the raid map. Items count from the backpack, the
+// stash and what was handed in already.
+export function missionList(account, bag = []) {
+  const groups = [
+    ["Story", story.map(({ id }) => missionAt(account, "story:" + id))],
+    ["Daily", tasksOf(account, "daily")],
+    ["Weekly", tasksOf(account, "weekly")],
+  ];
+  const have = ({ id }) =>
+    [...bag, ...account.stash].reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
+  return groups
+    .map(([name, list]) => [name, list.filter((m) => m.state === "open" || m.state === "ready")])
+    .filter(([, list]) => list.length)
+    .map(
+      ([name, list]) =>
+        "<h4>" +
+        name +
+        "</h4>" +
+        list
+          .map((m) => {
+            const lines = m.goals.map((goal, i) => {
+              const hand = goal.on === "hand",
+                value = Math.min(goal.n, m.n[i] + (hand ? have(goal) : 0));
+              return (
+                '<li class="' +
+                (value >= goal.n ? "full" : "") +
+                '"' +
+                (hand ? ' data-product="' + goal.id + '"' : "") +
+                ">" +
+                (hand ? "<i></i>" : "") +
+                "<span>" +
+                goalText(goal) +
+                "</span><em>" +
+                n(value) +
+                " / " +
+                n(goal.n) +
+                "</em></li>"
+              );
+            });
+            return (
+              '<article style="' +
+              tone(m.contact) +
+              '"><b>' +
+              (m.kind === "story" ? m.title : contacts[m.contact].name) +
+              (m.kind === "story" ? "<small>" + contacts[m.contact].name + "</small>" : "") +
+              "</b><ul>" +
+              lines.join("") +
+              "</ul></article>"
+            );
+          })
+          .join(""),
+    )
+    .join("");
+}
 function actionOf(account, m, primary = "primary") {
   const total = offerOf(account, m).reduce((a, b) => a + b, 0);
   if (m.state === "ready")
@@ -331,6 +385,9 @@ function detail(account, m) {
         ": " +
         contactPerks[m.contact][1].toLowerCase() +
         "</p>"
+      : "") +
+    (m.id === "masterpiece"
+      ? '<p class="msBonus">Handguard modules: make them in the Workshop of the base</p>'
       : "") +
     (action ||
       '<p class="msNote ' +

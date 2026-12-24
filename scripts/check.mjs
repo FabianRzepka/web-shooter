@@ -208,11 +208,16 @@ try {
   assert.equal(await page.locator(".msWeekly article").count(), 3);
   await page.keyboard.press("Escape");
   assert.equal(await tab(), "play");
-  // The base: buy a room and a bigger stash, place a module and swap it.
+  // The region map lists the open missions.
+  await click("#start");
+  assert.ok((await page.locator("#mapMissions article").count()) >= 7);
+  await click("#leaveMap");
+  // The base: buy a room and a bigger stash, get modules from the shop, place one
+  // and swap it.
   await run(() => {
     const { account } = debugGame.state;
     account.xp = 5000;
-    account.credits = 120000;
+    account.credits = 200000;
     window.stashBefore = [...account.stash];
   });
   await page.click("[data-tab=base]");
@@ -225,10 +230,21 @@ try {
     assert.ok(x > 0 && x + width <= panelLeft && y > 0 && y + height < 900);
   }
   await page.click("[data-buy=room]");
-  await page.click("[data-module=crate]");
+  const getModule = async (id) => {
+    await page.click("[data-shop=" + id + "]");
+    assert.equal(await tab(), "shop");
+    await page.click("[data-build=" + id + "]");
+    await page.click("[data-site=" + id + "]");
+    assert.equal(await tab(), "base");
+    await page.click("[data-module=" + id + "]");
+  };
+  await getModule("crate");
   await page.click("[data-choose]");
-  await page.click("[data-module=decoder]");
+  await getModule("decoder");
   assert.equal(await page.textContent(".bsPanel h3"), "Decoder");
+  // The next level stands beside the list, whole and without scrolling.
+  const nextLevel = await page.locator(".bsNext").boundingBox();
+  assert.ok(nextLevel.x + nextLevel.width <= panelLeft && nextLevel.y + nextLevel.height <= 900);
   await snap("base");
   await page.click(".bsLabel[data-pick=stash]");
   await page.click("[data-buy=stash]");
@@ -243,6 +259,7 @@ try {
   await run(() => {
     const { account } = debugGame.state;
     account.base.rooms = 4;
+    account.base.owned.push("rig");
     account.base.modules = ["crate", "decoder", "rig", null, null];
     account.stash.push("sealedCrate", "damagedKey", "gear", "gpu");
   });
@@ -279,6 +296,39 @@ try {
       return stash.includes("goldKey") && !stash.includes("gpu") && base.cards === 1;
     }),
   );
+  // Handguard modules wait for the last mission of Barrel.
+  await run(() => {
+    const { account } = debugGame.state;
+    account.base.rooms = 5;
+    account.base.owned.push("workshop");
+    account.base.modules[3] = "workshop";
+    account.stash.push(...Array(6).fill("weaponParts"), "gear", "gear");
+  });
+  await page.click("[data-tab=play]");
+  await page.click("[data-tab=base]");
+  await page.click(".bsLabel[data-pick='5']");
+  assert.equal(await page.locator("[data-start=rangeChip]").count(), 0);
+  assert.match(await page.textContent(".bsPanel"), /Barrel: Masterpiece/);
+  await run(() => {
+    const { account } = debugGame.state;
+    account.missions.done.push("masterpiece");
+    account.credits += 20000;
+  });
+  await page.click(".bsLabel[data-pick='4']");
+  await page.click(".bsLabel[data-pick='5']");
+  const saved = await funds();
+  await page.click("[data-start=rangeChip]");
+  assert.equal(saved - (await funds()), 20000);
+  await run(() => {
+    const { account } = debugGame.state;
+    account.base.jobs.workshop[0].ends -= 12 * 6e4;
+  });
+  await page.click("[data-take='0']");
+  assert.ok(await run(() => {
+    const { account } = debugGame.state;
+    account.missions.done.splice(account.missions.done.indexOf("masterpiece"), 1);
+    return account.stash.includes("rangeChip");
+  }));
   await page.click(".bsLabel[data-pick=stash]");
   // The stash shows its whole size, and a full one takes no purchase.
   await page.click("[data-stash]");

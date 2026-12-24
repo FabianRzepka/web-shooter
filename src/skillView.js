@@ -30,7 +30,7 @@ const facts = {
   Runner: "Sprinting uses 8% less stamina.",
   Mule: "The weight limit rises from 35 to 38 kg.",
   "Second wind": "After running out you can sprint again at 15 stamina instead of 30.",
-  "Mission sense": "Shows containers with items for your missions within 25 m.",
+  Scrounger: "One container in ten holds an additional find, usually parts or valuables.",
   "Light fingers": "Vests, helmets and packs take 30% less time to uncover.",
   Appraiser: "The search tile shows the rarity colour before the item.",
   "Night shift": "Work in the base takes 10% less time. The Credit rig keeps its pace.",

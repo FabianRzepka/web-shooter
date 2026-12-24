@@ -144,7 +144,7 @@ import {
   xpReport,
 } from "./career.js";
 import { needs, record, renew, spares, waiting } from "./missions.js";
-import { missionReport, showDaily, showMissions } from "./missionView.js";
+import { missionList, missionReport, showDaily, showMissions } from "./missionView.js";
 import { contactPerks, freePoints, perksOf } from "./skills.js";
 import { showSkills } from "./skillView.js";
 import { showTimeline } from "./timeline.js";
@@ -240,7 +240,7 @@ import ridgeShot from "./assets/ridge-shot.wav?url";
 import ridgeQuiet from "./assets/ridge-quiet.wav?url";
 import { categories, shopView, trade } from "./shop.js";
 import { openedBetween, skinWonText } from "./unlocks.js";
-import { sizeStash, stashFits, storeAll } from "./base.js";
+import { buyModule, modules, sizeStash, stashFits, storeAll } from "./base.js";
 import { baseScene } from "./baseScene.js";
 import { basePicture } from "./basePictures.js";
 import { showBase } from "./baseView.js";
@@ -751,6 +751,11 @@ function openBase() {
   page = showBase(modal, account, {
     scene: (bunker ??= baseScene(renderer)),
     openStash: () => openTab("stash"),
+    openShop(id) {
+      shopCategory = "Base";
+      openTab("shop");
+      modal.querySelector('[data-look="module:' + id + '"]')?.scrollIntoView({ block: "center" });
+    },
     paint: paintItems,
     reveal: (name, list) =>
       openCrate($("veil"), name, list, { paint: paintItems, sound: levelSounds }),
@@ -796,7 +801,7 @@ function paintItems(root) {
   for (const holder of root.querySelectorAll("[data-look] > i")) {
     const { look, worn, large } = holder.parentElement.dataset;
     const [kind, name] = look.split(":");
-    if (kind === "room" || kind === "stash") {
+    if (["room", "stash", "module"].includes(kind)) {
       holder.innerHTML = basePicture(kind, name);
       continue;
     }
@@ -1266,15 +1271,15 @@ function safeMarked() {
       : safe.phase === "opening" || stocked(safe))
   );
 }
-// Mission sense: containers nearby that hold what missions still ask for.
+// Containers and bodies nearby that hold what missions still ask for.
 let sensed = [],
   senseTime = 0;
 function senseItems() {
-  if (practice || match || !perk(p, "sense")) return (sensed = []);
+  if (practice || match) return (sensed = []);
   if (time < senseTime && senseTime - time < 1) return sensed;
   senseTime = time + 0.4;
   const missing = needs(account);
-  for (const id of p.bag)
+  for (const id of [...p.bag, ...account.stash])
     if (missing[baseId(id)]) missing[baseId(id)] -= Math.min(count(id), missing[baseId(id)]);
   const wanted = (id) => missing[baseId(id)] > 0;
   return (sensed = world.containers
@@ -1814,7 +1819,7 @@ function attack() {
       ),
     )
     .add(camera.position);
-  shots.push(aimedShot(p.index, origin, destination, gun.power));
+  shots.push(aimedShot(p.index, origin, destination, gun.power, gun));
   if (!practice) stats.shots++;
   gear(p, supply);
 }
@@ -1942,7 +1947,8 @@ function updateShots(dt) {
       at,
       shot.power,
       shot.velocity,
-      shot.travelled,
+      // A module on the handguard stretches or shortens the range.
+      shot.travelled / (shot.reach ?? 1),
       shot.type,
       shot.by,
     );
@@ -2770,11 +2776,15 @@ function tacticalMap() {
   state("tactical");
   modal.innerHTML =
     '<header><h2>OUTPOST 07</h2><button data-act="play"><kbd>M</kbd> Close</button></header>' +
-    '<canvas id="chart" width="1600" height="1360" aria-label="Raid map"></canvas>' +
+    '<div class="mapBody"><canvas id="chart" width="1600" height="1360" aria-label="Raid map"></canvas>' +
+    '<aside class="mapMissions" aria-label="Missions"><h3>Missions</h3><div>' +
+    missionList(account, p.bag) +
+    "</div></aside></div>" +
     '<div class="mapLegend"><span>▲ You</span><span>◇ Open exit · 4 s</span>' +
     (safeMarked() ? "<span>● Barracks safe · 2F</span>" : "") +
     (sensed.length ? '<span class="senseDot">● Mission item</span>' : "") +
     "</div>";
+  paintItems(modal);
   drawMap(pos.x, pos.z, yaw, way, safeMarked(), $("chart"), sensed);
 }
 function interact() {
@@ -2968,8 +2978,7 @@ function renderShop(message = "") {
   const tabs = modal.querySelector("nav")?.scrollLeft ?? 0;
   modal.innerHTML = shopView(account, shopCategory, icon, message);
   modal.querySelector("nav").scrollLeft = tabs;
-  preview ??= studio(renderer, actor);
-  preview(p, account.skins);
+  paintItems(modal);
   if (message) modal.querySelector(".stockGrid").scrollTop = scroll;
 }
 function bag(c) {
@@ -2979,7 +2988,7 @@ function bag(c) {
     p.xp += xpRewards.search;
     credit(stats.earned, "search", xpRewards.search);
     missionEvent({ on: "search", box: c.drop ? null : c.type });
-    beginSearch(c);
+    beginSearch(c, p);
   }
   loot = c;
   state("bag");
@@ -3499,6 +3508,8 @@ function missionMap() {
   $("outpost").setAttribute("aria-pressed", "false");
   $("missionInfo").hidden = true;
   $("pickLocation").hidden = false;
+  $("mapMissions").lastElementChild.innerHTML = missionList(account);
+  paintItems($("mapMissions"));
 }
 function leaveBag(escape = false) {
   cancelInvTask();
@@ -3959,6 +3970,23 @@ modal.onclick = (e) => {
       return renderShop();
     }
     if (e.detail > 1) return;
+    const { build, site } = b.dataset;
+    if (site) {
+      openTab("base");
+      if (!account.base.modules.includes(site) && account.base.rooms > 1) page.offer(site);
+      return;
+    }
+    if (build) {
+      if (!buyModule(account, build)) return;
+      const saved = save();
+      displayKit();
+      levelSounds.prize();
+      return renderShop(
+        modules[build].name +
+          " bought. Place it in a room of your base." +
+          (saved ? "" : " Session only — storage unavailable."),
+      );
+    }
     if (trade(account, id, qty)) {
       const saved = save();
       displayKit();

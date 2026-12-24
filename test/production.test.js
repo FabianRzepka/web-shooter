@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { busy, buyRoom, cashRig, placeModule, rigHours, rigRates, rigState, stashCells, stashFits, sizeStash } from "../src/base.js";
+import { busy, buyRoom, modules, cashRig, placeModule, rigHours, rigRates, rigState, stashCells, stashFits, sizeStash } from "../src/base.js";
 import {
   choices,
   cratePool,
@@ -17,7 +17,7 @@ import {
   takeJob,
   upgradeModule,
 } from "../src/production.js";
-import { damagedKeyChance, finds, rollSupply } from "../src/loot.js";
+import { damagedKeyChance, finds, rollSupply, supplyTypes } from "../src/loot.js";
 import { missionAt, record, spares, story } from "../src/missions.js";
 import { itemInfo, items, sellPrice, used } from "../src/rules.js";
 import { profileKey, readProfile, rememberStorage, starter } from "../src/profile.js";
@@ -29,6 +29,7 @@ const T0 = new Date(2026, 11, 24, 12).getTime(),
   hour = 60 * minute;
 function base(...ids) {
   const account = Object.assign(starter(1e7), { xp: levelStart(50) });
+  account.base.owned = Object.keys(modules);
   ids.forEach((id, i) => {
     buyRoom(account);
     placeModule(account, i + 2, id, T0);
@@ -47,7 +48,13 @@ const value = (from) =>
 
 test("Making things pays off for using them, never for selling them", () => {
   for (const list of Object.values(recipes))
-    for (const { id, out, from } of list) {
+    for (const { id, out, from, price = 0, mission } of list) {
+      // Handguard modules have no shop price to compare with.
+      if (mission) {
+        assert.equal(offer(starter(), id), null);
+        assert.ok(value(from) + price > sellPrice(id, 0.12), id);
+        continue;
+      }
       const cost = value(from),
         shop = out.reduce((sum, x) => sum + offer(starter(), x).price, 0),
         sale = out.reduce((sum, x) => sum + sellPrice(x, 0.12), 0);
@@ -73,6 +80,24 @@ test("A job takes its materials, runs in real time and fills the stash", () => {
   assert.deepEqual(takeJob(back, "workshop", 0, T0 + 5 * hour), ["reflex"]);
   assert.deepEqual([...back.stash].sort(), ["lens", "reflex", "wire"]);
   assert.equal(busy(back, "workshop"), false);
+});
+
+test("Handguard modules wait for the last mission of Barrel", () => {
+  const account = base("workshop");
+  account.stash.push(...Array(6).fill("weaponParts"), "gear", "gear");
+  const state = () => choices(account, "workshop").find((x) => x.key === "rangeChip").state;
+  assert.equal(state(), "mission");
+  assert.equal(startJob(account, "workshop", "rangeChip", T0), false);
+  account.missions.done.push("masterpiece");
+  assert.equal(state(), "open");
+  const before = account.credits;
+  assert.ok(startJob(account, "workshop", "rangeChip", T0));
+  assert.equal(before - account.credits, 20000);
+  assert.equal(account.stash.length, 0);
+  assert.deepEqual(takeJob(account, "workshop", 0, T0 + 12 * minute), ["rangeChip"]);
+  for (const type of Object.keys(supplyTypes))
+    for (let i = 0; i < 300; i++)
+      assert.ok(!rollSupply(type).some((id) => items[id].slot === "module"));
 });
 
 test("Levels add places and speed, and jobs wait for each other", () => {

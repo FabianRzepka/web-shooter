@@ -48,6 +48,8 @@ import { progress } from "./ranks.js";
 import { findGun, parts, togglePart } from "./fitting.js";
 import { credits } from "./money.js";
 import { trade } from "./shop.js";
+import { contacts, storyById } from "./missions.js";
+import { recipeMission } from "./production.js";
 import { stats } from "./inventory.js";
 import { camoPicture } from "./camo.js";
 
@@ -410,8 +412,16 @@ export function wardrobePanel({
       list = parts(p, stash, gun),
       fitted = fittedMods(),
       worn = trial ?? fitted;
+    // Handguard modules are made in the base, no shop sells them.
+    const made = (id) => items[id].slot === "module";
+    const makeText = (id) => {
+      const mission = recipeMission(id);
+      return account.missions.done.includes(mission)
+        ? "Make it in the Workshop"
+        : contacts[storyById.get(mission).contact].name + ": " + storyById.get(mission).title;
+    };
     const closed = (id) =>
-      itemLevel(id) > level() && !account.unlocked.includes(id);
+      made(id) || (itemLevel(id) > level() && !account.unlocked.includes(id));
     if (!mountsFor(gun).includes(mount)) mount = mountsFor(gun)[0];
     slotBoxes(worn, list);
     tile("", "None", fitted[mount] ? "" : "Fitted", {
@@ -429,7 +439,9 @@ export function wardrobePanel({
           : item.stored
             ? "In stash ×" + item.stored
             : locked
-              ? "Level " + itemLevel(item.id)
+              ? made(item.id)
+                ? makeText(item.id)
+                : "Level " + itemLevel(item.id)
               : credits(itemInfo(item.id).price),
         { chosen: worn[mount] === item.id, worn: item.fitted, locked },
       ).parentElement;
@@ -451,13 +463,15 @@ export function wardrobePanel({
         ? "Taken off"
         : slotNames[mount];
     const needs = locked.length
-      ? locked.map((id) => items[id].name + " at level " + itemLevel(id)).join(", ")
+      ? locked
+          .map((id) => items[id].name + (made(id) ? " • " + makeText(id) : " at level " + itemLevel(id)))
+          .join(", ")
       : "";
     condition.classList.toggle("locked", !!needs || !held);
     condition.innerHTML = !changes.length
       ? "Click a part to try it on"
       : needs
-        ? lock("Unlocks: " + needs)
+        ? lock((locked.every(made) ? "" : "Unlocks: ") + needs)
         : held
           ? ""
           : "You do not own this weapon yet";

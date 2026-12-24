@@ -96,6 +96,9 @@ line(
   "Honey Badger deals full damage to 15 m, 50% at 60 m and 35% from 100 m. It uses a dedicated 35-round magazine, aims and exits sprint 15% faster, and has 25% less moving hip-fire spread. Spark retains full damage to 35 m and Ember to 40 m. Both retain 85% at 60 m and 65% from 100 m.\n",
 );
 line(
+  "Handguard modules fit every gun except Kite. Range chip gives +20% range and +15% bullet speed but 12% slower aiming. Quick chip gives 12% faster aiming but −20% range. Stable chip reduces recoil by 12% and aim speed by 8%. Range stretches every distance of the damage falloff, so Spark with Range chip keeps full damage to 42 m and 85% at 72 m. Projectiles still end at 170 m. SRR-200 has no falloff within that distance. With Quick chip it keeps full damage to 136 m and deals 79% at 170 m. The tables below use guns without attachments.\n",
+);
+line(
   "A plate stops two ordinary torso hits. Each still deals 30% blunt damage without bleeding and costs three percentage points of vest condition. SRR-200 destroys all plates and deals 64 damage through one or 63 through two or three. Only a K-3 helmet above 50% condition lets a 100 HP target survive an SRR-200 headshot.\n",
 );
 for (const zone of ["body", "head", "legs"]) {
