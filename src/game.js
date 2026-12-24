@@ -224,6 +224,7 @@ import { inventory, bindInventory } from "./inventory.js";
 import { studio } from "./inspect.js";
 import { prepareAtlas } from "./thumbnails.js";
 import { loadWeapons } from "./assets/weapons.js";
+import { loadPaint } from "./paintMaps.js";
 import { loadProps } from "./assets/props.js";
 import { loadOperator } from "./assets/operator.js";
 import weaponAssets, { propAssets, thumbnailArt, operatorAsset } from "virtual:weapon-assets";
@@ -309,7 +310,7 @@ async function loadRecordings() {
 
 await loading(10, "Preparing equipment…");
 try {
-  await Promise.all([loadWeapons(weaponAssets), loadProps(propAssets), loadOperator(operatorAsset), prepareAtlas(), loadRecordings()]);
+  await Promise.all([loadWeapons(weaponAssets), loadProps(propAssets), loadOperator(operatorAsset), prepareAtlas(), loadPaint(), loadRecordings()]);
 } catch (error) {
   boot.querySelector("[role=status]").textContent = error.message;
   throw error;

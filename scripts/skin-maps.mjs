@@ -1,0 +1,163 @@
+// Turn the painted sheets of assets/source/progression into game textures.
+// For every gun and skin: a color map, and a mask with the cover of the paint
+// in red and the metal in green. Both are opaque, so no encoder drops the color
+// of clear pixels. Colors and cover bleed past the islands for the mipmaps.
+// Run it after a sheet changed: npm run assets:skins
+import { chromium } from "playwright-core";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { packWeapons } from "./pack-weapons.mjs";
+import { loadWeapons, weaponAsset } from "../src/assets/weapons.js";
+import { unwrap } from "../src/weaponUV.js";
+
+const source = "assets/source/progression/";
+// An optional metal sheet (white is metal) replaces the mask made from colors.
+const sheets = [
+  { variant: 0, name: "spark-ar-gold-prestige", file: "gold-prestige/spark-uv.webp" },
+];
+const out = "src/assets/skins/";
+mkdirSync(out, { recursive: true });
+await loadWeapons(packWeapons(readFileSync));
+
+const data = (file) =>
+  "data:image/" +
+  file.split(".").pop() +
+  ";base64," +
+  readFileSync(file).toString("base64");
+const browser = await chromium.launch({ channel: "chrome" });
+const page = await browser.newPage();
+page.on("pageerror", (error) => console.error(error));
+for (const { variant, name, file, metal } of sheets) {
+  const { Body, Magazine } = weaponAsset(variant).geometry;
+  const triangles = unwrap([
+    { geometry: Body },
+    { geometry: Magazine, magazine: true },
+  ]).flatMap(({ index, attributes: { paintUV } }) =>
+    Array.from(index.array, (i) => [paintUV.getX(i), 1 - paintUV.getY(i)]).flat(),
+  );
+  if (metal && !existsSync(source + metal)) throw new Error("Missing " + metal);
+  const maps = await page.evaluate(
+    async ({ sheet, metalSheet, triangles }) => {
+      const full = 4096,
+        size = 2048;
+      const pixels = async (url) => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        if (image.width !== image.height) throw new Error("The sheet is not square");
+        const ctx = new OffscreenCanvas(full, full).getContext("2d");
+        ctx.drawImage(image, 0, 0, full, full);
+        return ctx.getImageData(0, 0, full, full).data;
+      };
+      const paint = await pixels(sheet),
+        shine = metalSheet && (await pixels(metalSheet));
+      const shape = new OffscreenCanvas(full, full).getContext("2d");
+      shape.beginPath();
+      for (let i = 0; i < triangles.length; i += 6) {
+        const at = (k) => triangles[i + k] * full;
+        // The same winding for all, so that overlaps never cancel out.
+        const turned =
+          (at(2) - at(0)) * (at(5) - at(1)) < (at(4) - at(0)) * (at(3) - at(1));
+        shape.moveTo(at(0), at(1));
+        for (const k of turned ? [4, 2] : [2, 4]) shape.lineTo(at(k), at(k + 1));
+        shape.closePath();
+      }
+      shape.fill();
+      const inside = shape.getImageData(0, 0, full, full).data;
+      // Average the painted pixels of every 2x2 block that lie on an island.
+      const n = size * size,
+        color = new Float32Array(n * 3),
+        mask = new Float32Array(n * 2),
+        hasColor = new Uint8Array(n),
+        hasMask = new Uint8Array(n);
+      const step = (a, b, x) => {
+        const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+      };
+      for (let i = 0; i < n; i++) {
+        const x = (i % size) * 2,
+          y = Math.floor(i / size) * 2;
+        let on = 0,
+          cover = 0,
+          shiny = 0;
+        for (const j of [0, 1, full, full + 1].map((d) => 4 * (y * full + x + d))) {
+          if (inside[j + 3] < 128) continue;
+          const a = paint[j + 3] / 255,
+            [r, g, b] = paint.subarray(j, j + 3);
+          on++;
+          cover += a;
+          color[3 * i] += r * a;
+          color[3 * i + 1] += g * a;
+          color[3 * i + 2] += b * a;
+          shiny += shine
+            ? a * (shine[j] / 255)
+            : a * step(0.35, 0.6, (r - b) / Math.max(r, 1)) * step(40, 100, r);
+        }
+        if (cover) {
+          for (let d = 0; d < 3; d++) color[3 * i + d] /= cover;
+          hasColor[i] = 1;
+        }
+        if (on) {
+          mask[2 * i] = cover / on;
+          mask[2 * i + 1] = cover ? shiny / cover : 0;
+          hasMask[i] = 1;
+        }
+      }
+      const bleed = (values, width, has, reach) => {
+        let edge = [];
+        for (let i = 0; i < n; i++) if (has[i]) edge.push(i);
+        for (let round = 0; round < reach && edge.length; round++) {
+          const next = new Map();
+          for (const i of edge) {
+            const x = i % size;
+            for (const j of [x && i - 1, x < size - 1 && i + 1, i - size, i + size]) {
+              if (j === 0 || j === false || j < 0 || j >= n || has[j]) continue;
+              if (!next.has(j)) next.set(j, []);
+              next.get(j).push(i);
+            }
+          }
+          for (const [j, from] of next)
+            for (let d = 0; d < width; d++)
+              values[width * j + d] =
+                from.reduce((sum, i) => sum + values[width * i + d], 0) / from.length;
+          edge = [...next.keys()];
+          for (const j of edge) has[j] = 1;
+        }
+      };
+      bleed(color, 3, hasColor, 24);
+      bleed(mask, 2, hasMask, 24);
+      const save = async (draw, quality) => {
+        const canvas = new OffscreenCanvas(size, size),
+          ctx = canvas.getContext("2d"),
+          image = ctx.createImageData(size, size);
+        for (let i = 0; i < n; i++) {
+          draw(image.data, i);
+          image.data[4 * i + 3] = 255;
+        }
+        ctx.putImageData(image, 0, 0);
+        const blob = await canvas.convertToBlob({ type: "image/webp", quality });
+        let text = "";
+        for (const byte of new Uint8Array(await blob.arrayBuffer()))
+          text += String.fromCharCode(byte);
+        return btoa(text);
+      };
+      return [
+        await save((d, i) => d.set(color.subarray(3 * i, 3 * i + 3), 4 * i), 0.9),
+        await save((d, i) => {
+          d[4 * i] = 255 * mask[2 * i];
+          d[4 * i + 1] = 255 * mask[2 * i + 1];
+        }, 0.8),
+      ];
+    },
+    {
+      sheet: data(source + file),
+      metalSheet: metal && data(source + metal),
+      triangles,
+    },
+  );
+  ["", "-mask"].forEach((end, i) => {
+    const bytes = Buffer.from(maps[i], "base64");
+    writeFileSync(out + name + end + ".webp", bytes);
+    console.log(out + name + end + ".webp", bytes.length, "bytes");
+  });
+}
+await browser.close();

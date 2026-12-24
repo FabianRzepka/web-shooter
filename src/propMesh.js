@@ -2,6 +2,7 @@ import * as T from "three";
 import { mesh } from "./art.js";
 import { patterns, skinTile } from "./skins.js";
 import { redLimit, redLines } from "./redLines.js";
+import { paintMap } from "./paintMaps.js";
 
 const grain = new Uint8Array(256 * 256);
 let seed = 123;
@@ -197,10 +198,65 @@ const goldLight = [
   ["#include <roughnessmap_fragment>", "\n roughnessFactor = mix(roughnessFactor, .27, shine);"],
   ["#include <metalnessmap_fragment>", "\n metalnessFactor = mix(metalnessFactor, .62, shine);"],
 ];
+// A drawing made for one gun. Its mask holds the cover of the paint, clear
+// areas keep the original finish, and the metal.
+const drawnColor = `
+        vec3 drawn = texture2D(paintColor, drawnAt).rgb;
+        vec2 cover = texture2D(paintMask, drawnAt).rg;
+        cover.r *= max(step(.5,painted), step(.5,hardware) * zones.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, drawn * (.86 + .16*grain), cover.r);
+        float shine = cover.r * cover.g;`;
+const drawnLight = [
+  ["#include <roughnessmap_fragment>", "\n roughnessFactor = mix(roughnessFactor, .27, shine);"],
+  ["#include <metalnessmap_fragment>", "\n metalnessFactor = mix(metalnessFactor, .62, shine);"],
+];
+// A soft studio reflection, as the scenes have no environment map.
+const polish = (base, bright) => ` vec3 bounce=reflect(-eyeDir,normal);
+ float sky=smoothstep(-.25,.55,bounce.y), strip=smoothstep(.12,.2,bounce.y)*(1.-smoothstep(.34,.5,bounce.y));
+ float glint=smoothstep(.72,.95,bounce.y)+.8*strip+.5*smoothstep(.55,.9,abs(bounce.x));
+ outgoingLight *= 1.-shine*.55*(1.-sky);
+ outgoingLight += shine * (${base}*.16*sky + ${bright}*(.26*glint+.2*edge));
+ outgoingLight+=`;
+function drawnFinish(maps, mask) {
+  const material = coat.clone();
+  material.customProgramCacheKey = () => "skinDrawn";
+  material.onBeforeCompile = (shader) => {
+    coat.onBeforeCompile(shader);
+    shader.uniforms.paintColor = { value: maps.color };
+    shader.uniforms.paintMask = { value: maps.mask };
+    shader.uniforms.zones = { value: zoneVector(mask) };
+    const shared =
+      "uniform vec4 zones; varying float painted; varying float hardware; varying vec2 drawnAt;\n";
+    shader.vertexShader =
+      "attribute vec4 paintZone; attribute vec2 paintUV;\n" +
+      shared +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n painted = dot(paintZone,zones); hardware = 1. - dot(paintZone,vec4(1.)); drawnAt = paintUV;",
+      );
+    shader.fragmentShader =
+      "uniform sampler2D paintColor; uniform sampler2D paintMask;\n" +
+      shared +
+      shader.fragmentShader
+        .replace(" diffuseColor.rgb*=.49+.59*grain;", (code) => code + drawnColor)
+        .replace(" outgoingLight+=", polish("drawn", "min(drawn*1.4+.04,vec3(1.))"));
+    for (const [chunk, code] of drawnLight)
+      shader.fragmentShader = shader.fragmentShader.replace(chunk, chunk + code);
+  };
+  return material;
+}
+const zoneVector = (mask) =>
+  new T.Vector4(...[1, 2, 4, 8].map((bit) => Number(Boolean(mask & bit))));
 const finishes = new Map();
 export function weaponFinish({ name, mask }, variant = 0) {
   const tile = skinTile(name);
   if (!tile) return coat;
+  const maps = paintMap(name, variant);
+  if (maps) {
+    const key = name + mask + "-drawn" + variant;
+    if (!finishes.has(key)) finishes.set(key, drawnFinish(maps, mask));
+    return finishes.get(key);
+  }
   const matte = name === "Matte Black";
   const amber = name === "Amber Fade";
   const frost = name === "Frost Circuit";
@@ -215,9 +271,7 @@ export function weaponFinish({ name, mask }, variant = 0) {
       coat.onBeforeCompile(shader);
       shader.uniforms.skinMap = { value: tile };
       shader.uniforms.zones = {
-        value: new T.Vector4(
-          ...[1, 2, 4, 8].map((bit) => Number(Boolean(mask & bit))),
-        ),
+        value: zoneVector(mask),
       };
       shader.vertexShader =
         "attribute vec4 paintZone; uniform vec4 zones; varying float painted; varying float guard; varying float hardware;\n" +
@@ -274,13 +328,7 @@ export function weaponFinish({ name, mask }, variant = 0) {
           "varying float magPart; uniform float goldFrom; uniform float gripSide; uniform float magEnd; uniform float ringAt;\n" +
           shader.fragmentShader.replace(
             " outgoingLight+=",
-            // A soft studio reflection, as the scenes have no environment map.
-            ` vec3 bounce=reflect(-eyeDir,normal);
- float sky=smoothstep(-.25,.55,bounce.y), strip=smoothstep(.12,.2,bounce.y)*(1.-smoothstep(.34,.5,bounce.y));
- float glint=smoothstep(.72,.95,bounce.y)+.8*strip+.5*smoothstep(.55,.9,abs(bounce.x));
- outgoingLight *= 1.-shine*.55*(1.-sky);
- outgoingLight += shine * (amberMid*.16*sky + amberLight*(.26*glint+.2*edge));
- outgoingLight+=`,
+            polish("amberMid", "amberLight"),
           );
       }
       if (amber || gilded) {

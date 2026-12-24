@@ -1,6 +1,8 @@
 import { reflex, coat, redRing, weaponFinish } from "./propMesh.js";
 import { skinChoice, plainSkins } from "./skins.js";
 import { weaponAsset } from "./assets/weapons.js";
+import { paintMap } from "./paintMaps.js";
+import { unwrap } from "./weaponUV.js";
 import * as T from "three";
 import { group, mesh, box, ball, rod, bake, pi } from "./art.js";
 
@@ -105,6 +107,20 @@ function fieldTrim(root, variant) {
   }
   bake(wrap);
   return wrap;
+}
+
+// Meshes with the coordinates of the painted skins, shared by all copies of a
+// gun and made when one is first shown.
+const mapped = new Map();
+function mappedGeometry(variant) {
+  if (!mapped.has(variant)) {
+    const { Body, Magazine } = weaponAsset(variant).geometry;
+    mapped.set(
+      variant,
+      unwrap([{ geometry: Body }, { geometry: Magazine, magazine: true }]),
+    );
+  }
+  return mapped.get(variant);
 }
 
 export function rifle(parent, variant) {
@@ -360,6 +376,9 @@ export function rifle(parent, variant) {
     setSkin(saved) {
       const skin = skinChoice(saved);
       frame.material = magazine.material = weaponFinish(skin, variant);
+      [frame.geometry, magazine.geometry] = paintMap(skin.name, variant)
+        ? mappedGeometry(variant)
+        : [geometry.Body, geometry.Magazine];
       ringed = skin.mask & 2 ? skin.name : null;
       showBands();
       // Webbing belongs to the camouflage finishes.

@@ -24,7 +24,7 @@ Paths below are relative to `src/`. Prefer testable modules for rules and calcul
 | Raid world | `world.js`, `sector.js`, `structures.js`, `battlefield.js`, `gateways.js`, `landscape.js` and `region.js`. Check navigation, collision, spawns and extraction after moving cover or terrain. |
 | AI and modes | `ai.js`, `botAim.js`, `navigation.js` and `collision.js`. Range behavior lives in `range.js` and `targets.js`. TDM uses `tdm.js` and `arena.js`. |
 | Characters | `hero.js` controls poses. `grasp.js` fits the player's hands to each weapon. `assets/operator.js` loads geometry. `tailoring.js`, `waist.js`, `footwork.js`, `legIK.js` and `falls.js` control deformation, foot placement and ragdolls. |
-| Rendering | `assets/` contains model loaders. `models.js` handles weapons and attachments. `art.js`, `surfaces.js` and `detail.js` handle materials, batching and LOD. `inspect.js`, `thumbnails.js` and `skins.js` provide previews and finishes. `hangar.js` lights the menu depot once per window size and then draws it as a texture. |
+| Rendering | `assets/` contains model loaders. `models.js` handles weapons and attachments. `art.js`, `surfaces.js` and `detail.js` handle materials, batching and LOD. `inspect.js`, `thumbnails.js` and `skins.js` provide previews and finishes. `weaponUV.js` lays each gun out on the sheet that painted skins are drawn on. Never change that layout, because drawings depend on it. `paintMaps.js` lists the drawn skins and `npm run assets:skins` makes their textures from `assets/source/progression/`. `hangar.js` lights the menu depot once per window size and then draws it as a texture. |
 
 ## Development
 

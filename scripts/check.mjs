@@ -360,9 +360,17 @@ try {
       body.material !== old && other.magazine.material === old &&
       gun.parts.angle.visible && gun.parts.scope.visible && gun.parts.silencer.visible &&
       other.parts.angle.visible === visible;
+    // A drawn skin has its own coordinates. Other guns keep the shared meshes.
+    const plain = body.geometry, kite = actor.guns[1].root.getObjectByName("Body");
+    gun.setSkin("Gold Prestige");
+    actor.guns[1].setSkin("Gold Prestige");
+    const drawn = !!body.geometry.attributes.paintUV && !!gun.magazine.geometry.attributes.paintUV &&
+      !kite.geometry.attributes.paintUV && kite.material !== body.material &&
+      other.root.getObjectByName("Body").geometry === plain;
+    actor.guns[1].setSkin("Default");
     gun.setSkin("Default");
     gun.update(debugGame.state.p.mods[0]);
-    return independent;
+    return independent && drawn && body.geometry === plain;
   }));
   const lift = await run(() => {
     const { actor, gait, pos } = debugGame.state;
