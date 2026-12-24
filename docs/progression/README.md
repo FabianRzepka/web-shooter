@@ -175,6 +175,7 @@ Operator colours, camouflage and patches open as listed in [One unlock at a time
 
 Fabian paints some skins as one flat image per gun. The first is [Gold Prestige for the Spark AR](../../assets/source/progression/gold-prestige/spark-uv.webp) ([on the model](mockups/gold-prestige-spark.webp)). A painted skin replaces the repeating tile for that gun. Guns without a painted image keep the tile.
 
+- **Second sheet.** Gold Prestige for the Ember K7 (`ember-uv.webp`) came on a white ground without transparency, so `npm run assets:skins` treats the white as empty (`paper`). A dark sliver on the front of the grip was painted over.
 - **Mapping.** The guns have no UVs. `plan`, `layout` and the UV formula in `wear` of [weapon-uv.js](weapon-uv.js) define them. That file is a mockup tool, so port the calculation into the asset step or the model loader and cover it with a test. Templates already exist, so never change island order, scale or position. Compute UVs from the bare gun with its default magazine, before attachments are mounted.
 - **Transparency.** Alpha 0 shows the gun's original finish, alpha 1 shows the skin, values between blend the two. Blend in the shader of the existing material: `mix(original, painted, alpha)`. Do not make the gun itself transparent.
 - **Input.** A square PNG, 2048 or 4096, named `<gun>-<skin>.png`: `spark-ar`, `kite-p9`, `srr-200`, `ember-k7` or `honey-badger`. Paint outside the islands is ignored. Ship WebP at 2048 and check the size of the offline file.
