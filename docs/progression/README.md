@@ -63,24 +63,24 @@ Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit
 | 3 | Honey Badger | 28 | Light bolt |
 | 4 | Repair kit, room 2 | 29 | Urban Shard skin |
 | 5 | Desert Dune skin, stash 2 | 30 | Military pack, stash 5 |
-| 6 | Angled grip | 31 | Navy clothes |
+| 6 | Angled grip | 31 | Night Watch outfit |
 | 7 | Spark AR | 32 | Golden key |
-| 8 | Light vest, room 3 | 33 | Forest clothes |
+| 8 | Light vest, room 3 | 33 | Timber outfit |
 | 9 | Skeleton stock | 34 | Flag patch |
 | 10 | K-2 helmet | 35 | **Fangs** balaclava print |
-| 11 | Forest Grid skin | 36 | Slate clothes |
+| 11 | Forest Grid skin | 36 | Concrete outfit |
 | 12 | Scope ×2.0, room 4, stash 3 | 37 | Hazard patch |
-| 13 | Muzzle brake | 38 | Rust clothes |
+| 13 | Muzzle brake | 38 | Rust Belt outfit |
 | 14 | Chest rig | 39 | Star patch |
-| 15 | Ember K7 | 40 | Shirt camo |
+| 15 | Ember K7 | 40 | Dust outfit |
 | 16 | Field pack | 41 | Medic patch |
-| 17 | Echo suppressor | 42 | Trousers camo |
+| 17 | Echo suppressor | 42 | Blackout outfit |
 | 18 | Room 5 | 43 | Wolf patch |
-| 19 | Vertical grip | 44 | Arctic clothes |
+| 19 | Vertical grip | 44 | Whiteout outfit |
 | 20 | SRR-200, stash 4 | 45 | **Skull** balaclava print |
 | 21 | Heavy vest | 46 | Skull patch |
-| 22 | Night Topo skin | 47 | Red balaclava |
-| 23 | Green dot | 48 | Earth clothes |
+| 22 | Night Topo skin | 47 | Wasteland outfit |
+| 23 | Green dot | 48 | **Crimson** outfit |
 | 24 | Tactical stock | 49 | Jungle Tiger skin |
 | 25 | **Stitched Smile** balaclava print | 50 | **Gold Prestige** (with kills) |
 | 26 | K-3 helmet, room 6 | | |
@@ -122,6 +122,27 @@ Kills are counted per weapon from raids and from TDM matches with a card (see st
 | Amber Fade | 100 kills | 50 kills |
 | Frost Circuit | 200 kills | 100 kills |
 | **Gold Prestige** (legendary) | level 50 and 300 kills | level 50 and 150 kills |
+
+**Outfits.** Clothes open as complete outfits, not as single colours ([mockup](mockups/outfits.webp), [Fabian's Crimson reference](../../assets/source/progression/outfit-crimson-reference.webp)). An outfit is worn with one click. It also opens its colours and its camo tone in the custom mode for good.
+
+| Level | Outfit | Balaclava | Shirt | Trousers | Camo tone |
+|---:|---|---|---|---|---|
+| 1 | Recruit | Default | Default | Default | none |
+| 31 | Night Watch | Black | Navy | Black | none |
+| 33 | Timber | Olive | Forest | Forest | Moss `#5e5a3a` |
+| 36 | Concrete | Black | Slate | Slate | Coal `#24272b` |
+| 38 | Rust Belt | Black | Rust | Black | Bark `#33231c` |
+| 40 | Dust | Tan | Tan | Tan | Clay `#5f4a35` |
+| 42 | Blackout | Black | Black | Black | Graphite `#383c42` |
+| 44 | Whiteout | Arctic | Arctic | Arctic | Stone `#7f888d` |
+| 47 | Wasteland | Black | Olive | Earth | Mud `#3a3527` |
+| 48 | **Crimson** (epic) | Slate | Wine `#4e1620` | Wine | Smoke `#45464a` |
+
+- Custom mode: balaclava, shirt and trousers each take any opened colour. Shirt and trousers each take a camo: Off or any opened tone. Black, Olive and Tan are open from level 1. Red for the balaclava opens with Crimson, Wine works for all three parts.
+- The Operator tab gets two views at the top, Outfits and Custom. "Edit" on an outfit copies it into Custom. Three slots keep the player's own outfits. Prints and patches stay separate and are kept when the outfit changes.
+- Two-tone camo tints towards the picked tone instead of a shade of the cloth. The blotches cover less than today (threshold about .56 instead of .5 in `printCamo`), so the main colour still leads.
+- Migration: worn colours stay open. An old "On" camo becomes the closest tone, keeps showing and stays open. The levels for single colours and the two camo switches go away.
+- The timeline, "Next unlocks" and the level-up screen show the operator in the outfit, not a colour swatch.
 
 Matte Black gets red details, so it reads as a reward and not as plain paint ([reference](../../assets/source/progression/matte-black-reference.webp)). The body stays matt black with the fine carbon weave. Red `#e0262c` appears only as thin lines and rings, at most 5% of the visible surface:
 
