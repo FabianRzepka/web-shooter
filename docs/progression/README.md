@@ -28,17 +28,7 @@ Art: portraits, rooms and skin references are in [assets/source/progression](../
 
 **Shop.** A level replaces the unlock fee. Everything already in `account.unlocked` stays unlocked. Found gear is usable at any level. Magazines follow their gun. The level-up screen lists what the new level opened.
 
-| Level | Weapons | Armour and bags | Attachments and other |
-|---:|---|---|---|
-| 1 | Kite P9 | K-1, Basic vest, Scout pack, Mag pouch | Red dot, medkit, plate, bandage |
-| 4 | Honey Badger, Combat knife | | Repair kit, Angled grip |
-| 7 | Spark AR | Light vest, K-2 | Skeleton stock |
-| 10 | | Chest rig | Scope ×2.0, Muzzle brake |
-| 13 | Ember K7 | Field pack | Echo suppressor |
-| 16 | | Heavy vest | Vertical grip |
-| 20 | SRR-200 | | Tactical stock, Green dot |
-| 25 | | K-3 | Phantom suppressor, Light bolt |
-| 30 | | Military pack | Golden key |
+Which level opens what: see [One unlock at a time](#one-unlock-at-a-time), which replaced the first grouped table.
 
 The golden key is always unlocked today. Keep it buyable for profiles that existed before this change. Other valuables keep their current rule without the fee, from level 1.
 
@@ -46,7 +36,7 @@ The golden key is always unlocked today. Keep it buyable for profiles that exist
 
 **Angular interface.** Follow [the mockup](mockups/menu-angular.webp) on every screen: menu, stash, shop, settings, customisation, ranks, TDM setup, reports, pause. The combat HUD keeps its layout and only loses large radii.
 
-- Corners are square, at most 2 px. Circles stay only where the shape means something (crosshair, spinner, coin).
+- Corners are square, radius 0 everywhere, also on inventory cells, inputs, tags and the HUD. Circles stay only where the shape means something (crosshair, spinner, coin).
 - Panels and main buttons have one cut corner, bottom right, 14 px (8 px on small buttons and cards). The 1 px outline follows the cut. A short yellow line, 46x3 px, marks the top left of a panel.
 - Primary button: yellow gradient, two cut corners (top right, bottom left), faint diagonal stripes on the right half, a light top edge and three chevrons. Label left, large condensed capitals. Hover: brighter, chevrons move 6 px. Press: 1 px down. Smaller primary buttons drop the chevrons and stripes. All primary buttons share this colour, the mint Buy button included.
 - Secondary button: dark, left-aligned capitals, 4 px bar on the left edge that turns yellow on hover or focus.
@@ -61,6 +51,53 @@ The golden key is always unlocked today. Keep it buyable for profiles that exist
 - The first 10 kills of a match with a card count towards weapon skins, for the gun that made them. Raid kills have no limit. Per-weapon counters are stored in the profile from now on, although the skins that use them arrive in stage 2.
 - The TDM button shows the three cards and the time to the next one. The match report shows the XP count-up like the raid report, or "No card, no XP".
 
+## One unlock at a time
+
+Fabian found the grouped unlocks too crowded. The level count stays at 50 and almost every level opens one thing, so nothing between 2 and 50 is empty once stage 4 ships. Until a stage ships, its entries are not shown. One table in code should feed the shop, the skins, the base, "Next unlocks", the ranks view and the level-up screen.
+
+Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit, plate, bandage. Default, black, olive and tan clothes.
+
+| Level | Opens | Level | Opens |
+|---:|---|---:|---|
+| 2 | Combat knife | 27 | Phantom suppressor |
+| 3 | Honey Badger | 28 | Light bolt |
+| 4 | Repair kit, room 2 | 29 | Urban Shard skin |
+| 5 | Desert Dune skin, stash 2 | 30 | Military pack, stash 5 |
+| 6 | Angled grip | 31 | Navy clothes |
+| 7 | Spark AR | 32 | Golden key |
+| 8 | Light vest, room 3 | 33 | Forest clothes |
+| 9 | Skeleton stock | 34 | Flag patch |
+| 10 | K-2 helmet | 35 | **Fangs** balaclava print |
+| 11 | Forest Grid skin | 36 | Slate clothes |
+| 12 | Scope ×2.0, room 4, stash 3 | 37 | Hazard patch |
+| 13 | Muzzle brake | 38 | Rust clothes |
+| 14 | Chest rig | 39 | Star patch |
+| 15 | Ember K7 | 40 | Shirt camo |
+| 16 | Field pack | 41 | Medic patch |
+| 17 | Echo suppressor | 42 | Trousers camo |
+| 18 | Room 5 | 43 | Wolf patch |
+| 19 | Vertical grip | 44 | Arctic clothes |
+| 20 | SRR-200, stash 4 | 45 | **Skull** balaclava print |
+| 21 | Heavy vest | 46 | Skull patch |
+| 22 | Night Topo skin | 47 | Red balaclava |
+| 23 | Green dot | 48 | Earth clothes |
+| 24 | Tactical stock | 49 | Jungle Tiger skin |
+| 25 | **Stitched Smile** balaclava print | 50 | **Gold Prestige** (with kills) |
+| 26 | K-3 helmet, room 6 | | |
+
+Points still come every 5 levels. Magazines follow their gun and are not listed as a separate unlock.
+
+**Pictures.** Unlocks and rewards use the real renders from the thumbnail atlas, like the shop: "Next unlocks", the level-up screen, crates and mission rewards. Flat icons stay where the picture would be under about 40 px or must be read in a fight: the HUD, counters, tags. Skins show the gun in that skin, clothes a swatch, rooms their own symbol. "Next unlocks" lists the next five entries, one row each, level on the right ([mockup](mockups/unlocks.webp)).
+
+**Level up.** After a raid or a TDM match with a card this is the high point, so it gets a full sequence ([mockup](mockups/levelup.webp)):
+
+1. The XP lines count up and the bar fills with a rising tick. The bar slows just before the end and hits it with a flash and a low thump.
+2. The screen darkens in 150 ms. The rank emblem slams in from 160% to 100% with a small shake, sparks and a wide light sweep. The number rolls to the new level.
+3. The unlocks turn over one by one, 250 ms apart, each with its picture, a light sweep and a click. A gun or a legendary item comes last, larger, with rays and the fuller success sound.
+4. A new rank (every 5 levels) adds a longer fanfare, the old emblem breaking into the new one, the rank name and "+1 point".
+
+Several levels at once play as one screen: the number rolls through them and the unlocks are collected, at most five cards and "+N more". The whole sequence is about 2.5 s, 4 s with a new rank. A click finishes the animation, a second click closes it. Reduced motion shows the final state at once with sound. Animate only transform and opacity.
+
 ## Stage 2
 
 Weapons: gun list on the left, large model in the centre, skins at the bottom, attachments one click away. A locked skin can be previewed and shows its condition. Operator works the same way for clothes, colours and prints.
@@ -69,7 +106,7 @@ Kills are counted per weapon from raids and from TDM matches with a card (see st
 
 | Skin | Rifles and SMG | Kite P9 and SRR-200 |
 |---|---|---|
-| Desert Dune, Forest Grid, Urban Shard, Night Topo, Jungle Tiger | levels 2, 6, 12, 18, 24 | same |
+| Desert Dune, Forest Grid, Night Topo, Urban Shard, Jungle Tiger | levels 5, 11, 22, 29, 49 | same |
 | Matte Black | 25 kills | 15 kills |
 | Amber Fade | 100 kills | 50 kills |
 | Frost Circuit | 200 kills | 100 kills |
@@ -79,7 +116,7 @@ Gold Prestige belongs to one gun at a time: each gun needs its own kills. The lo
 
 Balaclava prints are legendary, bone-white drawings on the lower half of the mask that follow the knit: Stitched Smile at level 25, Fangs at 35, Skull at 45. Sources: [smiles](../../assets/source/progression/mask-smiles.webp), [skull](../../assets/source/progression/mask-skull.webp), [on the head](../../assets/source/progression/mask-skull-reference.webp).
 
-Operator colours: black, grey, olive and tan from the start, the rest, camouflage and patches every few levels up to 28. What a profile wears now stays unlocked, weapon skins included.
+Operator colours, camouflage and patches open as listed in [One unlock at a time](#one-unlock-at-a-time). What a profile wears now stays unlocked, weapon skins included.
 
 ## Stage 3
 
@@ -127,6 +164,6 @@ Rooms open at levels 1, 4, 8, 12, 18 and 26 for 0, 50,000, 100,000, 170,000, 250
 
 Modules (one per room, 3 levels): Crate bench (10 or 15 min), Workshop (12 min), Ammo press (8 min), Medical station (8 min), Armor bench, Comms room. Time also passes while the game is closed.
 
-A crate reveals its items one by one, the best last. Violet gets a glow and a short sound, gold gets rays, a light sweep and a success sound. A click skips it, and reduced motion shows the result at once.
+A crate reveals its items one by one, the best last, with their atlas renders. Violet gets a glow and a short sound, gold gets rays, a light sweep and a success sound. A click skips it, and reduced motion shows the result at once.
 
 Barrels: Long (+20% range, +15% bullet speed, 12% slower aiming), Short (12% faster aiming, -20% range), Heavy (-12% recoil, 8% slower aiming, +0.8 kg). Barrel's mission with 50 kills opens them. Making one costs 6 weapon parts, 2 microchips and 20,000 cr.
