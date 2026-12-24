@@ -52,16 +52,14 @@ export function showCareer(xp, card, purse, free) {
 }
 
 // The holder gets its picture from the renderer that also fills the shop.
-// Skins are shown on the Spark AR, clothes and patches as swatches.
+// Skins are shown on the Spark AR.
 export const picture = ({ kind, id }, extra = "") =>
   '<span class="art" ' +
   extra +
   " " +
   (kind === "item"
     ? 'data-product="' + id + '"'
-    : kind === "skin"
-      ? 'data-product="spark" data-skin="' + id + '"'
-      : 'data-look="' + kind + ":" + id + '"') +
+    : 'data-look="' + kind + ":" + id + '"') +
   "><i></i></span>";
 // The next entries of the unlock table, beside the character. `paint` draws the
 // pictures inside an element.

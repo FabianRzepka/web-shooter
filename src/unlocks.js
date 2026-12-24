@@ -47,7 +47,7 @@ const main = [
   item(21, "vest"),
   look(22, "outfit", "Rust Belt"),
   item(23, "grip"),
-  look(24, "patch", "Flag"),
+  look(24, "patch", "Dead Smile"),
   look(25, "skin", "Forest Grid"),
   item(26, "heavyHelmet"),
   look(27, "outfit", "Dust"),
@@ -62,14 +62,16 @@ const main = [
   look(36, "patch", "Star"),
   item(37, "quickBolt"),
   look(38, "outfit", "Wasteland"),
-  look(39, "patch", "Medic"),
+  look(39, "patch", "Cobra"),
   look(40, "outfit", "Crimson"),
   item(41, "phantom"),
   look(42, "patch", "Wolf"),
   look(43, "print", "Skull"),
   look(44, "outfit", "Night Raid"),
   look(46, "patch", "Skull"),
+  look(47, "patch", "Ace"),
   look(48, "outfit", "Deep Woods"),
+  look(49, "patch", "Reaper"),
   look(50, "skin", "Gold Prestige"),
 ];
 // A level lists its own item first and then what it opens in the base.
@@ -180,6 +182,17 @@ export const lockedLooks = (account, look) =>
   Object.entries(look)
     .map(([part, name]) => ({ part, name, ...lookState(account, part, name) }))
     .filter(({ open }) => !open);
+// Patches that were replaced by another drawing.
+const newPatches = { Flag: "Dead Smile", Medic: "Cobra" };
+export function renamePatches({ uniform, unlocked }) {
+  for (const part of ["Patch", "Helmet patch"])
+    if (Object.hasOwn(newPatches, uniform?.[part] ?? ""))
+      uniform[part] = newPatches[uniform[part]];
+  for (const [old, next] of Object.entries(newPatches)) {
+    const i = unlocked.indexOf("patch:" + old);
+    if (i >= 0) unlocked[i] = "patch:" + next;
+  }
+}
 // Skins and clothes had no conditions before. What a profile wears stays open.
 export function keepWorn(account) {
   const keys = [];

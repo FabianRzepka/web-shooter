@@ -338,7 +338,7 @@ Kills count per gun, so each gun earns its own skins. For Forest Grid and Gold P
 | Recruit outfit, and Default, Black, Olive and Tan for own outfits | 1 |
 | Outfits: Night Watch, Timber, Concrete, Rust Belt, Dust | 5, 11, 17, 22, 27 |
 | Outfits: Blackout, Whiteout, Wasteland, Crimson, Night Raid, Deep Woods | 31, 35, 38, 40, 44, 48 |
-| Flag, Hazard, Star, Medic, Wolf, Skull patches, for the shoulder and the helmet | 24, 29, 36, 39, 42, 46 |
+| Dead Smile, Hazard, Star, Cobra, Wolf, Skull, Ace, Reaper patches, for the shoulder and the helmet | 24, 29, 36, 39, 42, 46, 47, 49 |
 | Balaclava prints: Stitched Smile, Fangs, Skull | 19, 33, 43 |
 | All colours of the prints | with the first print |
 

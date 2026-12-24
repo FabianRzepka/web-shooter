@@ -88,6 +88,9 @@ try {
   await page.click("#lookTabs [value=parts]");
   await page.click("#lookTiles [value=reflex]");
   assert.ok(await page.isVisible("#lookStats .gain"));
+  // Every slot lists only its own parts.
+  await page.click("#lookSlots [value=muzzle]");
+  assert.equal(await page.locator("#lookTiles [value=reflex]").count(), 0);
   await page.click("#lookTiles [value=phantom]");
   assert.ok(await page.isDisabled("#lookEquip"));
   assert.match(await page.textContent("#lookState"), /Phantom suppressor at level 41/);
@@ -97,6 +100,8 @@ try {
   await page.click("#lookEquip");
   assert.ok((await funds()) < rich);
   assert.ok(await page.isHidden("#lookEquip"));
+  assert.match(await page.textContent("#lookSlots [value=optic]"), /Red dot/);
+  await page.click("#lookSlots [value=optic]");
   assert.match(await page.textContent("#lookTiles [value=reflex]"), /Fitted/);
   // The shop keeps its place and size in every category.
   await page.click("[data-tab=shop]");
@@ -151,12 +156,11 @@ try {
   assert.match(await page.textContent(".tlState"), /Opens at level 2300 XP to go/);
   await page.keyboard.press("End");
   assert.equal(await page.textContent(".tlPick h2"), "Gold Prestige");
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("ArrowLeft");
-  assert.equal(await page.textContent(".tlPick h2"), "Skull patch");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.textContent(".tlPick h2"), "Ace patch");
   await page.click(".tlPick button");
   assert.equal(await tab(), "operator");
-  assert.equal(await page.textContent("#lookName"), "Skull");
+  assert.equal(await page.textContent("#lookName"), "Ace");
   await page.click("#career");
   await page.click(".tlPick button");
   assert.equal(await tab(), "shop");

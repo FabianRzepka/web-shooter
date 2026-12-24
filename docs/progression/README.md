@@ -71,7 +71,7 @@ Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit
 | 11 | Timber outfit | 36 | Star patch |
 | 12 | Scope ×2.0, room 4, stash 3 | 37 | Light bolt |
 | 13 | Muzzle brake | 38 | Wasteland outfit |
-| 14 | Chest rig | 39 | Medic patch |
+| 14 | Chest rig | 39 | Cobra patch |
 | 15 | Ember K7 | 40 | Crimson outfit |
 | 16 | Field pack | 41 | Phantom suppressor |
 | 17 | Concrete outfit | 42 | Wolf patch |
@@ -79,9 +79,9 @@ Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit
 | 19 | Stitched Smile balaclava print | 44 | Night Raid outfit |
 | 20 | SRR-200, stash 4 | 45 | nothing yet |
 | 21 | Heavy vest | 46 | Skull patch |
-| 22 | Rust Belt outfit | 47 | nothing yet |
+| 22 | Rust Belt outfit | 47 | Ace patch |
 | 23 | Vertical grip | 48 | Deep Woods outfit |
-| 24 | Flag patch | 49 | nothing yet |
+| 24 | Dead Smile patch | 49 | Reaper patch |
 | 25 | Forest Grid skin (with kills) | 50 | Gold Prestige skin (with kills) |
 | 26 | K-3 helmet, room 6 | | |
 
