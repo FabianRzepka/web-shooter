@@ -308,13 +308,14 @@ function reach(
   extend = 0,
   swing = 0,
   draw = true,
+  back = 0,
 ) {
   const { sleeve, socket, bones, free, space } = limb;
   const [near, far] = bones;
   shoulder.set(
     socket[0] * s,
     socket[1] + impact * 0.12 + shrug,
-    socket[2] + impact * 0.29 * space.z,
+    socket[2] + impact * 0.29 * space.z + back,
   );
   goal.copy(target).multiply(space);
   // The supporting shoulder rolls forward before the arm reaches full extension.
@@ -739,7 +740,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       0.095 * compression +
       0.012 * breath -
       0.24 * low -
-      0.06 * ads -
+      (isBot ? 0.06 : 0.03) * ads -
       0.055 * plant +
       pitch * (0.36 - 0.16 * low) +
       (isBot ? 0 : 0.026 * weight * forward + 0.085 * sprint + 0.06 * plant + 0.054 * settled);
@@ -1187,9 +1188,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       );
     }
     if (!isBot && liftGun) {
-      // Lean into the gun. The head and the gun stay level, so the jaw comes out
-      // in front of the collar and the neck does not look long from behind.
-      const into = (pistol ? 0.06 : 0.1) * liftGun * (1 - 0.6 * low);
+      // Lean into the gun a little. The head and the gun stay level. A deeper
+      // lean hides the turn of the body from behind and looks like a hunch.
+      const into = 0.03 * liftGun * (1 - 0.6 * low);
       upright.set(1, 0, 0);
       counter.setFromAxisAngle(upright, into);
       hold.position.applyQuaternion(counter);
@@ -1207,7 +1208,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       const apart = T.MathUtils.clamp(-side * hipTurn, 0, 0.7);
       const turned =
         side *
-        ((pistol ? 0.1 : 0.32) * liftGun + (pistol ? 0.06 : 0.17 - 0.12 * easy) * lowered) *
+        ((pistol ? 0.1 : 0.42) * liftGun + (pistol ? 0.06 : 0.17 - 0.12 * easy) * lowered) *
         (1 - 1.2 * apart);
       upright
         .set(0, 1, 0)
@@ -1220,7 +1221,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       else {
         // The butt meets the shoulder instead of the ribs.
         hold.translateX(-side * 0.055 * liftGun);
-        hold.translateZ(-(0.015 + 0.035 * low) * liftGun);
+        hold.translateZ(-(0.01 + 0.035 * low) * liftGun);
       }
     }
     // A stock rests on the vest, not inside of it, and swings clear of the pouches.
@@ -1339,6 +1340,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
             : T.MathUtils.lerp(elbows[2], elbows[3], supportHand) -
                 0.9 * sides[i] * haul,
           draw,
+          // The shoulder blade behind the stock is drawn back.
+          isBot || pistol ? 0 : 0.02 * (1 - supportHand) * liftGun,
         );
       if (limb.hand) {
         // Player hands are fitted to the weapon. The arm follows the wrist.

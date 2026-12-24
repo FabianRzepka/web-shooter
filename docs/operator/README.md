@@ -30,7 +30,8 @@ Work happens on `claude/project-thread-4aznun`. Fabian accepted the bare model o
 | Back line while aiming | `a2e3ce0` | The arm no longer drags the side of the jacket, a waist bone keeps the girth in a twist, fuller shape under the raised arm, gun closer to the middle, support hand further forward with new fingers |
 | Equipment and camera | `5d65d68` | New vests and harness skinned to the jacket, slimmer packs, collar fixed after a respawn, nearer camera with a setting for the field of view, free look in a sprint |
 | Turn into the aim | `e7879a5`, `62b1036` | Hips and chest turn together while aiming and the shoulders stay in place, head upright, crook of the elbow closed, higher and lighter vests with a square front, tier 3 with a collar and a groin panel, free look in every stance |
-| Rigid head, lean, arms in a run | the commit after `62b1036` | Head keeps its shape in every animation, weight on the front foot while aiming, butt at the shoulder, shorter panel moved by contact only, lower rear of the K-2 and K-3 helmets, elbows driving in turns while running |
+| Rigid head, lean, arms in a run | `81c9fbe` | Head keeps its shape in every animation, weight on the front foot while aiming, butt at the shoulder, shorter panel moved by contact only, lower rear of the K-2 and K-3 helmets, elbows driving in turns while running |
+| Upright aim | the commit after `81c9fbe` | Half of the lean, a clearer turn, firing shoulder drawn back, aiming camera nearer and further to the side |
 
 Open points:
 
@@ -84,8 +85,8 @@ After editing the blend file run `npm run assets:operator`. Keep the source, man
 - The loading screen shows the depot without the player. The menu keeps the player.
 - Fabian checks motion in the test build. Give him only the test `index.html`: no films and no before and after sheets.
 - Vests sit close to the body and are curved in profile. The hem stays clear of the belt, the front ends level between two wide straps. Tier 3 has a high collar and a groin panel. Helmets of tier 2 and 3 reach low at the back, like a high-cut combat helmet and not like a bicycle helmet. Shape from Fabian's pictures, own details, few triangles.
-- The camera is closer than before, like in PUBG and Fortnite, and the zoom while aiming is stronger. Free look works in every stance while left Alt is held.
-- While aiming: support elbow wide, rifle away from the body, the whole body turned gently (about 30 degrees) and the head upright. The shoulders and the collar must not move ahead of the trunk. The neck must not look longer than at rest from the game camera. The player leans forward for that, with the weight on the front foot.
+- The camera is closer than before, like in PUBG and Fortnite, and the zoom while aiming is stronger. While aiming it stands to the side, so that the turned body and the gun show. Do not add zoom, it changes the gameplay. Free look works in every stance while left Alt is held.
+- While aiming: support elbow wide, rifle away from the body, the back upright, the whole body clearly turned (about 35 degrees) and the head upright. It must look turned, not hunched. The shoulders and the collar must not move ahead of the trunk. The neck must not look longer than at rest from the game camera. The weight rests on the front foot. A lean of more than about 6 degrees reads as a hunch from behind.
 - The head is rigid. It must never deform, neither while aiming nor in another animation.
 - The stock rests at the shoulder and does not sink into the body.
 - The groin panel is short and stiff and moves only when a thigh touches it.

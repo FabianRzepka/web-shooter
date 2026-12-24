@@ -36,7 +36,7 @@ test("A sight shows the same picture for every setting", () => {
   // Scopes keep the magnification they had before the setting existed.
   near(viewFov({ setting: 80, running: 0, ads: 1, zoom: 2, lens: true }), 28);
 });
-test("Aiming narrows the view steadily and keeps the player the same size", () => {
+test("Aiming narrows the view steadily and shows the turned player from the side", () => {
   let last = Infinity;
   for (let ads = 0; ads <= 1; ads += 0.05) {
     const fov = viewFov({ setting: 80, running: 0, ads, zoom: 1.25 });
@@ -49,7 +49,12 @@ test("Aiming narrows the view steadily and keeps the player the same size", () =
       boom(ads, 0, 16 / 9).back *
       picture(viewFov({ setting: 80, running: 0, ads, zoom: 1.25 })));
   assert.ok(share(0) > 0.6 && share(0) < 0.7, `standing ${share(0)}`);
-  assert.ok(share(1) > 1.05 && share(1) < 1.25, `aiming ${share(1)}`);
+  assert.ok(share(1) > 1.4 && share(1) < 1.6, `aiming ${share(1)}`);
+  const angle = (ads) => {
+    const { back, side } = boom(ads, 0, 16 / 9);
+    return (Math.atan2(side, back) * 180) / Math.PI;
+  };
+  assert.ok(angle(0) < 11 && angle(1) > 18, `${angle(0)} ${angle(1)}`);
 });
 test("Free look works in every stance and leaves the heading alone", () => {
   const look = lookState();

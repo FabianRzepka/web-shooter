@@ -235,6 +235,11 @@ The next test asked for a rigid head, a stock that stays out of the body, a calm
 - In a run the elbows used to flap sideways together while the chest hardly turned. Now the shoulders turn further and the gun follows them a little later, one elbow drives back while the other comes forward. In a sprint each elbow travels 15 to 16 cm along the way of the run instead of 7 to 9 cm, and the chest turns by 22° instead of 16°. Carrying a rifle in both hands [increases the rotation of the trunk in a run](https://read.qxmd.com/read/21294016/carrying-a-rifle-with-both-hands-affects-upper-body-transverse-plane-kinematics-and-pelvis-trunk-coordination). Speed, cadence and the time to raise the gun did not change.
 - The hips ease into the depth of a slow step. The player used to squat by about 12 cm for a moment at the start of every run, and now by 9 cm and more slowly.
 
+From behind, the lean still read as a hunch and hid the turn of the body. Fabian's pictures of Fortnite and Rob Run showed an upright back, a clear turn and a camera further to the side:
+
+- The trunk leans about 6° while aiming instead of 12° and turns by about 35° instead of 29°. The shoulder behind the stock is drawn 2 cm back.
+- The aiming camera stands 1.8 m behind the player instead of 2.3 m and 0.64 m to the side instead of 0.36 m. It sees the player at an angle of about 20° instead of 9°, so the shoulder, the arm and the whole gun show. The magnification of the sights did not change.
+
 | Player equipment | Triangles before | After |
 |---|---:|---:|
 | K-2 helmet | 17 544 | 12 160 |

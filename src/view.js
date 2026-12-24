@@ -17,11 +17,13 @@ export function viewFov({ setting, running, ads, zoom, lens }) {
   return wide / (1 + ads * (wide / near - 1));
 }
 
-// Distance behind the player and offset to the side, in metres.
+// Distance behind the player and offset to the side, in metres. Aiming brings
+// the camera nearer and further out to the side, so that the turned body and the
+// gun show. The magnification of the world does not depend on it.
 export function boom(ads, steep, aspect) {
   return {
-    back: 2.9 - 0.6 * ads,
-    side: Math.min(0.5, aspect * 0.34) * (1 - 0.28 * ads) * (1 - 0.29 * steep),
+    back: 2.9 - 1.1 * ads,
+    side: Math.min(0.5, aspect * 0.34) * (1 + 0.28 * ads) * (1 - 0.29 * steep),
   };
 }
 
