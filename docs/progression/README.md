@@ -123,6 +123,8 @@ Kills are counted per weapon from raids and from TDM matches with a card (see st
 | Frost Circuit | 200 kills | 100 kills |
 | **Gold Prestige** (legendary) | level 50 and 300 kills | level 50 and 150 kills |
 
+**Skull fit.** The first version was cut off by the eye opening and too bright ([target](mockups/skull-fit.webp)). In the balaclava shader in `src/art.js` the skull uses box `vec2(1.02,.150)` and low `-.130`, so the whole drawing sits below the opening. Its dye is `inkColor*.3` with `ribAA*.34*rib`, the mix is `ink*worn*(.86+ribAA*.14*rib)` and `worn=mix(.62,1.,smoothstep(.25,.75,t))`, where `t` is the red channel of the drawing. Check the coloured inks and the Arctic mask with it: a dark ink factor may need to stay higher for Red, Amber, Green and Ice. The two smiles stay as they are.
+
 **Outfits.** Clothes open as complete outfits, not as single colours ([mockup](mockups/outfits.webp), [Fabian's Crimson reference](../../assets/source/progression/outfit-crimson-reference.webp)). An outfit is worn with one click. It also opens its colours and its camo tone in the custom mode for good.
 
 | Level | Outfit | Balaclava | Shirt | Trousers | Camo tone |
