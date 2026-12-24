@@ -40,7 +40,7 @@ import {
 } from "./rules.js";
 import { newCards, readCards } from "./cards.js";
 import { progress } from "./ranks.js";
-import { firstLevels, keepWorn } from "./unlocks.js";
+import { firstLevels, keepWorn, secondLevels } from "./unlocks.js";
 import { newMissions, readMissions } from "./missions.js";
 import { perksOf, readSkills } from "./skills.js";
 import { readOutfits } from "./dyes.js";
@@ -58,7 +58,7 @@ export const economyScale = 60;
 export function starter(credits = 0) {
   return {
     armorVersion: 2,
-    economyVersion: 6,
+    economyVersion: 7,
     weaponsVersion: 2,
     unlocked: [],
     credits,
@@ -268,10 +268,14 @@ export function readProfile(storage) {
       .filter(([, n]) => Number.isInteger(n) && n > 0),
   );
   // Version 5 put conditions on skins and clothes, version 6 replaced single
-  // colors with outfits.
-  if (result.economyVersion < 6) {
+  // colors with outfits and version 7 moved the clothes to earlier levels and
+  // tied the weapon skins to kills.
+  if (result.economyVersion < 7) {
+    const { level } = progress(result.xp);
+    for (const [id, at] of Object.entries(secondLevels))
+      if (level >= at && !result.unlocked.includes(id)) result.unlocked.push(id);
     keepWorn(result);
-    result.economyVersion = 6;
+    result.economyVersion = 7;
   }
   result.outfits = readOutfits(result.outfits);
   // Missions and skills arrived later and start empty in older profiles.

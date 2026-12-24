@@ -3182,13 +3182,14 @@ function consume(id, list = null, index = -1, container = null) {
   gear(p, supply);
   shotQueued = 0;
   trigger = aim = false;
-  const med = id === "med" || id === "bandage";
+  const med = !!items[id].heal;
   $("supply").hidden = false;
   $("hud").classList.add("treating");
   $("supplyName").textContent = {
     med: "Using medkit",
     armor: "Inserting plate",
     bandage: "Bandaging wound",
+    antibiotics: "Taking antibiotics",
     repair: "Repairing helmet",
   }[id];
   $("supplyIcon").innerHTML = icon(items[id].icon);

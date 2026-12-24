@@ -338,7 +338,16 @@ export const items = {
   oil: { name: "Gun oil", value: 2500, icon: "repair", grade: "grey", exclusive: true },
   blood: { name: "Blood sample", value: 3000, icon: "med", grade: "green", exclusive: true },
   weaponParts: { name: "Weapon parts", value: 4000, icon: "boltPart", grade: "green", exclusive: true },
-  antibiotics: { name: "Antibiotics", value: 5000, icon: "med", grade: "green", exclusive: true },
+  // Contacts ask for them too, so taking them is a choice.
+  antibiotics: {
+    name: "Antibiotics",
+    value: 5000,
+    effect: "+35 health, stops bleeding · Right-click to use",
+    heal: 35,
+    icon: "med",
+    grade: "green",
+    exclusive: true,
+  },
   tag: { name: "Operator tag", value: 6000, icon: "badge", grade: "blue", exclusive: true },
   cpu: { name: "CPU", value: 7000, icon: "chip", grade: "blue", exclusive: true },
   lens: { name: "Optical lens", value: 8000, icon: "scope", grade: "blue", exclusive: true },
@@ -654,6 +663,7 @@ const plainPerks = {
   plate: 1,
   bandage: 20,
   med: 50,
+  antibiotics: 35,
   bleed: 1,
   stopBleed: false,
   stamina: 100,
@@ -1250,6 +1260,12 @@ export function tick(p, dt, distance) {
   if (p.escape >= 4) return "won";
   return "play";
 }
+// Supplies that are used from the backpack or a container, not from a key.
+export const looseSupplies = ["repair", "antibiotics"];
+const stopsBleeding = (p, id) =>
+  id === "bandage" ||
+  id === "antibiotics" ||
+  (id === "med" && perk(p, "stopBleed"));
 export function supplyError(p, id, list, index) {
   if (id === "repair") {
     if (list?.[index] !== id) return "No repair kit";
@@ -1257,10 +1273,12 @@ export function supplyError(p, id, list, index) {
     if (!hat) return "Equip a helmet first";
     return hat.durability === 100 ? "Helmet already repaired" : "";
   }
-  if (!quickItems.includes(id) || (list ? baseId(list[index]) !== id : !p[id]))
+  if (
+    ![...quickItems, ...looseSupplies].includes(id) ||
+    (list ? baseId(list[index]) !== id : !p[id])
+  )
     return "No supplies left";
-  if (p.bleeding && (id === "bandage" || (id === "med" && perk(p, "stopBleed"))))
-    return "";
+  if (p.bleeding && stopsBleeding(p, id)) return "";
   if (items[id].heal) return p.hp >= 100 ? "Health full" : "";
   const vest = items[p.worn.vest];
   if (!vest) return "Equip a vest first";
@@ -1270,7 +1288,7 @@ export function use(p, id, list, index) {
   if (supplyError(p, id, list, index)) return false;
   if (items[id].heal) p.hp = Math.min(100, p.hp + perk(p, id));
   if (id === "repair") p.worn.helmet = items[p.worn.helmet].base;
-  else if (id === "bandage" || (id === "med" && perk(p, "stopBleed"))) {
+  else if (stopsBleeding(p, id)) {
     p.bleeding = false;
     p.bleedTime = 0;
   } else if (id === "armor") {

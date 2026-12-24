@@ -84,7 +84,7 @@ export function itemFacts(id) {
         `${gun.power} damage · ${gun.capacity} rounds`,
         `${gun.rpm} RPM · Full damage to ${fullDamageRange(data.gun)} m`,
       ]
-    : [data.value ? "Resale value " + money(data.value) : data.effect];
+    : [data.effect ?? "Resale value " + money(data.value)];
 }
 
 export function shopView(account, category, icon, message) {

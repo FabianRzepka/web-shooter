@@ -141,7 +141,7 @@ These valuables come only from raids. They replace part of the Gold tokens, Micr
 | Gun oil | `oil` | 2,500 | armory crates, trunks |
 | Blood sample | `blood` | 3,000 | medical crates, lockers |
 | Weapon parts | `weaponParts` | 4,000 | armory crates, field containers |
-| Antibiotics | `antibiotics` | 5,000 | medical crates, lockers |
+| Antibiotics (also heals 35 and stops bleeding in 2.5 s) | `antibiotics` | 5,000 | medical crates, lockers |
 | Operator tag | `tag` | 6,000 | raiders |
 | CPU | `cpu` | 7,000 | maintenance crates, field containers, trunks |
 | Optical lens | `lens` | 8,000 | armory crates |
@@ -241,7 +241,7 @@ A card makes one TDM match count. A profile holds at most 3 cards and a new or o
 
 - A finished match spends one card. Leaving early spends nothing and gives nothing. Without a card TDM stays playable and gives no XP.
 - XP: 5 per kill for up to 20 kills, plus 50 for a win or 25 for a loss or a draw. The maximum is 150 XP, a little under half of an average raid (335 XP). TDM gives no credits.
-- The first 10 kills of a match with a card count towards weapon skins, each for the gun that made it. Raid kills count without a limit, also in a lost raid. The counters are in `account.kills`. Kills made before the counters existed were not recorded.
+- The first 20 kills of a match with a card count towards weapon skins, each for the gun that made it. Raid kills count without a limit, also in a lost raid. The counters are in `account.kills`. Kills made before the counters existed were not recorded.
 
 Six cards a day, the most that four-hour refills allow, give at most 900 XP. A player who uses three cards a day gets at most 450 XP.
 
@@ -251,26 +251,30 @@ Skins and clothes cost nothing. A level or kills open them, and a locked one can
 
 | Weapon skin | Rifles and SMG | Kite P9 and SRR-200 |
 |---|---|---|
-| Desert Dune, Forest Grid, Night Topo, Urban Shard, Jungle Tiger | levels 5, 11, 22, 29, 49 | same |
-| Matte Black | 25 kills | 15 kills |
-| Amber Fade | 100 kills | 50 kills |
-| Frost Circuit | 200 kills | 100 kills |
-| Gold Prestige | level 50 and 300 kills | level 50 and 150 kills |
+| Desert Dune | 100 kills | 50 kills |
+| Night Topo | 150 kills | 75 kills |
+| Urban Shard | 200 kills | 100 kills |
+| Matte Black | 250 kills | 125 kills |
+| Jungle Tiger | 300 kills | 150 kills |
+| Amber Fade | 400 kills | 200 kills |
+| Frost Circuit | 500 kills | 250 kills |
+| Forest Grid | level 25 and 300 kills | level 25 and 150 kills |
+| Gold Prestige | level 50 and 600 kills | level 50 and 300 kills |
 
-Levels open a skin for every gun. Kills count per gun, so each gun earns its own Matte Black, Amber Fade, Frost Circuit and Gold Prestige.
+Kills count per gun, so each gun earns its own skins. For Forest Grid and Gold Prestige kills count from the first one, also below the level.
 
 | Look | Levels |
 |---|---|
 | Recruit outfit, and Default, Black, Olive and Tan for own outfits | 1 |
-| Outfits: Night Watch, Timber, Concrete, Rust Belt, Dust | 31, 33, 36, 38, 40 |
-| Outfits: Blackout, Whiteout, Wasteland, Crimson | 42, 44, 47, 48 |
-| Flag, Hazard, Star, Medic, Wolf, Skull patches, for the shoulder and the helmet | 34, 37, 39, 41, 43, 46 |
-| Balaclava prints: Stitched Smile, Fangs, Skull | 25, 35, 45 |
+| Outfits: Night Watch, Timber, Concrete, Rust Belt, Dust | 5, 11, 17, 22, 27 |
+| Outfits: Blackout, Whiteout, Wasteland, Crimson, Night Raid, Deep Woods | 31, 35, 38, 40, 44, 48 |
+| Flag, Hazard, Star, Medic, Wolf, Skull patches, for the shoulder and the helmet | 24, 29, 36, 39, 42, 46 |
+| Balaclava prints: Stitched Smile, Fangs, Skull | 19, 33, 43 |
 | All colours of the prints | with the first print |
 
 An outfit also opens its colours and its camo tone for the player's own outfits, Crimson the red balaclava too. The table is `outfits` in [dyes.js](../src/dyes.js). Three own outfits are kept in `account.outfits`.
 
-Profiles from before the outfits (`economyVersion` below 6) keep the skins and clothes they wore. The old camouflage switch becomes the tone closest to its shade. A kept kill skin stays open only for the gun that wore it.
+Profiles from before the outfits (`economyVersion` below 6) keep the skins and clothes they wore. The old camouflage switch becomes the tone closest to its shade. A kept kill skin stays open only for the gun that wore it. Version 7 tied all skins to kills and moved the clothes to earlier levels. A profile keeps the skins it wore and the attachments that its level had already opened (`secondLevels`).
 
 ## Design targets and historical estimates
 

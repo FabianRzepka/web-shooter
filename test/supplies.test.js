@@ -9,6 +9,7 @@ import {
   use,
   width,
   items,
+  sellPrice,
 } from "../src/rules.js";
 import {
   arrange,
@@ -166,4 +167,20 @@ test("Old saves with oversized quick stacks move the surplus to the stash", asyn
   assert.equal(loaded.kit.med, 4);
   assert.equal(loaded.kit.armor, 4);
   assert.deepEqual(loaded.stash, ["med~5", "med~3"]);
+});
+
+test("Antibiotics heal and stop bleeding from the backpack", () => {
+  const p = fresh();
+  p.hp = 40;
+  p.bleeding = true;
+  p.bag.push("antibiotics");
+  assert.ok(beginSupply(p, "antibiotics", p.bag, 1).error);
+  const action = beginSupply(p, "antibiotics", p.bag, 0);
+  assert.equal(tickSupply(p, action, action.duration, null), "complete");
+  assert.deepEqual([p.hp, p.bleeding, p.bag.length], [75, false, 0]);
+  // They stay a mission item with a sale value, and a healthy operator keeps them.
+  p.hp = 100;
+  p.bag.push("antibiotics");
+  assert.equal(beginSupply(p, "antibiotics", p.bag, 0).error, "Health full");
+  assert.equal(sellPrice("antibiotics"), 5000);
 });

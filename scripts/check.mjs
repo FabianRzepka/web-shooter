@@ -79,36 +79,57 @@ try {
   await page.click("#lookList [data-gun='1']");
   await page.click('#lookTiles [value="Gold Prestige"]');
   assert.ok(await page.isDisabled("#lookEquip"));
-  assert.match(await page.textContent("#lookState"), /Level 50 · 0 \/ 150 kills/);
+  assert.match(await page.textContent("#lookState"), /Level 50 · 0 \/ 300 kills/);
   await page.dblclick('#lookTiles [value="Gold Prestige"]');
-  await run(() => (debugGame.state.account.kills.kite = 15));
+  await run(() => (debugGame.state.account.kills.kite = 125));
   await page.click('#lookTiles [value="Matte Black"]');
   await page.click("#lookEquip");
+  // Any attachment can be tried on. Buying it fits it at once.
+  await page.click("#lookTabs [value=parts]");
+  await page.click("#lookTiles [value=reflex]");
+  assert.ok(await page.isVisible("#lookStats .gain"));
+  await page.click("#lookTiles [value=phantom]");
+  assert.ok(await page.isDisabled("#lookEquip"));
+  assert.match(await page.textContent("#lookState"), /Phantom suppressor at level 41/);
+  await page.click("#lookTiles [value=phantom]");
+  const funds = () => run(() => debugGame.state.account.credits);
+  const rich = await funds();
+  await page.click("#lookEquip");
+  assert.ok((await funds()) < rich);
+  assert.ok(await page.isHidden("#lookEquip"));
+  assert.match(await page.textContent("#lookTiles [value=reflex]"), /Fitted/);
+  // The shop keeps its place and size in every category.
+  await page.click("[data-tab=shop]");
+  const shopBox = () => page.locator("#modal").boundingBox();
+  const wide = await shopBox();
+  await page.click("[data-category=Valuables]");
+  assert.deepEqual(await shopBox(), wide);
+  await page.click("[data-category=Weapons]");
   await page.click("[data-tab=operator]");
   await page.click("#lookList [data-part='Balaclava print']");
   await page.click("#lookTiles [value=Skull]");
   assert.ok(await page.isDisabled("#lookEquip"));
   // A black drawing on the dark mask gets a note but can be tried on.
-  await page.click("#lookExtras [data-ink=Black]");
-  assert.match(await page.textContent("#lookExtras"), /Hard to see on this mask/);
-  await page.click("#lookExtras [data-ink=Auto]");
-  assert.doesNotMatch(await page.textContent("#lookExtras"), /Hard to see/);
+  await page.click("#lookMore [data-ink=Black]");
+  assert.match(await page.textContent("#lookMore"), /Hard to see on this mask/);
+  await page.click("#lookMore [data-ink=Auto]");
+  assert.doesNotMatch(await page.textContent("#lookMore"), /Hard to see/);
   // An outfit above the level can be copied, but its colors stay locked.
   await page.click("#lookList [data-part=Outfit]");
   await page.click("#lookTiles [value=Crimson]");
   assert.ok(await page.isDisabled("#lookEquip"));
   await page.click("#lookExtras [data-edit]");
   await page.click("#lookTiles [value=Olive]");
-  assert.match(await page.textContent("#lookState"), /Slate, Wine, Smoke unlock at level 48/);
+  assert.match(await page.textContent("#lookState"), /Slate, Wine, Smoke unlock at level 40/);
   assert.ok(await page.isDisabled("#lookEquip"));
-  assert.ok(await page.isDisabled("#lookExtras [data-slot='0']"));
+  assert.ok(await page.isDisabled("#lookMore [data-slot='0']"));
   // Leaving the tab drops it. Open colors can be worn and kept as an outfit.
   await page.click("[data-tab=weapons]");
   await page.click("[data-tab=operator]");
   await page.click("#lookTabs [value=custom]");
   await page.click("#lookList [data-part=Shirt]");
   await page.click("#lookTiles [value=Olive]");
-  await page.click("#lookExtras [data-slot='0']");
+  await page.click("#lookMore [data-slot='0']");
   await page.click("#lookEquip");
   assert.deepEqual(
     await run(() => {
@@ -132,10 +153,10 @@ try {
   assert.equal(await page.textContent(".tlPick h2"), "Gold Prestige");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
-  assert.equal(await page.textContent(".tlPick h2"), "Crimson");
+  assert.equal(await page.textContent(".tlPick h2"), "Skull patch");
   await page.click(".tlPick button");
   assert.equal(await tab(), "operator");
-  assert.equal(await page.textContent("#lookName"), "Crimson");
+  assert.equal(await page.textContent("#lookName"), "Skull");
   await page.click("#career");
   await page.click(".tlPick button");
   assert.equal(await tab(), "shop");

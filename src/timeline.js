@@ -10,7 +10,13 @@ import {
   ranks,
 } from "./ranks.js";
 import { icon } from "./hud.js";
-import { describe, outfitColors, trackFill, trackLevels } from "./unlocks.js";
+import {
+  describe,
+  outfitColors,
+  skinKills,
+  trackFill,
+  trackLevels,
+} from "./unlocks.js";
 import { itemFacts } from "./shop.js";
 import { bar, picture } from "./career.js";
 
@@ -24,25 +30,29 @@ const rarity = {
 };
 const places = { item: "Show in shop", skin: "Weapons" };
 const lookFacts = {
-  skin: "A finish for every weapon",
   patch: "For the shoulder and the helmet",
   print: "Pick its colour in the Operator tab",
 };
 function facts({ kind, id }) {
   if (kind === "item") return itemFacts(id).join(" · ");
-  if (id === "Gold Prestige")
-    return "Each weapon also needs 300 kills, the Kite P9 and SRR-200 only 150";
+  if (kind === "skin") {
+    const [many, few] = skinKills[id];
+    return `Each weapon also needs ${many} kills, the Kite P9 and SRR-200 only ${few}. Kills count from the first one`;
+  }
   if (kind === "outfit") {
     const names = outfitColors(id).map((key) => {
       const [type, name] = key.split(":");
       return name + (type === "camo" ? " camo" : "");
     });
     return (
-      "Balaclava, shirt and trousers in one click. Opens " +
-      (names.length > 1
-        ? names.slice(0, -1).join(", ") + " and " + names.at(-1)
-        : names[0]) +
-      " for your own outfits"
+      "Balaclava, shirt and trousers in one click" +
+      (names.length
+        ? ". Opens " +
+          (names.length > 1
+            ? names.slice(0, -1).join(", ") + " and " + names.at(-1)
+            : names[0]) +
+          " for your own outfits"
+        : "")
     );
   }
   return lookFacts[kind];
