@@ -42,13 +42,31 @@ const load = (saved) =>
   });
 const [spark, kite, summit, ak, badger] = [0, 1, 2, 3, 4];
 
-test("No level opens two things and the gaps are known", () => {
-  const levels = unlocks.map(({ level }) => level).filter((level) => level > 1);
+const inBase = ({ kind }) => kind === "room" || kind === "stash";
+test("Apart from the base no level opens two things and the gaps are known", () => {
+  const levels = unlocks
+    .filter((entry) => !inBase(entry))
+    .map(({ level }) => level)
+    .filter((level) => level > 1);
   assert.equal(new Set(levels).size, levels.length);
   const empty = [];
   for (let level = 2; level <= 50; level++)
     if (!levels.includes(level)) empty.push(level);
   assert.deepEqual(empty, [45, 47, 49]);
+  assert.deepEqual(
+    unlocks.filter(inBase).map((entry) => entry.level + " " + unlockKey(entry)),
+    [
+      "4 room:2",
+      "5 stash:2",
+      "8 room:3",
+      "12 room:4",
+      "12 stash:3",
+      "18 room:5",
+      "20 stash:4",
+      "26 room:6",
+      "30 stash:5",
+    ],
+  );
   const keys = unlocks.map(unlockKey);
   assert.equal(new Set(keys).size, keys.length);
   for (const entry of unlocks) {

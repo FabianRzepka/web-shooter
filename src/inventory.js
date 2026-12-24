@@ -567,7 +567,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0 } 
  <div hidden id="weaponStats" role="tooltip"></div>
  <section class="cargo" ${loot ? "" : "hidden"}>${
    loot
-     ? `<h3>${title}<small>${searching(loot) ? "Searching…" : used(loot.loot)}</small>${sort("loot")}</h3>
+     ? `<h3>${title}<small>${searching(loot) ? "Searching…" : used(loot.loot) + (base ? " / " + minCells(loot) : "")}</small>${sort("loot")}</h3>
  <div class="lootList" data-drop="loot" data-cols="${columnsOf(loot.loot)}" style="--cols:${columnsOf(loot.loot)}">${lootGrid(loot)}</div>
  ${base ? '<button class="collect" data-act="unload">Store pockets</button><button class="collect" data-act="sell">Sell valuables · ' + money(sale) + "</button>" : loot.loot.length ? '<button class="collect" data-act="all">Take all</button>' : ""}`
      : ""

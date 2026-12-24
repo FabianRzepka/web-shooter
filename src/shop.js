@@ -2,6 +2,7 @@ import { fullDamageRange } from "./flight.js";
 import { credits } from "./money.js";
 import { progress } from "./ranks.js";
 import { itemLevel } from "./unlocks.js";
+import { stashFits } from "./base.js";
 import {
   addStack,
   arms,
@@ -67,7 +68,8 @@ export function trade(account, id, quantity = 1) {
     !deal?.open ||
     account.inRaid ||
     !batches(id).includes(quantity) ||
-    account.credits < deal.price * quantity
+    account.credits < deal.price * quantity ||
+    !stashFits(account, ...Array(quantity).fill(id))
   )
     return false;
   for (let i = 0; i < quantity; i++) addStack(account.stash, id);
@@ -91,6 +93,9 @@ export function shopView(account, category, icon, message) {
   const cards = categories[category]
     .map((id) => {
       const data = items[id];
+      const fits = Object.fromEntries(
+        batches(id).map((n) => [n, stashFits(account, ...Array(n).fill(id))]),
+      );
       const { price, level, open } = offer(account, id);
       const stored = account.stash.reduce(
         (n, item) => n + (baseId(item) === id ? count(item) : 0),
@@ -105,10 +110,12 @@ export function shopView(account, category, icon, message) {
       ${
         !open
           ? `<button disabled>Unlocks at level ${level}</button>`
+          : !fits[1]
+          ? `<button disabled>Stash full</button>`
           : `<div class="batch">${batches(id)
               .map(
                 (n) =>
-                  `<button data-trade="Buy" data-id="${id}" data-qty="${n}" ${account.credits < price * n ? "disabled" : ""}>${batches(id).length > 1 ? `<span>Buy ×${n}</span><em>${money(price * n)}</em>` : "Buy · " + money(price)}</button>`,
+                  `<button data-trade="Buy" data-id="${id}" data-qty="${n}" ${account.credits < price * n || !fits[n] ? "disabled" : ""}>${batches(id).length > 1 ? `<span>Buy ×${n}</span><em>${money(price * n)}</em>` : "Buy · " + money(price)}</button>`,
               )
               .join("")}</div>`
       }

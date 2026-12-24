@@ -94,6 +94,7 @@ import {
   slotMags,
   room,
   capacity,
+  cargoLimit,
   loadGun,
   unloadGun,
   count,
@@ -239,6 +240,10 @@ import ridgeShot from "./assets/ridge-shot.wav?url";
 import ridgeQuiet from "./assets/ridge-quiet.wav?url";
 import { categories, shopView, trade } from "./shop.js";
 import { openedBetween, skinWonText } from "./unlocks.js";
+import { sizeStash, stashFits, storeAll } from "./base.js";
+import { baseScene } from "./baseScene.js";
+import { basePicture } from "./basePictures.js";
+import { showBase } from "./baseView.js";
 import {
   suppressionState,
   pressure,
@@ -615,7 +620,10 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
-window.onresize = resize;
+window.onresize = () => {
+  resize();
+  if (mode === "base") page.resize();
+};
 resize();
 let account = starter(startingCredits),
   saveEnabled = true;
@@ -671,6 +679,7 @@ function missionEvent(event) {
 // Skills or contacts changed while the operator stands in the menu.
 function refreshPerks() {
   p.perks = perksOf(account);
+  sizeStash(account);
   p.stamina = perk(p, "stamina");
   fitQuick(p, account.stash, p.perks);
   account.kit = kitOf(p);
@@ -715,6 +724,21 @@ function openMissions(reset) {
     },
   });
 }
+// The bunker is only built when somebody looks at it.
+let bunker;
+function openBase() {
+  state("base");
+  page = showBase(modal, account, {
+    scene: (bunker ??= baseScene(renderer)),
+    openStash: () => openTab("stash"),
+    changed(what) {
+      save();
+      displayKit();
+      if (what === "buy") levelSounds.prize();
+      else beep(300, 0.14, 0.07, "triangle", 190);
+    },
+  });
+}
 function openSkills() {
   wardrobe.show(null);
   state("skills");
@@ -736,6 +760,10 @@ function paintItems(root) {
   for (const holder of root.querySelectorAll("[data-look] > i")) {
     const { look, worn, large } = holder.parentElement.dataset;
     const [kind, name] = look.split(":");
+    if (kind === "room" || kind === "stash") {
+      holder.innerHTML = basePicture(kind, name);
+      continue;
+    }
     // Prints and outfits are always worn, patches only in the timeline.
     if (kind !== "patch" || worn !== undefined)
       drawLook(holder, kind, name, large !== undefined);
@@ -775,6 +803,7 @@ function showUnlock({ kind, id }) {
       ?.scrollIntoView({ block: "center" });
     return;
   }
+  if (kind === "room" || kind === "stash") return openTab("base");
   openTab(kind === "skin" ? "weapons" : "operator");
   wardrobe.point({ kind, id });
 }
@@ -1374,8 +1403,9 @@ function hud() {
   if (frame % 4 === 0) gear(p, supply);
 }
 function animate(ms) {
-  if (mode === "menu") {
-    menu.draw(ms);
+  if (mode === "menu" || mode === "base") {
+    if (mode === "base") page.draw(ms);
+    else menu.draw(ms);
     last = ms;
     requestAnimationFrame(animate);
     return;
@@ -2517,7 +2547,7 @@ function state(next) {
   const inLobby =
     next === "map" ||
     next === "shop" ||
-    ["ranks", "missions", "skills"].includes(next) ||
+    ["ranks", "missions", "skills", "base"].includes(next) ||
     (next === "classes" && !match) ||
     (next === "bag" && loot?.global) ||
     next === "menu" ||
@@ -2544,9 +2574,10 @@ function state(next) {
   modal.classList.toggle("ranks", next === "ranks");
   modal.classList.toggle(
     "fullPage",
-    next === "missions" || next === "skills",
+    ["missions", "skills", "base"].includes(next),
   );
-  if (next !== "missions" && next !== "skills") page = null;
+  modal.classList.toggle("bunker", next === "base");
+  if (!["missions", "skills", "base"].includes(next)) page = null;
   modal.scrollTop = 0;
   modal.classList.toggle("tactical", next === "tactical");
   modal.classList.toggle("classScreen", next === "classes");
@@ -2566,8 +2597,8 @@ function markTab() {
       ? "stash"
       : mode === "shop"
         ? "shop"
-        : mode === "missions"
-          ? "missions"
+        : mode === "missions" || mode === "base"
+          ? mode
           : mode === "skills"
             ? "operator"
         : mode === "menu"
@@ -2586,6 +2617,7 @@ function openTab(tab) {
   wardrobe.show(tab === "weapons" || tab === "operator" ? tab : null);
   if (tab === "stash") return bag({ global: true, loot: account.stash });
   if (tab === "missions") return openMissions(true);
+  if (tab === "base") return openBase();
   state(tab === "shop" ? "shop" : "menu");
   if (tab === "shop") renderShop();
 }
@@ -2984,7 +3016,7 @@ function inventoryAction(a, i, slot, owner) {
     const id = p.mags?.[i];
     if (!id) return notify("Drag a magazine here");
     const dest = loot?.global ? account.stash : p.bag;
-    const limit = dest === p.bag ? capacity(p) : Infinity;
+    const limit = dest === p.bag ? capacity(p) : cargoLimit(dest);
     if (items[id].stackBase) {
       if (!addStack(dest, id, limit)) return notify("Inventory full");
     } else if (room(dest, [id], limit)) dest.push(id);
@@ -3088,7 +3120,8 @@ function inventoryAction(a, i, slot, owner) {
       account.stash.splice(i, 1);
     }
   } else if (a === "unload" && loot?.global) {
-    account.stash.push(...p.bag.splice(0));
+    p.bag.splice(0, p.bag.length, ...storeAll(account, p.bag));
+    if (p.bag.length) notify("Stash full • The rest stays in your backpack");
   } else if (a === "drag") {
     if (
       !moveItem(view, loot?.loot, i, {
@@ -3104,7 +3137,7 @@ function inventoryAction(a, i, slot, owner) {
   } else if (quickItems.includes(a)) {
     if (loot?.global) {
       if (!p[a]) return notify("No supplies in this slot");
-      addStack(account.stash, a);
+      if (!addStack(account.stash, a)) return notify("Stash full");
       p[a]--;
     } else return consume(a);
   } else if (a === "remove") {
@@ -3122,7 +3155,8 @@ function inventoryAction(a, i, slot, owner) {
     if (!slotMags(p, p.bag, i)) return notify("Magazine slots full");
   } else if (a === "deposit" || a === "bagItem") {
     if (!loot) return notify("Open a container to store items");
-    if (!addStack(loot.loot, p.bag[i])) return notify("Container full");
+    if (!addStack(loot.loot, p.bag[i]))
+      return notify(loot.global ? "Stash full" : "Container full");
     p.bag.splice(i, 1);
   } else if (loot) {
     const list = loot.loot;
@@ -3836,7 +3870,7 @@ modal.onclick = (e) => {
     applyPreference("defaults");
     return settings();
   }
-  if (mode === "missions") return page.act(b);
+  if (mode === "missions" || mode === "base") return page.act(b);
   if (mode === "skills") {
     if (!b.value || b.value === "skills") return page.act(b);
     openTab("operator");
@@ -3954,7 +3988,7 @@ window.onkeydown = (e) => {
       return !match ? state("menu") : match.winner ? leaveMatch() : pause();
     if ($("levelUp")) return $("levelUp").click();
     if (mode === "missions" && page.back()) return;
-    if (["map", "shop", "ranks", "missions", "skills"].includes(mode))
+    if (["map", "shop", "ranks", "missions", "skills", "base"].includes(mode))
       state("menu");
     else if (mode === "play") pause();
     else if (mode === "bag") leaveBag(true);
@@ -4152,7 +4186,12 @@ wardrobe = wardrobePanel({
   skills: openSkills,
   paint: paintItems,
   picture: (holder, name, own) => drawLook(holder, "outfit", name, false, own),
-  deny: () => notify("Buy this part in the shop or find it in a raid"),
+  deny: () =>
+    notify(
+      stashFits(account, "reflex")
+        ? "Buy this part in the shop or find it in a raid"
+        : "Stash full • Sell something or make it bigger in the base",
+    ),
 });
 useSlotArt(thumbnailArt.hud);
 reset();
@@ -4177,6 +4216,7 @@ $("deploy").disabled = false;
 requestAnimationFrame(animate);
 if (__DEV__)
   window.debugGame = {
+    basePicture: (...args) => (bunker ??= baseScene(renderer)).picture(...args),
     get state() {
       return {
         p,

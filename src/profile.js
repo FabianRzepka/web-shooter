@@ -43,6 +43,7 @@ import { progress } from "./ranks.js";
 import { firstLevels, keepWorn, secondLevels } from "./unlocks.js";
 import { newMissions, readMissions } from "./missions.js";
 import { perksOf, readSkills } from "./skills.js";
+import { newBase, readBase, sizeStash, stashFits, storeAll } from "./base.js";
 import { readOutfits } from "./dyes.js";
 
 export const profileKey = "outpost.profile.v1";
@@ -56,7 +57,7 @@ function startingKit() {
 export const startingCredits = 100000;
 export const economyScale = 60;
 export function starter(credits = 0) {
-  return {
+  const account = {
     armorVersion: 2,
     economyVersion: 7,
     weaponsVersion: 2,
@@ -70,8 +71,11 @@ export function starter(credits = 0) {
     skills: [],
     stash: setColumns([], STASH_COLUMNS),
     kit: startingKit(),
+    base: newBase(),
     inRaid: false,
   };
+  sizeStash(account);
+  return account;
 }
 // Quick slots above the limit give their surplus to the stash.
 export function fitQuick(kit, stash, perks) {
@@ -79,8 +83,11 @@ export function fitQuick(kit, stash, perks) {
   for (const id of quickItems) {
     let extra = Math.max(0, (kit[id] ?? 0) - limit);
     if (extra) kit[id] = limit;
-    for (; extra > 0; extra -= stackLimit)
-      addStack(stash, stackId(id, Math.min(stackLimit, extra)));
+    for (; extra > 0; extra -= stackLimit) {
+      const spare = stackId(id, Math.min(stackLimit, extra));
+      // Never lose supplies to a full stash.
+      if (!addStack(stash, spare)) stash.push(spare);
+    }
   }
 }
 export function kitOf(p) {
@@ -326,6 +333,9 @@ export function readProfile(storage) {
   if (Array.isArray(result.stashCells))
     positions.set(result.stash, result.stashCells);
   setColumns(result.stash, STASH_COLUMNS);
+  // The base arrived later and gave the stash a size.
+  result.base = readBase(result.base, result.stash);
+  sizeStash(result);
   return result;
 }
 export function deploy(profile) {
@@ -347,12 +357,15 @@ export function settle(profile, p, won) {
   profile.kit.quickSlots = [...p.quickSlots];
   if (!won) {
     const saved = perk(p, "pocket") ? pocketed(p.bag) : null;
-    if (saved) profile.stash.push(saved);
+    if (saved) (stashFits(profile, saved) ? profile.stash : profile.kit.bag).push(saved);
     return 0;
   }
   const kept = (id) => items[id].stackBase || items[id].magBase;
-  const carried = p.bag.filter(kept);
-  profile.stash.push(...p.bag.filter((id) => !kept(id)));
+  // Loot that finds no place in the stash stays in the backpack.
+  const carried = [
+    ...p.bag.filter(kept),
+    ...storeAll(profile, p.bag.filter((id) => !kept(id))),
+  ];
   // Leaving with the gun put away still shows it in the lobby and next raid.
   const index = p.index === FISTS ? toggleHands(p) : p.index;
   profile.kit = kitOf({ ...p, index, bag: carried, cells: [] });
@@ -452,7 +465,7 @@ export function storageGrid(list, minimum = 18) {
   // Open storage grows by whole rows until every item has a place.
   for (;;) {
     slots = layout(list, count, positions.get(list), reserves.get(list), cols);
-    if (placed(slots) === list.length || count >= limit) break;
+    if (placed(slots) === list.length) break;
     count += cols;
   }
   positions.set(list, anchors(list, slots));
@@ -512,7 +525,9 @@ export function moveItem(p, list, from, to) {
   cell -= Math.max(0, (cell % cols) + width(id) - cols);
   const rows = Math.ceil(slots.length / cols);
   cell -= Math.max(0, Math.floor(cell / cols) + height(id) - rows) * cols;
-  if (cell < 0 || footprint(cell, id, cols).some((k) => k >= slots.length))
+  // Rows past the limit only exist while the list holds too much.
+  const end = src === dst || !external ? slots.length : Math.min(slots.length, cargoLimit(list));
+  if (cell < 0 || footprint(cell, id, cols).some((k) => k >= end))
     return false;
   const dest = slots[cell];
   if (
