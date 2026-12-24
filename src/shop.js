@@ -13,7 +13,7 @@ import {
 } from "./rules.js";
 
 export const categories = {
-  Weapons: ["kite", "badger", "spark", "ak", "summit"],
+  Weapons: ["kite", "badger", "spark", "ak", "summit", "knife"],
   Gear: [
     "lightHelmet",
     "helmet",

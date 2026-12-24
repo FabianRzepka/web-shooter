@@ -3,7 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { unpackGLB } from "./unpack.js";
 import { jacketFabric, mesh, projectTexture, smooth, weave } from "../art.js";
-import { wristWeight } from "../grasp.js";
+import { freeWrist, wristWeight } from "../grasp.js";
 
 // Metres per weapon unit on the player, whose body is slimmer than it is tall.
 const seen = new T.Vector3(0.604, 0.81, 0.661);
@@ -74,19 +74,21 @@ export function gloveGeometry(name) {
   const joints = new Uint8Array(4 * position.count),
     weights = new Float32Array(4 * position.count);
   const point = new T.Vector3(),
-    origin = new T.Vector3().fromArray(wrist ?? [0, 0, 0]),
-    axis = new T.Vector3().fromArray(along ?? [0, 0, 0]);
+    // Free hands are in metres and hang down from the elbow.
+    scale = wrist ? seen : new T.Vector3(1, 1, 1),
+    origin = wrist ? new T.Vector3().fromArray(wrist) : freeWrist,
+    axis = new T.Vector3().fromArray(along ?? [0, -1, 0]);
   for (let i = 0; i < position.count; i++) {
-    point.fromBufferAttribute(position, i).sub(origin).multiply(seen);
+    point.fromBufferAttribute(position, i).sub(origin).multiply(scale);
     const behind = -point.dot(axis);
-    const b = wrist ? wristWeight(behind) : 0;
+    const b = wristWeight(behind);
     // The sleeve is oval. A glove as wide as its narrow side stays inside
     // however the forearm is turned.
     const wide = Math.sqrt(point.lengthSq() - behind ** 2);
-    const room = 0.026 + 0.8 * Math.max(0, 0.008 - behind);
-    if (wrist && behind > -0.01 && wide > room) {
+    const room = (wrist ? 0.026 : 0.02) + 0.8 * Math.max(0, 0.008 - behind);
+    if (name !== "open" && behind > -0.01 && wide > room) {
       point.addScaledVector(axis, behind).multiplyScalar(room / wide);
-      point.addScaledVector(axis, -behind).divide(seen).add(origin);
+      point.addScaledVector(axis, -behind).divide(scale).add(origin);
       position.setXYZ(i, point.x, point.y, point.z);
     }
     joints[4 * i + 1] = 1;

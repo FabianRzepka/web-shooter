@@ -395,6 +395,14 @@ export const items = {
     cells: 12,
     effect: "+6 slots · 12 total",
   },
+  knife: {
+    name: "Combat knife",
+    icon: "knife",
+    grade: "green",
+    slot: "blade",
+    melee: { power: 55, reach: 1.75, delay: 0.6 },
+    effect: "Melee · 55 damage · Replaces the fists",
+  },
   // Pouches only change how many magazines ride outside the backpack.
   lightPouch: {
     name: "Mag pouch",
@@ -592,13 +600,14 @@ export function mountsFor(index) {
     ),
   );
 }
-export const clothing = ["helmet", "vest", "pack", "pouch"];
+export const clothing = ["helmet", "vest", "pack", "pouch", "blade"];
 export const mounts = ["optic", "grip", "muzzle", "stock", "bolt"];
 export const slotNames = {
   helmet: "Helmet",
   vest: "Vest",
   pack: "Backpack",
   pouch: "Pouch",
+  blade: "Knife",
   optic: "Sight",
   grip: "Grip",
   muzzle: "Muzzle",
@@ -606,9 +615,12 @@ export const slotNames = {
   bolt: "Bolt",
 };
 export const alertRadius = (gun) => 32 * gun.noise;
+// What an attack without a gun does. A worn knife replaces the fists.
+export const fists = { power: 30, reach: 1.52, delay: 0.45 };
+export const melee = (p) => items[p.worn.blade]?.melee ?? fists;
 export function weapon(i, mods) {
   if (i === FISTS)
-    return { name: "Fists", load: 1, spread: 0, zoom: 1, delay: 0.45 };
+    return { name: "Fists", load: 1, spread: 0, zoom: 1, delay: fists.delay };
   const stats = { ...arms[i], noise: 1, sway: 1, zoom: i === 2 ? 3.5 : 1.25 };
   for (const id of Object.values(mods[i])) {
     for (const [k, v] of Object.entries(items[id].bonus)) {
@@ -1271,6 +1283,7 @@ const kg = {
   militaryPack: 1.8,
   lightPouch: 0.25,
   chestRig: 0.6,
+  knife: 0.32,
   core: 0.9,
   coin: 0.08,
   gear: 0.23,
@@ -1307,6 +1320,7 @@ const prices = {
   militaryPack: 85000,
   lightPouch: 6000,
   chestRig: 28000,
+  knife: 9000,
   // Attachments are priced by grade: strong recoil parts cost a gun or more.
   reflex: 12000,
   greenDot: 45000,

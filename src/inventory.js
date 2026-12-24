@@ -64,7 +64,7 @@ function conditionMeters(data) {
 function slot(p, name) {
   const id = loadout(p, name)[name],
     data = items[id];
-  return `<button class="socket gearSlot ${data?.grade ?? "empty"}" data-slot="${name}" data-act="remove" ${id ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(data?.icon ?? name)}</i><span>${data ? data.name.split(" •")[0] : slotNames[name]}</span>${name === "pack" ? "<b>" + used(p.bag) + "/" + capacity(p) + "</b>" + meter(used(p.bag), capacity(p)) : name === "pouch" ? (data ? "<b>" + data.mags + "</b>" : "") : data ? "<b>" + data.durability + "%</b>" + conditionMeters(data) : ""}</button>`;
+  return `<button class="socket gearSlot ${data?.grade ?? "empty"}" data-slot="${name}" data-act="remove" ${id ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(data?.icon ?? name)}</i><span>${data ? data.name.split(" •")[0] : slotNames[name]}</span>${name === "pack" ? "<b>" + used(p.bag) + "/" + capacity(p) + "</b>" + meter(used(p.bag), capacity(p)) : name === "blade" ? "<kbd>" + (quickKey - 1) + "</kbd>" : name === "pouch" ? (data ? "<b>" + data.mags + "</b>" : "") : data ? "<b>" + data.durability + "%</b>" + conditionMeters(data) : ""}</button>`;
 }
 function dots(mods) {
   const ids = mounts.map((k) => mods?.[k]).filter(Boolean);
@@ -544,7 +544,7 @@ export function inventory(p, loot, credits = 0) {
  <div class="pair">${equippedSlot(p, "primary")}${equippedSlot(p, "sidearm")}</div>
  <div class="sockets">${["helmet", "pack", "vest"].map((k) => slot(p, k)).join("")}</div>
  <div class="hotbar magBar"><h3>Magazines <small>${(p.mags ?? []).length} / ${magSlots(p)}</small></h3>${slot(p, "pouch")}${magTiles(p)}</div>
- <div class="hotbar"><h3>Quick use</h3>${quick}</div>
+ <div class="hotbar"><h3>Quick use</h3>${slot(p, "blade")}${quick}</div>
  </div><div class="packRail"><h3>Backpack <small>${used(p.bag)} / ${capacity(p)}</small>${sort("bag")}</h3>
  <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem")}</div></div></section>
  <div hidden id="weaponStats" role="tooltip"></div>

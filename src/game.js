@@ -95,6 +95,7 @@ import {
   unloadGun,
   magazines,
   ammoPool,
+  melee,
 } from "./rules.js";
 import { contactPass } from "./contact.js";
 import { daylight } from "./daylight.js";
@@ -1449,20 +1450,21 @@ function attack() {
   if (supply || cool > 0 || reload > 0 || bolt > 0) return;
   if (p.index !== FISTS && gait.carry > 0) return;
   if (p.index === FISTS) {
+    const blow = melee(p);
     shotQueued = 0;
-    cool = gun.delay;
+    cool = blow.delay;
     actor.punch();
     if (!practice) stats.shots++;
     beep(125, 0.09, 0.04, "triangle", 46);
     const start = pos.clone().add(new V(0, 1.22 - 0.38 * stance.crouch, 0));
     const direction = new V(Math.sin(yaw), 0, -Math.cos(yaw));
-    const event = trace(start, direction, 1.52);
+    const event = trace(start, direction, blow.reach);
     if (event.bot)
       damageBot(
         event.bot,
         event.zone,
         start.addScaledVector(direction, event.dist),
-        30,
+        blow.power,
         direction,
         0,
         FISTS,
@@ -2566,7 +2568,7 @@ function guide() {
         ["Fire · aim", "LMB · RMB"],
 
         ["Primary · pistol · reload", "1 · 2 · R"],
-        ["Fists / back to weapon", "3"],
+        ["Fists or knife / back to weapon", "3"],
         ["Search · inventory · map", "E · Tab · M"],
         ["Quick use · drag to rearrange", "4 · 5 · 6"],
         ["Cancel treatment", "X"],

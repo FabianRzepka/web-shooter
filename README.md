@@ -46,7 +46,7 @@ Your profile is local to this browser and origin. Credits from earlier builds ar
 | Left and right mouse buttons | Fire, aim |
 | 1 | Select the equipped rifle or sniper |
 | 2 | Select the pistol, or fists when no pistol is equipped |
-| 3 | Put the weapon away and fight with fists. Press again to bring the same weapon back. |
+| 3 | Put the weapon away and fight with fists, or with the combat knife when one is equipped. Press again to bring the same weapon back. |
 | 4, 5, 6 | Use medkit, plate or bandage. Drag supplies to rearrange these slots. Press X to cancel. |
 | R | Reload |
 | M | Open or close the raid map. The raid pauses while the map is open. |
@@ -65,6 +65,7 @@ Mouse lock allows continuous rotation. If the browser blocks it, move the cursor
 - Spark AR and Ember K7 share reserve ammunition and have independent magazines. Spark deals 23 damage with 0.5° initial spread and a 2.5° cap. Ember deals 30 with 0.72° initial spread and a 3.8° cap. Against 100 HP with no armor, they need 5 and 4 torso hits respectively at short range. Damage falls to 70% at 60 m and 50% at 100 m except for Ridge.
 - Three or more hits costing at least 20 HP within four seconds cause bleeding. A Ridge hit to the torso or legs also triggers it. You lose 1 HP per second until you apply a bandage (2 seconds). Bandages also restore up to 20 HP, even without bleeding. Medkits only restore health. Look for bandages in the starter chest and medical crates.
 - Repair kits take two cells. Find one in a maintenance crate or buy one in the shop. During a raid, drag it onto your equipped helmet or right-click it and select **Use** to fully restore a damaged helmet in 6 seconds. Destroyed helmets are lost.
+- A combat knife goes into its own slot beside quick use and replaces the fists: 55 damage instead of 30, a reach of 1.75 m instead of 1.52 m and 0.6 seconds between attacks. Two hits to the torso stop a target without a vest. Buy it in the shop or look in lockers, armory crates and supply crates.
 - A medkit restores up to 50 health in 3 seconds. One plate fills one slot in 1.6 seconds. Movement slows to 25% while using supplies. Items are consumed only on completion. Cancel with X, the same shortcut, sprint, jump, aim, fire, reload, switching weapons or opening the inventory. Using an item directly from a chest requires staying near it.
 
 ## Combat feedback

@@ -1,10 +1,11 @@
 import { fieldCare } from "./fieldCare.js";
+import { knifeModel } from "./knife.js";
 import { fabricNormals, indexOperator } from "./operatorBuffers.js";
 import { canvas, fleece, uniformDye } from "./uniform.js";
 import { gloveGeometry, playerPart, patrolBody } from "./assets/operator.js";
 import { equipment } from "./assets/props.js";
 import { FISTS, arms as weapons, items } from "./rules.js";
-import { fitHand, raisedArm, sleeveBones } from "./tailoring.js";
+import { bendWrist, fitHand, raisedArm, sleeveBones } from "./tailoring.js";
 import {
   girth,
   grasp,
@@ -78,6 +79,12 @@ const pistolElbows = {
 };
 // Seconds until raised fists go down again.
 const guardHold = 4;
+// The knife in the frame of the fist glove, in metres: the handle runs through
+// the hand and the blade leaves it on the side of the thumb.
+const knifeGrip = {
+  at: [0.008, -0.302, 0.026],
+  turn: [Math.PI / 2, -0.55, -Math.PI / 2],
+};
 const elbows = [0, 0, 0, 0];
 function settleElbows(table, stances) {
   elbows.fill(0);
@@ -432,6 +439,13 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     wearOver(harness, torso, jacket, straps);
   }
   const trousers = !isBot && bindSeat(playerPart(pelvis, "pelvis", "jacket"), pelvis, legs);
+  // The knife belongs to the right hand, whichever shoulder holds a gun.
+  const knife = isBot ? null : knifeModel();
+  if (knife) {
+    knife.position.set(...knifeGrip.at);
+    knife.rotation.set(...knifeGrip.turn);
+    arms[1].hand.palm.add(knife);
+  }
   const care = isBot ? null : fieldCare(chest, head, arms, reach, jacket.attributes.position);
   const adjustFeet = footwork(legs, body.scale);
   const dye = isBot ? null : uniformDye(body);
@@ -444,11 +458,14 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     unarmed = false,
     punchTime = 0,
     punchSide = 1,
+    armed = false,
     // The fists come up when they are drawn and after every punch.
     guardTime = 0,
     guard = 0;
+  // Seconds of one punch, or of one cut or stab with the knife.
+  const strike = () => (armed ? 0.46 : 0.36);
   function punch() {
-    punchTime = 0.36;
+    punchTime = strike();
     punchSide *= -1;
     guardTime = guardHold;
   }
@@ -477,6 +494,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     pistol = p.index === 1;
     if (p.index === FISTS && !unarmed) guardTime = guardHold;
     unarmed = p.index === FISTS;
+    armed = !!knife && !!kit.blade;
     if (activeGun !== guns[p.index]) resetShot();
     activeGun = guns[p.index];
     weaponIndex = p.index;
@@ -511,6 +529,12 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     } else tip.position.z -= mods.muzzle ? 0.19 : 0.005;
   }
   const targetLocal = new V();
+  // A point in metres before the player, however far the chest has turned.
+  function inFront(x, y, z, limb) {
+    const c = Math.cos(chest.rotation.y),
+      s = Math.sin(chest.rotation.y);
+    return targetLocal.set(x * c - z * s, y, x * s + z * c).divide(limb.space);
+  }
   const carryAngles = new T.Euler(0, 0, 0, "YXZ");
   const carryRotation = new T.Quaternion();
   const carryPosition = new V();
@@ -1147,7 +1171,12 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         weapons[weaponIndex]?.load - (weapons[weaponIndex]?.bolt ?? 0),
       );
     punchTime = Math.max(0, punchTime - dt);
-    const jab = Math.sin(Math.PI * Math.pow(1 - punchTime / 0.36, 0.62));
+    const struck = 1 - punchTime / strike();
+    const jab = armed ? 0 : Math.sin(Math.PI * Math.pow(struck, 0.62));
+    // A cut and a stab in turns: the hand draws back, goes through and returns.
+    const drawn = armed ? T.MathUtils.smoothstep(struck, 0, 0.24) * (1 - T.MathUtils.smoothstep(struck, 0.24, 0.46)) : 0,
+      through = armed ? T.MathUtils.smoothstep(struck, 0.24, 0.46) * (1 - T.MathUtils.smoothstep(struck, 0.6, 1)) : 0,
+      stab = punchSide > 0;
     guardTime = Math.max(0, guardTime - dt);
     guard = T.MathUtils.damp(
       guard,
@@ -1158,10 +1187,12 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     if (unarmed) {
       chest.rotation.y =
         -shoulders * 0.18 * (1 - 0.6 * guard) +
-        punchSide * jab * 0.41 -
+        punchSide * jab * 0.41 +
+        0.42 * through -
+        (stab ? 0.12 : 0.34) * drawn -
         0.12 * rest -
         0.14 * low -
-        handed * 0.3 * guard;
+        (armed ? 0.12 : handed * 0.3) * guard;
       chest.rotation.x -= 0.07 * guard;
       head.rotation.x += 0.05 * guard;
       head.rotation.y =
@@ -1179,8 +1210,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     if (treating || unarmed || (supply && care)) {
       // Relaxed fingers, unless they hold a dressing or are about to hit.
       const relaxed = !supply && punchTime === 0 && guard < 0.3;
-      for (const { hand } of arms) if (hand) showHand(hand, relaxed ? "open" : "fist");
+      arms.forEach(({ hand }, i) => {
+        if (hand) showHand(hand, relaxed && !(armed && i) ? "open" : "fist");
+      });
     }
+    if (knife) knife.visible = armed && unarmed && !supply;
     if (care?.(supply?.id, phaseUse, handed)) {
       fitHood?.();
       return;
@@ -1304,19 +1338,23 @@ export function hero(world, isBot = false, weaponIndex = 0) {
             0.52 - 0.03 * front + 0.01 * breath + 0.012 * bounce,
             -0.33 - 0.13 * front + 0.03 * sway,
           ),
-          guard,
+          armed ? 0 : guard,
         );
+        if (armed) {
+          // The knife beside the ribs, where the camera behind the player sees it,
+          // the free hand before the chest.
+          const blade = sign > 0;
+          hand.lerp(
+            inFront(blade ? 0.36 : -0.09, (blade ? 0.33 : 0.4) + 0.01 * breath + 0.012 * bounce, blade ? -0.32 : -0.27, limb),
+            guard,
+          );
+          if (blade) {
+            hand.lerp(stab ? inFront(0.2, 0.25, -0.2, limb) : inFront(0.36, 0.42, -0.24, limb), drawn);
+            hand.lerp(stab ? inFront(0.02, 0.4, -0.56, limb) : inFront(-0.16, 0.3, -0.42, limb), through);
+          }
+        }
         // A punch lands straight ahead, however far the chest has turned.
-        const across = sign * 0.03,
-          facing = chest.rotation.y;
-        targetLocal
-          .set(
-            across * Math.cos(facing) + 0.57 * Math.sin(facing),
-            0.46,
-            across * Math.sin(facing) - 0.57 * Math.cos(facing),
-          )
-          .divide(limb.space);
-        hand.lerp(targetLocal, extend);
+        hand.lerp(inFront(sign * 0.03, 0.46, -0.57, limb), extend);
         // Resting arms hang with the elbow behind the line of the arm.
         const free = Math.max(weight, airBlend) * (1 - guard) * (1 - extend);
         reach(
@@ -1352,6 +1390,13 @@ export function hero(world, isBot = false, weaponIndex = 0) {
             0.08 + 0.22 * fold + 0.14 * low + (0.1 + 0.14 * fold) * front,
           );
         }
+        // The thumb turns up and the blade follows the forearm.
+        if (armed && sign > 0)
+          bendWrist(
+            limb.hand,
+            1.8 - 0.6 * guard - (stab ? 0.2 : 0.7) * through,
+            -0.25 - (stab ? 0.35 : 0.2) * through,
+          );
         return;
       }
       // Transfer the grip continuously as the weapon crosses the chest.
