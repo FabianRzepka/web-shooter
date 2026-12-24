@@ -9,7 +9,9 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 | Concern | Implementation |
 |---|---|
 | Base prices, valuables, condition and resale | [rules.js](../src/rules.js) — `prices`, `items.value`, `itemInfo`, `buyback`, `sellPrice`, `saleValue` |
-| Catalog, shop levels, quantities, purchase | [shop.js](../src/shop.js) — `categories`, `shopLevels`, `offer`, `nextUnlocks`, `batches`, `trade` |
+| Catalog, quantities, purchase | [shop.js](../src/shop.js) — `categories`, `offer`, `batches`, `trade` |
+| What every level opens | [unlocks.js](../src/unlocks.js) — `unlocks`, `itemLevel`, `openedBetween`, `nextUnlocks` |
+| TDM cards and kills per weapon | [cards.js](../src/cards.js) — `cardLimit`, `cardTime`, `cardXP`, `cardKills`, `refill`, `settleMatch`, `countKill` |
 | Loot pools and key chance | [loot.js](../src/loot.js) — `rollSupply` |
 | Starting money and legacy saves | [profile.js](../src/profile.js) — `startingCredits`, `economyScale`, `economyVersion` |
 | Levels, ranks and points | [ranks.js](../src/ranks.js) — `levelStep`, `progress`, `ranks`, `pointsAt`, `credit`. Screens in [career.js](../src/career.js) |
@@ -28,19 +30,36 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 
 ## Shop levels
 
+Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, Medkit, Plate, Bandage, Gold token, Microchip, Aurora core. After that a level opens one item at a time. The levels missing here are reserved for skins, clothes and rooms of the later stages in the [progression plan](progression/README.md#one-unlock-at-a-time), and the game does not show them yet.
+
 | Level | Total XP | New in the shop |
 |---:|---:|---|
-| 1 | 0 | Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, Medkit, Plate, Bandage, Pistol mag, Gold token, Microchip, Aurora core |
-| 4 | 1,065 | Honey Badger, Combat knife, SMG mag, Repair kit, Angled grip |
-| 7 | 2,625 | Spark AR, Rifle mag, Light vest, K-2 helmet, Skeleton stock |
-| 10 | 4,680 | Chest rig, Scope ×2.0, Muzzle brake |
-| 13 | 7,230 | Ember K7, Field pack, Echo suppressor |
-| 16 | 10,275 | Heavy vest, Vertical grip |
-| 20 | 15,105 | SRR-200, Sniper mag, Tactical stock, Green dot |
-| 25 | 22,380 | K-3 helmet, Phantom suppressor, Light bolt |
-| 30 | 31,030 | Military pack, Golden key |
+| 2 | 300 | Combat knife |
+| 3 | 655 | Honey Badger |
+| 4 | 1,065 | Repair kit |
+| 6 | 2,050 | Angled grip |
+| 7 | 2,625 | Spark AR |
+| 8 | 3,255 | Light vest |
+| 9 | 3,940 | Skeleton stock |
+| 10 | 4,680 | K-2 helmet |
+| 12 | 6,325 | Scope ×2.0 |
+| 13 | 7,230 | Muzzle brake |
+| 14 | 8,190 | Chest rig |
+| 15 | 9,205 | Ember K7 |
+| 16 | 10,275 | Field pack |
+| 17 | 11,400 | Echo suppressor |
+| 19 | 13,815 | Vertical grip |
+| 20 | 15,105 | SRR-200 |
+| 21 | 16,450 | Heavy vest |
+| 23 | 19,305 | Green dot |
+| 24 | 20,815 | Tactical stock |
+| 26 | 24,000 | K-3 helmet |
+| 27 | 25,675 | Phantom suppressor |
+| 28 | 27,405 | Light bolt |
+| 30 | 31,030 | Military pack |
+| 32 | 34,875 | Golden key |
 
-Magazines go on sale with their first gun: Pistol mag with the Kite P9, SMG mag with the Honey Badger, Rifle mag with the Spark AR and Sniper mag with the SRR-200. The Play tab lists the next two levels that open something, and the level-up screen lists what the raid opened.
+Magazines go on sale with their first gun and are not listed as a separate unlock: Pistol mag with the Kite P9, SMG mag with the Honey Badger, Rifle mag with the Spark AR and Sniper mag with the SRR-200. One table, `unlocks`, feeds the shop, the next five unlocks on the Play tab, the ranks view and the level-up screen. The first test build with levels opened some items earlier. Its profiles (`economyVersion` 3) keep what their level had already opened.
 
 ## Shop catalog
 
@@ -51,43 +70,43 @@ The tables cover each entry in `categories`. Shop level is the account level tha
 | Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
 |---|---|---:|---:|---:|---:|
 | Kite P9 | `kite` | 18,000 | 1 | 1,800 | 210 |
-| Honey Badger | `badger` | 42,000 | 4 | 4,200 | — |
+| Honey Badger | `badger` | 42,000 | 3 | 4,200 | — |
 | Spark AR | `spark` | 52,000 | 7 | 5,200 | 640 |
-| Ember K7 | `ak` | 64,000 | 13 | 6,400 | 780 |
+| Ember K7 | `ak` | 64,000 | 15 | 6,400 | 780 |
 | SRR-200 | `summit` | 95,000 | 20 | 9,500 | 1,100 |
-| Combat knife | `knife` | 9,000 | 4 | 900 | — |
+| Combat knife | `knife` | 9,000 | 2 | 900 | — |
 
 ### Gear
 
 | Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
 |---|---|---:|---:|---:|---:|
 | K-1 helmet | `lightHelmet` | 14,000 | 1 | 1,400 | 160 |
-| K-2 helmet | `helmet` | 32,000 | 7 | 3,200 | 280 |
-| K-3 helmet | `heavyHelmet` | 68,000 | 25 | 6,800 | 480 |
+| K-2 helmet | `helmet` | 32,000 | 10 | 3,200 | 280 |
+| K-3 helmet | `heavyHelmet` | 68,000 | 26 | 6,800 | 480 |
 | Basic vest | `basicVest` | 12,000 | 1 | 1,200 | 135 |
-| Light vest | `lightVest` | 28,000 | 7 | 2,800 | 235 |
-| Heavy vest | `vest` | 58,000 | 16 | 5,800 | 390 |
+| Light vest | `lightVest` | 28,000 | 8 | 2,800 | 235 |
+| Heavy vest | `vest` | 58,000 | 21 | 5,800 | 390 |
 | Scout pack | `scout` | 9,000 | 1 | 900 | 150 |
-| Field pack | `pack` | 34,000 | 13 | 3,400 | 320 |
+| Field pack | `pack` | 34,000 | 16 | 3,400 | 320 |
 | Military pack | `militaryPack` | 85,000 | 30 | 8,500 | new |
 | Mag pouch | `lightPouch` | 6,000 | 1 | 600 | new |
-| Chest rig | `chestRig` | 28,000 | 10 | 2,800 | new |
+| Chest rig | `chestRig` | 28,000 | 14 | 2,800 | new |
 
 ### Attachments
 
 | Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
 |---|---|---:|---:|---:|---:|
 | Red dot | `reflex` | 12,000 | 1 | 1,200 | 165 |
-| Green dot | `greenDot` | 45,000 | 20 | 4,500 | — |
-| Scope ×2.0 | `scope` | 28,000 | 10 | 2,800 | 230 |
-| Vertical grip | `grip` | 24,000 | 16 | 2,400 | 90 |
-| Angled grip | `angle` | 14,000 | 4 | 1,400 | 95 |
-| Echo suppressor | `silencer` | 34,000 | 13 | 3,400 | 195 |
-| Phantom suppressor | `phantom` | 62,000 | 25 | 6,200 | — |
-| Muzzle brake | `comp` | 18,000 | 10 | 1,800 | — |
-| Skeleton stock | `lightStock` | 12,000 | 7 | 1,200 | — |
-| Tactical stock | `heavyStock` | 40,000 | 20 | 4,000 | — |
-| Light bolt | `quickBolt` | 40,000 | 25 | 4,000 | — |
+| Green dot | `greenDot` | 45,000 | 23 | 4,500 | — |
+| Scope ×2.0 | `scope` | 28,000 | 12 | 2,800 | 230 |
+| Vertical grip | `grip` | 24,000 | 19 | 2,400 | 90 |
+| Angled grip | `angle` | 14,000 | 6 | 1,400 | 95 |
+| Echo suppressor | `silencer` | 34,000 | 17 | 3,400 | 195 |
+| Phantom suppressor | `phantom` | 62,000 | 27 | 6,200 | — |
+| Muzzle brake | `comp` | 18,000 | 13 | 1,800 | — |
+| Skeleton stock | `lightStock` | 12,000 | 9 | 1,200 | — |
+| Tactical stock | `heavyStock` | 40,000 | 24 | 4,000 | — |
+| Light bolt | `quickBolt` | 40,000 | 28 | 4,000 | — |
 
 ### Supplies
 
@@ -100,13 +119,13 @@ The tables cover each entry in `categories`. Shop level is the account level tha
 | Rifle mag | `energy` | 4,500 | 7 | 450 | 75 |
 | Pistol mag | `pulse` | 1,800 | 1 | 180 | 30 |
 | Sniper mag | `ridge` | 2,400 | 20 | 240 | 20 |
-| SMG mag | `badgerMag` | 4,000 | 4 | 400 | — |
+| SMG mag | `badgerMag` | 4,000 | 3 | 400 | — |
 
 ### Valuables
 
 | Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
 |---|---|---:|---:|---:|---:|
-| Golden key | `goldKey` | 200,000 | 30 | 20,000 | 10,000 |
+| Golden key | `goldKey` | 200,000 | 32 | 20,000 | 10,000 |
 | Gold token | `coin` | 5,000 | 1 | 5,000 | — |
 | Microchip | `gear` | 9,000 | 1 | 9,000 | — |
 | Aurora core | `core` | 40,000 | 1 | 40,000 | — |
@@ -180,7 +199,17 @@ The raid counts come from an earlier simulation of 40,000 raids per player type 
 | Average | 55% | 335 | 8 | 14 | 237 |
 | Good | 75% | 559 | 5 | 8 | 142 |
 
-TDM and the firing range give no XP. Reloading the page during a raid loses the XP of that raid.
+The firing range gives no XP. Reloading the page during a raid loses the XP of that raid.
+
+## TDM cards
+
+A card makes one TDM match count. A profile holds at most 3 cards and a new or older profile starts with 3. One card returns every 4 hours, also while the game is closed. The timer runs only below 3 cards, and a clock moved back restarts the wait of 4 hours at most.
+
+- A finished match spends one card. Leaving early spends nothing and gives nothing. Without a card TDM stays playable and gives no XP.
+- XP: 5 per kill for up to 20 kills, plus 50 for a win or 25 for a loss or a draw. The maximum is 150 XP, a little under half of an average raid (335 XP). TDM gives no credits.
+- The first 10 kills of a match with a card count towards weapon skins, each for the gun that made it. Raid kills count without a limit, also in a lost raid. The counters are in `account.kills`. The skins that use them come in stage 2, and kills made before this version were not recorded.
+
+Six cards a day, the most that four-hour refills allow, give at most 900 XP. A player who uses three cards a day gets at most 450 XP.
 
 ## Design targets and historical estimates
 
@@ -205,5 +234,6 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-18** — The economy rescale increased prices roughly 60–150 times, widened tier gaps, revised loot and XP, introduced 100,000 starting credits, migrated legacy saves and added bulk purchases and compact currency displays. Keeping the old fee multiplier would have made the K-3 unlock alone cost 272,000 cr.
 - **2026-12-18** — Fabian reduced equipment buyback from 40% to 10%. At 40% the simulation valued a full raid's equipment at around 370,000 cr, including 215,000 cr of weapons. At 10% the estimate fell to 92,000 cr, including 54,000 cr of weapons and 5,000 cr of magazines. This kept equipment income close to valuable loot.
 - **2026-12-24** — Levels replaced the one-time unlock fee of `max(5000, round(price × 1.5))`, which came to 1,623,750 cr for the whole catalog without the golden key. A first Spark AR used to cost 130,000 cr. The same change made levels slower: level 50 needs 79,380 XP instead of 27,440, the first step 300 instead of 200 and each further step 55 more instead of 15. Points come every 5 levels instead of 10. The golden key moved to level 30.
+- **2026-12-24** — Fabian found the grouped unlocks too crowded, so each level after the first now opens one item, from the Combat knife at level 2 to the Golden key at level 32. TDM gives a little XP and weapon kills through cards that refill over time, so it cannot replace raids as the main source of XP.
 
-After changing this system, run `node --test test/ranks.test.js test/shop.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
+After changing this system, run `node --test test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
