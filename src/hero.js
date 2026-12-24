@@ -494,7 +494,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     pistol = p.index === 1;
     if (p.index === FISTS && !unarmed) guardTime = guardHold;
     unarmed = p.index === FISTS;
-    armed = !!knife && !!kit.blade;
+    armed = !!knife && !!kit.melee;
     if (activeGun !== guns[p.index]) resetShot();
     activeGun = guns[p.index];
     weaponIndex = p.index;

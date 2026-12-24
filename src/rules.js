@@ -399,7 +399,7 @@ export const items = {
     name: "Combat knife",
     icon: "knife",
     grade: "green",
-    slot: "blade",
+    slot: "melee",
     melee: { power: 55, reach: 1.75, delay: 0.6 },
     effect: "Melee · 55 damage · Replaces the fists",
   },
@@ -600,14 +600,14 @@ export function mountsFor(index) {
     ),
   );
 }
-export const clothing = ["helmet", "vest", "pack", "pouch", "blade"];
+export const clothing = ["helmet", "vest", "pack", "pouch", "melee"];
 export const mounts = ["optic", "grip", "muzzle", "stock", "bolt"];
 export const slotNames = {
   helmet: "Helmet",
   vest: "Vest",
   pack: "Backpack",
   pouch: "Pouch",
-  blade: "Knife",
+  melee: "Knife",
   optic: "Sight",
   grip: "Grip",
   muzzle: "Muzzle",
@@ -617,7 +617,7 @@ export const slotNames = {
 export const alertRadius = (gun) => 32 * gun.noise;
 // What an attack without a gun does. A worn knife replaces the fists.
 export const fists = { power: 30, reach: 1.52, delay: 0.45 };
-export const melee = (p) => items[p.worn.blade]?.melee ?? fists;
+export const melee = (p) => items[p.worn.melee]?.melee ?? fists;
 export function weapon(i, mods) {
   if (i === FISTS)
     return { name: "Fists", load: 1, spread: 0, zoom: 1, delay: fists.delay };

@@ -99,14 +99,14 @@ test("A knife replaces the fists and keeps its own slot", () => {
   deploy(a);
   settle(a, p, true);
   const restored = operator(readProfile({ getItem: () => JSON.stringify(a) }));
-  assert.equal(restored.worn.blade, "knife");
-  assert.ok(takeOff(restored, "blade"));
+  assert.equal(restored.worn.melee, "knife");
+  assert.ok(takeOff(restored, "melee"));
   assert.deepEqual(restored.bag, ["knife"]);
   assert.equal(melee(restored), fists);
   // Dying costs it like the rest of the kit.
   deploy(a);
   settle(a, p, false);
-  assert.equal(operator(a).worn.blade, undefined);
+  assert.equal(operator(a).worn.melee, undefined);
 });
 test("Two stabs stop a target without a vest, plates soften them", () => {
   const strikes = (worn) => {

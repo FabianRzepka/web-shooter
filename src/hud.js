@@ -192,7 +192,7 @@ export function gear(p, supply) {
       : rounds <= gun.capacity * 0.2
         ? "low"
         : "";
-  nameGun(gun?.name ?? items[p.worn.blade]?.name ?? "Fists");
+  nameGun(gun?.name ?? items[p.worn.melee]?.name ?? "Fists");
   $("stamina").style.width = p.stamina + "%";
   $("stamina").classList.toggle("tired", p.exhausted);
   $("stamina").closest(".line").classList.toggle("rested", p.stamina >= 100);
@@ -206,7 +206,7 @@ export function gear(p, supply) {
     p.index,
     p.primary,
     p.sidearm,
-    p.worn.blade,
+    p.worn.melee,
     ...mounts.map(slot => p.mods?.[p.primary]?.[slot]),
     ...mounts.map(slot => p.mods?.[p.sidearm]?.[slot]),
     ...quickItems,
@@ -216,7 +216,7 @@ export function gear(p, supply) {
   if ($("slots").dataset.key === key) return;
   $("slots").dataset.key = key;
   const active = p.index === FISTS ? 2 : p.index === 1 ? 1 : 0;
-  const knife = items[p.worn.blade];
+  const knife = items[p.worn.melee];
   $("slots").innerHTML = [
     weaponSlot(0, p.primary, active === 0, p.mods?.[p.primary]),
     weaponSlot(1, p.sidearm, active === 1, p.mods?.[p.sidearm]),

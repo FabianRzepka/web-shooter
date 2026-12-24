@@ -109,7 +109,7 @@ Pockets without a pack are one row (6×1), so rifles, SMGs, vests and helmets ne
 
 Lockers upgrade 12% of Field pack rolls to a Military pack. The base Field pack roll is 1 in 12, giving a 1% Military pack chance per locker. Searching all ten lockers on Outpost gives a 9.56% chance of at least one per raid (`1 − 0.99¹⁰`). This keeps the total backpack chance unchanged. Other containers and raiders do not drop the Military pack.
 
-Lockers, armory crates and supply crates each have an 8% chance of an extra Combat knife. It comes on top of the other rolls. The knife has its own slot beside quick use (`p.worn.blade`), so it takes no backpack cell while worn.
+Lockers, armory crates and supply crates each have an 8% chance of an extra Combat knife. It comes on top of the other rolls. The knife has its own slot beside quick use (`p.worn.melee`), so it takes no backpack cell while worn.
 
 A vehicle trunk is 6×2. Other containers add rows until their loot fits. Magazine slots sit above quick use and take only magazines, one per slot: 1 slot without a pouch, 2 with a Mag pouch, 4 with a Chest rig (`magSlots`, `p.mags`). Picked-up magazines fill free slots first. Reloads take from the slots before the backpack, and the spent magazine returns to a free slot. A smaller pouch spills extra magazines to the backpack. Quick-use slots hold up to `quickLimit` (4) units each, and the surplus goes to the backpack. Old saves move items that no longer fit in the backpack, plus quick-use surplus, to the stash. Search time grows with an item's area (`searchTime` in [loot](../src/loot.js)).
 

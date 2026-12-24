@@ -4783,11 +4783,11 @@ body.fallen #game {
   position: relative;
 }
 /* The knife shows its key like the quick slots, its name is in the tooltip. */
-#modal.wide .workshop .gearSlot[data-slot="blade"] span {
+#modal.wide .workshop .gearSlot[data-slot="melee"] span {
   position: absolute;
   opacity: 0;
 }
-#modal.wide .workshop .gearSlot[data-slot="blade"] i {
+#modal.wide .workshop .gearSlot[data-slot="melee"] i {
   height: 80%;
 }
 #modal.wide .workshop .magBar h3 small {
