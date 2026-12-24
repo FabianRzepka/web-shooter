@@ -293,6 +293,7 @@ try {
   await run(() => {
     const { account } = debugGame.state;
     account.base.rooms = 5;
+    account.base.owned.push("workshop");
     account.base.modules[3] = "workshop";
     account.stash.push(...Array(6).fill("weaponParts"), "gear", "gear");
   });
