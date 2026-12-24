@@ -8,6 +8,7 @@ import {
   cashRig,
   moduleLevel,
   moduleLimit,
+  moduleOffer,
   modules,
   nextRoom,
   nextStash,
@@ -51,9 +52,9 @@ const nameOf = (id) => items[id].name.split(" •")[0];
 const madeText = (out) => (out.length > 1 ? out.length + " × " : "") + nameOf(out[0]);
 
 // `scene` draws the bunker, `changed` saves and plays a sound, `openStash`
-// leads to the Stash tab, `paint` fills item pictures and `reveal` shows what
+// leads to the Stash tab, `openShop` to the modules in the shop, `paint` fills item pictures and `reveal` shows what
 // was in a crate.
-export function showBase(root, account, { scene, changed, openStash, paint, reveal }) {
+export function showBase(root, account, { scene, changed, openStash, openShop, paint, reveal }) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let fresh = null,
     choosing = false;
@@ -443,19 +444,26 @@ export function showBase(root, account, { scene, changed, openStash, paint, reve
     return (
       "<h3>" +
       (id ? "Change module" : "Empty room") +
-      "</h3><p>Pick one of six modules. Moving them is free and they keep their level.</p>" +
+      "</h3><p>Buy modules in the shop. Moving them is free and they keep their level.</p>" +
       '<div class="bsModules">' +
       Object.entries(modules)
         .map(([key, { name, text }]) => {
           const at = account.base.modules.indexOf(key) + 2;
+          const { state, price } = moduleOffer(account, key),
+            mine = state === "owned" || state === "placed";
           return (
-            '<button data-module="' +
+            "<button " +
+            (mine ? 'data-module="' : 'class="sale" data-shop="') +
             key +
             '"' +
             (key === id ? ' aria-pressed="true"' : "") +
             "><b>" +
             name +
-            (at > 1 ? "<em>Room " + at + "</em>" : "") +
+            (at > 1
+              ? "<em>Room " + at + "</em>"
+              : mine
+                ? ""
+                : "<em>Shop · " + credits(price) + "</em>") +
             "</b><small>" +
             text +
             "</small></button>"
@@ -519,11 +527,20 @@ export function showBase(root, account, { scene, changed, openStash, paint, reve
   }
   draw();
   return {
+    // A module from the shop looks for its room: an empty one if there is any.
+    offer(id) {
+      const empty = account.base.modules.indexOf(null);
+      picked = (empty < 0 || empty > account.base.rooms - 2 ? 0 : empty) + 2;
+      choosing = true;
+      draw();
+      root.querySelector('[data-module="' + id + '"]')?.focus({ preventScroll: true });
+    },
     act(button) {
-      const { pick, buy, module, stash: open, start, take, upgrade: raise, cash, card } = button.dataset,
+      const { pick, buy, module, shop, stash: open, start, take, upgrade: raise, cash, card } = button.dataset,
         now = Date.now(),
         id = moduleIn(picked);
       if (open !== undefined) return openStash();
+      if (shop) return openShop(shop);
       if (pick) {
         choosing = false;
         picked = isNaN(pick) ? pick : +pick;
@@ -570,7 +587,7 @@ export function showBase(root, account, { scene, changed, openStash, paint, reve
           pick
             ? '.bsLabel[data-pick="' + pick + '"]'
             : focus[0] === "choose"
-              ? "[data-module]"
+              ? "[data-module], [data-shop]"
               : ".bsPanel button:not(:disabled)",
         )
         ?.focus({ preventScroll: true });

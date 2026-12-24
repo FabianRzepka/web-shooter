@@ -557,16 +557,17 @@ export function baseScene(renderer) {
       point.set(x, y, z).project(camera);
       return [(point.x + 1) / 2, (1 - point.y) / 2];
     },
-    // Picture of a room or a stash size for the unlock lists.
+    // Picture of a module or a stash size for the unlock lists and the shop.
     picture(kind, id, w, h) {
       const base = newBase();
-      if (kind === "room") {
-        base.rooms = +id;
+      const place = Math.min(Object.keys(builders).indexOf(id) + 2, base.modules.length + 1);
+      if (kind === "module") {
+        base.rooms = place;
         base.cards = 3;
-        base.modules[id - 2] = Object.keys(builders)[id - 2];
+        base.modules[place - 2] = id;
       } else base.stash = +id;
       build(base);
-      const [x, , z] = roomCentre(kind === "room" ? +id : 1);
+      const [x, , z] = roomCentre(kind === "module" ? place : 1);
       frame(new T.Vector3(x, 0.55, z), 5.4, w / h);
       const target = new T.WebGLRenderTarget(w, h, { depthBuffer: false });
       expose(target, w, h);

@@ -241,7 +241,7 @@ import ridgeShot from "./assets/ridge-shot.wav?url";
 import ridgeQuiet from "./assets/ridge-quiet.wav?url";
 import { categories, shopView, trade } from "./shop.js";
 import { openedBetween, skinWonText } from "./unlocks.js";
-import { sizeStash, stashFits, storeAll } from "./base.js";
+import { buyModule, modules, sizeStash, stashFits, storeAll } from "./base.js";
 import { baseScene } from "./baseScene.js";
 import { basePicture } from "./basePictures.js";
 import { showBase } from "./baseView.js";
@@ -744,6 +744,11 @@ function openBase() {
   page = showBase(modal, account, {
     scene: (bunker ??= baseScene(renderer)),
     openStash: () => openTab("stash"),
+    openShop(id) {
+      shopCategory = "Base";
+      openTab("shop");
+      modal.querySelector('[data-look="module:' + id + '"]')?.scrollIntoView({ block: "center" });
+    },
     paint: paintItems,
     reveal: (name, list) =>
       openCrate($("veil"), name, list, { paint: paintItems, sound: levelSounds }),
@@ -789,7 +794,7 @@ function paintItems(root) {
   for (const holder of root.querySelectorAll("[data-look] > i")) {
     const { look, worn, large } = holder.parentElement.dataset;
     const [kind, name] = look.split(":");
-    if (kind === "room" || kind === "stash") {
+    if (["room", "stash", "module"].includes(kind)) {
       holder.innerHTML = basePicture(kind, name);
       continue;
     }
@@ -2941,8 +2946,7 @@ function renderShop(message = "") {
   const tabs = modal.querySelector("nav")?.scrollLeft ?? 0;
   modal.innerHTML = shopView(account, shopCategory, icon, message);
   modal.querySelector("nav").scrollLeft = tabs;
-  preview ??= studio(renderer, actor);
-  preview(p, account.skins);
+  paintItems(modal);
   if (message) modal.querySelector(".stockGrid").scrollTop = scroll;
 }
 function bag(c) {
@@ -3932,6 +3936,23 @@ modal.onclick = (e) => {
       return renderShop();
     }
     if (e.detail > 1) return;
+    const { build, site } = b.dataset;
+    if (site) {
+      openTab("base");
+      if (!account.base.modules.includes(site) && account.base.rooms > 1) page.offer(site);
+      return;
+    }
+    if (build) {
+      if (!buyModule(account, build)) return;
+      const saved = save();
+      displayKit();
+      levelSounds.prize();
+      return renderShop(
+        modules[build].name +
+          " bought. Place it in a room of your base." +
+          (saved ? "" : " Session only — storage unavailable."),
+      );
+    }
     if (trade(account, id, qty)) {
       const saved = save();
       displayKit();
