@@ -46,7 +46,6 @@ export const watchtowers = [
 export const vehicles = [
   [-57, -66],
   [84, -37],
-  [94, 91],
 ];
 // Screen each insertion from the center and neighboring spawns.
 export const spawnCover = spawnPoints.flatMap(({ x, z, yaw }) => {
@@ -83,11 +82,9 @@ export const barricades = [
   [-25, 7, 0.6, 5, 1.3],
   [-8, -20, 5, 0.6, 1.66],
   [8, 20, 0.6, 5, 1.2],
-  // Bunker site.
-  [71, 88, 6, 0.6, 1.2],
-  [90, 86, 5, 0.6, 1.5],
-  [76, 100, 0.6, 5, 1.3],
-  [87, 98, 5, 0.6, 1.15],
+  // Bunker yard.
+  [70, 82.6, 5, 0.6, 1.2],
+  [91.5, 79.6, 5, 0.6, 1.5],
   // Cover for the open ground, a few steps from the roads.
   [-66, -30, 5, 0.6, 1.5],
   [-84, -34, 0.6, 5, 1.7],
@@ -139,9 +136,8 @@ export const stacks = [
   [18.4, -18],
   [6.5, 5.5],
   [-26, -21],
-  [64, 87],
-  [70, 107],
-  [94, 99],
+  [63, 81],
+  [96, 82.6],
   [-98, -86],
   [-92, -60],
   [-40, -52],

@@ -18,9 +18,9 @@ Choose **TDM 8 vs 8** in the main menu, pick a helmet and body armor, then a cla
 
 ## Your first raid
 
-You enter at one of eight points along the edge of the map, drawn for each raid. Press **M** for the raid map with the five locations: Barracks, Hospital, Works, Depot and Bunker site. Only the tunnel farther from your start is open, either the north-east or the south-west one. The HUD points to it, and a shutter closes the other. Hold the circle around the green flare for four seconds to extract before the twelve-minute timer expires. The chest near your start contains pistol ammo, a medkit, a bandage and one extra supply. Open it with **E**, select **Take all**, then press **Tab** to continue. You can extract without loot.
+You enter at one of eight points along the edge of the map, drawn for each raid. Press **M** for the raid map with the five locations: Barracks, Hospital, Works, Depot and Bunker. Only the tunnel farther from your start is open, either the north-east or the south-west one. The HUD points to it, and a shutter closes the other. Hold the circle around the green flare for four seconds to extract before the twelve-minute timer expires. The chest near your start contains pistol ammo, a medkit, a bandage and one extra supply. Open it with **E**, select **Take all**, then press **Tab** to continue. You can extract without loot.
 
-Each raid draws 34 containers from 71 places, so a crate you found last time may be missing. Most stand inside the locations: medical supplies in the Hospital, tools in the Works, weapons in the Barracks. The rest are caches in the woods and between the hills.
+Each raid draws 38 containers from 74 places, so a crate you found last time may be missing. Most stand inside the locations: medical supplies in the Hospital, tools in the Works, weapons in the Barracks. The rest are caches in the woods and between the hills. In the Bunker one of three back rooms, a different one each raid, stays behind a sealed door that needs a keycard. Keycards are not in the game yet.
 
 Two abandoned cabins stand away from the locations, one south-west and one north-east of the Depot. Enter them from the south. Each weapon case holds a primary rifle with matching ammunition. Patrols do not visit the cabins. Use the concrete barriers and parked vehicles for cover when crossing the outpost. Approach the back of a Humvee and press **E** to search its three-cell trunk.
 
@@ -28,7 +28,7 @@ Two abandoned cabins stand away from the locations, one south-west and one north
 
 **Extraction** keeps magazines and medical supplies in the kit and stores other pocket items in the stash. Reloading consumes one matching magazine and discards any rounds left in the old one. Sell valuables manually in the Stash. Equipped gear, reserve ammunition and consumables carry over. Long weapons fill three cells. Drag one to slot 1 or click it to exchange it for your primary. Defeated opponents leave searchable field packs.
 
-**Opponents.** Thirteen mercenaries guard the five locations and share sightings with nearby allies. Three independent AI operators start at other points along the edge than you. This is a single-player raid. The operators compete with each other, the mercenaries and you. They search containers, can use medicine behind cover and may leave through the open tunnel after about four minutes. Their kills do not count towards your XP.
+**Opponents.** Sixteen mercenaries guard the five locations and share sightings with nearby allies. Three independent AI operators start at other points along the edge than you. This is a single-player raid. The operators compete with each other, the mercenaries and you. They search containers, can use medicine behind cover and may leave through the open tunnel after about four minutes. Their kills do not count towards your XP.
 
 Both groups look for cover, peek and try to flank. They turn towards a target before firing and search its last known position when they lose sight of it.
 
@@ -154,6 +154,7 @@ Both `dist/` and the separate single-file `offline/` build are generated locally
 
 - `src/locations.js` lists the locations, roads, guard posts and container places as plain data, and draws the containers of a raid.
 - `src/sector.js` defines the tunnel boundaries, reinforcement routes and lock rules. `src/structures.js` builds the barracks, `src/battlefield.js` creates vehicles, cover, cabins and the military compound, and `src/gateways.js` creates the tunnels and flares. Run `node scripts/sector-check.mjs` with the development server running to check the raid in Chrome.
+- `src/bunkerPlan.js` holds the floor plan of the bunker: walls, rooms, doors, lamps and the earth around it. `src/bunker.js` builds it, `src/bunkerLight.js` lights it inside the materials without adding a light to the scene, and `src/doors.js` switches doors between a wall and an open way. Run `node scripts/bunker-check.mjs` with the development server running to check its doors, camera, roof and guards in Chrome.
 - `src/collision.js` indexes static walls for movement and short rays. `src/detail.js` shares lower-detail geometry across distant bots. Scenery batches keep close and distant variants in one buffer.
 - `src/navigation.js` builds a clearance grid and finds paths around cover. `src/ai.js` handles awareness, target selection, movement and tactics. Run `node scripts/ai-check.mjs` with the development server running to simulate 90 seconds of a raid in Chrome.
 - `src/game.js` handles simulation, input, camera, bots and game states.

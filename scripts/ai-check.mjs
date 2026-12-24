@@ -148,7 +148,7 @@ try {
   );
   console.log(summary);
   assert.ok(summary.steady);
-  assert.equal(summary.active, 16);
+  assert.equal(summary.active, 19);
   assert.equal(summary.rivals, 3);
   assert.deepEqual(summary.badRoutes, []);
   assert.ok(summary.strayed < 12);

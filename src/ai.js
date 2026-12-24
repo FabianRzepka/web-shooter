@@ -5,6 +5,8 @@ import { exits, raidTime, spawnPoints } from "./rules.js";
 
 // Guards stay around their post, so they never leave their location.
 export const posts = locations.flatMap((l) => l.posts);
+// Places on both sides of a doorway, so that guards walk through it.
+const rounds = locations.flatMap((l) => l.rounds ?? []);
 export const rivals = 3;
 // Rivals head for the exit after about a third of the raid.
 const leaving = Math.round(raidTime * 0.344);
@@ -304,6 +306,16 @@ export function tactics(
       b.order = "watch";
       b.pauseTime = 0.7 + rng() * 1.7;
       return;
+    }
+    const own = rounds.filter(([x, z]) => distance(b, { x, z }) < 11.5);
+    if (own.length && rng() < 0.5) {
+      const [x, z] = own[Math.floor(rng() * own.length)];
+      if (
+        distance({ x, z }, location(b)) > 3 &&
+        free(b, { x, z }) &&
+        travel(b, "patrol", { x, z }, 26)
+      )
+        return;
     }
     for (let j = 0; j < 6; j++) {
       const a = rng() * Math.PI * 2,

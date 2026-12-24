@@ -61,8 +61,8 @@ test("an abrupt change of target does not reverse a full speed turn in one frame
   assert.ok(b.turnSpeed < 0);
 });
 
-test("thirteen mercenaries share a side, three independent rivals start away from the player", () => {
-  assert.equal(posts.length, 13);
+test("sixteen mercenaries share a side, three independent rivals start away from the player", () => {
+  assert.equal(posts.length, 16);
   assert.equal(spawnPoints.length, 8);
   for (const seed of [0, 0.2, 0.4, 0.6, 0.8, 0.99999]) {
     const { start, rivals: points } = deployment(() => seed);

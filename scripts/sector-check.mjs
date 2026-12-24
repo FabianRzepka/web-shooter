@@ -72,7 +72,7 @@ try {
     ];
   });
   console.log("Deployment", info);
-  assert.deepEqual(info, [["goldKey"], 0, start.x, start.z, 34, 16]);
+  assert.deepEqual(info, [["goldKey"], 0, start.x, start.z, 38, 19]);
   // Check real interaction prompts at unobstructed approaches to every place,
   // over as many draws as it takes to see them all.
   const [blocked, tried] = await run(async () => {
@@ -248,10 +248,10 @@ try {
   });
   await snap("camp");
   await run(() => {
-    debugGame.state.pos.set(88, 0, 98);
-    debugGame.look(0.6, -0.1);
+    debugGame.state.pos.set(80, 0, 78);
+    debugGame.look(Math.PI, -0.1);
   });
-  await snap("humvee");
+  await snap("bunker");
   await run(() => {
     debugGame.state.pos.set(-57, 0, -62.2);
     debugGame.look(0, -0.12);
@@ -324,7 +324,7 @@ try {
     const s = debugGame.state;
     return [s.safe.phase, s.p.bag, s.bots.filter((b) => b.hp > 0).length];
   });
-  assert.deepEqual(alarm, ["opening", [], 19]);
+  assert.deepEqual(alarm, ["opening", [], 22]);
   await snap("alarm");
   const report = await run(() => {
     const s = debugGame.state,
@@ -426,7 +426,7 @@ try {
         active.every((b) => b.root.position.distanceTo(pos) > 22),
       ];
     }),
-    ["locked", 0, 0, 0, 16, true],
+    ["locked", 0, 0, 0, 19, true],
   );
   await key("m");
   assert.ok(!(await page.locator(".mapLegend").innerText()).includes("safe"));

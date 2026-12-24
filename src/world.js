@@ -9,6 +9,8 @@ import { drawPlaces, locations, places, roads, warehouses } from "./locations.js
 import { supplyTypes } from "./loot.js";
 import { outskirts } from "./outskirts.js";
 import { signs } from "./signs.js";
+import { buildBunker } from "./bunker.js";
+import { bunkerWalls, corridor, drawSealed, east, front, indoors, onRoof } from "./bunkerPlan.js";
 import { crateRows } from "./crates.js";
 import { skyShader, cloudTexture, boulder, ridges } from "./landscape.js";
 import * as T from "three";
@@ -105,9 +107,10 @@ function insideBuilding(x, z) {
 export function stepSound(x, z, support, practice) {
   if (support) {
     if (support.surface === "wood") return "step";
+    if (support.surface === "earth") return "stepGrass";
     return support.surface === "stone" ? "stepConcrete" : "stepMetal";
   }
-  if (practice || insideBuilding(x, z)) return "stepConcrete";
+  if (practice || insideBuilding(x, z) || indoors(x, z)) return "stepConcrete";
   return nearRoad(x, z, 2.5) ? "step" : "stepGrass";
 }
 
@@ -730,6 +733,7 @@ export async function createWorld(scene, loading) {
     box(stat, metal, x - w * 0.26, 6.14, z, 1.327, 0.17, 1.05);
   }
   warehouses.forEach((b) => base(...b));
+  const bunker = buildBunker(scene, stat, { block, label, earth });
   const tubes = new T.InstancedMesh(
     new T.BoxGeometry(1.12, 0.039, 0.018),
     flat(0xffedc7),
@@ -1011,12 +1015,19 @@ export async function createWorld(scene, loading) {
     c.place ??= places.find(
       (p) => p.type === c.type && Math.hypot(p.x - c.x, p.z - c.z) < 0.1,
     );
+  // Concrete of the bunker that no plant grows through.
+  const slabs = bunkerWalls.filter((w) => ["bank", "blast", "shaft"].includes(w.kind));
+  const paved = (x, z, r) =>
+    (x > east && x < east + 8 + r && Math.abs(z - (corridor.north + corridor.south) / 2) < 2 + r) ||
+    (Math.abs(x - 80) < 15 && z > front - 0.7 - r && z < front + 0.7 + r) ||
+    slabs.some((w) => Math.abs(x - w.x) < w.w / 2 + r && Math.abs(z - w.z) < w.d / 2 + r);
   // Woods cover the ground between the locations. Clearings follow a slow
   // wave, and the belt along the edge stays denser.
   for (let i = 0; i < 2600 && trees.length < 360; i++) {
     const x = (rand() * 2 - 1) * (limit - 2),
       z = north + 2 + rand() * (south - north - 4),
       h = 5 + rand() * 7.5;
+    if (paved(x, z, 1.6) || onRoof(x, z)) continue;
     const edge = Math.max(Math.abs(x) / limit, Math.abs(z) / south);
     const wood =
       Math.sin(x * 0.061 + 1.3 * Math.sin(z * 0.043)) +
@@ -1044,6 +1055,7 @@ export async function createWorld(scene, loading) {
     )
       continue;
     if (nearRoad(x, z, 2.57 + rand() * 0.53) || insideBuilding(x, z)) continue;
+    if (paved(x, z, 0.4)) continue;
     const h = 0.18 + rand() ** 1.6 * 0.36;
     const flowers = rand() < 0.085;
     plants.tuft(x, z, h, rand() * 6.28, flowers);
@@ -1098,10 +1110,15 @@ export async function createWorld(scene, loading) {
         light.position.distanceToSquared(camera.position) < (42 * zoom) ** 2;
     updateStaticDetail(levels, camera, zoom);
     updateStaticDetail(crates.levels, camera, zoom);
+    bunker.update(camera, zoom);
   }
   // Choose the supplies of a raid. The list keeps its identity for the bots.
   function arrange(insertion, exit, rng) {
-    const chosen = new Set(drawPlaces(rng, insertion));
+    const sealed = drawSealed(rng);
+    bunker.sealed = sealed;
+    bunker.reader = bunker.readerAt(sealed);
+    bunker.doors.seal(sealed);
+    const chosen = new Set(drawPlaces(rng, insertion, sealed));
     containers.length = 0;
     const rows = new Map();
     for (const c of caches) {
@@ -1129,6 +1146,7 @@ export async function createWorld(scene, loading) {
     sky,
     sun,
     vault,
+    bunker,
     animateFlares: gates.animate,
     updateDetail,
   };

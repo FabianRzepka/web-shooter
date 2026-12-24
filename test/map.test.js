@@ -14,6 +14,7 @@ import {
 import { exits, farExit, spawnPoints } from "../src/rules.js";
 import { barricades, fence, limit, tunnels, vehicles } from "../src/sector.js";
 import { cargoWalls, deliveries } from "../src/freight.js";
+import { bunkerWalls } from "../src/bunkerPlan.js";
 import { posts } from "../src/ai.js";
 import { navigation } from "../src/navigation.js";
 import { setWall } from "../src/collision.js";
@@ -32,10 +33,10 @@ test("Five locations stand clearly apart and keep their guards", () => {
       if (a !== b) assert.ok(between(a, b) >= 85, a.id + " " + b.id);
     for (const [x, z] of a.posts) assert.equal(locationAt(x, z), a);
   }
-  assert.equal(posts.length, 13);
+  assert.equal(posts.length, 16);
 });
 
-test("Insertions lie far from the exits and the bunker site", () => {
+test("Insertions lie far from the exits and the bunker", () => {
   const bunker = locations.find((l) => l.id === "bunker");
   assert.equal(spawnPoints.length, 8);
   for (const p of spawnPoints) {
@@ -56,7 +57,7 @@ test("Every raid draws the planned supplies, mostly away from the roads", () => 
     const start = spawnPoints[i % spawnPoints.length];
     const active = drawPlaces(rng, start);
     assert.equal(new Set(active).size, active.length);
-    assert.equal(active.length, 34);
+    assert.equal(active.length, 38);
     for (const l of [...locations, { id: "wild", active: wild.active }])
       assert.equal(active.filter((p) => p.at === l.id).length, l.active);
     const starter = active.filter((p) => p.at === "start");
@@ -115,6 +116,7 @@ function solids() {
       add(x + s * (w / 4 + 1), z + d / 2, w / 2 - 2, 0.25, 4.4);
     }
   }
+  for (const { x, z, w, d, h, y } of bunkerWalls) add(x, z, w, d, h, y);
   walls.push(...deliveries.flatMap(cargoWalls));
   return walls;
 }

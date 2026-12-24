@@ -25,7 +25,7 @@ test("Insertions, locations, cabins, supplies and extraction lanes stay level", 
       for (let z = t.north; z <= t.south; z++) assert.equal(elevation(x, z), 0);
 });
 
-test("The ridge shields the bunker site and breaks low lines of fire", () => {
+test("The ridge shields the bunker and breaks low lines of fire", () => {
   const { x, z } = locations.find((l) => l.id === "bunker");
   const eye = new Vector3(x, 1.35, z);
   // Hills close the west, the south and the east. The road enters from the north.

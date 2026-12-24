@@ -28,6 +28,7 @@ import {
 } from "./sector.js";
 import { exits, arms, durability } from "./rules.js";
 import { locationAt, locations } from "./locations.js";
+import { back, east, entrance, front, inner, rooms, service, vaults, west } from "./bunkerPlan.js";
 export const $ = (id) => document.getElementById(id);
 const shapes = {
   shield:
@@ -385,6 +386,16 @@ export function mapDraw(trees) {
     t.fillStyle = "#8c8380";
     t.fillRect(x, z - d / 2, w / 2, d);
   }
+  // The bunker lies below its roof, so its plan is drawn with the rooms.
+  t.fillStyle = "#2a3532";
+  t.fillRect(west - 0.8, front - 0.8, east - west + 1.6, back - front + 1.6);
+  t.fillStyle = "#c9b6a1";
+  for (const { x0, x1, z0, z1 } of rooms)
+    t.fillRect(x0 + 0.35, z0 + 0.35, x1 - x0 - 0.7, z1 - z0 - 0.7);
+  for (const { x, z } of [...vaults, ...inner]) t.fillRect(x - 1.1, z - 0.5, 2.2, 1);
+  t.fillStyle = "#84eacc";
+  t.fillRect(entrance.x - entrance.w / 2, front - 1.4, entrance.w, 2);
+  t.fillRect(east - 0.6, service.z - service.w / 2, 2, service.w);
   t.fillStyle = "#333b37";
   for (const [x, z, w, d] of barricades) t.fillRect(x - w / 2, z - d / 2, w, d);
   for (const [x, z] of vehicles) t.fillRect(x - 1.25, z - 2.5, 2.5, 5);

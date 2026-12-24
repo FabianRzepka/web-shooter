@@ -1,6 +1,7 @@
 // The raid map as plain data: locations, roads and the places where supplies
 // can stand. No DOM or rendering here, so tests can read the layout.
 import { spawnPoints } from "./rules.js";
+import { drawSealed } from "./bunkerPlan.js";
 
 // w and d span the area that counts as the location. Its supplies are drawn
 // from `places`, and at most `roadside` of them stand close to a road.
@@ -136,25 +137,41 @@ export const locations = [
   },
   {
     id: "bunker",
-    name: "BUNKER SITE",
+    // The yard and the building, see bunkerPlan.js. The last three places
+    // belong to the rooms that can be locked.
+    name: "BUNKER",
     x: 80,
-    z: 95,
-    w: 38,
-    d: 32,
+    z: 93.5,
+    w: 28,
+    d: 29,
     color: 0xb08a3c,
-    active: 2,
-    roadside: 0,
+    active: 6,
+    roadside: 1,
     posts: [
-      [74, 92],
-      [87, 103],
+      [74, 82.5],
+      [90, 82],
+      [80, 95],
+      [73, 99.6],
+      [88, 98.6],
+    ],
+    // Guards also walk between these, through both entrances.
+    rounds: [
+      [79.4, 84],
+      [80.6, 88.6],
+      [79, 98.6],
+      [91.4, 99.4],
+      [98.6, 98.8],
     ],
     places: [
-      [66, 104, "arms"],
-      [94, 105, "tools"],
-      [80, 108, "field"],
-      [94, 93.58, "trunk"],
+      [84.7, 87.15, "arms"],
+      [91.6, 87.15, "tools"],
+      [67.1, 92.78, "locker"],
+      [68.2, 92.78, "locker"],
+      [92.7, 101.7, "arms", false, "A"],
+      [82.7, 101.7, "medical", false, "B"],
+      [72.9, 101.7, "field", false, "C"],
     ],
-    signs: [[73.5, 84.5, Math.PI]],
+    signs: [[86, 80.6, Math.PI]],
   },
 ];
 
@@ -195,7 +212,14 @@ export const starters = spawnPoints.map(({ x, z, yaw }) => [
 ]);
 
 const record = (at, places) =>
-  places.map(([x, z, type, always = false]) => ({ x, z, type, at, always }));
+  places.map(([x, z, type, always = false, room]) => ({
+    x,
+    z,
+    type,
+    at,
+    always,
+    ...(room && { room }),
+  }));
 export const places = [
   ...locations.flatMap((l) => record(l.id, l.places)),
   ...record("wild", wild.places),
@@ -327,14 +351,19 @@ function shuffled(list, rng) {
   }
   return out;
 }
-// The places that hold supplies in one raid.
-export function drawPlaces(rng = Math.random, insertion = spawnPoints[0]) {
+// The places that hold supplies in one raid. The locked room of the bunker
+// has none.
+export function drawPlaces(
+  rng = Math.random,
+  insertion = spawnPoints[0],
+  sealed = drawSealed(rng),
+) {
   const active = [];
   for (const { id, active: wanted, roadside: near } of [
     ...locations,
     { id: "wild", active: wild.active, roadside: 0 },
   ]) {
-    const own = places.filter((p) => p.at === id);
+    const own = places.filter((p) => p.at === id && p.room !== sealed);
     const chosen = own.filter((p) => p.always);
     let left = near;
     for (const p of shuffled(own, rng)) {

@@ -384,6 +384,7 @@ await loading(76, "Initializing physics…");
 const raidFalls = await createFalls(world.walls, terrainCollider),
   arenaFalls = await createFalls(arena.walls);
 let falls = raidFalls;
+raid.bunker.doors.watch(raidFalls.refresh);
 await loading(80, "Loading operators…");
 const patrolCount = posts.length + rivals;
 let safe, puzzle;
@@ -503,6 +504,7 @@ const ai = tactics(
   [],
   () => way,
 );
+raid.bunker.doors.watch(ai.nav.refresh);
 const teamAI = tactics(
   navWalls,
   squad,
@@ -1048,7 +1050,11 @@ function move(v, dx, dz, r) {
   // Follow the surface after horizontal collision resolution. Keep stair,
   // crate and airborne heights independent of the slope underneath.
   if (world === raid) {
-    const y = groundAt(v);
+    let y = groundAt(v);
+    // The ground drops to the floor right behind the edge of the bunker roof.
+    if (y < v.y - 0.02)
+      for (const w of nearby(v))
+        if (Math.abs(w.h - v.y) < 0.02 && footprint(w, v.x, v.z)) y = w.h;
     if (v.y < y || ((v !== pos || jump.grounded) && v.y === previousGround))
       v.y = y;
   }
@@ -1419,6 +1425,7 @@ function hud() {
         : p.bag.includes("goldKey")
           ? "<kbd>E</kbd> Fit golden key"
           : "Safe locked · Golden key required";
+  else if (near?.reader) prompt = "Sealed door · Keycard required";
   else if (near === safe)
     prompt =
       "<kbd>E</kbd> " + (stocked(safe) ? "Search barracks safe" : "Empty safe");
@@ -2526,6 +2533,14 @@ function step(dt) {
     Math.hypot(pos.x - safe.x, pos.z - safe.z) < 2.65
   )
     near = safe;
+  const { reader } = raid.bunker;
+  if (
+    !near &&
+    world === raid &&
+    pos.y < 1 &&
+    Math.hypot(pos.x - reader.x, pos.z - reader.z) < 1.8
+  )
+    near = reader;
   if (supply) {
     const { id } = supply,
       result = tickSupply(p, supply, dt, near);
@@ -2763,6 +2778,10 @@ function tacticalMap() {
   drawMap(pos.x, pos.z, yaw, way, safeMarked(), $("chart"), sensed);
 }
 function interact() {
+  if (near.reader) {
+    beep(180, 0.16, 0.05, "square");
+    return message("Keycard required");
+  }
   if (near !== safe || safe.phase === "open") return bag(near);
   if (safe.phase === "opening") return;
   if (!p.bag.includes("goldKey")) return message("Golden key required");

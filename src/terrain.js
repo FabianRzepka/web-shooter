@@ -1,5 +1,6 @@
 import { spawnPoints } from "./rules.js";
 import { locations, places } from "./locations.js";
+import { back, east, earthwork, onRoof, top, west } from "./bunkerPlan.js";
 import {
   barricades,
   lumber,
@@ -114,6 +115,13 @@ for (const [x, z] of stacks) level(x + 0.7, z, 3, 2, 5);
 for (const [x, z] of outcrops) level(x + Math.sign(x) * 1.1, z, 4, 2, 5);
 for (const [x, z, n] of rails) level(x + Math.sign(x) * n, z, 2 * n, 1, 5);
 for (const [x, z] of lumber) level(x, z, 3, 5, 5);
+// Earth covers three sides of the bunker. The yard in front stays level.
+level(80, 80, 40, 12, 6);
+for (let z = 60; z <= back + 16; z++)
+  for (let x = west - 20; x <= east + 26; x++) {
+    const i = (z + groundDepth / 2) * stride + x + groundWidth / 2;
+    if (z >= 80) heights[i] = earthwork(x, z, heights[i]);
+  }
 for (const h of heights) peak = Math.max(peak, h);
 
 export function elevation(x, z) {
@@ -131,6 +139,9 @@ export function elevation(x, z) {
     ? heights[k] * (1 - u - v) + b * u + c * v
     : heights[k + stride + 1] * (u + v - 1) + b * (1 - v) + c * (1 - u);
 }
+
+// The height that carries plants, which also grow on the roof of the bunker.
+export const surface = (x, z) => (onRoof(x, z) ? top : elevation(x, z));
 
 // Rapier stores the Z samples of each X column consecutively.
 export function terrainCollider(R) {

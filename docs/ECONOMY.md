@@ -376,5 +376,6 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — The base opened and gave the stash a size. Rooms and stash levels are the first large use for credits besides gear.
 - **2026-12-24** — Missions, skills and 14 new valuables arrived. The new items took the place of some tokens and microchips. Valuables of a whole map without the safe went from about 137,000 to 145,000 cr with tags included, computed from simulated averages per container.
 - **2026-12-24** — The bigger map draws 34 containers per raid instead of 41 fixed ones. Valuables of a full clear without the safe and without opponents went from about 139,000 to 136,000 cr, averaged over 20,000 raids with `rollSupply`. Prices and loot tables stayed the same.
+- **2026-12-24** — The bunker holds 6 containers instead of 2, so a raid draws 38 instead of 34. Valuables of a full clear, counted as above with the current loot tables, went from about 154,000 to 169,000 cr. The bunker holds 26,000 cr of them instead of 11,000. Prices and loot tables stayed the same.
 
 After changing this system, run `node --test test/base.test.js test/production.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
