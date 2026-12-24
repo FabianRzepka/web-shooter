@@ -8,6 +8,15 @@ export function detailLevel(distanceSq, zoom, current, radius = 0) {
   return distanceSq > far * far ? 2 : distanceSq > middle * middle ? 1 : 0;
 }
 
+// Hidden objects still update the matrices of all their children every frame.
+// Skip that until they are shown again: the first visible frame catches up.
+export function restHidden(node) {
+  const update = node.updateMatrixWorld;
+  node.updateMatrixWorld = function (force) {
+    if (this.visible) update.call(this, force);
+  };
+}
+
 export function updateStaticDetail(levels, camera, zoom) {
   for (const cell of levels) {
     const { center, radius } = cell.bounds;

@@ -98,6 +98,28 @@ Fabian asked to optimize what stands out. Measure first, then change, and keep a
 - Likely candidates: batch size of static geometry on the larger map, small props and grass drawn too far away, signs as separate meshes, bots far from the player (rendering, animation and decisions), shadow casters outside the view.
 - Appearance at normal play distance stays the same, zoomed scopes included. Distant bots keep fighting and moving correctly. The count of visible lights never changes during a raid, because that recompiles every lit material.
 
+### Results
+
+Median of three runs per version, old and new map in turns, 500 frames per scene, 1920 × 1080, headless Chrome without a frame limit, the same random seed. Each cell shows before → after.
+
+| Scene | Draw calls | Triangles (k) | Frame median (ms) | Frame P95 (ms) | CPU per frame (ms) |
+|---|---|---|---|---|---|
+| Start | 357 → 227 | 666 → 661 | 5.9 → 4.9 | 9.0 → 7.2 | 4.9 → 3.7 |
+| Crossroads | 143 → 97 | 465 → 415 | 5.1 → 4.3 | 8.6 → 6.3 | 3.9 → 3.1 |
+| South | 137 → 112 | 434 → 370 | 4.9 → 4.5 | 6.6 → 6.9 | 3.6 → 3.3 |
+| West | 267 → 182 | 569 → 531 | 5.2 → 4.5 | 8.0 → 6.2 | 4.5 → 3.2 |
+| North | 292 → 181 | 602 → 600 | 5.1 → 4.6 | 7.2 → 6.6 | 3.9 → 3.3 |
+| Barracks | 79 → 65 | 361 → 254 | 4.5 → 4.4 | 5.7 → 6.2 | 3.3 → 3.2 |
+| Hospital | 100 → 76 | 387 → 287 | 4.7 → 4.7 | 6.0 → 6.7 | 3.3 → 3.3 |
+| Works | 162 → 118 | 503 → 452 | 4.9 → 4.4 | 6.1 → 9.0 | 3.6 → 3.6 |
+| Depot | 191 → 139 | 521 → 485 | 5.0 → 4.4 | 6.7 → 6.3 | 3.9 → 3.1 |
+| Bunker site | 54 → 49 | 330 → 190 | 4.6 → 4.0 | 6.3 → 6.0 | 3.3 → 2.8 |
+
+- The draw call targets are met in all scenes. P95 beats the values from before stage A at the start, the crossroads and in the west (8.3, 7.1 and 6.5 ms). South (6.8) and north (6.2) miss them by 0.1 and 0.4 ms. P95 of a single scene moved by up to 3 ms between runs, so differences of that size say little.
+- Signs share one mesh and one texture ([signs.js](../../src/signs.js)). The crates of a raid are merged per location when it starts ([crates.js](../../src/crates.js)). Static buildings and terrain props share one set of batches with 34 m cells. Pine batches grew to 44 m and grass to 28 m. The ground is drawn in 16 parts, so the parts outside the view and the shadow map are skipped.
+- Hidden objects no longer update their matrices (`restHidden` in [detail.js](../../src/detail.js)). More than half of the 3,300 scene nodes are hidden at any time, and the update took a sixth of the CPU time.
+- About 4 ms of a frame remain in every scene, also with 50 draw calls. That part does not depend on the map.
+
 ## Stage C, the bunker
 
 ![Floor plan](bunker.webp)

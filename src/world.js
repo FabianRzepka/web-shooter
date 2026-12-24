@@ -8,6 +8,8 @@ import { setWall } from "./collision.js";
 import { drawPlaces, locations, places, roads, warehouses } from "./locations.js";
 import { supplyTypes } from "./loot.js";
 import { outskirts } from "./outskirts.js";
+import { signs } from "./signs.js";
+import { crateRows } from "./crates.js";
 import { skyShader, cloudTexture, boulder, ridges } from "./landscape.js";
 import * as T from "three";
 import {
@@ -222,7 +224,8 @@ export async function createWorld(scene, loading) {
     land = group(scene),
     walls = [],
     containers = [],
-    trees = [];
+    trees = [],
+    boards = [];
   stat.userData.simple = true;
   function block(x, z, w, d, h, y = 0, surface = "metal") {
     walls.push({
@@ -259,9 +262,32 @@ export async function createWorld(scene, loading) {
   for (let i = 0; i < vertices.count; i++)
     vertices.setZ(i, elevation(vertices.getX(i), -vertices.getY(i)));
   relief.computeVertexNormals();
-  const floor = mesh(scene, relief, soil(ground), 0, 0, 0);
+  // The parts share their vertices, so those behind the camera cost nothing.
+  const floor = group(scene),
+    earth = soil(ground),
+    parts = 4;
   floor.rotation.x = -pi / 2;
-  floor.castShadow = false;
+  for (let row = 0; row < parts; row++)
+    for (let column = 0; column < parts; column++) {
+      const part = new T.BufferGeometry(),
+        index = [],
+        bounds = new T.Box3(),
+        at = new V();
+      for (const name of ["position", "normal", "uv"])
+        part.setAttribute(name, relief.attributes[name]);
+      const [left, right] = [0, 1].map((n) => ((column + n) * groundWidth) / parts);
+      const [top, bottom] = [0, 1].map((n) => ((row + n) * groundDepth) / parts);
+      for (let j = top; j < bottom; j++) {
+        // Two triangles per cell, in the order of PlaneGeometry.
+        const first = 6 * (j * groundWidth + left);
+        for (let k = first; k < first + 6 * (right - left); k++)
+          index.push(relief.index.getX(k));
+      }
+      for (const i of index) bounds.expandByPoint(at.fromBufferAttribute(vertices, i));
+      part.setIndex(index);
+      part.boundingSphere = bounds.getBoundingSphere(new T.Sphere());
+      mesh(floor, part, earth, 0, 0, 0).castShadow = false;
+    }
   ground.anisotropy = 4;
 
   seed = 173;
@@ -344,12 +370,14 @@ export async function createWorld(scene, loading) {
       z,
     );
     m.castShadow = false;
+    boards.push(m);
     return m;
   }
   // Broken mountain ridges, distant clouds and wooded slopes.
   await loading(30, "Growing vegetation…");
   const plants = vegetation(scene);
-  const porchLights = [];
+  const porchLights = [],
+    porchTubes = [];
   ridges(scene);
   // Keep the remaining seeded scenery independent from mountain detail.
   for (let i = 0; i < 665; i++) rand();
@@ -628,16 +656,7 @@ export async function createWorld(scene, loading) {
         0.155,
         0.018,
       );
-      box(
-        scene,
-        flat(0xffedc7),
-        x + s * 1.18,
-        3.2,
-        f + 0.771,
-        1.12,
-        0.039,
-        0.018,
-      ).castShadow = false;
+      porchTubes.push([x + s * 1.18, 3.2, f + 0.771]);
       porchLights.push(
         glow(scene, x + s * 1.18, 3.18, f + 0.81, 1.16, 0xffce73, 0.085),
       );
@@ -711,6 +730,15 @@ export async function createWorld(scene, loading) {
     box(stat, metal, x - w * 0.26, 6.14, z, 1.327, 0.17, 1.05);
   }
   warehouses.forEach((b) => base(...b));
+  const tubes = new T.InstancedMesh(
+    new T.BoxGeometry(1.12, 0.039, 0.018),
+    flat(0xffedc7),
+    porchTubes.length,
+  );
+  porchTubes.forEach((at, i) =>
+    tubes.setMatrixAt(i, new T.Matrix4().makeTranslation(...at)),
+  );
+  scene.add(tubes);
   await loading(40, "Building the outpost…");
   const vault = structures(scene, stat, { block, shadow, label });
   outskirts(stat, { shadow, block, label });
@@ -928,8 +956,7 @@ export async function createWorld(scene, loading) {
     last = [x, z];
   }
   // Every place owns a crate and a wall. arrange() shows those of this raid.
-  const crates = group(scene),
-    crateLevels = [],
+  const crates = crateRows(group(scene)),
     caches = [];
   function cache(place) {
     const { x, z, type } = place;
@@ -938,10 +965,11 @@ export async function createWorld(scene, loading) {
       w = locker ? 0.918 : 1.591,
       d = locker ? 0.672 : 0.896;
     const wall = block(x, z, w, d, h),
-      root = group(crates);
+      root = new T.Group();
     const model = locker ? "locker" : type === "medical" ? "medical" : "crate";
     placeProp(group(root, x, 0, z), model, "Model", supplyTypes[type][1]);
-    bake(root, 1e4, crateLevels);
+    const levels = [];
+    bake(root, 1e4, levels);
     const fx = group(scene, x, 0, z);
     if (!locker)
       box(fx, flat(0xbbccc2), 0, 0.626, 0.003, w + 0.057, 0.058, d + 0.065);
@@ -970,7 +998,10 @@ export async function createWorld(scene, loading) {
           0.037,
         ),
       );
-    caches.push({ x, z, type, locker, h, fx, sparkles, loot: [], place, wall, root });
+    // The lamps glow, so they cast no shadow.
+    fx.traverse((node) => (node.castShadow = false));
+    const crate = { mesh: root.children.at(-1), level: levels[0] };
+    caches.push({ x, z, type, locker, h, fx, sparkles, loot: [], place, wall, crate });
   }
   for (const place of places) if (place.type !== "trunk") cache(place);
   const gates = gateways(scene, stat, { block, label });
@@ -1055,31 +1086,39 @@ export async function createWorld(scene, loading) {
   }
   await loading(60, "Optimizing scenery…");
   const levels = [];
-  bake(stat, 27, levels);
+  // Rocks and trunks share the batches of the buildings around them.
+  stat.add(land);
+  bake(stat, 34, levels);
   const grass = plants.build();
-  bake(land, 34, levels);
+  signs(scene, boards.filter((m) => m.parent === scene));
   function updateDetail(camera, zoom) {
     grass(camera);
     for (const light of porchLights)
       light.visible =
         light.position.distanceToSquared(camera.position) < (42 * zoom) ** 2;
     updateStaticDetail(levels, camera, zoom);
-    updateStaticDetail(crateLevels, camera, zoom);
+    updateStaticDetail(crates.levels, camera, zoom);
   }
   // Choose the supplies of a raid. The list keeps its identity for the bots.
   function arrange(insertion, exit, rng) {
     const chosen = new Set(drawPlaces(rng, insertion));
     containers.length = 0;
+    const rows = new Map();
     for (const c of caches) {
       const on = chosen.has(c.place);
       if (c.wall) {
         setWall(c.wall, on);
-        c.root.visible = on;
       }
       c.fx.visible = on;
       if (on) containers.push(c);
       else c.loot = [];
+      if (!on || !c.crate) continue;
+      // Single caches stand too far apart to share a mesh.
+      const row = locations.some((l) => l.id === c.place.at) ? c.place.at : c;
+      if (!rows.has(row)) rows.set(row, []);
+      rows.get(row).push(c.crate);
     }
+    crates.show([...rows.values()]);
     gates.open(exit);
   }
   return {

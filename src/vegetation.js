@@ -170,9 +170,11 @@ export function vegetation(scene) {
     );
   };
   function batch(x, z, material, shadow) {
+    // Grass is hidden batch by batch at a short distance, trees never are.
+    const size = material === pine ? 44 : 28;
     const key = [
-      Math.floor(x / 28),
-      Math.floor(z / 28),
+      Math.floor(x / size),
+      Math.floor(z / size),
       material.id,
       shadow,
     ].join();

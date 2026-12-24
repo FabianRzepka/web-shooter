@@ -1,5 +1,5 @@
 import { placeProp } from "./assets/props.js";
-import { box, cyl, rod, group, flat, pi } from "./art.js";
+import { bake, box, cyl, rod, group, flat, pi } from "./art.js";
 import { finish } from "./surfaces.js";
 import { barracks, safeSpot } from "./sector.js";
 
@@ -146,6 +146,7 @@ function buildSafe(scene, stat, block) {
     box(bars, yellow, s * 0.39, 0.32, 0.14, 0.62, 0.27, 0.55, 0.04);
   const door = group(scene, x - 0.76, y + 0.95, z + 0.59);
   placeProp(door, "safe", "Door");
+  bake(door);
   const lamp = box(door, flat(0xffcb49), 1.2, 0.32, 0.16, 0.22, 0.085, 0.05);
   return { door, lamp, bars };
 }

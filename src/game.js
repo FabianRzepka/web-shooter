@@ -103,7 +103,7 @@ import {
 } from "./rules.js";
 import { contactPass } from "./contact.js";
 import { daylight } from "./daylight.js";
-import { operatorDetail } from "./detail.js";
+import { operatorDetail, restHidden } from "./detail.js";
 import { wallIndex, footprint, localRay, localPoint, pushOutside } from "./collision.js";
 import { createFalls } from "./falls.js";
 import { elevation, terrainDistance, terrainCollider } from "./terrain.js";
@@ -4257,6 +4257,7 @@ raid.updateDetail(camera, 1);
 // Team deathmatch fighters only join the scene in a match. Compile their
 // dyed gear now too.
 for (const b of squad) scene.add(...b.nodes);
+scene.children.forEach(restHidden);
 const shadersReady = renderWorld.warm(effectScale());
 // Generate the chart while the driver compiles the shaders.
 drawRegion($("region"), world.trees);
