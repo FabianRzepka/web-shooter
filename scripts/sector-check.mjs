@@ -1,6 +1,15 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-import { start, exits, itemInfo, items, ammoPool, magazines } from "../src/rules.js";
+import {
+  spawnPoints,
+  exits,
+  farExit,
+  itemInfo,
+  items,
+  ammoPool,
+  magazines,
+} from "../src/rules.js";
+import { cabins, places } from "../src/locations.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const browser = await chromium.launch({
@@ -45,6 +54,9 @@ try {
   await click("[data-tab=stash]");
   await click('.lootList [data-item="goldKey"]');
   await key("Tab");
+  // The first raid enters in the south, the second one in the north.
+  const start = spawnPoints[0];
+  await run(() => debugGame.enter(0));
   for (const id of ["start", "outpost", "deploy"]) await click("#" + id);
   await page.waitForFunction(() => debugGame.state.mode === "play");
   const info = await run(() => {
@@ -60,9 +72,11 @@ try {
     ];
   });
   console.log("Deployment", info);
-  assert.deepEqual(info, [["goldKey"], 0, start.x, start.z, 41, 12]);
-  // Check real interaction prompts at unobstructed approaches to every cache.
-  const blocked = await run(() => {
+  assert.deepEqual(info, [["goldKey"], 0, start.x, start.z, 34, 16]);
+  // Check real interaction prompts at unobstructed approaches to every place,
+  // over as many draws as it takes to see them all.
+  const [blocked, tried] = await run(async () => {
+    const { spawnPoints } = await import("/rules.js");
     const { pos, world, bots } = debugGame.state,
       spawn = pos.clone();
     const solid = world.walls.filter((w) => w.y < 1.91 && w.h > 0);
@@ -74,33 +88,48 @@ try {
     const failures = bots
       .filter((b) => !clear(b.x, b.z, 0.41))
       .map((b) => ["bot", b.x, b.z]);
-    for (const c of world.containers) {
-      let interact = false;
-      for (let j = 0; j < 8 && !interact; j++) {
-        const a = (j * Math.PI) / 4,
-          x = c.x + Math.sin(a) * 1.5,
-          z = c.z + Math.cos(a) * 1.5;
-        if (!clear(x, z, 0.33)) continue;
-        pos.set(x, 0, z);
-        debugGame.step(1 / 60);
-        interact = debugGame.state.near === c;
+    const seen = new Set();
+    for (let round = 0; round < 80; round++) {
+      world.arrange(
+        spawnPoints[round % spawnPoints.length],
+        debugGame.state.way,
+      );
+      for (const c of world.containers) {
+        if (seen.has(c)) continue;
+        seen.add(c);
+        let interact = false;
+        for (let j = 0; j < 8 && !interact; j++) {
+          const a = (j * Math.PI) / 4,
+            x = c.x + Math.sin(a) * 1.5,
+            z = c.z + Math.cos(a) * 1.5;
+          if (!clear(x, z, 0.33)) continue;
+          pos.set(x, 0, z);
+          debugGame.step(1 / 60);
+          interact = debugGame.state.near === c;
+        }
+        if (!interact) failures.push([c.type, c.x, c.z]);
       }
-      if (!interact) failures.push([c.type, c.x, c.z]);
     }
     pos.copy(spawn);
     for (const b of bots) b.wait = 999;
     debugGame.step(1 / 60);
-    return failures;
+    // Go on with a draw that uses the trunk beside the barracks gate.
+    const { rollSupply } = await import("/loot.js");
+    do world.arrange(debugGame.state.insertion, debugGame.state.way);
+    while (!world.containers.some((c) => c.x === -57));
+    for (const c of world.containers) c.loot = rollSupply(c.type);
+    return [failures, seen.size];
   });
   assert.deepEqual(blocked, []);
+  assert.equal(tried, places.length);
   await snap("start");
   await run(() => {
-    debugGame.state.pos.set(0, 0, 49);
+    debugGame.state.pos.set(10, 0, 43);
     debugGame.look(-0.15, -0.05);
   });
   await snap("open-road");
   await run(() => {
-    debugGame.state.pos.set(0, 0, 64);
+    debugGame.state.pos.set(12, 0, 118);
     debugGame.look(0, -0.115);
     debugGame.step(1 / 60);
   });
@@ -118,14 +147,14 @@ try {
       debugGame.state.velocity.set(0, 0, 0);
     };
     const s = debugGame.state;
-    s.pos.set(79, 0, -9);
+    s.pos.set(111, 0, -100);
     debugGame.look(Math.PI / 2, 0.02);
   });
   await snap("tunnel");
   const climb = await run(async () => {
     const { elevation } = await import("/terrain.js");
     const { pos, jump, velocity } = debugGame.state;
-    pos.set(0, 0, 64);
+    pos.set(8, 0, 66);
     debugGame.look(Math.PI, 0);
     let high = 0;
     for (const code of ["KeyW", "KeyS"]) {
@@ -141,41 +170,50 @@ try {
     }
     return [high, pos.y];
   });
-  assert.ok(climb[0] > 5 && climb[1] === 0, "Walk up and down the cottage hill");
+  assert.ok(climb[0] > 4 && climb[1] === 0, "Walk up and down the south hill");
   const freight = await run(() => {
     const { pos } = debugGame.state;
-    pos.set(-47, 0, -36);
-    debugGame.look(Math.PI / 2, 0);
+    pos.set(19, 0, 14.6);
+    debugGame.look(-Math.PI / 2, 0);
     walk("KeyW", 160);
     const west = pos.x;
-    pos.set(44, 0, -24);
+    pos.set(-25, 0, -5.6);
     debugGame.look(0, 0);
     walk("KeyW", 160);
     return [west, pos.z];
   });
-  assert.ok(freight[0] > -38 && freight[1] < -33, "Walk through both freight tunnels");
-  for (const { x, z } of exits) {
-    const tunnel = await page.evaluate(
-      ({ x, z }) => {
-        const s = debugGame.state,
-          side = Math.sign(x);
-        s.pos.set(side * 83, 0, z);
-        debugGame.look((side * Math.PI) / 2, -0.1);
-        walk("KeyW", 266);
-        const result = [s.pos.x, s.p.escape];
-        walk("KeyS", 300);
-        return [...result, s.p.escape, s.pos.x];
-      },
-      { x, z },
-    );
-    console.log("Tunnel", tunnel);
-    assert.ok(
-      Math.abs(tunnel[0] - x) < 1 &&
-        tunnel[1] > 0 &&
-        tunnel[2] === 0 &&
-        Math.abs(tunnel[3]) < 88,
-    );
+  assert.ok(
+    freight[0] < 9 && freight[1] < -14.5,
+    "Walk through both freight tunnels",
+  );
+  // Only the farther tunnel lets anyone through.
+  async function tunnels() {
+    for (const { x, z, name } of exits) {
+      const [way, ...tunnel] = await page.evaluate(
+        ({ x, z }) => {
+          const s = debugGame.state,
+            side = Math.sign(x);
+          s.pos.set(side * 115, 0, z);
+          debugGame.look((side * Math.PI) / 2, -0.1);
+          walk("KeyW", 266);
+          const result = [s.way.name, s.pos.x, s.p.escape];
+          walk("KeyS", 300);
+          return [...result, s.p.escape, s.pos.x];
+        },
+        { x, z },
+      );
+      console.log("Tunnel", name, way, tunnel);
+      if (name === way)
+        assert.ok(
+          Math.abs(tunnel[0] - x) < 1 &&
+            tunnel[1] > 0 &&
+            tunnel[2] === 0 &&
+            Math.abs(tunnel[3]) < 120,
+        );
+      else assert.ok(Math.abs(tunnel[0]) < 121.5 && tunnel[1] === 0);
+    }
   }
+  await tunnels();
   await run(() => {
     debugGame.state.pos.set(-51.5, 0, -60.5);
     debugGame.look(-0.15, 0.08);
@@ -210,8 +248,8 @@ try {
   });
   await snap("camp");
   await run(() => {
-    debugGame.state.pos.set(-43, 0, -9);
-    debugGame.look(-0.94, -0.1);
+    debugGame.state.pos.set(88, 0, 98);
+    debugGame.look(0.6, -0.1);
   });
   await snap("humvee");
   await run(() => {
@@ -223,10 +261,16 @@ try {
   await snap("vehicle");
   await key("e");
   // Multi-cell items occupy a single tile in the 6 x 2 trunk.
-  assert.deepEqual(await page.locator(".lootList").evaluate((grid) => {
-    const css = getComputedStyle(grid);
-    return [css.gridTemplateColumns.split(" ").length, css.gridTemplateRows.split(" ").length];
-  }), [6, 2]);
+  assert.deepEqual(
+    await page.locator(".lootList").evaluate((grid) => {
+      const css = getComputedStyle(grid);
+      return [
+        css.gridTemplateColumns.split(" ").length,
+        css.gridTemplateRows.split(" ").length,
+      ];
+    }),
+    [6, 2],
+  );
   await key("Tab");
   await run(() => {
     const s = debugGame.state;
@@ -280,7 +324,7 @@ try {
     const s = debugGame.state;
     return [s.safe.phase, s.p.bag, s.bots.filter((b) => b.hp > 0).length];
   });
-  assert.deepEqual(alarm, ["opening", [], 15]);
+  assert.deepEqual(alarm, ["opening", [], 19]);
   await snap("alarm");
   const report = await run(() => {
     const s = debugGame.state,
@@ -322,8 +366,12 @@ try {
   // The vault reveals its contents over time, just like supply crates.
   await page.waitForFunction(() => {
     const { mode, safe, world } = debugGame.state;
-    return mode === "bag" && safe.phase === "open" && !safe.hidden?.length &&
-      world.vault.door.rotation.y < -1.8;
+    return (
+      mode === "bag" &&
+      safe.phase === "open" &&
+      !safe.hidden?.length &&
+      world.vault.door.rotation.y < -1.8
+    );
   });
   assert.equal(
     await page.locator('.lootList [data-item="bullion"]').count(),
@@ -342,7 +390,7 @@ try {
     const s = debugGame.state;
     s.pos.set(x, 0, z);
     for (let j = 0; j < 242; j++) debugGame.step(1 / 60);
-  }, exits[0]);
+  }, farExit(start));
   assert.equal(
     await run(
       () =>
@@ -358,6 +406,7 @@ try {
     2 * items.bullion.value + items.core.value,
   );
   await key("Tab");
+  await run(() => debugGame.enter(5));
   for (const id of ["start", "outpost", "deploy"]) await click("#" + id);
   await page.waitForFunction(
     () =>
@@ -377,18 +426,20 @@ try {
         active.every((b) => b.root.position.distanceTo(pos) > 22),
       ];
     }),
-    ["locked", 0, 0, 0, 12, true],
+    ["locked", 0, 0, 0, 16, true],
   );
   await key("m");
   assert.ok(!(await page.locator(".mapLegend").innerText()).includes("safe"));
   await key("Escape");
-  for (const side of [-1, 1]) {
-    const result = await page.evaluate((side) => {
+  await run(() => {
+    for (const b of debugGame.state.bots) b.wait = 9999;
+  });
+  await tunnels();
+  for (const cabin of cabins) {
+    const result = await page.evaluate(([x, z]) => {
       const s = debugGame.state;
-      s.pos.set(0, 0, 64);
+      s.pos.set(x, 0, z + 9);
       debugGame.look(0, -0.09);
-      walk("KeyS", 311);
-      walk(side === 1 ? "KeyD" : "KeyA", 513);
       walk("KeyW", 101);
       return [
         s.pos.toArray(),
@@ -396,14 +447,14 @@ try {
         debugGame.state.near?.loot,
         s.p.hp,
       ];
-    }, side);
+    }, cabin);
     console.log("Cabin", result);
     assert.equal(result[1], "cabin");
     assert.equal(result[2][1], magazines[ammoPool(items[result[2][0]].gun)]);
     assert.equal(result[3], 100);
     await run(() => {
       const s = debugGame.state;
-      s.pos.z = 87;
+      s.pos.z += 9;
       debugGame.look(0, 0.02);
     });
     await snap("cabin");
@@ -412,7 +463,7 @@ try {
     const s = debugGame.state;
     s.pos.set(x, 0, z);
     for (let i = 0; i < 242; i++) debugGame.step(1 / 60);
-  }, exits[1]);
+  }, farExit(spawnPoints[5]));
   assert.equal(await run(() => debugGame.state.mode), "end");
   assert.match(await page.locator("#modal h2").innerText(), /Extracted/i);
   assert.deepEqual(errors, []);

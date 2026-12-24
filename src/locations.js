@@ -113,7 +113,7 @@ export const locations = [
     roadside: 2,
     posts: [
       [1, -18],
-      [8, 5],
+      [4, 6],
     ],
     places: [
       [-17, -12, "field"],
@@ -125,10 +125,10 @@ export const locations = [
       [-19, 16, "medical"],
       [16, 18, "tools"],
       [-15.5, -5, "field"],
-      [7.5, 13.5, "field"],
+      [7.2, 10, "field"],
     ],
     signs: [
-      [-26, -4, -Math.PI / 2],
+      [-28.5, -4, -Math.PI / 2],
       [27, 3, Math.PI / 2],
       [2.4, -23.5, Math.PI],
       [11.5, 23, 0],

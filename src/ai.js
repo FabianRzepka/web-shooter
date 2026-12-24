@@ -169,7 +169,7 @@ export function tactics(
     }
   }
   function travel(b, order, dest, maxLength = Infinity) {
-    const path = nav.route(location(b), dest);
+    const path = nav.route(location(b), dest, maxLength);
     if (!path) return false;
     let last = location(b),
       length = 0;

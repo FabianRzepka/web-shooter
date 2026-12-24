@@ -29,6 +29,8 @@ const directions = [
 
 export function navigation(walls) {
   const blocked = new Uint8Array(count),
+    area = new Uint16Array(count),
+    queue = new Int32Array(count + 1),
     cover = [];
   // Read the walls again after some of them were moved, see setWall().
   function refresh() {
@@ -79,8 +81,28 @@ export function navigation(walls) {
     }
     cover.length = 0;
     for (const i of sites) cover.push(point(i));
+    connect();
   }
-  refresh();
+  // Number the connected areas, so an unreachable goal costs no search. A
+  // diagonal step needs both neighbours free, so four directions are enough.
+  function connect() {
+    area.fill(0);
+    let id = 0;
+    for (let first = 0; first < count; first++) {
+      if (blocked[first] || area[first]) continue;
+      area[first] = ++id;
+      let last = 0;
+      queue[last++] = first;
+      while (last) {
+        const i = queue[--last];
+        for (const n of [i + 1, i - 1, i + width, i - width])
+          if (!blocked[n] && !area[n]) {
+            area[n] = id;
+            queue[last++] = n;
+          }
+      }
+    }
+  }
   function open(x, z) {
     return (
       x > west &&
@@ -140,7 +162,7 @@ export function navigation(walls) {
     priority = new Float64Array(count);
   const stamp = new Int32Array(count),
     parent = new Int32Array(count);
-  const heap = new Int32Array(count + 1),
+  const heap = queue,
     slot = new Int32Array(count);
   let generation = 0,
     size = 0;
@@ -171,10 +193,11 @@ export function navigation(walls) {
     }
     return i;
   }
-  function route(from, to) {
+  // Searches stop early once every way is longer than `max` metres.
+  function route(from, to, max = Infinity) {
     const start = nearest(from, 1.5),
       end = nearest(to, 2);
-    if (start < 0 || end < 0) return null;
+    if (start < 0 || end < 0 || area[start] !== area[end]) return null;
     if (clear(start, end)) return [point(end)];
     generation++;
     size = 0;
@@ -183,6 +206,8 @@ export function navigation(walls) {
     put(start, ++size);
     const ex = end % width,
       ez = Math.floor(end / width);
+    // Grid paths are up to 8% longer than the straightened result.
+    const furthest = (max * 1.09 + 3) * scale;
     while (size) {
       const i = take();
       if (i === end) {
@@ -210,17 +235,20 @@ export function navigation(walls) {
         const cost = distance[i] + (diagonal ? Math.SQRT2 : 1);
         const known = stamp[n] === generation;
         if (known && cost >= distance[n]) continue;
+        const dx = Math.abs(ex - (n % width)),
+          dz = Math.abs(ez - Math.floor(n / width));
+        const total =
+          cost + Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz);
+        if (total > furthest) continue;
         distance[n] = cost;
         parent[n] = i;
         stamp[n] = generation;
-        const dx = Math.abs(ex - (n % width)),
-          dz = Math.abs(ez - Math.floor(n / width));
-        priority[n] =
-          cost + Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz);
+        priority[n] = total;
         put(n, known ? slot[n] : ++size);
       }
     }
     return null;
   }
+  refresh();
   return { open, route, cover, refresh };
 }

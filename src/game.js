@@ -397,7 +397,8 @@ const squad = roster.map(({ name, team, gun }, i) => {
   return Object.assign(b, { i, name, team, raider: true, x: 0, z: 0, hp: 0 });
 });
 // Where the player and the rivals enter, and the only open exit.
-let insertion = spawnPoints[0],
+let entry = Math.random,
+  insertion = spawnPoints[0],
   way = farExit(insertion);
 for (const b of [...guards, ...squad]) {
   b.detail = operatorDetail(b.root);
@@ -800,7 +801,7 @@ function reset() {
   for (const wisp of smoke) wisp.age = 1;
   shots.length = 0;
   for (const c of world.containers) if (c.ground) scene.remove(c.fx);
-  const { start, rivals: insertions } = deployment();
+  const { start, rivals: insertions } = deployment(entry);
   insertion = start;
   way = farExit(start);
   raid.arrange(start, way);
@@ -4228,6 +4229,10 @@ if (__DEV__)
     },
     step,
     startMatch,
+    // Fix the insertion of the next raids, for tests.
+    enter(index) {
+      entry = () => (index + 0.5) / spawnPoints.length;
+    },
     look(a, b) {
       yaw = a;
       pitch = b;

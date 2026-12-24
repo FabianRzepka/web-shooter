@@ -140,6 +140,33 @@ test("Bots find a way between all locations, insertions and both exits", () => {
     }
 });
 
+test("A length limit and a walled-in goal give the same answer without a long search", () => {
+  const box = { x: 40, z: 30, y: 0, h: 2 };
+  const walls = [
+    ...solids(),
+    ...[-1, 1].flatMap((s) => [
+      { ...box, x: 40 + 3 * s, w: 0.4, d: 6.4 },
+      { ...box, z: 30 + 3 * s, w: 6.4, d: 0.4 },
+    ]),
+  ];
+  const nav = navigation(walls);
+  assert.ok(nav.open(40, 30));
+  assert.equal(nav.route({ x: 0, z: 0 }, { x: 40, z: 30 }), null);
+  const from = { x: -63, z: -78 },
+    rng = random(77);
+  let short = 0;
+  for (let i = 0; i < 300; i++) {
+    const to = { x: -53 + (rng() - 0.5) * 70, z: -85 + (rng() - 0.5) * 60 };
+    const path = nav.route(from, to),
+      bounded = nav.route(from, to, 30);
+    if (path && travelled(from, path) <= 30) {
+      short++;
+      assert.deepEqual(bounded, path);
+    }
+  }
+  assert.ok(short > 50);
+});
+
 test("A shutter and an unused crate leave navigation and return", () => {
   const [east] = tunnels;
   const walls = solids();
