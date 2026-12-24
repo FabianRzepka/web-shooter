@@ -13,7 +13,7 @@ Work happens on `claude/project-thread-46z4ct`. Every stage must be playable, ke
 | 2 | Weapons and Operator screens, kills per weapon, skin locks, Gold Prestige, balaclava prints | [weapons](mockups/weapons.webp) | |
 | 3 | Mission tree, contacts, daily and weekly missions, new items, skill tree | [missions](mockups/missions.webp), [contact](mockups/contact.webp), [skills](mockups/skills.webp) | |
 | 4 | Base rooms, computer, stash limit and upgrades | [base](mockups/base.webp) | |
-| 5 | Production, raid crates, repairs, comms room | [crate](mockups/crate.webp) | |
+| 5 | Production, raid crates, repairs, decoder, credit rig | [crate](mockups/crate.webp) | |
 | 6 | Handguard modules | | |
 
 Art: portraits, rooms and skin references are in [assets/source/progression](../../assets/source/progression). Crop and compress them for the build when a stage uses them.
@@ -226,7 +226,19 @@ New items, found only in raids. They replace part of the current loot, so a succ
 
 Rooms open at levels 1, 4, 8, 12, 18 and 26 for 0, 50,000, 100,000, 170,000, 250,000 and 400,000 cr. Stash: 72, 108, 144, 189 and 243 cells at levels 1, 5, 12, 20 and 30 for 0, 60,000, 150,000, 300,000 and 600,000 cr. Existing profiles get enough room for everything they own. The base is a dark bunker in the style of the menu hangar.
 
-Modules (one per room, 3 levels): Crate bench (10 or 15 min), Workshop (12 min), Production bench (magazines and medical supplies, 8 min), Armor bench, Comms room. The Production bench joins the former Ammo press and Medical station, because they worked almost the same. The sixth room has no module yet. Time also passes while the game is closed.
+Modules (one per room, 3 levels): Crate bench (10 or 15 min), Workshop (12 min), Production bench (magazines and medical supplies, 8 min), Armor bench, Decoder, Credit rig. The first room holds the stash and the computer, so six modules compete for five rooms. A module can be swapped for another and keeps its level. The Production bench joins the former Ammo press and Medical station, because they worked almost the same. The Decoder replaced the Comms room, so the fourth daily mission and the mission swap are gone. Time also passes while the game is closed.
+
+**Decoder.** One damaged key or keycard and one microchip become a working one in 30 minutes. Damaged ones drop more often than working ones, cannot open anything and stay useful without giving away where a card door or safe is. Start with a damaged golden key. Damaged keycards follow with the bunker and its doors. The drop chance is not set yet: check in `docs/ECONOMY.md` how many extra safes it opens before choosing it.
+
+**Credit rig.** Passive income that the player collects in the base:
+
+| Level | Credits per hour | Full after 8 h |
+|---|---:|---:|
+| 1 | 2,000 | 16,000 |
+| 2 | 3,500 | 28,000 |
+| 3 | 5,000 | 40,000 |
+
+It stops after 8 hours until collected, so a full level 3 rig stays below an average raid (about 45,000 cr with failed raids included). It has no queue, and Night shift does not speed it up.
 
 A crate reveals its items one by one, the best last, with their atlas renders. Violet gets a glow and a short sound, gold gets rays, a light sweep and a success sound. A click skips it, and reduced motion shows the result at once.
 
