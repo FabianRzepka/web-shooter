@@ -88,6 +88,15 @@ A plate stops two ordinary torso hits. Each still deals 30% blunt damage without
 | Honey Badger | 60 m | 34 / 2640 | 34 / 2640 | 34 / 2640 | 34 / 2640 |
 | Honey Badger | 100 m | 50 / 5340 | 50 / 5340 | 50 / 5340 | 50 / 5340 |
 
+## Melee
+
+An attack without a gun hits the first target straight ahead at chest height. A worn knife replaces the fists. Cells show hits to the torso / milliseconds from the first hit.
+
+| Attack | Damage | Reach (m) | Delay (s) | Unarmored | Tier 1 | Tier 2 | Tier 3 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Fists | 30 | 1.52 | 0.45 | 4 / 1350 | 5 / 1800 | 7 / 2700 | 8 / 3150 |
+| Combat knife | 55 | 1.75 | 0.6 | 2 / 600 | 4 / 1800 | 5 / 2400 | 6 / 3000 |
+
 ## Reaction window
 
 At 10 m against a full heavy vest, Spark takes 900 ms and Ember 960 ms. An illustrative 250 ms reaction leaves 650 or 710 ms, enough to sprint about 3.5–3.8 m from rest on flat ground. A plate takes 1.6 s and a medkit takes 3 s. Reach cover first.

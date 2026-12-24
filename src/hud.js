@@ -62,6 +62,8 @@ const shapes = {
     '<path fill-rule="evenodd" d="M5 9H27V28Q27 30 25 30H7Q5 30 5 28ZM9 3H23V9H9ZM11 5V7H21V5ZM9 13V16H23V13Z"/>',
   pack: '<path fill-rule="evenodd" d="M9 6V3Q9 1 11 1H21Q23 1 23 3V6Q29 7 29 14V27Q29 31 25 31H7Q3 31 3 27V14Q3 7 9 6ZM12 6H20V4H12ZM7 18V28H9V21H23V28H25V18ZM10 11V14H22V11Z"/>',
   fist: '<path d="M6 17V9Q9 6 12 9V6Q15 3 18 6V7Q21 4 24 8V10Q29 7 29 13V20L24 25V30H10V26L3 18Q1 13 6 14Z"/><path fill="#243548" d="M10 15H21L17 18H10Z"/>',
+  knife:
+    '<path d="M31 1Q30 12 22 19L16 13 26 3Q28 1 31 1Z"/><path d="M12 11L21 20 19 22 16 20 5 31 1 27 12 16 10 13Z"/>',
   gun3: '<path d="M1 12L17 9H28V7H51V9H55L57 13H72V16H53V18H39Q41 23 47 25L43 30Q35 26 33 18H26L22 26H16L19 17H14L3 22H1Z"/>',
   gun0: '<path d="M1 12L15 10H23V8H25V10H50V8H53V10H57V13H66V12H72V16H57V18H39L42 25L36 27L32 18H27L23 25H18L21 17H13L4 22H1Z"/>',
   helmet:
@@ -192,7 +194,7 @@ export function gear(p, supply) {
       : rounds <= gun.capacity * 0.2
         ? "low"
         : "";
-  nameGun(gun?.name ?? "Fists");
+  nameGun(gun?.name ?? items[p.worn.melee]?.name ?? "Fists");
   $("stamina").style.width = p.stamina + "%";
   $("stamina").classList.toggle("tired", p.exhausted);
   $("stamina").closest(".line").classList.toggle("rested", p.stamina >= 100);
@@ -206,6 +208,7 @@ export function gear(p, supply) {
     p.index,
     p.primary,
     p.sidearm,
+    p.worn.melee,
     ...mounts.map(slot => p.mods?.[p.primary]?.[slot]),
     ...mounts.map(slot => p.mods?.[p.sidearm]?.[slot]),
     ...quickItems,
@@ -215,13 +218,16 @@ export function gear(p, supply) {
   if ($("slots").dataset.key === key) return;
   $("slots").dataset.key = key;
   const active = p.index === FISTS ? 2 : p.index === 1 ? 1 : 0;
+  const knife = items[p.worn.melee];
   $("slots").innerHTML = [
     weaponSlot(0, p.primary, active === 0, p.mods?.[p.primary]),
     weaponSlot(1, p.sidearm, active === 1, p.mods?.[p.sidearm]),
     '<div class="slot melee' +
       (active === 2 ? " active" : "") +
-      '" title="Fists"><span>3</span>' +
-      icon("fist") +
+      '" title="' +
+      (knife?.name ?? "Fists") +
+      '"><span>3</span>' +
+      icon(knife?.icon ?? "fist") +
       "</div>",
     ...quickItems.map(
       (id, i) =>

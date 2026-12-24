@@ -43,6 +43,10 @@ export function supportGrip(sockets, index, pistol, mount, out) {
   return "guard" + (index in fitted ? index : 0);
 }
 
+// A free hand is modelled around the elbow and in metres instead. It bends here
+// when it holds a knife.
+export const freeWrist = new V(0.006, -0.225, -0.004);
+
 // How much of the glove follows the forearm, by the distance behind the wrist
 // in metres.
 export function wristWeight(behind) {

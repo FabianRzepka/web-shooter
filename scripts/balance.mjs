@@ -1,5 +1,5 @@
 // Run with node scripts/balance.mjs to print the current balance tables.
-import { arms, fresh, hurt, items, itemInfo, weapon } from "../src/rules.js";
+import { arms, fists, FISTS, fresh, hurt, items, itemInfo, weapon } from "../src/rules.js";
 import { zoneDamage } from "../src/flight.js";
 import {
   impulse,
@@ -112,6 +112,26 @@ for (const zone of ["body", "head", "legs"]) {
   );
 }
 
+line("## Melee\n");
+line(
+  "An attack without a gun hits the first target straight ahead at chest height. A worn knife replaces the fists. Cells show hits to the torso / milliseconds from the first hit.\n",
+);
+table(
+  ["Attack", "Damage", "Reach (m)", "Delay (s)", "Unarmored", "Tier 1", "Tier 2", "Tier 3"],
+  [["Fists", fists], [items.knife.name, items.knife.melee]].map(([name, blow]) => [
+    name,
+    blow.power,
+    blow.reach,
+    blow.delay,
+    ...kits.map((kit) => {
+      const p = target(kit);
+      let hits = 0;
+      for (; p.hp > 0; hits++)
+        hurt(p, zoneDamage(blow.power, "body", 0, FISTS), "body", FISTS);
+      return hits + " / " + Math.round((hits - 1) * blow.delay * 1000);
+    }),
+  ]),
+);
 // Scenario estimate mirroring botStep and hurtPlayer, not live telemetry.
 let seed = 47;
 const random = () =>

@@ -144,6 +144,8 @@ export function rollSupply(type, rng = Math.random) {
     if (rng() < 0.23) out.push(choose(["reflex", "angle", "coin", "helmet"]));
   }
   if (type !== "locker" && rng() < 0.004) out.push("goldKey");
+  if (["locker", "arms", "field"].includes(type) && rng() < 0.08)
+    out.push("knife");
   return out;
 }
 export function patrolKit(index, raider, rng = Math.random) {

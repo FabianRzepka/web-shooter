@@ -3855,7 +3855,7 @@ button .bar {
 }
 #modal.wide .workshop .hotbar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   margin: 12px 0 0;
 }
@@ -4776,9 +4776,18 @@ body.fallen #game {
 #modal.wide .workshop .hotbar.magBar {
   grid-template-columns: 1.4fr repeat(4, 1fr);
 }
-#modal.wide .workshop .magBar .gearSlot {
+#modal.wide .workshop .hotbar .gearSlot {
   height: 68px;
   min-height: 0;
+  position: relative;
+}
+/* The knife shows its key like the quick slots, its name is in the tooltip. */
+#modal.wide .workshop .gearSlot[data-slot="melee"] span {
+  position: absolute;
+  opacity: 0;
+}
+#modal.wide .workshop .gearSlot[data-slot="melee"] i {
+  height: 80%;
 }
 #modal.wide .workshop .magBar h3 small {
   margin-left: 8px;
@@ -4804,7 +4813,7 @@ body.fallen #game {
 }
 /* Keep the kit column short enough for 720p with the magazine row. */
 #modal.wide .workshop .hotbar .pocket,
-#modal.wide .workshop .magBar .gearSlot {
+#modal.wide .workshop .hotbar .gearSlot {
   height: min(68px, 7.5vh);
 }
 #modal.wide .workshop :is(.bagGrid, .lootList) {

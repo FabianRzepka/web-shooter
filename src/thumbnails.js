@@ -1,6 +1,7 @@
 import { thumbnailArt } from "virtual:weapon-assets";
 import { skinChoice } from "./skins.js";
 import { careModel } from "./fieldCare.js";
+import { knifeModel } from "./knife.js";
 import * as T from "three";
 import { box, cyl, ball, bake } from "./art.js";
 import { items } from "./rules.js";
@@ -33,6 +34,7 @@ export async function prepareAtlas() {
 
 function supplies(id) {
   if (id === "bandage" || id === "repair") return careModel(id);
+  if (id === "knife") return knifeModel();
   const g = new T.Group();
   const ink = 0x202838,
     metal = 0x8795a1,
@@ -307,7 +309,9 @@ export function thumbnailModel(id, model, guns, mods) {
       ? -0.04
       : ["pulse", "ridge", "energy", "badgerMag"].includes(id)
         ? -0.44
-        : -0.14,
+        : id === "knife"
+          ? -0.82
+          : -0.14,
   );
   return mesh;
 }

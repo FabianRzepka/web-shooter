@@ -105,6 +105,13 @@ test("Golden keys roll only in regular crates, with a 0.4% threshold", () => {
     assert.ok(!rollSupply(type, () => 0.004).includes("goldKey"));
   }
 });
+test("Knives turn up in lockers, armory crates and supply crates", () => {
+  for (const type of Object.keys(supplyTypes)) {
+    const stocked = ["locker", "arms", "field"].includes(type);
+    assert.equal(rollSupply(type, () => 0.079).includes("knife"), stocked);
+    assert.ok(!rollSupply(type, () => 0.08).includes("knife"));
+  }
+});
 test("A second copy can move and lose one mod without displacing the first", () => {
   const p = fresh(),
     id = "spark+reflex+grip",
