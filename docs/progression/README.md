@@ -114,7 +114,9 @@ Kills are counted per weapon from raids and from TDM matches with a card (see st
 
 Gold Prestige belongs to one gun at a time: each gun needs its own kills. The look follows [the reference](../../assets/source/progression/gold-prestige-reference.webp): black body with fine gold engraving, polished gold handguard and grip panel, gold rings on the magazine and muzzle. Draw the engraving ourselves.
 
-Balaclava prints are legendary, bone-white drawings on the lower half of the mask that follow the knit: Stitched Smile at level 25, Fangs at 35, Skull at 45. Sources: [smiles](../../assets/source/progression/mask-smiles.webp), [skull](../../assets/source/progression/mask-skull.webp), [on the head](../../assets/source/progression/mask-skull-reference.webp).
+Balaclava prints are legendary drawings on the lower half of the mask that follow the knit: Stitched Smile at level 25, Fangs at 35, Skull at 45. Sources: [smiles](../../assets/source/progression/mask-smiles.webp), [skull](../../assets/source/progression/mask-skull.webp), [on the head](../../assets/source/progression/mask-skull-reference.webp).
+
+A print has its own colour, picked in Operator next to the print: Auto (default), Bone `#e4dfd0`, Black `#17191c`, Red `#a3262b`, Amber `#d9a02e`, Green `#6fae4a` and Ice `#8fc4d8`. Every colour comes with the first print and works for all prints. Auto uses Bone on dark masks and Black on light ones, so changing the mask colour never hides the print. The other colours stay as picked, but a swatch that is too close to the current mask (contrast ratio below 2) is dimmed with the note "Hard to see on this mask" and can still be chosen. The colour is saved with the outfit. An old or unknown value falls back to Auto. Store the print as a grey mask texture and tint it in the material, not as one texture per colour. Check all prints in all colours on the Arctic, Black and Red masks.
 
 Operator colours, camouflage and patches open as listed in [One unlock at a time](#one-unlock-at-a-time). What a profile wears now stays unlocked, weapon skins included.
 
