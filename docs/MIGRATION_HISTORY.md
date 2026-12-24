@@ -220,6 +220,7 @@ The packs, the helmets and all bot equipment keep their triangles.
 Fabian's test on the range showed that aiming still bent the shoulders instead of turning the player:
 
 - The support shoulder used to slide up to 8.8 cm forward to reach the handguard. It now moves by about 2 cm. The hips and the chest turn together by about 29° instead of 22° and 23°, the feet turn with them, and the gun sits 3 cm closer. Seen from the game camera, the back beside the spine stays 19 to 21 cm wide at the shoulders while the gun comes up. It used to drop from 22 to 16 cm. The head no longer leans to the side.
+- From the nearer aiming camera the neck looked longer than at rest, although the head kept its distance of about 13 cm from the shoulders. While aiming the head and the gun now settle 3 cm lower (1.8 cm with a pistol) and the shoulders no longer drop.
 - The cloth in the crook of the elbow folds within 2.6 cm of the joint. A wider fold left a hole at its ends in a sharp bend.
 - The vests end higher above the belt, close level in front and have wider straps. The light and the heavy vest carry padded straps with buckles. The heavy vest got a collar and a groin panel. The panel hangs on a seventeenth bone, `Apron`, which swings out in front of the thigh that is further forward. Protection values did not change.
 - Holding left Alt turns the camera in every stance, not only in a sprint.

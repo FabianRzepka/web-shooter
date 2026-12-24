@@ -29,7 +29,7 @@ Work happens on `claude/project-thread-4aznun`. Fabian accepted the bare model o
 | Fixes after Fabian's test | `448a950` | Shoulder shape for raised arms, balaclava inside the collar, even running, straight support hand, lower pistol, bandage on the sleeve, empty loading picture |
 | Back line while aiming | `a2e3ce0` | The arm no longer drags the side of the jacket, a waist bone keeps the girth in a twist, fuller shape under the raised arm, gun closer to the middle, support hand further forward with new fingers |
 | Equipment and camera | `5d65d68` | New vests and harness skinned to the jacket, slimmer packs, collar fixed after a respawn, nearer camera with a setting for the field of view, free look in a sprint |
-| Turn into the aim | The commit that adds this row | Hips and chest turn together while aiming and the shoulders stay in place, head upright, crook of the elbow closed, higher and lighter vests with a square front, tier 3 with a collar and a groin panel, free look in every stance |
+| Turn into the aim | `e7879a5` and the commit after it | Hips and chest turn together while aiming and the shoulders stay in place, head upright, crook of the elbow closed, higher and lighter vests with a square front, tier 3 with a collar and a groin panel, free look in every stance |
 
 Open points:
 
@@ -82,7 +82,7 @@ After editing the blend file run `npm run assets:operator`. Keep the source, man
 - Fabian checks motion in the test build. Give him only the test `index.html`: no films and no before and after sheets.
 - Vests sit close to the body and are curved in profile. The hem stays clear of the belt, the front ends level between two wide straps. Tier 3 has a high collar and a groin panel. The helmets stay as they are.
 - The camera is closer than before, like in PUBG and Fortnite, and the zoom while aiming is stronger. Free look works in every stance while left Alt is held.
-- While aiming: support elbow wide, rifle away from the body, the whole body turned gently (about 30 degrees) and the head upright. The shoulders and the collar must not move ahead of the trunk.
+- While aiming: support elbow wide, rifle away from the body, the whole body turned gently (about 30 degrees) and the head upright. The shoulders and the collar must not move ahead of the trunk. The neck must not look longer than at rest from the game camera, so the head and the gun sink between the shoulders together.
 - The arm must read as part of the body: full at the shoulder, slimmer at the elbow, apart from the ribs.
 - Bots, hitboxes, damage and animation timing stay unchanged.
 

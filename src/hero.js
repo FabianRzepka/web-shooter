@@ -1169,6 +1169,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       for (const part of [head, hold]) part.quaternion.premultiply(counter);
       chest.rotation.x += open;
       if (!pistol) hold.position.z += 0.35 * open;
+      // The head settles between the shoulders together with the gun. From the
+      // near camera of the aim the neck would look longer than at rest.
+      for (const part of [head, hold]) part.position.y -= (pistol ? 0.018 : 0.03) * liftGun;
     }
     // Aiming is bladed: the shoulder with the stock goes back and the support
     // shoulder forward. The torso turns under the head and the gun, which keep
@@ -1299,8 +1302,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
                 0.09 * arc +
                 (pistol ? 1.35 * rest - 0.45 * liftGun * (1 - supportHand) : 0.12 * rest)
               : T.MathUtils.lerp(elbows[0], elbows[1], supportHand)),
-          // The player's shoulders stay down while the gun comes up.
-          (isBot ? (pistol ? 0.024 : 0.055) * (1 - supportHand) : -0.012) *
+          // The player's shoulders keep their height while the gun comes up.
+          (isBot ? (pistol ? 0.024 : 0.055) * (1 - supportHand) : 0.004) *
             liftGun -
             0.012 * stride * sides[i] * shoulders,
           supportHand * shouldering,
