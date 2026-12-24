@@ -127,6 +127,8 @@ import {
   startingCredits,
 } from "./profile.js";
 import { credits } from "./money.js";
+import { credit } from "./ranks.js";
+import { playXP, rankList, showCareer, xpReport } from "./career.js";
 import {
   raidStats,
   extractionReport,
@@ -609,6 +611,7 @@ function save() {
 function displayKit() {
   $("balance").textContent = credits(account.credits, true);
   $("balance").title = credits(account.credits);
+  showCareer(account.xp, $("career"), $("points"));
   menu.equip(p);
 }
 function reset() {
@@ -1788,6 +1791,10 @@ function damageBot(
       practice || match ? null : p,
       killXP(bot.raider, head),
     );
+    if (kill && !practice && !match) {
+      credit(stats.earned, "kills", killXP(bot.raider, false));
+      if (head) credit(stats.earned, "heads", xpRewards.headshot);
+    }
   }
   if (practice) {
     rangeRoom.hitDummy(bot, rangeClock);
@@ -2289,6 +2296,7 @@ function state(next) {
   const inLobby =
     next === "map" ||
     next === "shop" ||
+    next === "ranks" ||
     (next === "classes" && !match) ||
     (next === "bag" && loot?.global) ||
     next === "menu" ||
@@ -2307,6 +2315,7 @@ function state(next) {
   $("action").textContent = "";
   modal.classList.toggle("wide", next === "bag");
   modal.classList.toggle("store", next === "shop");
+  modal.classList.toggle("ranks", next === "ranks");
   modal.classList.toggle("tactical", next === "tactical");
   modal.classList.toggle("classScreen", next === "classes");
   if (next !== "play") showBoard(match, false);
@@ -2598,6 +2607,7 @@ function bag(c) {
   // Unseen contents are then uncovered one by one while the raid keeps running.
   if (!practice && c && !c.global && !c.ground && !c.searched) {
     p.xp += xpRewards.search;
+    credit(stats.earned, "search", xpRewards.search);
     beginSearch(c);
   }
   loot = c;
@@ -2906,7 +2916,14 @@ function finish(result) {
   const win = result === "won";
   const carried = saleValue(p.bag);
   gear(p, supply);
-  if (win) p.xp += extractionXP(p);
+  if (win) {
+    const reward = extractionXP(p);
+    p.xp += reward;
+    credit(stats.earned, "extract", xpRewards.extract);
+    credit(stats.earned, "loot", reward - xpRewards.extract);
+  }
+  const before = account.xp ?? 0,
+    gained = p.xp;
   settle(account, p, win);
   const bank = account.credits,
     saved = save();
@@ -2915,6 +2932,9 @@ function finish(result) {
     kills: p.kills,
     seconds: raidStart - p.time,
     icon,
+    before,
+    gained,
+    experience: xpReport(stats.earned, before, gained),
   };
   if (!win)
     return fallen(result, {
@@ -2927,8 +2947,6 @@ function finish(result) {
   modal.innerHTML =
     extractionReport({
       ...report,
-      xp: p.xp,
-      total: account.xp,
       loot: carried,
       balance: bank,
       saved,
@@ -2937,7 +2955,21 @@ function finish(result) {
     btn("retry", "New raid", true) +
     btn("home", "Menu") +
     "</footer>";
-  stopCount = countUp(modal, { onDone: tally });
+  countReport({ onDone: tally }, before, gained, 1300);
+}
+// Runs the counters and the experience bar. Leaving the screen stops both.
+function countReport(options, before, gained, delay) {
+  const stopNumbers = countUp(modal, options);
+  const stopXP = playXP(modal, before, gained, {
+    host: $("veil"),
+    delay,
+    onLevel: () => beep(740, 0.28, 0.06, "triangle", 1480),
+    onRank: () => beep(392, 0.9, 0.07, "triangle", 1175),
+  });
+  stopCount = () => {
+    stopNumbers();
+    stopXP();
+  };
 }
 // Each finished counter ticks once, rising in pitch down the report.
 function tally(i) {
@@ -2967,7 +2999,7 @@ function fallen(result, report) {
       btn("retry", "New raid") +
       "</footer>";
     modal.querySelector(".primary")?.focus({ preventScroll: true });
-    stopCount = countUp(modal, { delay: 520 });
+    countReport({ delay: 520 }, report.before, report.gained, 1300);
   };
 }
 const deathFocus = new V(),
@@ -3455,6 +3487,11 @@ $("options").onclick = () => {
   menuOrigin = "menu";
   settings();
 };
+$("career").onclick = () => {
+  state("ranks");
+  modal.innerHTML =
+    rankList(account.xp) + "<footer>" + btn("menu", "Back", true) + "</footer>";
+};
 $("guide").onclick = () => {
   menuOrigin = "menu";
   guide();
@@ -3524,6 +3561,7 @@ modal.onclick = (e) => {
     return;
   }
   if (a === "back") return back();
+  if (a === "menu") return state("menu");
   if (a === "cancel") return pause();
   if (a === "quit") {
     state("quit");
@@ -3578,7 +3616,7 @@ window.onkeydown = (e) => {
     }
     if (mode === "classes")
       return !match ? state("menu") : match.winner ? leaveMatch() : pause();
-    if (mode === "map" || mode === "shop") state("menu");
+    if (["map", "shop", "ranks"].includes(mode)) state("menu");
     else if (mode === "play") pause();
     else if (mode === "bag") leaveBag(true);
     else if (mode === "options" || mode === "guide") back();

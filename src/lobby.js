@@ -525,7 +525,9 @@ export function lobby(renderer, previewSound, previewEffect) {
               ? Math.max(0.82, [2.7, 1.32, 3.3, 2.7, 2.4][kit.index] / aspect)
               : motion === 5 || hop
                 ? 2.98
-                : 2.28) /
+                : debug
+                  ? 2.28
+                  : 2.6) /
             zoom) *
           (mobile ? 2.06 : 1);
     const cx = mobile ? 0.5 : debug ? 0.677 : w <= 1000 ? 0.73 : 0.71;

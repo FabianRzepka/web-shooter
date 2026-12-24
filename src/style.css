@@ -1953,7 +1953,6 @@ body:not(.lobby) #lobby,
   padding: 15px 20px;
 }
 #balance {
-  margin-left: auto;
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
@@ -5087,4 +5086,422 @@ body.fallen #game {
 #gunName.fresh {
   opacity: 1;
   transition-duration: 0.1s;
+}
+
+/* ---------- Levels and ranks (career.js) ---------- */
+#points,
+#funds {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e4e7e933;
+  border-radius: 9px;
+  background: #121619e0;
+  font-size: 17px;
+  white-space: nowrap;
+}
+#points {
+  color: #7fe3cf;
+  font-variant-numeric: tabular-nums;
+}
+#funds {
+  color: var(--gold);
+}
+#points svg,
+#funds i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.rankIcon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.xpBar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #ffffff1f;
+}
+.xpBar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffb81f, #ffdf55);
+  transform-origin: 0 50%;
+}
+#lobby #tools #career {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 214px;
+  height: 50px;
+  padding: 0 12px 0 5px;
+  text-align: left;
+}
+#career .rankIcon {
+  flex: none;
+  width: 43px;
+  height: 34px;
+}
+#career > span {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 5px 8px;
+}
+#career b {
+  font: var(--title);
+  font-size: 18px;
+  text-transform: uppercase;
+}
+#career small {
+  color: #a9b3b5;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#career .xpBar {
+  grid-column: span 2;
+}
+#modal.ranks {
+  width: min(760px, 96vw);
+}
+.careerNow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 18px 0;
+}
+.careerNow > .rankIcon {
+  flex: none;
+  width: 105px;
+  height: 84px;
+}
+.careerNow > div {
+  flex: 1;
+}
+.careerNow strong {
+  margin-right: 12px;
+  font: var(--title);
+  text-transform: uppercase;
+}
+.careerNow > div > span:not(.xpBar) {
+  color: #c4cacd;
+}
+.careerNow .xpBar {
+  height: 8px;
+  margin: 10px 0 8px;
+}
+.careerNow small {
+  display: flex;
+  justify-content: space-between;
+  color: #a9b3b5;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.career ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.career li {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 12px 6px 11px;
+  border: 1px solid #ffffff14;
+  border-radius: 9px;
+  background: #0d101294;
+  font-size: 14px;
+  text-align: center;
+}
+.career li .rankIcon {
+  width: 65px;
+  height: 52px;
+  margin-bottom: 3px;
+}
+.career li small {
+  color: #a9b3b5;
+  font-size: 12px;
+}
+.career li.current {
+  border-color: #ffcc3299;
+  background: #ffcc3214;
+}
+.career li.ahead .rankIcon {
+  opacity: 0.4;
+}
+.xpReport {
+  margin-top: 16px;
+}
+.xpRows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: #a4acb0;
+  font-size: 13px;
+}
+.xpRows b {
+  margin-left: 6px;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.xpLevel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.xpIcon {
+  flex: none;
+  width: 65px;
+  height: 52px;
+}
+.xpLevel > div {
+  flex: 1;
+}
+.xpLevel header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.xpLevel strong {
+  font: var(--title);
+  font-size: 24px;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.xpLevel em {
+  color: #7fe3cf;
+  font-size: 13px;
+  font-style: normal;
+}
+.xpGain {
+  margin-left: auto;
+  color: var(--gold);
+  font: var(--title);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.xpLevel .xpBar {
+  height: 8px;
+  margin: 6px 0;
+}
+.xpLeft {
+  color: #a9b3b5;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#levelUp {
+  --metal: #aab4b8;
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: #070a0be6;
+  color: #fff;
+}
+#levelUp.metal1 {
+  --metal: #e09a5f;
+}
+#levelUp.metal2 {
+  --metal: #e6eef0;
+}
+#levelUp.metal3 {
+  --metal: #ffdb57;
+}
+#levelUp .crest {
+  position: relative;
+  width: 260px;
+  height: 208px;
+}
+#levelUp .crest > i {
+  position: absolute;
+  inset: -70px;
+  background: radial-gradient(closest-side, var(--metal), transparent);
+  opacity: 0.22;
+}
+#levelUp .crest > span {
+  position: absolute;
+  inset: 0;
+}
+#levelUp .old {
+  opacity: 0;
+}
+#levelUp em {
+  margin-top: 20px;
+  color: var(--gold);
+  font-size: 17px;
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+#levelUp strong {
+  font: var(--title);
+  font-size: 92px;
+  line-height: 1.05;
+}
+#levelUp b {
+  font: var(--title);
+  text-transform: uppercase;
+}
+#levelUp small {
+  margin-top: 16px;
+  padding: 9px 16px;
+  border: 1px solid #7fe3cf55;
+  border-radius: 9px;
+  color: #7fe3cf;
+  font-size: 16px;
+}
+#levelUp.leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .xpReport.flash .xpNow {
+    display: inline-block;
+    animation: levelPop 0.35s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .xpReport.flash .xpBar {
+    animation: levelFlash 0.45s ease-out;
+  }
+  #levelUp {
+    animation: dFade 0.18s ease-out;
+  }
+  #levelUp .new {
+    animation: crestIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  }
+  #levelUp .crest > i {
+    animation: crestGlow 0.9s ease-out both;
+  }
+  #levelUp em,
+  #levelUp strong,
+  #levelUp b,
+  #levelUp small {
+    animation: dRise 0.35s cubic-bezier(0.2, 0, 0, 1) 0.16s both;
+  }
+  #levelUp b {
+    animation-delay: 0.24s;
+  }
+  #levelUp small {
+    animation-delay: 0.32s;
+  }
+  /* A new rank first shows the old icon, then replaces it. */
+  #levelUp.promoted .old {
+    animation: crestOut 0.7s ease-in both;
+  }
+  #levelUp.promoted .new {
+    animation-delay: 0.62s;
+  }
+  #levelUp.promoted .crest > i {
+    animation-delay: 0.62s;
+  }
+  #levelUp.promoted em,
+  #levelUp.promoted strong {
+    animation-delay: 0.75s;
+  }
+  #levelUp.promoted b {
+    animation-delay: 0.85s;
+  }
+  #levelUp.promoted small {
+    animation-delay: 1s;
+  }
+}
+@keyframes levelPop {
+  40% {
+    transform: scale(1.45);
+    color: var(--gold);
+  }
+}
+@keyframes levelFlash {
+  from {
+    box-shadow: 0 0 18px 3px #ffdf55;
+  }
+}
+@keyframes crestIn {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes crestOut {
+  0%,
+  55% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes crestGlow {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  35% {
+    opacity: 0.6;
+  }
+}
+@media (max-width: 750px) {
+  #points,
+  #funds {
+    height: 32px;
+    padding: 0 9px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  #lobby #tools #career {
+    top: calc(100% + 6px);
+    width: 196px;
+    height: 44px;
+  }
+  .career ol {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+/* The extraction report has one more section, so tighten it on low windows. */
+@media (max-height: 800px) {
+  #modal.report {
+    padding: 22px 28px 20px;
+  }
+  #modal .debrief:not(.dead) h2 {
+    font-size: 46px;
+  }
+  .debrief:not(.dead) .dTiles {
+    margin-top: 14px;
+  }
+  .debrief:not(.dead) .dLedger {
+    margin-top: 8px;
+  }
+  .debrief:not(.dead) .dTotal {
+    margin-top: 10px;
+    padding: 10px 16px;
+  }
+  .xpReport {
+    margin-top: 12px;
+  }
+  #modal.report footer {
+    margin-top: 16px;
+  }
 }

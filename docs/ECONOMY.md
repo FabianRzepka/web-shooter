@@ -12,6 +12,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 | Catalog, unlock fee, quantities, purchase | [shop.js](../src/shop.js) — `categories`, `offer`, `unlockFee`, `batches`, `trade` |
 | Loot pools and key chance | [loot.js](../src/loot.js) — `rollSupply` |
 | Starting money and legacy saves | [profile.js](../src/profile.js) — `startingCredits`, `economyScale`, `economyVersion` |
+| Levels, ranks and points | [ranks.js](../src/ranks.js) — `levelStep`, `progress`, `ranks`, `pointsAt`, `credit`. Screens in [career.js](../src/career.js) |
 | XP values and calculation | [rules.js](../src/rules.js) — `xpRewards`, `killXP`, `extractionXP` |
 | Crediting XP and selling | [game.js](../src/game.js) — `reportHit`, `bag`, `finish`, `sellOne`, `sell` |
 | Formatting | [money.js](../src/money.js) — `credits(n, compact)` displays 52,000 cr or 1.23M cr |
@@ -133,6 +134,20 @@ These totals use current unit prices and exclude one-time unlock fees.
 
 Death or timeout retains earned kill XP and gives no extraction bonus. Eight patrol and three raider kills give 240 base XP, excluding headshot bonuses. A successful extraction with 50–100 loot XP and 60–100 search XP gives 360–450 XP before kills. This example uses the original raid population.
 
+## Levels and ranks
+
+The level follows from the total XP in the profile, so saves have no extra field and older profiles start at the level they already earned. Level 2 costs 200 XP and each further level 15 XP more, up to 920 XP for level 50 (27,440 XP in total). A new rank comes every 5 levels and one point every 10 levels. Points have no use yet. Levels do not change items or prices.
+
+A simulation of 40,000 raids per player type gave the estimates below. It used the current XP values and `rollSupply`. The extraction rate, kills and searched containers are assumptions, because the game does not record them.
+
+| Player | Extraction rate | Average XP per raid | Raids to level 10 | Raids to level 50 |
+|---|---:|---:|---:|---:|
+| Weaker | 35% | 171 | 14 | 161 |
+| Average | 55% | 335 | 7 | 82 |
+| Good | 75% | 559 | 4 | 49 |
+
+TDM and the firing range give no XP. Reloading the page during a raid loses the XP of that raid.
+
 ## Design targets and historical estimates
 
 The 2026-12-18 rescale aimed to let a player replace a typical kit after one or two successful raids. It prioritized extraction over kills, targeted 50,000–70,000 cr for a budget kit and 250,000–300,000 cr for a heavy kit. Those targets and the early estimates of 51,000 / 158,000 / 290,000 cr predate the current catalog. The table above recomputes the actual examples.
@@ -157,4 +172,4 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-18** — Fabian reduced equipment buyback from 40% to 10%. At 40% the simulation valued a full raid's equipment at around 370,000 cr, including 215,000 cr of weapons. At 10% the estimate fell to 92,000 cr, including 54,000 cr of weapons and 5,000 cr of magazines. This kept equipment income close to valuable loot.
 - **Open idea** — XP-based access to tier 2 and 3 items, for example 500 × level in cumulative XP, remains a proposal. Current purchases use the unlock fee.
 
-After changing this system, run `node --test test/shop.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
+After changing this system, run `node --test test/ranks.test.js test/shop.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

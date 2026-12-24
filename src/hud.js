@@ -35,6 +35,8 @@ const shapes = {
     '<path d="M16 3V20M9 13L16 20L23 13M4 20V27H28V20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
   lock: '<path d="M8 13V9A8 8 0 0 1 24 9V13H27V29H5V13ZM12 13H20V9A4 4 0 0 0 12 9ZM14 18V24H18V18Z" fill-rule="evenodd"/>',
 
+  point:
+    '<path fill="currentColor" d="M16 2l4.2 9.1 9.9 1.1-7.4 6.7 2.1 9.8L16 23.7l-8.8 5 2.1-9.8-7.4-6.7 9.9-1.1Z"/>',
   badge:
     '<path fill="#14243a" stroke="#ffce34" stroke-width="2" d="M3 5L16 2 29 5V20L16 30 3 20Z"/><path fill="#ffce34" d="M6 17L14 7 19 14 22 10 27 17H22L19 19 14 13 11 17Z M8 19L16 22 24 19 16 26Z"/>',
   clock:

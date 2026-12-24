@@ -10,6 +10,8 @@ export function raidStats() {
     hits: 0,
     heads: 0,
     killer: null,
+    // Experience by source, see credit() in ranks.js.
+    earned: {},
   };
 }
 
@@ -19,13 +21,12 @@ const clock = (s) => {
 };
 const accuracy = (s) => (s.shots ? Math.round((100 * s.hits) / s.shots) : 0);
 
-// format: "int" | "pct" | "time" | "cr" | "xp"
+// format: "int" | "pct" | "time" | "cr"
 function show(value, format) {
   const v = Math.round(value);
   if (format === "pct") return v + "%";
   if (format === "time") return clock(v);
   if (format === "cr") return v.toLocaleString("en-US") + " cr";
-  if (format === "xp") return "+" + v.toLocaleString("en-US");
   return v.toLocaleString("en-US");
 }
 const num = (value, format) =>
@@ -65,8 +66,7 @@ function line(label, value, format, tone = "") {
 export function extractionReport({
   stats,
   kills,
-  xp,
-  total,
+  experience,
   loot,
   balance,
   seconds,
@@ -91,20 +91,26 @@ export function extractionReport({
     '<div class="dLedger">' +
     line("Headshots", stats.heads, "int") +
     line("Damage taken", stats.taken, "int") +
-    line("Experience", xp, "xp", "mint") +
     '<div class="dTotal"><span>Loot value</span>' +
     num(loot, "cr") +
     "</div>" +
     '<div class="dBank"><span>Balance</span>' +
     (saved ? num(balance, "cr") : "<b>Storage unavailable</b>") +
-    "<small>" +
-    total.toLocaleString("en-US") +
-    " XP total</small></div>" +
+    "</div></div>" +
+    experience +
     "</div>"
   );
 }
 
-export function deathReport({ stats, kills, seconds, lost, timeout, icon }) {
+export function deathReport({
+  stats,
+  kills,
+  seconds,
+  lost,
+  timeout,
+  icon,
+  experience,
+}) {
   const k = stats.killer;
   const cause = timeout
     ? "Extraction window closed. You never made it out."
@@ -135,8 +141,9 @@ export function deathReport({ stats, kills, seconds, lost, timeout, icon }) {
     line("Survived", seconds, "time") +
     '<div class="dTotal lost"><span>Gear lost</span>' +
     num(lost, "cr") +
-    "</div>" +
-    "</div></div>"
+    "</div></div>" +
+    experience +
+    "</div>"
   );
 }
 
