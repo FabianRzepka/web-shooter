@@ -123,7 +123,23 @@ try {
             );
         }
       }
+      const remaining = active.filter((b) => b.hp > 0).length;
+      // Rivals who want to leave find their way past the sandbags.
+      const rivals = active.filter((b) => b.raider);
+      for (const b of active) if (!b.raider) b.hp = 0;
+      rivals.forEach((b, k) => {
+        const x = s.way.x - Math.sign(s.way.x) * 34;
+        Object.assign(b, { hp: 100, x, z: s.way.z + 2 * k - 2, elapsed: 1e4, visited: [{}, {}, {}] });
+        Object.assign(b, { order: "idle", path: [], target: null, alert: false, pauseTime: 0 });
+        Object.assign(b, { team: "leaving", escaped: false });
+        b.root.visible = true;
+        b.root.position.set(b.x, 0, b.z);
+      });
+      for (let i = 0; i < 60 * 60 && !rivals.every((b) => b.escaped); i++)
+        debugGame.step(1 / 60);
+      const escaped = rivals.filter((b) => b.escaped).length;
       return {
+        escaped,
         steady,
         badRoutes,
         routes,
@@ -138,7 +154,7 @@ try {
         credit: [s.stats.hits, s.p.kills, s.p.xp],
         rivals: active.filter((b) => b.raider).length,
         active: active.length,
-        remaining: active.filter((b) => b.hp > 0).length,
+        remaining,
       };
     },
     {
@@ -148,6 +164,7 @@ try {
   );
   console.log(summary);
   assert.ok(summary.steady);
+  assert.equal(summary.escaped, 3);
   assert.equal(summary.active, 19);
   assert.equal(summary.rivals, 3);
   assert.deepEqual(summary.badRoutes, []);

@@ -4,7 +4,7 @@ import { vegetation } from "./vegetation.js";
 import { groundWidth, groundDepth, elevation } from "./terrain.js";
 import { soil, finish } from "./surfaces.js";
 import { spawnPoints } from "./rules.js";
-import { setWall } from "./collision.js";
+import { orient, setWall } from "./collision.js";
 import { drawPlaces, locations, places, roads, warehouses } from "./locations.js";
 import { supplyTypes } from "./loot.js";
 import { outskirts } from "./outskirts.js";
@@ -230,20 +230,12 @@ export async function createWorld(scene, loading) {
     trees = [],
     boards = [];
   stat.userData.simple = true;
-  function block(x, z, w, d, h, y = 0, surface = "metal") {
-    walls.push({
-      surface,
-      x,
-      z,
-      w,
-      d,
-      h,
-      y,
-      bounds: new T.Box3(
-        new V(x - w / 2, y, z - d / 2),
-        new V(x + w / 2, h, z + d / 2),
-      ),
-    });
+  function block(x, z, w, d, h, y = 0, surface = "metal", angle = 0) {
+    const bounds = new T.Box3(
+      new V(x - w / 2, y, z - d / 2),
+      new V(x + w / 2, h, z + d / 2),
+    );
+    walls.push(orient({ surface, x, z, w, d, h, y, bounds }, angle));
     return walls.at(-1);
   }
   const ground = terrain(),

@@ -15,6 +15,24 @@ export const tunnels = exits.map(({ x, z, name }) => ({
   north: z - 5,
   south: z + 5,
 }));
+// Sandbags at both exits, staggered left and right: metres past the mouth of
+// the tunnel, metres off its middle, and a turn out of the square. The shutter,
+// the circle around the flare and a way past every stack stay free.
+export const sandbags = tunnels.flatMap(({ side, z }) =>
+  [
+    [-13, 2.7, 0.22],
+    [-8.6, -2.8, -0.16],
+    [-4.2, 2.3, 0.12],
+    [4.4, -2.4, 0.2],
+    [7.4, 2.9, -0.24],
+    [18.4, -2.3, -0.18],
+    [21, 2.2, 0.26],
+  ].map(([along, off, turn]) => [
+    side * (limit + along),
+    z + off,
+    Math.PI / 2 + side * turn,
+  ]),
+);
 export const barracks = [-53, -89, 12, 12, 0x535f53, "09"];
 export const safeSpot = { x: barracks[0] + 3.5, z: barracks[1] - 4.8, y: 3.6 };
 export const tents = [

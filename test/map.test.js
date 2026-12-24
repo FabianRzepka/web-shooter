@@ -12,12 +12,12 @@ import {
   wild,
 } from "../src/locations.js";
 import { exits, farExit, spawnPoints } from "../src/rules.js";
-import { barricades, fence, limit, tunnels, vehicles } from "../src/sector.js";
-import { cargoWalls, deliveries } from "../src/freight.js";
+import { barricades, fence, limit, sandbags, tunnels, vehicles } from "../src/sector.js";
+import { cargoWalls, deliveries, sandbagStack } from "../src/freight.js";
 import { bunkerWalls } from "../src/bunkerPlan.js";
 import { posts } from "../src/ai.js";
 import { navigation } from "../src/navigation.js";
-import { setWall } from "../src/collision.js";
+import { footprint, setWall } from "../src/collision.js";
 
 const between = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const mouths = exits.map(({ x, z }) => ({ x: Math.sign(x) * limit, z }));
@@ -118,8 +118,10 @@ function solids() {
   }
   for (const { x, z, w, d, h, y } of bunkerWalls) add(x, z, w, d, h, y);
   walls.push(...deliveries.flatMap(cargoWalls));
+  walls.push(...bags());
   return walls;
 }
+const bags = () => sandbags.flatMap((at) => sandbagStack(...at).walls);
 const travelled = (from, path) =>
   path.reduce(
     ([length, last], p) => [length + between(last, p), p],
@@ -140,6 +142,38 @@ test("Bots find a way between all locations, insertions and both exits", () => {
       assert.ok(between(path.at(-1), to) < 0.8);
       assert.ok(travelled(from, path) >= between(from, to) - 1);
     }
+});
+
+test("Sandbags cover both tunnels and leave the exit and a way past them free", () => {
+  const nav = navigation(solids());
+  for (const t of tunnels) {
+    const own = sandbags.filter(([, z]) => Math.abs(z - t.z) < 5);
+    const inside = own.filter(([x]) => x * t.side > limit);
+    assert.equal(inside.length, 4);
+    assert.equal(own.length, 7);
+    assert.ok(own.every(([x]) => x * t.side > limit - 15));
+    for (const [x, z] of own)
+      for (const p of [...spawnPoints, ...places])
+        assert.ok(between(p, { x, z }) > 4);
+    const walls = bags();
+    const blocked = (x, z, pad = 0) => walls.some((w) => footprint(w, x, z, pad));
+    for (let along = -15; along <= 25; along += 0.1) {
+      const x = t.side * (limit + along);
+      let free = 0,
+        widest = 0;
+      for (let off = -5; off <= 5; off += 0.05) {
+        free = blocked(x, t.z + off) ? 0 : free + 0.05;
+        widest = Math.max(widest, free);
+        if (Math.hypot(along - 13, off) < 3.6) assert.ok(!blocked(x, t.z + off));
+        // The shutter comes down here.
+        if (Math.abs(along - 1.4) < 0.6) assert.ok(!blocked(x, t.z + off));
+      }
+      assert.ok(widest >= 1.6, [t.name, along, widest].join());
+    }
+    // Around the bags up to the far end, not only to the flare.
+    const end = { x: t.side * (limit + 24), z: t.z };
+    assert.ok(nav.route({ x: t.side * (limit - 16), z: t.z }, end));
+  }
 });
 
 test("A length limit and a walled-in goal give the same answer without a long search", () => {

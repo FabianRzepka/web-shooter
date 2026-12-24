@@ -1,10 +1,11 @@
-import { deliveries, cargoWalls } from "./freight.js";
+import { deliveries, cargoWalls, sandbagStack } from "./freight.js";
 import { placeFreight } from "./placeFreight.js";
 import { placeProp } from "./assets/props.js";
 import { box, cyl, flat, group, pi, rod } from "./art.js";
 import { finish } from "./surfaces.js";
 import {
   barricades,
+  sandbags,
   vehicles,
   fence,
   gates,
@@ -24,6 +25,12 @@ export function battlefield(scene, stat, { block, label, shadow, containers }) {
     placeFreight(stat, delivery);
     for (const { x, z, w, d, h, y, surface } of cargoWalls(delivery))
       block(x, z, w, d, h, y, surface);
+  }
+  for (const place of sandbags) {
+    const { item, walls } = sandbagStack(...place);
+    placeFreight(stat, item);
+    for (const { x, z, w, d, h, y, surface, angle } of walls)
+      block(x, z, w, d, h, y, surface, angle);
   }
   // Separate low firing cover from full-height vision blockers.
   for (const [x, z, w, d, h] of barricades) {

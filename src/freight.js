@@ -52,6 +52,31 @@ export function cargoWalls(item) {
   });
 }
 
+// Six courses shield a crouched head. Four courses leave a firing rest.
+export function sandbagStack(x, z, angle, width = 2.16, y = 0) {
+  return {
+    item: { x, z, y, angle, model: "Sandbags", width },
+    walls: [
+      [-1 / 6, 2 / 3, 1.47],
+      [1 / 3, 1 / 3, 0.98],
+    ].map(([offset, w, height]) =>
+      orient(
+        {
+          x: x + width * offset * Math.cos(angle),
+          z: z - width * offset * Math.sin(angle),
+          w: width * w,
+          d: 0.6,
+          y,
+          h: y + height,
+          kind: "sandbag",
+          surface: "soil",
+        },
+        angle,
+      ),
+    ),
+  };
+}
+
 export const deliveries = [
   cargo(-25, -11, 0x964832, true, true),
   cargo(22, -10, 0x446678, true),
