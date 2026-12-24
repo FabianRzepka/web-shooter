@@ -240,6 +240,27 @@ From behind, the lean still read as a hunch and hid the turn of the body. Fabian
 - The trunk leans about 6° while aiming instead of 12° and turns by about 35° instead of 29°. The shoulder behind the stock is drawn 2 cm back.
 - The aiming camera stands 1.8 m behind the player instead of 2.3 m and 0.64 m to the side instead of 0.36 m. It sees the player at an angle of about 20° instead of 9°, so the shoulder, the arm and the whole gun show. The magnification of the sights did not change.
 
+Bots now follow the look of the player with less detail:
+
+- The body is one skinned mesh on the same 13 joints with a lighter copy of the player's jacket, trousers, boots, gloves and balaclava. It replaces 13 rigid segments and a separate hair mesh. Vests, helmets and packs are the player's models with fewer triangles.
+- The K-3 marking and the glass of the goggles are part of the baked helmet or left out on bots, so equipment never needs more than one draw per piece.
+- Uniforms are muted. The team color sits on armbands and patches and only tints the cloth.
+- All 65 recorded combinations of weapon and pose kept their joint matrices. Hitboxes did not change.
+
+| Bot with Spark AR | Triangles before, 5 / 30 / 60 m | After |
+|---|---:|---:|
+| K-1 helmet, basic vest | 16 764 / 11 550 / 7 397 | 11 432 / 7 986 / 3 860 |
+| K-2 helmet, light vest, field pack | 17 988 / 12 682 / 8 025 | 12 481 / 8 960 / 4 375 |
+| K-3 helmet, heavy vest, military pack | 24 522 / 15 722 / 10 223 | 12 995 / 9 495 / 4 919 |
+
+| 15 equipped bots with shadows, software rendering at 1280 × 720 | Before | After |
+|---|---:|---:|
+| Draw calls | 111 | 101 |
+| Triangles at 6 / 30 / 60 m | 290 597 / 194 892 / 126 252 | 178 767 / 129 272 / 65 382 |
+| Median frame at 6 / 30 / 60 m | 321 / 110 / 59 ms | 226 / 83 / 35 ms |
+
+The frame times come from a CPU renderer and only show the direction. GPU times were not measured.
+
 | Player equipment | Triangles before | After |
 |---|---:|---:|
 | K-2 helmet | 17 544 | 12 160 |

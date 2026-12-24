@@ -31,12 +31,12 @@ Work happens on `claude/project-thread-4aznun`. Fabian accepted the bare model o
 | Equipment and camera | `5d65d68` | New vests and harness skinned to the jacket, slimmer packs, collar fixed after a respawn, nearer camera with a setting for the field of view, free look in a sprint |
 | Turn into the aim | `e7879a5`, `62b1036` | Hips and chest turn together while aiming and the shoulders stay in place, head upright, crook of the elbow closed, higher and lighter vests with a square front, tier 3 with a collar and a groin panel, free look in every stance |
 | Rigid head, lean, arms in a run | `81c9fbe` | Head keeps its shape in every animation, weight on the front foot while aiming, butt at the shoulder, shorter panel moved by contact only, lower rear of the K-2 and K-3 helmets, elbows driving in turns while running |
-| Upright aim | the commit after `81c9fbe` | Half of the lean, a clearer turn, firing shoulder drawn back, aiming camera nearer and further to the side |
+| Upright aim | `4e5e52d` | Half of the lean, a clearer turn, firing shoulder drawn back, aiming camera nearer and further to the side. Fabian likes it |
+| Lighter bots | the commit after `4e5e52d` | Bots wear a lighter copy of the player's jacket, trousers, boots, gloves and balaclava and the player's vests, helmets and packs with fewer details. Muted uniforms, team color on armbands and patches. Poses, hitboxes and draw calls unchanged or lower |
 
 Open points:
 
-- Fabian's review of the equipment, the camera, free look and the last row above.
-- Next: a lighter version of the player for the bots. Plan first, with a triangle budget. Build it only after Fabian agrees.
+- Fabian's review of the equipment, free look and the bots.
 - `body`, `head`, `hold` and the forearms carry fixed non-uniform scales that define the proportions. The jacket and the gloves compensate them through `metres` in [grasp.js](../../src/grasp.js).
 - GPU frame time was never measured on real hardware. The bare player has 41,721 triangles in 10 draws. Boots (4,068 each) and the face (4,256) are the densest parts left.
 
@@ -92,7 +92,7 @@ After editing the blend file run `npm run assets:operator`. Keep the source, man
 - The groin panel is short and stiff and moves only when a thigh touches it.
 - In a run the elbows and the gun move with the shoulders, in turns, not sideways together.
 - The arm must read as part of the body: full at the shoulder, slimmer at the elbow, apart from the ribs.
-- Bots, hitboxes, damage and animation timing stay unchanged.
+- Hitboxes, damage and animation timing stay unchanged, for bots too. Bots follow the look of the player with fewer details and a subtle team color.
 
 ## Handoff checks
 

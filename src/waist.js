@@ -13,21 +13,6 @@ import {
 import { girth, metres, slim } from "./grasp.js";
 import { armBones, sleeveShares } from "./tailoring.js";
 
-// The two joints share a bind origin in body space. Blend the baked jacket,
-// zipper and webbing together so the hem stays tucked into the moving belt.
-// Cloth between low and high passes from the pelvis to the chest.
-export function jointWeights(geometry, joint, low = 0.091, high = 0.321) {
-  const positions = geometry.getAttribute("position");
-  bindWeights(geometry, (i) => {
-    if (joint !== 1) return [[joint, 1]];
-    const upper = MathUtils.smoothstep(positions.getY(i), low, high);
-    return [
-      [0, 1 - upper],
-      [1, upper],
-    ];
-  });
-}
-
 // Stores the four strongest bones of every point.
 function bindWeights(geometry, shares) {
   const { count } = geometry.getAttribute("position");

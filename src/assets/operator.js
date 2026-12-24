@@ -1,10 +1,8 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { unpackGLB } from "./unpack.js";
-import { fieldFabric, mesh, projectTexture, smooth, weave } from "../art.js";
-import { jointWeights } from "../waist.js";
+import { jacketFabric, mesh, projectTexture, smooth, weave } from "../art.js";
 import { wristWeight } from "../grasp.js";
 
 // Metres per weapon unit on the player, whose body is slimmer than it is tall.
@@ -18,6 +16,8 @@ const extras = {
   _arm: "arm",
   _raise: "raise",
   _raise_normal: "raiseNormal",
+  _joints: "skinIndex",
+  _weights: "skinWeight",
 };
 const templates = new Map();
 let patrol;
@@ -33,13 +33,15 @@ export async function loadOperator(encoded) {
     for (const [stored, name] of Object.entries(extras)) {
       const values = g.attributes[stored];
       if (!values) continue;
-      values.normalized = values.itemSize === 1;
+      values.normalized =
+        values.array instanceof Uint8Array && name !== "skinIndex";
       g.setAttribute(name, values);
       g.deleteAttribute(stored);
     }
-    // Hanging arm and patch of the jacket, or the wrist of a hand.
-    if (node.userData.arm || node.userData.wrist)
-      Object.assign(g.userData, node.userData);
+    // Hanging arm and patch of the jacket, the wrist of a hand or the joints of
+    // the patrol body.
+    const { arm, wrist, rest } = node.userData;
+    if (arm || wrist || rest) Object.assign(g.userData, node.userData);
     templates.set(node.name, g);
   });
   patrol = patrolGeometry();
@@ -97,43 +99,20 @@ export function gloveGeometry(name) {
   return g;
 }
 
-// One local vertex stream per joint. The first two indices retain the
-// existing pelvis/chest blend. The other parts move as rigid bones.
-const labels = [
-  "pelvis",
-  "chest",
-  "face",
-  "arm0_upper",
-  "arm0_lower",
-  "arm1_upper",
-  "arm1_lower",
-  "leg0_hip",
-  "leg0_knee",
-  "leg0_foot",
-  "leg1_hip",
-  "leg1_knee",
-  "leg1_foot",
-];
-
+// A lighter copy of the player in one mesh on 13 joints. The arms hang away from
+// the body as on the jacket, so every joint also needs its place in that pose.
+let rest;
 function patrolGeometry() {
-  const parts = labels.map((name, joint) => {
-    const g = templates.get("Bot_" + name);
-    if (!g.hasAttribute("printMask"))
-      g.setAttribute(
-        "printMask",
-        new T.Uint8BufferAttribute(
-          new Uint8Array(g.attributes.position.count),
-          1,
-          true,
-        ),
-      );
-    jointWeights(g, joint);
-    return g;
+  const body = templates.get("Bot_body");
+  const frames = body.userData.rest;
+  rest = Array.from({ length: frames.length / 10 }, (_, i) => {
+    const at = (offset, Type) => new Type().fromArray(frames, 10 * i + offset);
+    return new T.Matrix4()
+      .compose(at(0, T.Vector3), at(3, T.Quaternion), at(7, T.Vector3))
+      .invert();
   });
-  const result = mergeGeometries(parts);
-  result.userData.operator = true;
-  projectTexture(result, 1.52);
-  return result;
+  projectTexture(body, 1.52);
+  return body;
 }
 
 export function patrolBody(body, pelvis, chest, head, arms, legs) {
@@ -150,24 +129,12 @@ export function patrolBody(body, pelvis, chest, head, arms, legs) {
     g.setAttribute(name, name === "color" ? attr.clone() : attr);
   g.setIndex(patrol.index);
   g.userData.operator = true;
-  const torso = new T.SkinnedMesh(g, fieldFabric);
-  torso.bind(
-    new T.Skeleton(
-      bones,
-      bones.map(() => new T.Matrix4()),
-    ),
-    new T.Matrix4(),
-  );
+  const torso = new T.SkinnedMesh(g, jacketFabric);
+  torso.bind(new T.Skeleton(bones, rest), new T.Matrix4());
   torso.castShadow = torso.receiveShadow = true;
-  // Joint-local vertices have overlapping bind origins. Cover walking,
-  // crouching, IK and the horizontal ragdoll without scanning every vertex.
+  // Cover walking, crouching, IK and the horizontal ragdoll without scanning
+  // every vertex.
   torso.boundingSphere = new T.Sphere(new T.Vector3(0, 0.8, 0), 2.6);
   body.add(torso);
   return torso;
-}
-
-export function patrolHair(parent) {
-  const geo = templates.get("Bot_hair").clone();
-  geo.userData.operator = true;
-  mesh(parent, geo, smooth, 0, 0, 0);
 }

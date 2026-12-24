@@ -1,7 +1,7 @@
 import { fieldCare } from "./fieldCare.js";
 import { fabricNormals, indexOperator } from "./operatorBuffers.js";
-import { uniformDye } from "./uniform.js";
-import { gloveGeometry, playerPart, patrolBody, patrolHair } from "./assets/operator.js";
+import { canvas, fleece, uniformDye } from "./uniform.js";
+import { gloveGeometry, playerPart, patrolBody } from "./assets/operator.js";
 import { equipment } from "./assets/props.js";
 import { FISTS, arms as weapons, items } from "./rules.js";
 import { fitHand, raisedArm, sleeveBones } from "./tailoring.js";
@@ -51,8 +51,7 @@ const playerArm = {
     free: 0.59,
     space: new V(1, 1, 1),
   };
-const sides = [-1, 1],
-  pants = 0x786952;
+const sides = [-1, 1];
 // The player's neck is shorter than that of the bots.
 const playerHead = 0.65;
 
@@ -88,9 +87,7 @@ function headModel(parent, isBot) {
   if (isBot) head.scale.set(0.81, 0.727, 0.82);
   else head.scale.set(0.792, 0.667, 0.787);
   let fitHood;
-  const cut = group(head);
-  if (isBot) patrolHair(cut);
-  else {
+  if (!isBot) {
     const face = group(head);
     playerPart(face, "face");
     const hood = playerPart(head, "mask");
@@ -118,7 +115,7 @@ function headModel(parent, isBot) {
     helmet: helmetModel(head, "helmet", isBot),
     heavyHelmet: helmetModel(head, "heavyHelmet", isBot),
   };
-  return { head, cut, helmets, fitHood };
+  return { head, helmets, fitHood };
 }
 
 // Neck of the player. The head pivots on it instead of sliding off the collar,
@@ -398,7 +395,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     chest = group(body);
   const shadow = blob(world, 0, 0, 1.35, 0.95, 0.6);
   body.scale.set(0.746, 1, 0.816);
-  const { head, cut, helmets, fitHood } = headModel(chest, isBot);
+  const { head, helmets, fitHood } = headModel(chest, isBot);
   const coat = isBot ? null : playerPart(chest, "chest", "jacket");
   const harness = isBot ? group(chest) : equipment(chest, "harness");
   const vest = equipment(chest, "vest");
@@ -481,7 +478,6 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       mount = null;
       punchTime = 0;
     }
-    cut.visible = isBot && !kit.helmet;
     const tier = items[kit.helmet]?.base ?? (kit.helmet && "helmet");
     for (const id in helmets) helmets[id].visible = id === tier;
     lightVest.visible = String(kit.vest).startsWith("lightVest");
@@ -489,7 +485,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     vest.visible = !!kit.vest && !lightVest.visible && !basicVest.visible;
     bag = packs[kit.pack] ?? pack;
     for (const id in packs) packs[id].visible = !!kit.pack && packs[id] === bag;
-    bag.position.z = kit.vest ? (isBot ? 0.056 : 0.036) : 0;
+    bag.position.z = kit.vest ? 0.036 : 0;
     harness.visible = !!kit.pack && !kit.vest;
     if (pressed) torso.geometry = kit.vest ? pressed : jacket;
     plated = isBot || !kit.vest ? 0 : vest.visible ? 0.02 : 0.005;
@@ -1416,15 +1412,18 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   };
 }
 // Patrols use the same local meshes. Only the joint transforms vary per bot.
+// Jacket, armbands with patches, trousers. The cloth stays muted and only leans
+// towards the color of the team. The armbands carry it.
 const uniforms = [
-  [0x9f4338, 0x744235, 0x786952],
-  [0x475c72, 0x354558, 0x595b58],
-  [0x82734b, 0x6d5f3d, 0x434c51],
-  [0x456255, 0x31493e, 0x645648],
+  [0x5b5850, 0x6d4438, 0x6c624e],
+  [0x59626a, 0x475c72, 0x565855],
+  [0x66634e, 0x7a663e, 0x434c51],
+  [0x58614f, 0x44614e, 0x5f5446],
   // Team deathmatch: blue and red.
-  [0x2c66b4, 0x224c86, 0x3d4856],
-  [0xb8382a, 0x8a2a20, 0x4d3f3a],
+  [0x46586f, 0x366db3, 0x374250],
+  [0x67463f, 0xa83d2d, 0x463b38],
 ];
+const armband = 0x72392f;
 const sharedBotMeshes = [];
 export function enemy(world, index = 0, raider = false, look = {}) {
   const weaponIndex =
@@ -1440,10 +1439,10 @@ export function enemy(world, index = 0, raider = false, look = {}) {
   if (!sharedBotMeshes[key]) {
     const palette = uniforms[variant];
     const colors = new Map([
-      [0x90372f, palette[0]],
-      [0x72392f, palette[1]],
-      [0x733e34, palette[1]],
-      [pants, palette[2]],
+      [fleece.base, palette[0]],
+      [fleece.shadow, palette[1]],
+      [armband, palette[1]],
+      [canvas.base, palette[2]],
     ]);
     for (const m of meshes) {
       // Compact only the template retained by this team/weapon combination.

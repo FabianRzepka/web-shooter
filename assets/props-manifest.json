@@ -4,7 +4,7 @@
     "output": "assets/build/equipment/vest.glb",
     "groups": {
       "Player": 4553,
-      "Bot": 1388
+      "Bot": 1162
     }
   },
   "basicVest": {
@@ -12,7 +12,7 @@
     "output": "assets/build/equipment/basicVest.glb",
     "groups": {
       "Player": 2292,
-      "Bot": 528
+      "Bot": 726
     }
   },
   "lightVest": {
@@ -20,7 +20,7 @@
     "output": "assets/build/equipment/lightVest.glb",
     "groups": {
       "Player": 2844,
-      "Bot": 692
+      "Bot": 864
     }
   },
   "pack": {
@@ -28,7 +28,7 @@
     "output": "assets/build/equipment/pack.glb",
     "groups": {
       "Player": 1426,
-      "Bot": 664
+      "Bot": 582
     }
   },
   "militaryPack": {
@@ -36,7 +36,7 @@
     "output": "assets/build/equipment/militaryPack.glb",
     "groups": {
       "Player": 7620,
-      "Bot": 1764
+      "Bot": 810
     }
   },
   "scout": {
@@ -44,7 +44,7 @@
     "output": "assets/build/equipment/scout.glb",
     "groups": {
       "Player": 3300,
-      "Bot": 3300
+      "Bot": 770
     }
   },
   "lightHelmet": {
@@ -52,7 +52,7 @@
     "output": "assets/build/equipment/lightHelmet.glb",
     "groups": {
       "Player": 4768,
-      "Bot": 728
+      "Bot": 708
     }
   },
   "helmet": {
@@ -60,7 +60,7 @@
     "output": "assets/build/equipment/helmet.glb",
     "groups": {
       "Player": 12160,
-      "Bot": 1124
+      "Bot": 1037
     }
   },
   "heavyHelmet": {
@@ -68,7 +68,7 @@
     "output": "assets/build/equipment/heavyHelmet.glb",
     "groups": {
       "Player": 12868,
-      "Bot": 5860
+      "Bot": 1025
     }
   },
   "harness": {

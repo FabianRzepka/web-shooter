@@ -57,6 +57,24 @@ test("Patrol torso and weapon LOD preserve joint weights, paint and scope restor
   root.children.forEach((node, i) => assert.equal(node.geometry, full[i]));
 });
 
+test("A distant patrol keeps the color of its belt and armbands", () => {
+  const body = new T.CylinderGeometry(0.12, 0.12, 0.6, 24, 40, true);
+  const { count } = body.attributes.position;
+  const belt = (i) => Math.abs(body.attributes.position.getY(i) - 0.11) < 0.025;
+  const tint = new Float32Array(3 * count);
+  for (let i = 0; i < count; i++) tint.fill(belt(i) ? 0.02 : 0.4, 3 * i, 3 * i + 3);
+  body.setAttribute("color", new T.BufferAttribute(tint, 3));
+  body.setAttribute("skinIndex", new T.Uint8BufferAttribute(new Uint8Array(4 * count), 4));
+  body.setAttribute("skinWeight", new T.Uint8BufferAttribute(new Uint8Array(4 * count), 4));
+  body.userData.operator = true;
+  const node = new T.SkinnedMesh(body);
+  operatorDetail(node)(60 ** 2, 1);
+  const { array } = node.geometry.index;
+  assert.ok(array.length < body.index.count / 3);
+  const dark = array.filter(belt).length;
+  assert.ok(dark > 24, `${dark} corners of the belt left`);
+});
+
 test("Local collision queries preserve wall order across cell seams, including wide walls and corners", () => {
   const walls = [
     { x: -16, z: 0, w: 0.1, d: 60 },
