@@ -77,6 +77,8 @@ try {
       ([x, z, yaw, y]) => {
         const s = debugGame.state;
         for (const b of s.bots) b.root.position.y = b.hp = 0;
+        // What the fallen dropped comes before the card reader.
+        for (const c of s.world.containers) if (c.ground) c.loot = [];
         s.p.hp = 100;
         s.pos.set(x, y, z);
         s.velocity.set(0, 0, 0);

@@ -10,7 +10,7 @@ Work happens on `claude/project-thread-jx58rs`, which starts from the progressio
 |---|---|---|
 | A | Bigger terrain, five locations, roads, bot routes, containers, random start, new exits | done, Fabian played it and accepted it on 2026-12-24 |
 | B | Conditional exit for an Operator tag gained in the same raid | tag price and Hound's mission on the progression branch |
-| C | [Bunker](bunker.webp) interior in the south-east | A |
+| C | [Bunker](bunker.webp) interior in the south-east | built on 2026-12-24, waits for Fabian to play it |
 | D | Keycard door, alarm, damaged cards and keys, random safe place | Decoder in the base |
 | E | Missions in locations, graphics card in the works | missions, credit rig |
 
@@ -145,3 +145,36 @@ A building that the player can enter without a card, on the level pad of the bun
 - **Not in this stage:** keycards, keys, the vault loot, alarm and reinforcements, the graphics card, new items, prices or loot tables.
 
 Done when a test finds bot routes through both entrances into every open room and none into the sealed one, for each of the three choices; another test covers the switchable wall; the checks of stage A pass; the benchmark includes the hall and the corridor with guards; and screenshots of every room, both entrances and the roof were inspected.
+
+## Stage C as built
+
+The floor plan is data in [bunkerPlan.js](../../src/bunkerPlan.js). Walls, light, terrain, the tactical map and the tests all read it. [bunker.test.js](../../test/bunker.test.js) covers the plan, the routes and the doors, and `scripts/bunker-check.mjs` covers the running game.
+
+- The building spans x 66 to 94 and z 86 to 108, with 3.4 m clear height and grass at 4.6 m. The main entrance is 3.6 m wide and faces the road in the north. The service exit is 2.4 m wide and opens to a sunken lane in the east. The roof can be walked on.
+- **Doors:** [doors.js](../../src/doors.js) switches a wall on or off and tells routes and ragdolls about it. `seal(id)` prepares a raid and `set(id, shut)` is ready for stage D. Three steel leaves slide on rails in the corridor. The reader shows a red lamp on the sealed door and a green one on the open doors, and E on it says that a keycard is needed.
+- **Light:** [bunkerLight.js](../../src/bunkerLight.js) fades out the sun and the sky behind the entrances and adds 14 lamps as constants in the shader. No light joins the scene.
+- **Guards:** five posts, three of them inside, 16 guards on the map. About half of their patrols lead to one of five points beside the entrances and in the corridor (`rounds` in [locations.js](../../src/locations.js)). In three simulated minutes three or four of the five walk through an entrance.
+- **Containers:** 38 of 74 places are active. Average valuables of a raid without the safe, opponents and equipment, `rollSupply` over 20,000 raids with the same current loot tables: 154,000 cr with 34 containers, 169,000 cr with 38. The 136,200 cr of stage A came from older loot tables.
+- **Camera:** about 269,000 views inside the bunker from both shoulders, at three pitches and with each of the three rooms sealed. None put a corner of the picture into a wall or the sealed room.
+- The plan had the lockers at the north wall of the crew quarters. They stand against a short wall in the room instead, because the north wall is within 10 m of the road.
+
+**Sandbags at the exits.** Fabian asked for cover there. Each tunnel has 4 stacks inside and 3 on the approach within 13 m, listed in [sector.js](../../src/sector.js). Model and collision come from `sandbagStack` in [freight.js](../../src/freight.js), which the TDM arena shares. The circle around the flare and the shutter stay clear, and a way at least 1.6 m wide leads past every stack. `scripts/ai-check.mjs` walks three rivals out through the open tunnel.
+
+### Frame times with the bunker and the sandbags
+
+Median of three runs per version in turns, 300 frames per scene, otherwise as in the optimization above. Nothing else was testing on the computer, so all numbers are lower than in the earlier table. Before is the optimized map without the bunker.
+
+| Scene | Draw calls | Triangles (k) | Frame median (ms) | Frame P95 (ms) |
+|---|---|---|---|---|
+| Start | 227 → 224 | 661 → 685 | 4.4 → 4.5 | 5.7 → 5.7 |
+| Crossroads | 97 → 103 | 417 → 437 | 4.0 → 4.2 | 4.8 → 5.2 |
+| South | 117 → 120 | 373 → 377 | 4.2 → 4.3 | 5.1 → 5.5 |
+| West | 182 → 177 | 531 → 548 | 4.3 → 4.5 | 5.3 → 5.4 |
+| North | 187 → 181 | 603 → 625 | 4.1 → 4.2 | 5.0 → 5.2 |
+| Bunker yard | 54 → 96 | 196 → 229 | 3.7 → 4.2 | 4.6 → 5.1 |
+| Entrance hall | new, 69 | 190 | 4.0 | 4.7 |
+| Corridor | new, 192 | 541 | 4.6 | 5.6 |
+| North-east exit | 67 → 67 | 125 → 148 | 3.7 → 3.8 | 4.8 → 4.6 |
+| South-west exit | 37 → 37 | 120 → 142 | 3.5 → 3.7 | 4.5 → 4.8 |
+
+South has 120 draw calls, 2 above the target of 118 set for the optimization.
