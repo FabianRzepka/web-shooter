@@ -30,7 +30,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 - Everything a profile unlocked with the old fee stays on sale below its level (`account.unlocked`). The golden key never had a fee, so profiles from before `economyVersion` 3 keep it on sale too.
 - Valuables with a `value` field sell for full value. Equipment sells for 10% of its evaluated price, rounded to whole credits. Condition, remaining rounds and stack count can change that price. A found Spark sells for 5,200 cr and five full rifle magazines sell for 2,250 cr.
 - Stackable magazines, medkits, bandages and plates support purchases of 1, 5 or 10. Stash stacks hold up to five. Right-click Sell handles individual items. The bulk action sells valuables and leaves what open missions still ask for (`spares`).
-- The golden key has a 0.4% roll per eligible container. Lockers are excluded. The initial estimate was about 7% per fully searched raid.
+- The golden key has a 0.4% roll per eligible container. Lockers are excluded. On the map with five locations about 8.7% of fully searched raids hold a key, simulated over 30,000 raids without the safe.
 
 ## Shop levels
 
@@ -167,7 +167,7 @@ Storage is a grid filled row by row: six cells wide for the backpack and contain
 
 Pockets without a pack are one row (6×1), so rifles, SMGs, vests and helmets need a pack. The Scout pack has two rows (12 cells), the Field pack has four (24), and the Military pack has seven (42). Rarity controls the inventory glow. The black Field pack has a violet glow and the olive Military pack has a gold glow. The 1.8 kg Military pack costs more in the shop for its extra 18 cells over the Field pack.
 
-Lockers upgrade 12% of Field pack rolls to a Military pack. The base Field pack roll is 1 in 12, giving a 1% Military pack chance per locker. Searching all ten lockers on Outpost gives a 9.56% chance of at least one per raid (`1 − 0.99¹⁰`). This keeps the total backpack chance unchanged. Other containers and raiders do not drop the Military pack.
+Lockers upgrade 12% of Field pack rolls to a Military pack. The base Field pack roll is 1 in 12, giving a 1% Military pack chance per locker. A raid on Outpost has 6.5 lockers on average, and searching all containers gives about a 6.2% chance of at least one (30,000 simulated raids). This keeps the total backpack chance unchanged. Other containers and raiders do not drop the Military pack.
 
 Lockers, armory crates and supply crates each have an 8% chance of an extra Combat knife. It comes on top of the other rolls. The knife has its own slot beside quick use (`p.worn.melee`), so it takes no backpack cell while worn.
 
@@ -332,5 +332,6 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 
 - **2026-12-24** — The base opened and gave the stash a size. Rooms and stash levels are the first large use for credits besides gear.
 - **2026-12-24** — Missions, skills and 14 new valuables arrived. The new items took the place of some tokens and microchips. Valuables of a whole map without the safe went from about 137,000 to 145,000 cr with tags included, computed from simulated averages per container.
+- **2026-12-24** — The bigger map draws 34 containers per raid instead of 41 fixed ones. Valuables of a full clear without the safe and without opponents went from about 139,000 to 136,000 cr, averaged over 20,000 raids with `rollSupply`. Prices and loot tables stayed the same.
 
 After changing this system, run `node --test test/base.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

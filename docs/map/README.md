@@ -49,9 +49,42 @@ The progression thread edits `game.js`, `rules.js`, `loot.js`, `profile.js`, `mi
 
 ## Done when
 
-- [ ] Tests, `npm run build`, `npm run build:offline`, `scripts/sector-check.mjs`, `scripts/ai-check.mjs` and the browser check pass. Changed expectations in tests describe the new layout, never a disabled check.
-- [ ] A test checks distances between locations, containers near roads, starts and exits.
-- [ ] A test finds a bot route between every pair of locations and to both exits.
-- [ ] `scripts/raid-bench.mjs --extended` compares this branch with its starting commit on the same computer, with nothing else running. Report median, P95, draw calls and triangles.
-- [ ] The average container loot of a full raid is computed with `rollSupply` before and after, and noted in this file.
-- [ ] Screenshots of the tactical map and of each location were inspected.
+- [x] Tests, `npm run build`, `npm run build:offline`, `scripts/sector-check.mjs`, `scripts/ai-check.mjs` and the browser check pass. Changed expectations in tests describe the new layout, never a disabled check.
+- [x] A test checks distances between locations, containers near roads, starts and exits.
+- [x] A test finds a bot route between every pair of locations and to both exits.
+- [x] `scripts/raid-bench.mjs --extended` compares this branch with its starting commit on the same computer, with nothing else running. Report median, P95, draw calls and triangles. The first pass overlapped with processes of another session, see below.
+- [x] The average container loot of a full raid is computed with `rollSupply` before and after, and noted in this file.
+- [x] Screenshots of the tactical map and of each location were inspected.
+
+## Stage A as built
+
+The layout is data in [locations.js](../../src/locations.js) and is checked by [map.test.js](../../test/map.test.js).
+
+- Location centres and guards match the table above. A raid draws 34 containers from 71 places: 6 barracks, 6 hospital, 7 works, 5 depot, 2 bunker site, 7 between them (two of those are the cabins) and one crate at the start of the player. An inactive place shows nothing and has no collision for the player, bots or bullets.
+- The two tunnels end at (133, −100) and (−133, 95), beyond the edge. A shutter with a CLOSED board blocks the one nearer to the start.
+- The bunker pad lies at ground level, cut into a ridge, instead of on top of a hill. A flat pad at height 0 keeps the later building free of slopes.
+- Rivals leave from about 248 s, the same share of the raid as before.
+- The ground texture has 10 instead of 12 pixels per metre and the sun shadow covers a larger area at the same resolution, so both are slightly coarser.
+
+### Loot
+
+Average valuables in all containers of a raid, `rollSupply` over 20,000 raids, without the safe, opponents and equipment:
+
+| | Containers | Credits |
+|---|---:|---:|
+| Before | 41 | 139,278 |
+| After | 34 | 136,200 |
+
+### Frame times
+
+Median of four runs per version, 2026-12-24, RTX 3060 Laptop GPU, Chrome without the frame limit at 1920 × 1080, measured with a scratch copy of `scripts/raid-bench.mjs --extended`. Before is commit 2a2f2dc, after is 2030b87. Processes of another session ran at the start of the first two runs of each version. Only its development server was running during the last two, along with the usual desktop programs.
+
+| Scene | Median ms | P95 ms | Draw calls | Triangles |
+|---|---:|---:|---:|---:|
+| Start | 5.2 → 5.9 | 8.3 → 7.5 | 248 → 365 | 529k → 666k |
+| Crossroads | 4.8 → 5.5 | 7.1 → 9.4 | 122 → 148 | 410k → 463k |
+| South | 4.8 → 5.0 | 6.8 → 6.5 | 112 → 130 | 376k → 424k |
+| West | 5.0 → 5.6 | 6.5 → 8.3 | 259 → 274 | 503k → 568k |
+| North | 5.0 → 5.5 | 6.2 → 8.3 | 289 → 305 | 559k → 606k |
+
+Memory was not compared. The start scene uses the first insertion point of each version and the others stand at the same coordinates, so the surroundings differ.

@@ -122,7 +122,7 @@ export function outskirts(stat, { block, shadow, label }) {
         u + n * 0.08,
         3.15,
         v + c * 0.08,
-        4.2,
+        3.58,
         1.36,
         "#" + color.toString(16).padStart(6, "0"),
         "#fff4d8",
