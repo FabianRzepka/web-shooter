@@ -17,7 +17,6 @@ import {
   tactics,
   turnToward,
 } from "./ai.js";
-import { patrolLimit } from "./navigation.js";
 import { createArena, teammateMark } from "./arena.js";
 import {
   armorChoice,
@@ -195,10 +194,10 @@ import {
 } from "./sector.js";
 import { createWorld, stepSound } from "./world.js";
 import {
-  start,
+  spawnPoints,
   staminaStep,
   compatible,
-  nearestExit,
+  farExit,
   arms,
   items,
   transfer,
@@ -251,7 +250,7 @@ const tips = [
   "Stored items are always safe. Everything you carry can be lost.",
   "Hold Shift while scoped in to steady your aim.",
   "Crouch with C to stay behind low cover.",
-  "Open the tactical map with M to find both exits.",
+  "Only one tunnel is open in each raid. Press M to find it.",
   "The raid keeps running while your inventory is open.",
   "Press V to switch shoulders before leaning out of cover.",
 ];
@@ -293,7 +292,7 @@ renderer.shadowMap.type = T.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(54, 1, 0.045, 300);
+  camera = new T.PerspectiveCamera(54, 1, 0.045, 500);
 
 const recordings = {
   boltOpen, boltClose, ridgeShot, ridgeQuiet,
@@ -397,7 +396,9 @@ const squad = roster.map(({ name, team, gun }, i) => {
   if (team === home) b.mark = teammateMark(b.root);
   return Object.assign(b, { i, name, team, raider: true, x: 0, z: 0, hp: 0 });
 });
-const staticCount = world.containers.length;
+// Where the player and the rivals enter, and the only open exit.
+let insertion = spawnPoints[0],
+  way = farExit(insertion);
 for (const b of [...guards, ...squad]) {
   b.detail = operatorDetail(b.root);
   b.loose = new T.Group();
@@ -489,6 +490,9 @@ const ai = tactics(
   playerTarget,
   clearSight,
   move,
+  Math.random,
+  [],
+  () => way,
 );
 const teamAI = tactics(
   navWalls,
@@ -796,7 +800,13 @@ function reset() {
   for (const wisp of smoke) wisp.age = 1;
   shots.length = 0;
   for (const c of world.containers) if (c.ground) scene.remove(c.fx);
-  world.containers.length = staticCount;
+  const { start, rivals: insertions } = deployment();
+  insertion = start;
+  way = farExit(start);
+  raid.arrange(start, way);
+  ai.nav.refresh();
+  raidFalls.refresh();
+  sunlight.refresh();
   p = operator(account);
   stats = raidStats();
   raidStart = p.time;
@@ -817,12 +827,12 @@ function reset() {
   gaze = lookState();
   pos.set(start.x, 0, start.z);
   velocity.set(0, 0, 0);
-  yaw = vy = reload = cool = ads = hit = red = feedback = 0;
+  yaw = start.yaw;
+  vy = reload = cool = ads = hit = red = feedback = 0;
   clearSuppression(pin);
   paintPin();
   resetSight();
   pitch = -0.115;
-  const insertions = deployment();
   for (const b of bots) {
     const entry = b.raider ? insertions[b.i - posts.length] : null;
     if (entry) {
@@ -941,8 +951,6 @@ function move(v, dx, dz, r) {
     v.x = clamp(v.x + dx, -8, 8);
     v.z = clamp(v.z + dz, 17.8, 24);
   } else {
-    // Patrols stay north of the screened approach to the cottages.
-    if (v !== pos && dz > 0) dz = Math.min(dz, Math.max(0, patrolLimit - v.z));
     withinSector(v, dx, dz, r);
     if (match && (v !== pos || jump.grounded)) {
       v.y = arenaStep(v, r, nearby(v));
@@ -1223,7 +1231,7 @@ function markerLeft(angle) {
   );
 }
 function hud() {
-  const exit = nearestExit(pos),
+  const exit = way,
     heading = yaw + gaze.yaw;
   const dist = Math.hypot(exit.x - pos.x, exit.z - pos.z);
   $("ruler").style.transform =
@@ -1330,7 +1338,7 @@ function hud() {
       );
     }
   } else if (!practice && (frame % 3 === 0 || frame === 1))
-    drawMap(pos.x, pos.z, yaw, safeMarked(), undefined, sensed);
+    drawMap(pos.x, pos.z, yaw, way, safeMarked(), undefined, sensed);
   if (mode !== "play") return;
   let prompt = "";
   if (p.escape > 0)
@@ -2483,8 +2491,7 @@ function step(dt) {
     bars.visible = count > 0;
     bars.children[1].visible = count > 1;
   }
-  const exit = nearestExit(pos);
-  const next = tick(p, dt, Math.hypot(pos.x - exit.x, pos.z - exit.z));
+  const next = tick(p, dt, Math.hypot(pos.x - way.x, pos.z - way.z));
   if (next !== "play") finish(next);
 }
 let menuOrigin = "menu",
@@ -2680,12 +2687,12 @@ function tacticalMap() {
   state("tactical");
   modal.innerHTML =
     '<header><h2>OUTPOST 07</h2><button data-act="play"><kbd>M</kbd> Close</button></header>' +
-    '<canvas id="chart" width="1560" height="1344" aria-label="Raid map"></canvas>' +
-    '<div class="mapLegend"><span>▲ You</span><span>◇ Extraction · 4 s</span>' +
+    '<canvas id="chart" width="1600" height="1360" aria-label="Raid map"></canvas>' +
+    '<div class="mapLegend"><span>▲ You</span><span>◇ Open exit · 4 s</span>' +
     (safeMarked() ? "<span>● Barracks safe · 2F</span>" : "") +
     (sensed.length ? '<span class="senseDot">● Mission item</span>' : "") +
     "</div>";
-  drawMap(pos.x, pos.z, yaw, safeMarked(), $("chart"), sensed);
+  drawMap(pos.x, pos.z, yaw, way, safeMarked(), $("chart"), sensed);
 }
 function interact() {
   if (near !== safe || safe.phase === "open") return bag(near);
@@ -4192,6 +4199,8 @@ if (__DEV__)
         pitch,
         frame,
         bots,
+        insertion,
+        way,
         safe,
         puzzle,
         world,

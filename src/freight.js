@@ -53,9 +53,9 @@ export function cargoWalls(item) {
 }
 
 export const deliveries = [
-  cargo(-42, -36, 0x964832, false, true),
-  cargo(-33, -40, 0x446678, true),
-  cargo(44, -29, 0x40655d, true, true),
-  cargo(39, -43, 0xb47d30),
-  cargo(-41, 15, 0x486878),
+  cargo(-25, -11, 0x964832, true, true),
+  cargo(22, -10, 0x446678, true),
+  cargo(13, 14.6, 0x40655d, false, true),
+  cargo(14, 9, 0xb47d30),
+  cargo(114, -27, 0x486878, true),
 ];

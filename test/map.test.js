@@ -1,0 +1,171 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Box3, Vector3 } from "three";
+import {
+  drawPlaces,
+  locationAt,
+  locations,
+  places,
+  roadDistance,
+  roadside,
+  warehouses,
+  wild,
+} from "../src/locations.js";
+import { exits, farExit, spawnPoints } from "../src/rules.js";
+import { barricades, fence, limit, tunnels, vehicles } from "../src/sector.js";
+import { cargoWalls, deliveries } from "../src/freight.js";
+import { posts } from "../src/ai.js";
+import { navigation } from "../src/navigation.js";
+import { setWall } from "../src/collision.js";
+
+const between = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const mouths = exits.map(({ x, z }) => ({ x: Math.sign(x) * limit, z }));
+function random(seed) {
+  return () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
+
+test("Five locations stand clearly apart and keep their guards", () => {
+  assert.equal(locations.length, 5);
+  for (const a of locations) {
+    for (const b of locations)
+      if (a !== b) assert.ok(between(a, b) >= 85, a.id + " " + b.id);
+    for (const [x, z] of a.posts) assert.equal(locationAt(x, z), a);
+  }
+  assert.equal(posts.length, 13);
+});
+
+test("Insertions lie far from the exits and the bunker site", () => {
+  const bunker = locations.find((l) => l.id === "bunker");
+  assert.equal(spawnPoints.length, 8);
+  for (const p of spawnPoints) {
+    for (const target of [...mouths, bunker])
+      assert.ok(between(p, target) >= 60, JSON.stringify([p, target]));
+    const way = farExit(p);
+    assert.ok(exits.every((e) => between(p, e) <= between(p, way)));
+    assert.ok(between(p, way) > 200);
+    for (const [x, z] of posts) assert.ok(between(p, { x, z }) > 35);
+  }
+  assert.equal(new Set(spawnPoints.map(farExit)).size, 2);
+});
+
+test("Every raid draws the planned supplies, mostly away from the roads", () => {
+  const rng = random(4127),
+    seen = new Set();
+  for (let i = 0; i < 400; i++) {
+    const start = spawnPoints[i % spawnPoints.length];
+    const active = drawPlaces(rng, start);
+    assert.equal(new Set(active).size, active.length);
+    assert.equal(active.length, 34);
+    for (const l of [...locations, { id: "wild", active: wild.active }])
+      assert.equal(active.filter((p) => p.at === l.id).length, l.active);
+    const starter = active.filter((p) => p.at === "start");
+    assert.equal(starter.length, 1);
+    assert.ok(between(starter[0], start) < 4);
+    const near = active.filter((p) => roadDistance(p.x, p.z) < roadside);
+    assert.ok(near.length <= active.length / 4);
+    assert.equal(active.filter((p) => p.type === "cabin").length, 2);
+    active.forEach((p) => seen.add(p));
+  }
+  assert.equal(seen.size, places.length);
+});
+
+test("Single caches stand off the roads and at least 15 m apart", () => {
+  const single = places.filter((p) => p.at === "wild");
+  for (const p of single) {
+    assert.ok(roadDistance(p.x, p.z) >= roadside);
+    assert.equal(locationAt(p.x, p.z), undefined);
+    for (const other of places)
+      if (other !== p) assert.ok(between(p, other) >= 15);
+  }
+});
+
+test("Every trunk belongs to a parked truck", () => {
+  const trunks = places.filter((p) => p.type === "trunk");
+  assert.equal(trunks.length, vehicles.length);
+  for (const [x, z] of vehicles)
+    assert.ok(trunks.some((p) => p.x === x && Math.abs(p.z - z - 2.58) < 0.01));
+});
+
+// Footprints from the layout data. scripts/ai-check.mjs repeats the routes
+// with every wall and tree of the finished world.
+function solids() {
+  const walls = [];
+  const add = (x, z, w, d, h, y = 0) =>
+    walls.push({
+      x,
+      z,
+      w,
+      d,
+      h,
+      y,
+      bounds: new Box3(
+        new Vector3(x - w / 2, y, z - d / 2),
+        new Vector3(x + w / 2, h, z + d / 2),
+      ),
+    });
+  for (const [x, z, w, d, h] of barricades) add(x, z, w, d, h);
+  for (const [x, z] of vehicles) add(x, z, 2.52, 5.04, 2.13);
+  for (const [x, z, X, Z] of fence)
+    add((x + X) / 2, (z + Z) / 2, X - x + 0.16, Z - z + 0.16, 3.16);
+  for (const [x, z, w, d] of warehouses) {
+    add(x, z - d / 2, w, 0.25, 4.4);
+    for (const s of [-1, 1]) {
+      add(x + (s * w) / 2, z, 0.24, d, 4.4);
+      add(x + s * (w / 4 + 1), z + d / 2, w / 2 - 2, 0.25, 4.4);
+    }
+  }
+  walls.push(...deliveries.flatMap(cargoWalls));
+  return walls;
+}
+const travelled = (from, path) =>
+  path.reduce(
+    ([length, last], p) => [length + between(last, p), p],
+    [0, from],
+  )[0];
+
+test("Bots find a way between all locations, insertions and both exits", () => {
+  const nav = navigation(solids());
+  const goals = [
+    ...locations.map((l) => ({ x: l.posts[0][0], z: l.posts[0][1] })),
+    ...exits,
+  ];
+  for (const from of [...goals, ...spawnPoints])
+    for (const to of goals) {
+      if (from === to) continue;
+      const path = nav.route(from, to);
+      assert.ok(path, JSON.stringify([from, to]));
+      assert.ok(between(path.at(-1), to) < 0.8);
+      assert.ok(travelled(from, path) >= between(from, to) - 1);
+    }
+});
+
+test("A shutter and an unused crate leave navigation and return", () => {
+  const [east] = tunnels;
+  const walls = solids();
+  const x = east.side * (limit + 1.4);
+  const gate = {
+    x,
+    z: east.z,
+    w: 0.5,
+    d: 10,
+    y: 0,
+    h: 5.6,
+    bounds: new Box3(
+      new Vector3(x - 0.25, 0, east.z - 5),
+      new Vector3(x + 0.25, 5.6, east.z + 5),
+    ),
+  };
+  walls.push(gate);
+  const nav = navigation(walls),
+    from = { x: 100, z: -90 };
+  assert.equal(nav.route(from, exits[0]), null);
+  setWall(gate, false);
+  nav.refresh();
+  assert.ok(nav.route(from, exits[0]));
+  assert.ok(gate.h < 0 && gate.bounds.max.y < 0);
+  setWall(gate, true);
+  nav.refresh();
+  assert.equal(nav.route(from, exits[0]), null);
+  assert.deepEqual([gate.y, gate.h, gate.bounds.max.y], [0, 5.6, 5.6]);
+});

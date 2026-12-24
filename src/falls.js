@@ -47,7 +47,7 @@ export async function createFalls(walls, terrainCollider) {
   const fixed = world.createRigidBody(R.RigidBodyDesc.fixed());
   function block(x, y, z, w, h, d, angle = 0) {
     if (h <= 0) return;
-    world.createCollider(
+    return world.createCollider(
       R.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
         .setTranslation(x, y, z)
         .setRotation({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) })
@@ -57,8 +57,9 @@ export async function createFalls(walls, terrainCollider) {
   }
   if (terrainCollider) world.createCollider(terrainCollider(R).setFriction(0.82), fixed);
   else block(0, -0.5, 0, 240, 1, 224);
-  for (const { x, y, z, w, h, d, angle } of walls)
-    block(x, (h + y) / 2, z, w, h - y, d, angle);
+  const solids = walls.map(({ x, y, z, w, h, d, angle }) =>
+    block(x, (h + y) / 2, z, w, h - y, d, angle),
+  );
   // Build the broad phase for the static walls while loading. Otherwise the
   // first ragdoll of a raid pays for it: a ~100 ms stall on the first kill.
   world.step();
@@ -338,6 +339,13 @@ export async function createFalls(walls, terrainCollider) {
   return {
     drop,
     step,
+    // Follow the walls that take part only in some raids, see setWall().
+    refresh() {
+      walls.forEach(({ x, y, z, h, home }, i) => {
+        if (home) solids[i].setTranslation({ x, y: (h + y) / 2, z });
+      });
+      world.step();
+    },
     // End one fall early, so the fighter can stand up at a spawn point.
     recall(bot) {
       const i = active.findIndex((fall) => fall.bot === bot);

@@ -82,7 +82,8 @@ export function battlefield(scene, stat, { block, label, shadow, containers }) {
     });
   }
   for (const [x, z] of cabins) cottage(stat, x, z, block, shadow);
-  for (const [x, z] of tents) fieldTent(stat, x, z, block, shadow, label);
+  for (const [x, z, , , name] of tents)
+    fieldTent(stat, x, z, name, block, shadow, label);
   for (const [x, z, X, Z] of fence) {
     const len = Math.hypot(X - x, Z - z);
     const section = group(stat, (x + X) / 2, 0, (z + Z) / 2);
@@ -198,7 +199,7 @@ export function battlefield(scene, stat, { block, label, shadow, containers }) {
   }
 }
 
-function fieldTent(stat, x, z, block, shadow, label) {
+function fieldTent(stat, x, z, name, block, shadow, label) {
   const g = group(stat, x, 0, z);
   shadow(x, z, 13, 15);
   box(g, 0x524e41, 0, 0.025, 0, 9, 0.05, 11);
@@ -238,7 +239,7 @@ function fieldTent(stat, x, z, block, shadow, label) {
   block(x, z - 5.5, 9, 0.13, 3.9);
   block(x, z, 9, 11, 4.15, 2.53);
   label(
-    x === tents[0][0] ? "ARMORY" : "AID STATION",
+    name,
     x,
     3.07,
     z + 5.65,

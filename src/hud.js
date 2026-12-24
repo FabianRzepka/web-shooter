@@ -19,13 +19,15 @@ import {
   gates,
   breach,
   tower,
+  watchtowers,
   barricades,
   vehicles,
   barracks,
   cabins,
   tents,
 } from "./sector.js";
-import { exits, nearestExit, arms, durability } from "./rules.js";
+import { exits, arms, durability } from "./rules.js";
+import { locationAt, locations } from "./locations.js";
 export const $ = (id) => document.getElementById(id);
 const shapes = {
   shield:
@@ -300,11 +302,11 @@ export function weaponArt(shown, mods, empty = false) {
 const gunItem = (gun) => Object.keys(items).find((k) => items[k].gun === gun);
 export function mapDraw(trees) {
   const tex = document.createElement("canvas");
-  const width = 260,
-    height = 224,
-    left = -130,
-    top = -118,
-    pixels = 6;
+  const width = 320,
+    height = 272,
+    left = -160,
+    top = -136,
+    pixels = 5;
   tex.width = width * pixels;
   tex.height = height * pixels;
   const t = tex.getContext("2d");
@@ -327,12 +329,12 @@ export function mapDraw(trees) {
   t.strokeStyle = "#b9c9a1";
   t.stroke();
   t.clip();
-  for (let i = 0; i < 450; i++) {
+  for (let i = 0; i < 760; i++) {
     t.fillStyle = ["#a6bd604b", "#416e4b46", "#53804280"][i % 3];
     t.beginPath();
     t.arc(
       Math.sin(32 * i) * limit,
-      Math.sin(i * 8) * 100 - 6,
+      Math.sin(i * 8) * south,
       3 + (i % 5),
       0,
       Math.PI * 2,
@@ -350,6 +352,15 @@ export function mapDraw(trees) {
       t.fillRect(x, z, 1, 1);
     }
   t.globalAlpha = 1;
+  // Each location has the colour of its signs.
+  for (const { x, z, w, d, color } of locations) {
+    t.fillStyle = t.strokeStyle = "#" + color.toString(16).padStart(6, "0");
+    t.globalAlpha = 0.5;
+    t.fillRect(x - w / 2, z - d / 2, w, d);
+    t.globalAlpha = 1;
+    t.lineWidth = 0.7;
+    t.strokeRect(x - w / 2, z - d / 2, w, d);
+  }
   t.lineCap = t.lineJoin = "round";
   for (const path of roads) {
     t.strokeStyle = "#ae9f83";
@@ -376,7 +387,8 @@ export function mapDraw(trees) {
   for (const [x, z, w, d] of barricades) t.fillRect(x - w / 2, z - d / 2, w, d);
   for (const [x, z] of vehicles) t.fillRect(x - 1.25, z - 2.5, 2.5, 5);
   t.fillStyle = "#433e36";
-  t.fillRect(tower[0] - 2.5, tower[1] - 2.5, 5, 5);
+  for (const [x, z] of [tower, ...watchtowers])
+    t.fillRect(x - 2.5, z - 2.5, 5, 5);
   for (const [x, z, w, d] of tents) {
     t.fillStyle = "#989763";
     t.fillRect(x - w / 2, z - d / 2, w, d);
@@ -400,7 +412,7 @@ export function mapDraw(trees) {
   }
   t.lineWidth = 0.18;
   t.strokeStyle = "#efffd84a";
-  for (let i = -120; i <= 120; i += 15) {
+  for (let i = -150; i <= 150; i += 15) {
     t.beginPath();
     t.moveTo(i, top);
     t.lineTo(i, top + height);
@@ -409,10 +421,9 @@ export function mapDraw(trees) {
     t.stroke();
   }
   const mini = $("map").getContext("2d");
-  return function (x, z, yaw, markSafe, canvas, finds = []) {
+  return function (x, z, yaw, exit, markSafe, canvas, finds = []) {
     const full = !!canvas,
       c = full ? canvas.getContext("2d") : mini;
-    const exit = nearestExit({ x, z });
     c.save();
     if (full) {
       c.scale(pixels, pixels);
@@ -423,8 +434,8 @@ export function mapDraw(trees) {
       c.translate(190, 166);
       c.scale(3.2, 3.2);
       c.translate(
-        -Math.max(-71, Math.min(x, 71)),
-        -Math.max(-66, Math.min(39, z)),
+        -Math.max(-101, Math.min(x, 101)),
+        -Math.max(-84, Math.min(69, z)),
       );
     }
     c.drawImage(tex, left, top, width, height);
@@ -447,18 +458,19 @@ export function mapDraw(trees) {
       c.fillText(text, a, b + 0.3);
     }
     if (full) {
-      tag("NORTH MILITARY BASE", barracks[0], north - 5);
-      tag("FIELD CLINIC", -62, -40);
-      tag("WATERWORKS", 59, -47);
-      tag("OUTPOST 07", 0, 23);
-      for (const [cx] of cabins) tag("CABIN", cx, south - 3);
-      for (const t of tunnels) tag(t.name + " EXIT", t.x, t.z - 9, "#75ffce");
-      tag("N ↑", 112, north);
-      if (markSafe) tag("SAFE · 2F", -8, -95, "#ffd157");
+      for (const { name, x, z, d } of locations) tag(name, x, z - d / 2 - 4);
+      for (const [cx, cz] of cabins) tag("CABIN", cx, cz - 9);
+      for (const [i, t] of tunnels.entries()) {
+        const open = exits[i] === exit;
+        tag(t.name, t.x, t.z - 17, open ? "#75ffce" : "#ff9a86");
+        tag(open ? "OPEN EXIT" : "CLOSED", t.x, t.z - 9, open ? "#75ffce" : "#ff9a86");
+      }
+      tag("N ↑", 146, north);
+      if (markSafe) tag("SAFE · 2F", -8, -105, "#ffd157");
       c.strokeStyle = "#ffd157";
       if (markSafe) {
         c.beginPath();
-        c.moveTo(-20, -96);
+        c.moveTo(-20, -106);
         c.lineTo(safeSpot.x, safeSpot.z);
         c.stroke();
       }
@@ -514,9 +526,17 @@ export function mapDraw(trees) {
       c.rotate(Math.PI / 4);
       c.fillStyle = "#194746";
       c.fillRect(-3, -3, 6, 6);
-      c.strokeStyle = "#3dffb8";
+      c.strokeStyle = point === exit ? "#3dffb8" : "#e0604c";
       c.lineWidth = 1;
       c.strokeRect(-3, -3, 6, 6);
+      if (point !== exit) {
+        c.beginPath();
+        c.moveTo(-3, 0);
+        c.lineTo(3, 0);
+        c.moveTo(0, -3);
+        c.lineTo(0, 3);
+        c.stroke();
+      }
       c.restore();
     }
     c.translate(x, z);
@@ -544,31 +564,21 @@ export function mapDraw(trees) {
     c.font = "italic 800 36px barlow-condensed";
     c.fillStyle = "white";
     c.fillText("N", 17, 42);
-    const region =
-      Math.abs(x) >= limit - 10 && Math.abs(z - exit.z) < 5
-        ? exit.name + " TUNNEL"
-        : Math.abs(x - barracks[0]) < 6 && Math.abs(z - barracks[1]) < 6
-          ? "BARRACKS"
-          : (x < gates[1][0] && z < gates[0][1]) ||
-              (Math.abs(x - barracks[0]) < 8 && z < -56)
-            ? "NORTH MILITARY"
-            : z > 70
-              ? "CABINS"
-              : x < -54 && z < -29
-                ? "FIELD CLINIC"
-                : x > 52 && z < -12
-                  ? "WATERWORKS"
-                  : z > 60
-                    ? "TIMBER YARD"
-                    : z < -48 && x < -5
-                      ? "NORTH DEPOT"
-                      : z > 24
-                        ? "SOUTH BASE"
-                        : z > -12
-                          ? "WATCHTOWER"
-                          : z > -36
-                            ? "WAREHOUSES"
-                            : "NORTH ROAD";
+    const tunnel = tunnels.find(
+      (t) => x * t.side > limit - 10 && Math.abs(z - t.z) < 5,
+    );
+    const region = tunnel
+      ? tunnel.name + " TUNNEL"
+      : (locationAt(x, z)?.name ??
+        (cabins.some(([a, b]) => Math.hypot(a - x, b - z) < 12)
+          ? "CABIN"
+          : z < -48
+            ? "NORTH RIDGE"
+            : z > 62
+              ? "SOUTH WOODS"
+              : x < 0
+                ? "WEST FIELDS"
+                : "EAST FIELDS"));
     if ($("place").textContent !== region) $("place").textContent = region;
   };
 }

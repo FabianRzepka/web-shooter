@@ -1,25 +1,24 @@
-import { navigation, patrolLimit } from "./navigation.js";
+import { navigation } from "./navigation.js";
+import { locations } from "./locations.js";
 import { scavenge, stocked } from "./loot.js";
-import { exits, spawnPoints, start } from "./rules.js";
+import { exits, raidTime, spawnPoints } from "./rules.js";
 
-export const posts = [
-  [3, 14],
-  [14, 2],
-  [-18, 1],
-  [25, -17],
-  [-29, -31],
-  [8, -39],
-  [-49, 25],
-  [63, -48],
-  [-63, -78],
-];
+// Guards stay around their post, so they never leave their location.
+export const posts = locations.flatMap((l) => l.posts);
 export const rivals = 3;
+// Rivals head for the exit after about a third of the raid.
+const leaving = Math.round(raidTime * 0.344);
+// One of the eight insertions for the player. Rivals enter well away from it.
 export function deployment(rng = Math.random) {
-  const available = spawnPoints.filter((p) => p !== start);
-  return Array.from(
-    { length: rivals },
-    () => available.splice(Math.floor(rng() * available.length), 1)[0],
-  );
+  const start = spawnPoints[Math.floor(rng() * spawnPoints.length)];
+  const available = spawnPoints.filter((p) => distance(p, start) > 50);
+  return {
+    start,
+    rivals: Array.from(
+      { length: rivals },
+      () => available.splice(Math.floor(rng() * available.length), 1)[0],
+    ),
+  };
 }
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const location = (b) => b.root.position;
@@ -106,10 +105,10 @@ export function tactics(
   move,
   rng = Math.random,
   goals = [],
+  gate = () => exits[0],
 ) {
   const nav = navigation(walls);
   const candidates = [player, ...bots];
-  const supplies = caches.filter((c) => c.z < 39 && c.type !== "trunk");
   const free = (b, at) =>
     !bots.some(
       (other) =>
@@ -292,7 +291,7 @@ export function tactics(
     if (b.coverDelay <= 0 && takeCover(b)) return;
     if (b.flankDelay <= 0 && flank(b)) return;
     if (!b.visible && distance(location(b), b.lastSeen) > 2) {
-      const at = { x: b.lastSeen.x, z: Math.min(patrolLimit, b.lastSeen.z) };
+      const at = { x: b.lastSeen.x, z: b.lastSeen.z };
       if (travel(b, "search", at)) return;
     }
     b.order = "aim";
@@ -344,15 +343,18 @@ export function tactics(
       b.pauseTime = 0.7 + rng() * 1.4;
       return;
     }
-    if (b.elapsed > 165 + b.i * 3 && b.visited.length >= 3) {
-      const gate = exits[Number(q.x < 0)];
-      if (travel(b, "exit", gate)) {
-        b.goal = gate;
+    if (b.elapsed > leaving + b.i * 3 && b.visited.length >= 3) {
+      const exit = gate();
+      if (travel(b, "exit", exit)) {
+        b.goal = exit;
         return;
       }
     }
-    const choices = supplies.filter(
+    const choices = caches.filter(
       (c) =>
+        c.type !== "trunk" &&
+        !c.ground &&
+        !c.drop &&
         stocked(c) &&
         !b.visited.includes(c) &&
         !bots.some(

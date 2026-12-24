@@ -1,5 +1,7 @@
 import { finish } from "./surfaces.js";
 import { box, cyl, rod, group, pi } from "./art.js";
+import { locations, warehouses } from "./locations.js";
+import { lumber, waterTank } from "./sector.js";
 
 // Static props share the existing world batches, ground shadows and collision list.
 export function outskirts(stat, { block, shadow, label }) {
@@ -7,8 +9,7 @@ export function outskirts(stat, { block, shadow, label }) {
     enamel = 0x397886,
     cream = 0xead8ae,
     safety = 0xeaa542;
-  const x = 62,
-    z = -38;
+  const [x, z] = waterTank;
   const tank = group(stat, x, 0, z);
   const pole = (a, b, r = 0.075, color = steel) =>
     rod(tank, color, a, b, r, r, 8);
@@ -48,16 +49,19 @@ export function outskirts(stat, { block, shadow, label }) {
     cyl(tank, steel, 0, h, 0, 0.54, 0.54, 0.16, 14);
   label("H2O", x, 9.38, z + 2.89, 2.7, 0.96, "#e8d9b8", "#274351");
   // A worn red fascia and a cross identify the field clinic from the road.
+  const [clinicX, clinicZ, clinicW, clinicD] = warehouses[0],
+    front = clinicZ + clinicD / 2 + 0.45;
+  label("CLINIC", clinicX, 5.3, front + 0.1, 3.6, 1.1, "#1f5b53", "#f5efdc");
   for (const s of [-1, 1]) {
-    const X = -62 + s * 4;
-    box(stat, 0xa34030, X, 2.39, -46.55, 2.06, 2.21, 0.13, 0.04);
+    const X = clinicX + s * (clinicW / 4 + 1);
+    box(stat, 0xa34030, X, 2.39, front, 2.06, 2.21, 0.13, 0.04);
     for (const [w, h] of [
       [1.45, 0.49],
       [0.49, 1.46],
     ])
-      box(stat, cream, X, 2.39, -46.47, w, h, 0.06);
+      box(stat, cream, X, 2.39, front + 0.08, w, h, 0.06);
   }
-  function lumber(u, v, n) {
+  function timber(u, v, n) {
     const logs = group(stat, u, 0, v);
     for (let i = 0; i < n; i++)
       for (let j = 0; j < n - i; j++) {
@@ -95,21 +99,34 @@ export function outskirts(stat, { block, shadow, label }) {
     block(u, v, n * 0.51, 4.6, n * 0.45, 0, "wood");
     shadow(u, v, n * 0.87, 6.1);
   }
-  lumber(-41, 66, 4);
-  lumber(-32, 66, 3);
-  lumber(-21, 69, 4);
-  lumber(51, 66, 3);
-  lumber(62, 64, 4);
-  for (const [u, v, name] of [
-    [-58, -31, "CLINIC"],
-    [66, -22, "PUMP 07"],
-    [-27, 61, "TIMBER"],
-  ]) {
-    for (const s of [-1, 1])
-      box(stat, steel, u + s * 1.17, 1.35, v, 0.115, 2.7, 0.115);
-    box(stat, steel, u, 2.1, v, 3.32, 1.17, 0.145);
-    label(name, u, 2.1, v + 0.079, 3.16, 1.02, "#254545", "#f5e1b4");
-    block(u, v, 3.32, 0.15, 2.69, 1.5);
-    for (const s of [-1, 1]) block(u + s * 1.17, v, 0.14, 0.14, 1.53);
-  }
+  lumber.forEach((pile) => timber(...pile));
+  // A tall board in the colour of the location faces everyone who arrives.
+  for (const { name, color, signs } of locations)
+    for (const [u, v, yaw] of signs) {
+      const post = group(stat, u, 0, v),
+        c = Math.round(Math.cos(yaw)),
+        n = Math.round(Math.sin(yaw));
+      post.rotation.y = yaw;
+      for (const s of [-1, 1]) {
+        box(post, steel, s * 1.9, 2.05, 0, 0.2, 4.1, 0.2);
+        for (const h of [0.55, 1.05, 1.55])
+          box(post, h === 1.05 ? cream : color, s * 1.9, h, 0, 0.24, 0.5, 0.24);
+        block(u + s * 1.9 * c, v - s * 1.9 * n, 0.24, 0.24, 4.1);
+      }
+      box(post, steel, 0, 3.15, 0, 4.4, 1.5, 0.14);
+      box(post, color, 0, 4, 0, 4.4, 0.22, 0.24);
+      box(post, color, 0, 2.3, 0, 4.4, 0.22, 0.24);
+      block(u, v, c ? 4.4 : 0.24, c ? 0.24 : 4.4, 4.1, 2.2);
+      const board = label(
+        name,
+        u + n * 0.08,
+        3.15,
+        v + c * 0.08,
+        4.2,
+        1.36,
+        "#" + color.toString(16).padStart(6, "0"),
+        "#fff4d8",
+      );
+      board.rotation.y = yaw;
+    }
 }

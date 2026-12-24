@@ -139,7 +139,7 @@ export function ridges(scene) {
         Math.sin(a * 16 + 1.5 * layer) * 3.2 +
         rough;
       const radius =
-        (layer ? 138 : 156) /
+        (layer ? 180 : 199) /
           Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) -
         j * 3 +
         1.5 * Math.sin(26 * a + 0.15 * j) +

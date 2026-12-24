@@ -1,12 +1,24 @@
+import { spawnPoints } from "./rules.js";
+import { locations, places } from "./locations.js";
+import {
+  barricades,
+  lumber,
+  outcrops,
+  rails,
+  stacks,
+  tunnels,
+  vehicles,
+  watchtowers,
+} from "./sector.js";
+
 // One metre per cell. PlaneGeometry splits each quad from SW to NE.
-export const groundWidth = 240,
-  groundDepth = 224;
+export const groundWidth = 300,
+  groundDepth = 276;
 const stride = groundWidth + 1;
 const heights = new Float32Array(stride * (groundDepth + 1));
 let peak = 0;
 
-// Overlapping shoulders break up the crests. Leave level pads for structures,
-// insertion cover, loot and the tunnel mouths.
+// Overlapping shoulders break up the crests.
 function hill(x, z, width, depth, rise, skew = 0) {
   for (let j = -depth; j <= depth; j++) {
     const center = x + j * skew;
@@ -17,43 +29,92 @@ function hill(x, z, width, depth, rise, skew = 0) {
       const ripple =
         Math.sin(i * 0.53 + z + j * 0.24) * Math.cos((z + j) * 0.67 - i * 0.18);
       heights[index] += (rise + 0.19 * ripple) * (1 - r2) ** 2;
-      peak = Math.max(peak, heights[index]);
     }
   }
 }
 
-// South saddle, with a clear view down both cottage approaches.
-hill(-1, 81, 21, 13, 5.7, 0.18);
-hill(12, 83, 14, 10, 1.45, -0.38);
-hill(-13, 79, 11, 7, 0.95, 0.42);
-hill(-61, 79, 16, 13, 3.6, -0.45);
-hill(58, 78, 15, 9, 2.5, 0.55);
-hill(74, 63, 9, 17, 2.9, -0.31);
+// Folds along the ridge road and the north woods.
+hill(-6, -101, 11, 8, 2.6, 0.3);
+hill(30, -78, 14, 8, 3.7, -0.35);
+hill(46, -84, 9, 6, 1.9, 0.3);
+hill(74, -108, 13, 9, 3.4, 0.25);
+hill(96, -108, 10, 7, 2.6, -0.2);
+hill(64, -50, 9, 10, 3.2, 0.3);
+hill(36, -56, 9, 13, 4.1, -0.2);
+hill(14, -46, 11, 12, 3.9, 0.2);
+hill(-4, -70, 8, 6, 2.2, 0.4);
+hill(-26, -46, 12, 11, 4.2, -0.2);
+hill(-36, -56, 10, 6, 2.4, 0.4);
+hill(114, -62, 7, 13, 3.1, 0.1);
 
-// Staggered folds along the road and the two forest flanks.
-hill(-6, 49, 5, 8, 1.35, -0.26);
-hill(9, 51, 6, 7, 1.4, 0.42);
-hill(-50, 41, 8, 16, 2.75, -0.3);
-hill(-59, 34, 10, 8, 1.8, 0.28);
-hill(-59, 7, 12, 10, 2.6, 0.36);
-hill(-72, -12, 12, 6, 1.6, 0.15);
-hill(48, 37, 10, 13, 3.25, -0.23);
-hill(39, 32, 9, 8, 1.45, -0.48);
-hill(53, 6, 14, 15, 3.1, 0.35);
-hill(64, 13, 12, 8, 1.75, -0.3);
-hill(-35, 24, 10, 6, 1.55, 0.65);
-hill(25, 1, 8, 5, 1.25, -0.5);
-hill(-28, -5, 6, 6, 1.6, 0.35);
+// West, between the hospital, the barracks and the depot.
+hill(-96, -82, 9, 10, 2.7, 0.3);
+hill(-100, -56, 12, 9, 3.9, -0.2);
+hill(-90, -26, 7, 9, 2.5, 0.25);
+hill(-58, -22, 13, 10, 4.3, 0.25);
+hill(-42, -14, 11, 8, 3.2, -0.4);
+hill(-34, 18, 9, 9, 2.9, 0.2);
+hill(-56, 20, 12, 10, 4.4, -0.3);
+hill(-66, 52, 12, 9, 3.8, 0.35);
+hill(-106, 46, 9, 9, 2.9, -0.2);
 
-// North woods and the approach to the compound.
-hill(-62, -25, 10, 5, 1.45, 0.5);
-hill(-78, -52, 8, 16, 3.35, -0.18);
-hill(-6, -57, 6, 11, 2.3, 0.1);
-hill(24, -54, 10, 8, 1.95, 0.2);
-hill(46, -56, 8, 12, 2.5, 0.28);
-hill(14, -84, 18, 19, 4.1, -0.25);
-hill(29, -79, 13, 10, 2.2, -0.48);
-hill(58, -94, 11, 11, 2.35, 0.22);
+// East, between the depot, the works and the bunker site.
+hill(42, -20, 12, 10, 4.2, 0.3);
+hill(37, 14, 11, 10, 3.9, -0.3);
+hill(56, 12, 12, 9, 4.3, 0.25);
+hill(74, 26, 12, 9, 3.6, -0.2);
+hill(112, 52, 8, 13, 3.4, 0.15);
+hill(52, 44, 15, 12, 4.8, 0.2);
+hill(80, 54, 9, 11, 3.2, 0.15);
+
+// South woods.
+hill(-26, 44, 14, 11, 4.4, -0.25);
+hill(-46, 98, 15, 10, 4.7, 0.3);
+hill(-74, 80, 10, 8, 3, 0.2);
+hill(-90, 112, 13, 8, 3.2, 0.1);
+hill(-2, 104, 13, 9, 3.6, -0.3);
+hill(8, 80, 14, 10, 4.6, 0.25);
+hill(36, 100, 14, 12, 4.4, 0.2);
+
+// The bunker site is cut into a ridge, open to the road in the north-west.
+hill(56, 96, 9, 17, 5.2, 0.1);
+hill(66, 115, 15, 9, 5.8, -0.2);
+hill(92, 116, 17, 9, 6.2, 0.1);
+hill(107, 98, 11, 17, 6, -0.1);
+hill(101, 80, 9, 8, 4.4, 0.2);
+
+// Structures, supplies and props stand on level ground.
+function level(x, z, w, d, rim) {
+  const reach = rim + 1;
+  for (let j = Math.floor(z - d / 2 - reach); j <= z + d / 2 + reach; j++)
+    for (let i = Math.floor(x - w / 2 - reach); i <= x + w / 2 + reach; i++) {
+      const a = i + groundWidth / 2,
+        b = j + groundDepth / 2;
+      if (a < 0 || b < 0 || a > groundWidth || b > groundDepth) continue;
+      const t = Math.min(
+        1,
+        Math.hypot(
+          Math.max(0, Math.abs(i - x) - w / 2 - 1),
+          Math.max(0, Math.abs(j - z) - d / 2 - 1),
+        ) / rim,
+      );
+      heights[b * stride + a] *= t * t * (3 - 2 * t);
+    }
+}
+for (const { x, z, w, d } of locations) level(x, z, w, d, 7);
+for (const { x, z } of spawnPoints) level(x, z, 10, 10, 6);
+for (const t of tunnels) level(t.x - t.side * 8, t.z, 44, 14, 6);
+for (const p of places)
+  if (p.at === "wild")
+    p.type === "cabin" ? level(p.x, p.z + 1, 13, 13, 7) : level(p.x, p.z, 4, 4, 6);
+for (const [x, z, w, d] of barricades) level(x, z, w, d, 5);
+for (const [x, z] of vehicles) level(x, z, 3, 7, 5);
+for (const [x, z] of watchtowers) level(x, z, 5, 5, 5);
+for (const [x, z] of stacks) level(x + 0.7, z, 3, 2, 5);
+for (const [x, z] of outcrops) level(x + Math.sign(x) * 1.1, z, 4, 2, 5);
+for (const [x, z, n] of rails) level(x + Math.sign(x) * n, z, 2 * n, 1, 5);
+for (const [x, z] of lumber) level(x, z, 3, 5, 5);
+for (const h of heights) peak = Math.max(peak, h);
 
 export function elevation(x, z) {
   x += groundWidth / 2;

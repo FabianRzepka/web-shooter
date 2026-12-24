@@ -3,7 +3,9 @@ import { updateStaticDetail } from "./detail.js";
 import { vegetation } from "./vegetation.js";
 import { groundWidth, groundDepth, elevation } from "./terrain.js";
 import { soil, finish } from "./surfaces.js";
-import { start, spawnPoints } from "./rules.js";
+import { spawnPoints } from "./rules.js";
+import { setWall } from "./collision.js";
+import { drawPlaces, locations, places, roads, warehouses } from "./locations.js";
 import { supplyTypes } from "./loot.js";
 import { outskirts } from "./outskirts.js";
 import { skyShader, cloudTexture, boulder, ridges } from "./landscape.js";
@@ -31,140 +33,17 @@ import {
   cabins,
   tower,
   vehicles,
-  barricades,
+  alarmRoutes,
+  outcrops,
+  rails,
+  stacks,
+  watchtowers,
 } from "./sector.js";
 import { battlefield } from "./battlefield.js";
 import { gateways } from "./gateways.js";
 import { structures } from "./structures.js";
-const warehouses = [
-  [-62, -52, 12, 10, 0x527877, "07"],
-  [62, -60, 12, 10, 0x3e7685, "08"],
-  [-14, 21, 12, 10, 0xab5341, "01"],
-  [17, 13, 12, 12, 0x4b6972, "02"],
-  [-18, -17, 15, 12, 0x68765b, "03"],
-  [26, -27, 14, 10, 0xb65a35, "04"],
-  [-34, 43, 12, 8, 0x5c7584, "05"],
-  [-19, -57, 11, 8, 0x927249, "06"],
-];
+export { roads };
 export const buildings = [...warehouses, barracks, ...cabins, ...tents];
-export const roads = [
-  [
-    [-53, -83],
-    [-53, -66],
-    [-51, -44],
-    [-55, -34],
-  ],
-  [
-    [-70, -82],
-    [-70, -78],
-    [-53, -78],
-    [-36, -79],
-    [-13, -79],
-    [9, -69],
-  ],
-  [
-    [-35, 81],
-    [-35, 85],
-    [0, 85],
-    [35, 85],
-    [35, 81],
-  ],
-  [
-    [0, south],
-    [0, 85],
-    [-2.4, 80],
-    [-3, 76],
-    [-1, 71],
-    [0, 67],
-    [0, 47],
-    [1, 39],
-    [1, 31],
-    [-1, 20],
-    [3, 5],
-    [1, -13],
-    [7, -31],
-    [7, north],
-  ],
-  [
-    [-limit, 27],
-    [-30, 33],
-    [-19, 34],
-    [0, 34],
-    [20, 27],
-    [limit, 24],
-  ],
-  [
-    [tunnels[1].west, 3],
-    [-limit, 3],
-    [-38, 3],
-    [-12, -1],
-    [0, 0],
-    [22, -1],
-    [limit, -9],
-    [tunnels[0].east, -9],
-  ],
-  [
-    [-55, -34],
-    [-21, -34],
-    [5, -30],
-    [21, -16],
-    [55, -18],
-  ],
-  [
-    [-32, 33],
-    [-34, 7],
-    [-36, -12],
-    [-34, -34],
-    [-27, -49],
-    [-18, -49],
-    [9, -57],
-  ],
-  [
-    [39, 65],
-    [36, 29],
-    [43, -19],
-    [38, -57],
-  ],
-];
-roads.push(
-  [
-    [-62, -47],
-    [-61, -34],
-    [-55, -34],
-  ],
-  [
-    [55, -18],
-    [65, -18],
-    [69, -26],
-    [69, -42],
-    [62, -55],
-  ],
-  [
-    [-62, -34],
-    [-69, -9],
-    [-68, 3],
-    [-66, 35],
-    [-57, 64],
-    [-34, 60],
-    [0, 66],
-    [39, 65],
-    [57, 60],
-    [69, 31],
-    [69, -9],
-  ],
-  [
-    [-62, -34],
-    [-71, -45],
-    [-71, -64],
-    [-45, -64],
-    [-13, -68],
-    [9, -68],
-    [39, -66],
-    [51, -62],
-    [52, -51],
-    [62, -48],
-  ],
-);
 let seed = 173;
 const rand = () =>
   (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -205,6 +84,16 @@ function nearRoad(x, z, radius) {
   return false;
 }
 
+function segmentDistance(x, z, a, b, c, d) {
+  const u = c - a,
+    v = d - b,
+    t = T.MathUtils.clamp(
+      ((x - a) * u + (z - b) * v) / (u * u + v * v),
+      0,
+      1,
+    );
+  return Math.hypot(x - a - t * u, z - b - t * v);
+}
 function insideBuilding(x, z) {
   return buildings.some(
     ([a, b, w, d]) => Math.abs(a - x) < w / 2 && Math.abs(z - b) < d / 2,
@@ -223,14 +112,14 @@ export function stepSound(x, z, support, practice) {
 // Keep the procedural ground texture within a fixed pixel budget.
 function terrain() {
   const can = document.createElement("canvas");
-  can.width = groundWidth * 12;
-  can.height = groundDepth * 12;
+  can.width = groundWidth * 10;
+  can.height = groundDepth * 10;
   const c = can.getContext("2d", { willReadFrequently: true });
   c.translate(can.width / 2, can.height / 2);
-  c.scale(12, 12);
+  c.scale(10, 10);
   c.fillStyle = "#757954";
   c.fillRect(-groundWidth / 2, -groundDepth / 2, groundWidth, groundDepth);
-  for (let i = 0; i < 9300; i++) {
+  for (let i = 0; i < 14500; i++) {
     c.fillStyle = ["#a7b35944", "#5284523a", "#d7c57944", "#5892643a"][i % 4];
     c.beginPath();
     c.ellipse(
@@ -276,7 +165,7 @@ function terrain() {
       }
     }
   }
-  for (let i = 0; i < 82000; i++) {
+  for (let i = 0; i < 135000; i++) {
     c.fillStyle = ["#78512917", "#ffeda031", "#fff7a120"][i % 3];
     c.fillRect(
       (rand() * 2 - 1) * limit,
@@ -378,7 +267,7 @@ export async function createWorld(scene, loading) {
   seed = 173;
   const sky = mesh(
     scene,
-    new T.SphereGeometry(218, 32, 20),
+    new T.SphereGeometry(470, 32, 20),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
@@ -400,12 +289,12 @@ export async function createWorld(scene, loading) {
   sun.position.set(-61, 69, -50).multiplyScalar(1.42);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    left: -140,
-    right: 140,
-    top: 102,
-    bottom: -102,
+    left: -180,
+    right: 180,
+    top: 128,
+    bottom: -128,
     near: 0.1,
-    far: 276,
+    far: 292,
   });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(2048, 2048);
@@ -468,19 +357,27 @@ export async function createWorld(scene, loading) {
     if (
       (collision &&
         (insideBuilding(x, z) ||
+          nearRoad(x, z, 3.1) ||
+          locations.some(
+            (l) =>
+              Math.abs(l.x - x) < l.w / 2 + 1 &&
+              Math.abs(l.z - z) < l.d / 2 + 1,
+          ) ||
           spawnPoints.some(
-            (p) => Math.abs(p.x - x) < 6 && Math.abs(p.z - z) < 6,
+            (p) => Math.abs(p.x - x) < 6.5 && Math.abs(p.z - z) < 6.5,
           ) ||
-          (x < -80 && z < -40) ||
-          (x > -56 && x < -48 && z < -31) ||
-          (x < -38 && x > -57 && z > -22 && z < 5) ||
-          nearRoad(x, z, 2.1) ||
-          vehicles.some(
-            ([a, b]) => Math.abs(a - x) < 2 && Math.abs(b - z) < 3.6,
+          alarmRoutes.some((path) =>
+            path.some(
+              ([a, b], i) =>
+                i && segmentDistance(x, z, ...path[i - 1], a, b) < 1.6,
+            ),
           ) ||
-          barricades.some(
-            ([a, b, w, d]) =>
-              Math.abs(a - x) < w / 2 + 0.6 && Math.abs(b - z) < d / 2 + 0.6,
+          // Leave room to walk between trunks and around every prop.
+          walls.some(
+            (w) =>
+              w.y < 3 &&
+              Math.abs(w.x - x) < (w.rx ?? w.w / 2) + 1.35 &&
+              Math.abs(w.z - z) < (w.rz ?? w.d / 2) + 1.35,
           ))) ||
       tunnels.some((t) => t.side * x > limit - 10 && Math.abs(z - t.z) < 6)
     )
@@ -527,119 +424,11 @@ export async function createWorld(scene, loading) {
         boulder(land, x, t.z + s * 10, 3.7, 7 + rand() * 3, 4);
         boulder(crown, x, t.z + s * 3, 3.8, 0.84 + rand() * 0.13, 4.7);
       }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 18; i++)
-      pine(side * (73 + rand() * 12), -38 + rand() * 115, 5 + rand() * 7);
-    for (let i = 0; i < 8; i++)
-      pine(side * (8 + rand() * 64), 89 + rand() * 3, 5 + rand() * 6);
-  }
-  for (let i = 0; i < 32; i++)
-    pine(17 + rand() * 64, -100 + rand() * 22, 5 + rand() * 8);
-  for (const p of [
-    [-70, 52, 9],
-    [-68, 47, 7],
-    [-60, 70, 10],
-    [-55, 69, 8],
-    [-47, 70, 6],
-    [-38, 72, 7],
-    [-9, 73, 11],
-    [8, 70, 8],
-    [22, 68, 10],
-    [31, 73, 8],
-    [46, 70, 12],
-    [57, 72, 8],
-    [70, 49, 10],
-    [65, 42, 8],
-    [64, 10, 11],
-    [69, 7, 7],
-    [64, -3, 9],
-    [53, -27, 8],
-    [70, -70, 9],
-    [55, -69, 7],
-    [34, -70, 11],
-    [22, -65, 8],
-    [-5, -62, 10],
-    [-35, -64, 9],
-    [-47, -60, 7],
-    [-70, -27, 10],
-    [-62, -8, 9],
-    [-64, 12, 10],
-    [-58, 55, 10],
-    [-55, 59, 8],
-    [-69, -40, 9],
-    [-68, -30, 8],
-    [-60, -23, 8],
-    [61, 22, 10],
-    [59, 16, 8],
-    [62, -45, 7],
-    [57, -43, 10],
-    [46, -58, 10],
-    [30, 61, 9],
-    [23, 59, 7],
-    [-10, 60, 8],
-    [-25, 59, 8],
-    [-35, -57, 9],
-    [-13, 36, 8],
-    [-25, 31, 12],
-    [-26, 23, 8],
-    [-6, 16, 7],
-    [-9, 8, 9],
-    [12, 29, 6],
-    [16, 31, 10],
-    [26, 23, 12],
-    [30, 21, 8],
-    [-13, -5, 9],
-    [12, -9, 7],
-    [12, -18, 9],
-    [-5, -35, 10],
-    [23, -40, 10],
-    [31, -39, 9],
-    [-9, 51, 7],
-    [8, 49, 10],
-  ])
-    pine(...p);
-  for (const p of [
-    [-11, 34, 5.8],
-    [14, 34, 6.6],
-    [23, 25, 7],
-    [-5, 8, 6.2],
-    [14, -5, 6],
-    [-10, -31, 7],
-    [29, -14, 6],
-    [-21, 51, 7],
-  ])
-    pine(...p);
-  for (let i = 0; i < 44; i++) {
-    const x = (i % 2 ? 1 : -1) * (44 + rand() * 9),
-      z = rand() * 102 - 52;
-    if (x > 0 || z < -17 || z > 5) pine(x, z, 4.7 + rand() * 6);
-  }
   function shrub(x, z, h) {
     plants.tuft(x, z, h * 1.22, x * 0.94 + z * 0.48);
     plants.tuft(x + h * 0.43, z + 0.12, h * 0.8, z * 0.37, true);
     plants.tuft(x - h * 0.6, z - 0.12, h * 0.74, x * 0.21);
     shadow(x, z, 2 * h, 1.8 * h, 0.39);
-  }
-  // Broken outcrops flank the climb. Keep the crest and both sightlines open.
-  for (const [x, z, scale] of [
-    [-8, 76, 1.14], [-9.3, 75.6, 0.66], [-7.1, 75.4, 0.44],
-    [5.8, 74, 0.76], [7, 74.6, 1.12], [8, 74.5, 0.58],
-  ]) {
-    const y = elevation(x, z);
-    boulder(group(stat, 0, y, 0), x, z, scale, scale, scale * 0.86, true);
-    block(x, z, scale * 1.46, scale * 1.28, y + scale, 0, "stone");
-    shadow(x, z, scale * 3.6, scale * 3.2);
-    shrub(x + scale, z - scale * 0.58, scale * 0.63);
-  }
-  for (const [x, z] of trees) {
-    for (let i = 0; i < 3; i++) {
-      const a = i * 2.4 + x * 0.32 + z;
-      shrub(
-        x + Math.cos(a) * 1.02,
-        z + Math.sin(a),
-        0.51 + 0.21 * Math.cos(x + i),
-      );
-    }
   }
   // Wispy patches along the road margins, kept out of the running lanes.
   for (const path of roads)
@@ -963,8 +752,20 @@ export async function createWorld(scene, loading) {
       );
   }
   watch(...tower);
-  watch(-5, -6);
-  watch(31, 43);
+  // Power line from the ridge road through the depot to the bunker site.
+  const poles = [
+    [-19, -62],
+    [-12, -45],
+    [-7, -26],
+    [2.4, -16.5],
+    [4.5, 4],
+    [7.5, 22],
+    [14, 40],
+    [33, 53],
+    [55, 66],
+    [70, 75],
+  ];
+  for (const spot of watchtowers) watch(...spot);
   function supply(x, z, w = 1.36, h = 1.33, d = w, base = 0) {
     const wood = 0x805d44,
       trim = 0xa28666;
@@ -1058,59 +859,12 @@ export async function createWorld(scene, loading) {
       );
     }
   }
-  for (const [x, z] of [
-    [-65, -96],
-    [48, -81],
-    [64, -82],
-    [65, -48],
-    [-58, -42],
-    [55, -32],
-    [-65, 44],
-    [20, 69],
-    [29, -62],
-    [-45, -65],
-    [-5, 24],
-    [-55, 25],
-    [-60, -16],
-    [60, 35],
-    [-30, -55],
-    [42, 60],
-    [-43, 61],
-    [53, -19],
-    [-40, -55],
-    [46, 51],
-    [8, 17],
-    [-15, 31],
-    [21, 23],
-    [-6, 1],
-    [9, 1],
-    [16, -17],
-    [-16, -6],
-    [-12, -5],
-    [3, -25],
-    [18, 38],
-    [33, 8],
-    [-25, 12],
-    [-27, -26],
-    [-14, -40],
-    [22, -45],
-  ]) {
+  for (const [x, z] of stacks) {
     supply(x, z);
     supply(x + 1.44, z + 0.1);
     supply(x + 0.45, z, 1.24, 1.23, 1.26, 1.35);
   }
-  for (const [x, z] of [
-    [-5, 39],
-    [7, 34],
-    [23, 34],
-    [7, 8],
-    [-18, 8],
-    [31, -5],
-    [-29, -21],
-    [-10, -29],
-    [18, -36],
-    [-4, -44],
-  ]) {
+  for (const [x, z] of outcrops) {
     const s = Math.sign(x);
     for (let i = 0; i < 3; i++) {
       boulder(stat, x + s * 1.12 * i, z, 1.12, 0.84 + i * 0.34, 1.06, true);
@@ -1118,14 +872,7 @@ export async function createWorld(scene, loading) {
       shadow(x + s * 1.12 * i, z, 3.55, 3.46);
     }
   }
-  for (const [x, z, n] of [
-    [-8, 38, 4],
-    [7, 38, 3],
-    [-17, 4, 4],
-    [9, 5, 3],
-    [-13, -32, 4],
-    [22, -13, 5],
-  ]) {
+  for (const [x, z, n] of rails) {
     const s = Math.sign(x);
     for (let j = 0; j <= n; j++)
       box(
@@ -1154,15 +901,7 @@ export async function createWorld(scene, loading) {
     block(x + s * n, z, 2 * n, 0.18, 1.21, 0, "wood");
   }
   let last;
-  for (const [x, z] of [
-    [-12, 49],
-    [-7, 29],
-    [-5, 12],
-    [5, -1],
-    [8, -22],
-    [14, -40],
-    [13, -56],
-  ]) {
+  for (const [x, z] of poles) {
     box(stat, 0x744434, x, 3.6, z, 0.17, 7.2, 0.19, 0.037).userData.finish =
       finish.wood;
     block(x, z, 0.22, 0.21, 7.2);
@@ -1188,14 +927,21 @@ export async function createWorld(scene, loading) {
     }
     last = [x, z];
   }
-  function cache(x, z, type = "field") {
+  // Every place owns a crate and a wall. arrange() shows those of this raid.
+  const crates = group(scene),
+    crateLevels = [],
+    caches = [];
+  function cache(place) {
+    const { x, z, type } = place;
     const locker = type === "locker";
     const h = locker ? 2.16 : 0.91,
       w = locker ? 0.918 : 1.591,
       d = locker ? 0.672 : 0.896;
-    block(x, z, w, d, h);
+    const wall = block(x, z, w, d, h),
+      root = group(crates);
     const model = locker ? "locker" : type === "medical" ? "medical" : "crate";
-    placeProp(group(stat, x, 0, z), model, "Model", supplyTypes[type][1]);
+    placeProp(group(root, x, 0, z), model, "Model", supplyTypes[type][1]);
+    bake(root, 1e4, crateLevels);
     const fx = group(scene, x, 0, z);
     if (!locker)
       box(fx, flat(0xbbccc2), 0, 0.626, 0.003, w + 0.057, 0.058, d + 0.065);
@@ -1210,7 +956,6 @@ export async function createWorld(scene, loading) {
       0.026,
     );
     glow(fx, 0, h * 0.72, 0.577, locker ? 0.849 : 1.94, 0xb2cfc0, 0.22);
-    shadow(x, z, w * 1.85, d * 2.1, 0.69);
     const sparkles = [];
     for (let i = 0; i < 6; i++)
       sparkles.push(
@@ -1225,55 +970,43 @@ export async function createWorld(scene, loading) {
           0.037,
         ),
       );
-    containers.push({ x, z, type, locker, h, fx, sparkles, loot: [] });
+    caches.push({ x, z, type, locker, h, fx, sparkles, loot: [], place, wall, root });
   }
-  [
-    [3.3, start.z - 2.5, "starter"],
-    ...tents.map(([x, z], i) => [x, z - 1, i ? "medical" : "arms"]),
-    ...cabins.map(([x, z]) => [x, z, "cabin"]),
-    [-64, -53, "medical"],
-    [61, -61, "tools"],
-    [62, -35, "tools"],
-    [-36, 66, "tools"],
-    [26, -66, "arms"],
-    [-56, 21, "medical"],
-    [55, -16, "arms"],
-    [-44, -55, "arms"],
-    [47, 55, "tools"],
-    [12, 23],
-    [-16, 18, "medical"],
-    [-29, 5],
-    [16, 9, "tools"],
-    [-17, -19, "arms"],
-    [25, -25, "arms"],
-    [13, -36],
-    [-34, 42],
-    [-19, -58, "arms"],
-    [-61, -19],
-    [60, 30],
-    [38, 60],
-  ].forEach((p) => cache(...p));
-  [
-    [-74, -93],
-    [-66, -56],
-    [66, -64],
-    [-18, 17],
-    [20, 8],
-    [-13, -22],
-    [23, -31],
-    [-36, 40],
-    [10, 22],
-    [-21, 29],
-  ].forEach((p) => cache(...p, "locker"));
-  const animateFlares = gateways(scene, stat, { block, label });
+  for (const place of places) if (place.type !== "trunk") cache(place);
+  const gates = gateways(scene, stat, { block, label });
   await loading(50, "Placing battlefield details…");
-  battlefield(scene, stat, { block, label, shadow, containers });
-  for (let i = 0; i < 5250; i++) {
+  battlefield(scene, stat, { block, label, shadow, containers: caches });
+  for (const c of caches)
+    c.place ??= places.find(
+      (p) => p.type === c.type && Math.hypot(p.x - c.x, p.z - c.z) < 0.1,
+    );
+  // Woods cover the ground between the locations. Clearings follow a slow
+  // wave, and the belt along the edge stays denser.
+  for (let i = 0; i < 2600 && trees.length < 360; i++) {
+    const x = (rand() * 2 - 1) * (limit - 2),
+      z = north + 2 + rand() * (south - north - 4),
+      h = 5 + rand() * 7.5;
+    const edge = Math.max(Math.abs(x) / limit, Math.abs(z) / south);
+    const wood =
+      Math.sin(x * 0.061 + 1.3 * Math.sin(z * 0.043)) +
+      Math.cos(z * 0.067 - x * 0.021);
+    if (wood + (edge > 0.82 ? 0.7 : 0) > 0.25 + rand() * 0.6) pine(x, z, h);
+  }
+  for (const [x, z] of trees)
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.4 + x * 0.32 + z;
+      shrub(
+        x + Math.cos(a) * 1.02,
+        z + Math.sin(a),
+        0.51 + 0.21 * Math.cos(x + i),
+      );
+    }
+  for (let i = 0; i < 8800; i++) {
     const x = (rand() * 2 - 1) * (limit - 1),
       z = north + rand() * (south - north);
     if (
       tunnels.some((t) => t.side * x > limit - 8 && Math.abs(z - t.z) < 5.1) ||
-      containers.some(
+      caches.some(
         (c) => Math.abs(c.x - x) < 1.45 && Math.abs(c.z - z) < 1.15,
       ) ||
       vehicles.some(([a, b]) => Math.abs(a - x) < 1.72 && Math.abs(b - z) < 2.9)
@@ -1289,15 +1022,24 @@ export async function createWorld(scene, loading) {
     if (i % 3 === 0) plants.tuft(x - 0.39, z + 0.34, h * 0.95, i);
     shadow(x + 0.1, z, 0.99, 0.92, 0.28);
   }
-  for (let j = 0; j < 830; j++) {
-    const z = 31 + rand() * 16;
-    const x = (j % 2 ? 1 : -1) * (2.68 + rand() * 4) + 0.48;
+  // Taller tufts and loose stones along the roads.
+  function verge(reach) {
+    const s = segments[Math.floor(rand() * segments.length)],
+      t = rand(),
+      side = rand() < 0.5 ? -1 : 1,
+      k = (side * reach) * Math.sqrt(s.inv);
+    return [s.a + t * s.dx - k * s.dz, s.b + t * s.dz + k * s.dx];
+  }
+  for (let j = 0; j < 1100; j++) {
+    const [x, z] = verge(2.9 + rand() * 3);
+    if (Math.abs(x) > limit - 8 || insideBuilding(x, z) || nearRoad(x, z, 2.7))
+      continue;
     plants.tuft(x, z, 0.18 + rand() ** 1.45 * 0.36, j * 2.39, j % 18 === 0);
     shadow(x, z, 0.81, 0.76, 0.24);
   }
-  for (let i = 0; i < 210; i++) {
-    const x = (rand() - 0.5) * 6.5,
-      z = 21 + rand() * 25;
+  for (let i = 0; i < 320; i++) {
+    const [x, z] = verge(rand() * 3.2);
+    if (Math.abs(x) > limit - 2) continue;
     ball(
       land,
       i % 3 ? 0x998267 : 0xc4ad8b,
@@ -1322,15 +1064,33 @@ export async function createWorld(scene, loading) {
       light.visible =
         light.position.distanceToSquared(camera.position) < (42 * zoom) ** 2;
     updateStaticDetail(levels, camera, zoom);
+    updateStaticDetail(crateLevels, camera, zoom);
+  }
+  // Choose the supplies of a raid. The list keeps its identity for the bots.
+  function arrange(insertion, exit, rng) {
+    const chosen = new Set(drawPlaces(rng, insertion));
+    containers.length = 0;
+    for (const c of caches) {
+      const on = chosen.has(c.place);
+      if (c.wall) {
+        setWall(c.wall, on);
+        c.root.visible = on;
+      }
+      c.fx.visible = on;
+      if (on) containers.push(c);
+      else c.loot = [];
+    }
+    gates.open(exit);
   }
   return {
+    arrange,
     walls,
     containers,
     trees,
     sky,
     sun,
     vault,
-    animateFlares,
+    animateFlares: gates.animate,
     updateDetail,
   };
 }

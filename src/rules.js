@@ -1,24 +1,25 @@
+// Tunnels in opposite corners. Only the one farther from the insertion opens.
 export const exits = [
-  { x: 101, z: -9, r: 3.6, name: "EAST" },
-  { x: -101, z: 3, r: 3.6, name: "WEST" },
+  { x: 133, z: -100, r: 3.6, name: "NORTH-EAST" },
+  { x: -133, z: 95, r: 3.6, name: "SOUTH-WEST" },
 ];
 export const exit = exits[0];
-export function nearestExit({ x, z }) {
+export function farExit({ x, z }) {
   const dist = (e) => (e.x - x) ** 2 + (e.z - z) ** 2;
-  return dist(exits[0]) <= dist(exits[1]) ? exits[0] : exits[1];
+  return dist(exits[0]) >= dist(exits[1]) ? exits[0] : exits[1];
 }
-// Yaw uses the player camera convention (zero is north).
+// Insertions along the edges. Yaw uses the player camera convention (zero is north).
 export const spawnPoints = [
-  { x: 0, z: 64, yaw: 0 },
-  { x: -81, z: 33, yaw: Math.PI / 2 },
-  { x: -81, z: -25, yaw: Math.PI / 2 },
-  { x: -5, z: -98, yaw: Math.PI },
-  { x: 40, z: -98, yaw: Math.PI },
-  { x: 81, z: -75, yaw: -Math.PI / 2 },
-  { x: 81, z: -25, yaw: -Math.PI / 2 },
-  { x: 81, z: 33, yaw: -Math.PI / 2 },
+  { x: 12, z: 118, yaw: 0 },
+  { x: -50, z: 118, yaw: 0 },
+  { x: -113, z: -42, yaw: Math.PI / 2 },
+  { x: -108, z: -108, yaw: Math.PI / 2 },
+  { x: -10, z: -118, yaw: Math.PI },
+  { x: 26, z: -118, yaw: Math.PI },
+  { x: 61, z: -118, yaw: Math.PI },
+  { x: 113, z: 38, yaw: -Math.PI / 2 },
 ];
-export const start = spawnPoints[0];
+export const raidTime = 720;
 const rad = Math.PI / 180;
 function profile(
   name,
@@ -708,7 +709,7 @@ export function fresh() {
     index: FISTS,
     kills: 0,
     xp: 0,
-    time: 480,
+    time: raidTime,
     escape: 0,
   };
 }
