@@ -87,11 +87,11 @@ test("The menu and the level-up screen list what a level opens", () => {
     "knife",
     "badger",
     "repair",
-    "Desert Dune",
+    "Night Watch",
     "angle",
   ]);
   assert.deepEqual(ids(openedBetween(starter(), 2, 3)), ["badger"]);
-  assert.deepEqual(ids(openedBetween(starter(), 17, 18)), []);
+  assert.deepEqual(ids(openedBetween(starter(), 44, 45)), []);
   assert.deepEqual(ids(openedBetween(starter(), 6, 9)), [
     "spark",
     "lightVest",
@@ -99,7 +99,7 @@ test("The menu and the level-up screen list what a level opens", () => {
   ]);
   const owner = starter();
   owner.unlocked = ["knife", "badger", "repair"];
-  assert.equal(nextUnlocks(owner)[0].id, "Desert Dune");
+  assert.equal(nextUnlocks(owner)[0].id, "Night Watch");
   assert.deepEqual(nextUnlocks(atLevel(50)), []);
   assert.deepEqual(describe(openedBetween(starter(), 7, 8)[0]), {
     name: "Light vest",
@@ -214,7 +214,7 @@ test("Profiles from the first test build keep what their level had opened", () =
     getItem: (key) =>
       key === "outpost.profile.v1" ? JSON.stringify(early) : null,
   });
-  assert.equal(account.economyVersion, 6);
+  assert.equal(account.economyVersion, 7);
   for (const id of ["vest", "grip", "silencer"])
     assert.ok(offer(account, id).open, id);
   assert.equal(offer(account, "summit").open, false);

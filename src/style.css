@@ -1518,65 +1518,104 @@ body:not(.hub) #topbar {
   gap: 6px;
   margin-left: auto;
 }
-#lookExtras.inks {
-  flex: 1 0 100%;
-  order: 1;
-  margin: 0;
-}
-#lookExtras.inks span {
-  flex: 1 0 100%;
+/* Groups below the tiles: camouflage, print colors and own outfits. */
+#lookMore h4 {
+  margin: 14px 0 7px;
   color: #c3cbcd;
-  font-size: 14px;
+  font: 600 14px/1.2 barlow, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
-#lookExtras em {
+#lookMore em {
   margin-left: 10px;
   color: var(--gold);
   font-style: normal;
 }
-#lookExtras :is([data-ink], [data-tone]) {
-  position: relative;
-  width: 36px;
-  height: 32px;
+#lookMore .camos {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+#lookMore .camos button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 2px;
+  padding: 0 0 7px;
+  border: 1px solid #ffffff2e;
+  background: #11171a;
+  text-align: left;
+}
+#lookMore .camos i {
+  display: block;
+  width: 100%;
+  height: 42px;
+  margin-bottom: 4px;
+  background-size: 92px;
+}
+#lookMore .camos b,
+#lookMore .camos small {
+  padding: 0 0 0 6px;
+  font-size: 12px;
+}
+#lookMore .camos small {
+  font-size: 12px;
+}
+#lookMore svg {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  fill: currentColor;
+}
+#lookMore .camos .locked i {
+  opacity: 0.6;
+}
+#lookMore .camos [aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #2f2b18;
+}
+#lookMore :is(.inks, .slots) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#lookMore .slots button {
+  flex: 1;
+  padding: 8px;
+  border: 1px solid #ffffff2e;
+  color: #bfc7c9;
+  background: #0e1315d9;
+  font-size: 14px;
+}
+#lookMore .slots .filled {
+  border-color: #ffffff80;
+  color: #fff;
+}
+#lookMore .slots [aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#lookMore :disabled {
+  opacity: 0.4;
+}
+#lookMore [data-ink] {
+  width: 38px;
+  height: 34px;
   padding: 0;
+  border: 1px solid #ffffff2e;
   background: var(--ink);
 }
-#lookExtras [data-ink="Auto"] {
+#lookMore [data-ink="Auto"] {
   color: #fff;
   background: linear-gradient(135deg, #17191c 50%, #e4dfd0 50%);
   text-shadow: 0 0 3px #000, 0 0 3px #000;
 }
-#lookExtras :is([data-ink], [data-tone])[aria-pressed="true"] {
+#lookMore [data-ink][aria-pressed="true"] {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
-#lookExtras [data-tone="Default"] {
-  background: linear-gradient(
-      135deg,
-      transparent calc(50% - 1px),
-      #ffffff77 calc(50% - 1px) calc(50% + 1px),
-      transparent calc(50% + 1px)
-    ),
-    #11171a;
-}
-#lookExtras [data-tone] {
-  width: 29px;
-}
-#lookExtras [data-tone] svg {
-  margin: 0;
-  color: #fff;
-  opacity: 0.75;
-}
-#lookExtras [data-slot] {
-  width: 44px;
-}
-#lookExtras .filled {
-  border-color: #ffffff80;
-  color: #fff;
-}
-#lookExtras :disabled {
-  opacity: 0.4;
-}
-#lookExtras .faint {
+#lookMore .faint {
   opacity: 0.4;
 }
 #lookEquip {
@@ -1620,6 +1659,116 @@ body:not(.hub) #topbar {
 }
 #lookTiles .locked i {
   opacity: 0.5;
+}
+/* Kills on the way to a skin fill the lower edge of its picture. */
+#uniform.weapons #lookTiles i {
+  position: relative;
+}
+#lookTiles .locked i[style*="--done"] {
+  opacity: 0.75;
+}
+#lookTiles .locked i[style*="--done"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: linear-gradient(var(--gold) 0 0) 0 / calc(100% * var(--done)) 100%
+    no-repeat #000b;
+}
+#uniform.weapons #lookTiles small {
+  font-size: 12px;
+}
+#lookTiles .rare b {
+  color: var(--gold);
+}
+/* Attachments stand in one row. The first of every kind names the group. */
+.parts #lookTiles {
+  display: flex;
+}
+.parts #lookTiles button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 150px;
+}
+.parts #lookTiles [data-kind]:not(:first-child) {
+  margin-left: 14px;
+}
+.parts #lookTiles [data-kind]::before {
+  content: attr(data-kind);
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  left: 8px;
+  color: #c3cbcd;
+  font-size: 12px;
+}
+.parts #lookTiles i {
+  height: 76px;
+  padding: 20px 6px 4px;
+}
+#lookStats {
+  top: 52px;
+  right: 0;
+  display: grid;
+  gap: 6px;
+  width: 268px;
+  padding: 12px 16px 14px;
+  background: #0b0f11cc;
+}
+#lookStats[hidden] {
+  display: none;
+}
+#lookStats h3 {
+  margin: 0 0 2px;
+  color: #fff;
+  font: 700 20px/1.1 barlow-condensed;
+}
+#lookStats h3 small {
+  display: block;
+  margin-top: 3px;
+  color: #a9b3b5;
+  font: 400 12px/1.2 barlow, sans-serif;
+}
+#lookStats .measure {
+  display: flex;
+  gap: 4px;
+  height: auto;
+  font-size: 13px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+#lookStats .measure b {
+  order: 1;
+  margin-left: 0;
+}
+#lookStats .measure small {
+  margin-left: auto;
+  color: var(--mint);
+  font-size: 12px;
+}
+#lookStats .measure em {
+  display: flex;
+  height: 4px;
+  background: #212a2e;
+}
+#lookStats .measure .gain {
+  background: var(--mint);
+}
+#lookStats .measure small.bad {
+  color: #ff7a5c;
+}
+#lookStats .measure .gain.bad {
+  background: #ff7a5c;
+}
+#uniform.operator #lookTiles.colors {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#uniform.operator .colors i {
+  height: 36px;
+}
+.colors small:empty {
+  display: none;
 }
 #lookTiles .worn small {
   color: #7fe3cf;
@@ -1710,6 +1859,17 @@ body:not(.hub) #topbar {
   #lookTitle h2 {
     font-size: 34px;
   }
+  #lookStats {
+    gap: 4px;
+    padding: 10px 14px;
+  }
+  #lookStats .measure {
+    gap: 2px 4px;
+    font-size: 12px;
+  }
+  .parts #lookTiles i {
+    height: 60px;
+  }
 }
 @media (max-width: 750px) {
   #uniform {
@@ -1786,6 +1946,19 @@ body:not(.hub) #topbar {
   }
   #uniform.operator #lookEquip {
     flex: 0 0 auto;
+  }
+  .parts #lookTiles button {
+    flex: 0 0 104px;
+  }
+  .parts #lookTiles {
+    overflow-x: auto;
+  }
+  #lookStats {
+    top: 140px;
+    width: 190px;
+  }
+  #lookStats .measure:nth-of-type(n + 7) {
+    display: none;
   }
 }
 #studio {
@@ -4129,6 +4302,8 @@ button .bar {
 
 #modal.store {
   width: min(1240px,96vw);
+  /* The same size for every category, so nothing moves when it changes. */
+  height: min(820px, calc(100dvh - var(--bar) - 32px));
   padding: clamp(14px,2.4vw,28px);
   display: flex;
   flex-direction: column;
@@ -4148,7 +4323,10 @@ button .bar {
 .stockGrid {
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));
+  flex:1;
+  align-content:start;
   overflow:auto;
+  scrollbar-gutter:stable;
   gap:12px;
   scrollbar-color:#6c777d transparent;
 }

@@ -14,7 +14,7 @@ Work happens on `claude/project-thread-46z4ct`. Every stage must be playable, ke
 | 3 | Mission tree, contacts, daily and weekly missions, new items, skill tree | [missions](mockups/missions.webp), [contact](mockups/contact.webp), [skills](mockups/skills.webp) | |
 | 4 | Base rooms, computer, stash limit and upgrades | [base](mockups/base.webp) | |
 | 5 | Production, raid crates, repairs, comms room | [crate](mockups/crate.webp) | |
-| 6 | Unique barrels | | |
+| 6 | Handguard modules | | |
 
 Art: portraits, rooms and skin references are in [assets/source/progression](../../assets/source/progression). Crop and compress them for the build when a stage uses them.
 
@@ -48,41 +48,41 @@ The golden key is always unlocked today. Keep it buyable for profiles that exist
 
 - The card is spent when a match is finished. Leaving early spends nothing and gives nothing.
 - XP: 5 per kill for up to 20 kills, plus 50 for a win or 25 for a loss or draw. At most 150 XP, about half of an average raid. No credits.
-- The first 10 kills of a match with a card count towards weapon skins, for the gun that made them. Raid kills have no limit. Per-weapon counters are stored in the profile from now on, although the skins that use them arrive in stage 2.
+- The first 20 kills of a match with a card count towards weapon skins, for the gun that made them. Raid kills have no limit. Per-weapon counters are stored in the profile from now on, although the skins that use them arrive in stage 2.
 - The TDM button shows the three cards and the time to the next one. The match report shows the XP count-up like the raid report, or "No card, no XP".
 
 ## One unlock at a time
 
-Fabian found the grouped unlocks too crowded. The level count stays at 50 and almost every level opens one thing, so nothing between 2 and 50 is empty once stage 4 ships. Until a stage ships, its entries are not shown. One table in code should feed the shop, the skins, the base, "Next unlocks", the ranks view and the level-up screen.
+Fabian found the grouped unlocks too crowded. The level count stays at 50 and almost every level opens one thing. Clothes start at level 5 and alternate with gear, because Fabian found them too late. Until a stage ships, its entries are not shown. One table in code should feed the shop, the skins, the base, "Next unlocks", the ranks view and the level-up screen.
 
 Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit, plate, bandage. Default, black, olive and tan clothes.
 
 | Level | Opens | Level | Opens |
 |---:|---|---:|---|
-| 2 | Combat knife | 27 | Phantom suppressor |
-| 3 | Honey Badger | 28 | Light bolt |
-| 4 | Repair kit, room 2 | 29 | Urban Shard skin |
-| 5 | Desert Dune skin, stash 2 | 30 | Military pack, stash 5 |
-| 6 | Angled grip | 31 | Night Watch outfit |
+| 2 | Combat knife | 27 | Dust outfit |
+| 3 | Honey Badger | 28 | Green dot |
+| 4 | Repair kit, room 2 | 29 | Hazard patch |
+| 5 | Night Watch outfit, stash 2 | 30 | Military pack, stash 5 |
+| 6 | Angled grip | 31 | Blackout outfit |
 | 7 | Spark AR | 32 | Golden key |
-| 8 | Light vest, room 3 | 33 | Timber outfit |
-| 9 | Skeleton stock | 34 | Flag patch |
-| 10 | K-2 helmet | 35 | **Fangs** balaclava print |
-| 11 | Forest Grid skin | 36 | Concrete outfit |
-| 12 | Scope ×2.0, room 4, stash 3 | 37 | Hazard patch |
-| 13 | Muzzle brake | 38 | Rust Belt outfit |
-| 14 | Chest rig | 39 | Star patch |
-| 15 | Ember K7 | 40 | Dust outfit |
-| 16 | Field pack | 41 | Medic patch |
-| 17 | Echo suppressor | 42 | Blackout outfit |
-| 18 | Room 5 | 43 | Wolf patch |
-| 19 | Vertical grip | 44 | Whiteout outfit |
-| 20 | SRR-200, stash 4 | 45 | **Skull** balaclava print |
+| 8 | Light vest, room 3 | 33 | Fangs balaclava print |
+| 9 | Skeleton stock | 34 | Tactical stock |
+| 10 | K-2 helmet | 35 | Whiteout outfit |
+| 11 | Timber outfit | 36 | Star patch |
+| 12 | Scope ×2.0, room 4, stash 3 | 37 | Light bolt |
+| 13 | Muzzle brake | 38 | Wasteland outfit |
+| 14 | Chest rig | 39 | Medic patch |
+| 15 | Ember K7 | 40 | Crimson outfit |
+| 16 | Field pack | 41 | Phantom suppressor |
+| 17 | Concrete outfit | 42 | Wolf patch |
+| 18 | Echo suppressor, room 5 | 43 | Skull balaclava print |
+| 19 | Stitched Smile balaclava print | 44 | Night Raid outfit |
+| 20 | SRR-200, stash 4 | 45 | nothing yet |
 | 21 | Heavy vest | 46 | Skull patch |
-| 22 | Night Topo skin | 47 | Wasteland outfit |
-| 23 | Green dot | 48 | **Crimson** outfit |
-| 24 | Tactical stock | 49 | Jungle Tiger skin |
-| 25 | **Stitched Smile** balaclava print | 50 | **Gold Prestige** (with kills) |
+| 22 | Rust Belt outfit | 47 | nothing yet |
+| 23 | Vertical grip | 48 | Deep Woods outfit |
+| 24 | Flag patch | 49 | nothing yet |
+| 25 | Forest Grid skin (with kills) | 50 | Gold Prestige skin (with kills) |
 | 26 | K-3 helmet, room 6 | | |
 
 Points still come every 5 levels. Magazines follow their gun and are not listed as a separate unlock.
@@ -111,17 +111,23 @@ Several levels at once play as one screen: the number rolls through them and the
 
 ## Stage 2
 
-Weapons: gun list on the left, large model in the centre, skins at the bottom, attachments one click away. A locked skin can be previewed and shows its condition. Operator works the same way for clothes, colours and prints.
+Weapons: gun list on the left, large model in the centre, skins at the bottom, attachments one click away. A locked skin can be previewed and shows its condition. In Attachments any part can be tried on, also several at once and also locked ones. A panel shows every stat with the change against the parts fitted now. One button fits owned parts or buys and fits the missing ones. Operator works the same way for clothes, colours and prints.
 
 Kills are counted per weapon from raids and from TDM matches with a card (see stage 1b), from the first kill, also below the level a skin needs. A condition that is already met unlocks the skin at once. Kills count even if the raid is lost.
 
 | Skin | Rifles and SMG | Kite P9 and SRR-200 |
 |---|---|---|
-| Desert Dune, Forest Grid, Night Topo, Urban Shard, Jungle Tiger | levels 5, 11, 22, 29, 49 | same |
-| Matte Black | 25 kills | 15 kills |
-| Amber Fade | 100 kills | 50 kills |
-| Frost Circuit | 200 kills | 100 kills |
-| **Gold Prestige** (legendary) | level 50 and 300 kills | level 50 and 150 kills |
+| Desert Dune | 100 kills | 50 kills |
+| Night Topo | 150 kills | 75 kills |
+| Urban Shard | 200 kills | 100 kills |
+| Matte Black | 250 kills | 125 kills |
+| Jungle Tiger | 300 kills | 150 kills |
+| Amber Fade | 400 kills | 200 kills |
+| Frost Circuit | 500 kills | 250 kills |
+| Forest Grid | level 25 and 300 kills | level 25 and 150 kills |
+| Gold Prestige | level 50 and 600 kills | level 50 and 300 kills |
+
+Two groups only: seven skins for kills alone, and two that also need a level (Forest Grid and Gold Prestige). Kills count towards the second group below its level too. The first 20 kills of a TDM match with a card count.
 
 **Skull fit.** The first version was cut off by the eye opening and too bright ([target](mockups/skull-fit.webp)). In the balaclava shader in `src/art.js` the skull uses box `vec2(1.02,.150)` and low `-.130`, so the whole drawing sits below the opening. Its dye is `inkColor*.3` with `ribAA*.34*rib`, the mix is `ink*worn*(.86+ribAA*.14*rib)` and `worn=mix(.62,1.,smoothstep(.25,.75,t))`, where `t` is the red channel of the drawing. Check the coloured inks and the Arctic mask with it: a dark ink factor may need to stay higher for Red, Amber, Green and Ice. The two smiles stay as they are.
 
@@ -130,15 +136,17 @@ Kills are counted per weapon from raids and from TDM matches with a card (see st
 | Level | Outfit | Balaclava | Shirt | Trousers | Camo tone |
 |---:|---|---|---|---|---|
 | 1 | Recruit | Default | Default | Default | none |
-| 31 | Night Watch | Black | Navy | Black | none |
-| 33 | Timber | Olive | Forest | Forest | Moss `#5e5a3a` |
-| 36 | Concrete | Black | Slate | Slate | Coal `#24272b` |
-| 38 | Rust Belt | Black | Rust | Black | Bark `#33231c` |
-| 40 | Dust | Tan | Tan | Tan | Clay `#5f4a35` |
-| 42 | Blackout | Black | Black | Black | Graphite `#383c42` |
-| 44 | Whiteout | Arctic | Arctic | Arctic | Stone `#7f888d` |
-| 47 | Wasteland | Black | Olive | Earth | Mud `#3a3527` |
-| 48 | **Crimson** (epic) | Slate | Wine `#4e1620` | Wine | Smoke `#45464a` |
+| 5 | Night Watch | Black | Navy | Black | none |
+| 11 | Timber | Olive | Forest | Forest | Moss `#5e5a3a` |
+| 17 | Concrete | Black | Slate | Slate | Coal `#24272b` |
+| 22 | Rust Belt | Black | Rust | Black | Bark `#33231c` |
+| 27 | Dust | Tan | Tan | Tan | Clay `#5f4a35` |
+| 31 | Blackout | Black | Black | Black | Graphite `#383c42` |
+| 35 | Whiteout | Arctic | Arctic | Arctic | Stone `#7f888d` |
+| 38 | Wasteland | Black | Olive | Earth | Mud `#3a3527` |
+| 40 | **Crimson** (epic) | Slate | Wine `#4e1620` | Wine | Smoke `#45464a` |
+| 44 | Night Raid | Navy | Black | Navy | Smoke |
+| 48 | Deep Woods | Forest | Olive | Forest | Mud |
 
 - Custom mode: balaclava, shirt and trousers each take any opened colour. Shirt and trousers each take a camo: Off or any opened tone. Black, Olive and Tan are open from level 1. Red for the balaclava opens with Crimson, Wine works for all three parts.
 - The Operator tab gets two views at the top, Outfits and Custom. "Edit" on an outfit copies it into Custom. Three slots keep the player's own outfits. Prints and patches stay separate and are kept when the outfit changes.
@@ -157,7 +165,7 @@ The lines glow softly through the material, without a light, bloom or a visible 
 
 Gold Prestige belongs to one gun at a time: each gun needs its own kills. The look follows [the reference](../../assets/source/progression/gold-prestige-reference.webp): black body with fine gold engraving, polished gold handguard and grip panel, gold rings on the magazine and muzzle. Draw the engraving ourselves.
 
-Balaclava prints are legendary drawings on the lower half of the mask that follow the knit: Stitched Smile at level 25, Fangs at 35, Skull at 45. Sources: [smiles](../../assets/source/progression/mask-smiles.webp), [skull](../../assets/source/progression/mask-skull.webp), [on the head](../../assets/source/progression/mask-skull-reference.webp).
+Balaclava prints are legendary drawings on the lower half of the mask that follow the knit: Stitched Smile at level 19, Fangs at 33, Skull at 43. Sources: [smiles](../../assets/source/progression/mask-smiles.webp), [skull](../../assets/source/progression/mask-skull.webp), [on the head](../../assets/source/progression/mask-skull-reference.webp).
 
 A print has its own colour, picked in Operator next to the print: Auto (default), Bone `#e4dfd0`, Black `#17191c`, Red `#a3262b`, Amber `#d9a02e`, Green `#6fae4a` and Ice `#8fc4d8`. Every colour comes with the first print and works for all prints. Auto uses Bone on dark masks and Black on light ones, so changing the mask colour never hides the print. The other colours stay as picked, but a swatch that is too close to the current mask (contrast ratio below 2) is dimmed with the note "Hard to see on this mask" and can still be chosen. The colour is saved with the outfit. An old or unknown value falls back to Auto. Store the print as a grey mask texture and tint it in the material, not as one texture per colour. Check all prints in all colours on the Arctic, Black and Red masks.
 
@@ -210,7 +218,7 @@ New items, found only in raids. They replace part of the current loot, so a succ
 | Hard drive | 1x1 | 12,000 | Gun oil | 1x1 | 2,500 |
 | Power cell | 2x1 | 9,000 | Optical lens | 1x1 | 8,000 |
 | Copper wire | 1x1 | 2,000 | Old watch | 1x1 | 11,000 |
-| Antibiotics | 1x1 | 5,000 | Silver case | 1x1 | 16,000 |
+| Antibiotics (also heals 35, stops bleeding, 2.5 s) | 1x1 | 5,000 | Silver case | 1x1 | 16,000 |
 | Blood sample | 1x1 | 3,000 | Secret documents | 1x1 | 20,000 |
 | Surgical kit | 2x1 | 14,000 | Operator tag | 1x1 | 6,000 |
 
@@ -218,8 +226,16 @@ New items, found only in raids. They replace part of the current loot, so a succ
 
 Rooms open at levels 1, 4, 8, 12, 18 and 26 for 0, 50,000, 100,000, 170,000, 250,000 and 400,000 cr. Stash: 72, 108, 144, 189 and 243 cells at levels 1, 5, 12, 20 and 30 for 0, 60,000, 150,000, 300,000 and 600,000 cr. Existing profiles get enough room for everything they own. The base is a dark bunker in the style of the menu hangar.
 
-Modules (one per room, 3 levels): Crate bench (10 or 15 min), Workshop (12 min), Ammo press (8 min), Medical station (8 min), Armor bench, Comms room. Time also passes while the game is closed.
+Modules (one per room, 3 levels): Crate bench (10 or 15 min), Workshop (12 min), Production bench (magazines and medical supplies, 8 min), Armor bench, Comms room. The Production bench joins the former Ammo press and Medical station, because they worked almost the same. The sixth room has no module yet. Time also passes while the game is closed.
 
 A crate reveals its items one by one, the best last, with their atlas renders. Violet gets a glow and a short sound, gold gets rays, a light sweep and a success sound. A click skips it, and reduced motion shows the result at once.
 
-Barrels: Long (+20% range, +15% bullet speed, 12% slower aiming), Short (12% faster aiming, -20% range), Heavy (-12% recoil, 8% slower aiming, +0.8 kg). Barrel's mission with 50 kills opens them. Making one costs 6 weapon parts, 2 microchips and 20,000 cr.
+**Handguard modules** replace the planned barrels, so no gun model changes. A module is a small box with a coloured light that clips onto the handguard rail, one mesh with one mount point per gun. It fits the Spark AR, Ember K7, SRR-200 and Honey Badger, not the Kite P9, and takes its own slot next to the grip.
+
+| Module | Effect |
+|---|---|
+| Range chip (blue) | +20% range, +15% bullet speed, 12% slower aiming |
+| Quick chip (green) | 12% faster aiming, -20% range |
+| Stable chip (amber) | -12% recoil, 8% slower aiming, +0.3 kg |
+
+Barrel's mission with 50 kills opens them. Making one costs 6 weapon parts, 2 microchips and 20,000 cr. Fabian wants to see the first version before it is final.

@@ -672,6 +672,11 @@ export function lobby(renderer, previewSound, previewEffect) {
     // Show the head, from behind for the patch on the helmet.
     closeUp(on, back) {
       portrait = on;
+      // The patch sits on the back of a helmet, so show one even when the
+      // operator wears none.
+      const bare = { ...equipped.worn };
+      kit.worn = on && back && !bare.helmet ? { ...bare, helmet: "helmet" } : bare;
+      refresh();
       defaults();
       if (on && back) angle += Math.PI;
     },

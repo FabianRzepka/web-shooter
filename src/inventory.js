@@ -9,6 +9,7 @@ import {
   itemInfo,
   baseId,
   count,
+  looseSupplies,
   quickItems,
   quickKey,
   quickMax,
@@ -93,7 +94,7 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
     "<header>" +
     items[source.item].name +
     "<small>ACTIONS</small></header>" +
-    ((source.item === "repair" || quickItems.includes(baseId(source.item))) &&
+    ([...looseSupplies, ...quickItems].includes(baseId(source.item)) &&
     !loot?.global
       ? '<button data-cmd="useOne">Use</button>'
       : "") +
@@ -299,14 +300,15 @@ const metrics = [
   max: Math.max(...stockGuns.map(read)),
 }));
 
-function stats(index, gun) {
+// Rows of bars. The change is shown against `from`, the bare gun by default.
+export function stats(index, gun, from = stockGuns[index]) {
   return metrics
     .map(({ label, unit, read, lower, max }) => {
       const value = read(gun, index);
-      const stock = read(stockGuns[index], index);
-      const changed = Math.abs(stock - value) > 1e-9;
-      const better = changed && value < stock === lower;
+      const stock = read(from, index);
       const digits = unit === " cm" ? 1 : unit === " ms" ? 0 : 2;
+      const changed = Number(Math.abs(stock - value).toFixed(digits)) > 0;
+      const better = changed && value < stock === lower;
       const format = (n) => Number(n.toFixed(digits)) + unit;
       const percent = (n) => (max ? Math.min(100, (100 * n) / max) : 0);
       const start = percent(Math.min(stock, value));

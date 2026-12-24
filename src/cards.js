@@ -7,7 +7,7 @@ import { skinsWon } from "./unlocks.js";
 export const cardLimit = 3;
 export const cardTime = 4 * 60 * 60 * 1000;
 export const cardXP = { kill: 5, kills: 20, win: 50, other: 25 };
-export const cardKills = 10;
+export const cardKills = 20;
 
 // `since` is when the current card started to return. It is null at the limit.
 export const newCards = () => ({ count: cardLimit, since: null });

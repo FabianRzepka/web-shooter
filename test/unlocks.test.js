@@ -7,6 +7,8 @@ import {
   nextUnlocks,
   openedBetween,
   outfitColors,
+  secondLevels,
+  skinKills,
   skinState,
   trackFill,
   trackLevels,
@@ -19,6 +21,7 @@ import { countKill, settleMatch } from "../src/cards.js";
 import { profileKey, readProfile, starter } from "../src/profile.js";
 import { findGun, parts, togglePart } from "../src/fitting.js";
 import { gunIds } from "../src/rules.js";
+import { offer } from "../src/shop.js";
 import {
   camoTone,
   extra,
@@ -39,13 +42,13 @@ const load = (saved) =>
   });
 const [spark, kite, summit, ak, badger] = [0, 1, 2, 3, 4];
 
-test("Every level after the first opens one thing and only room 5 is missing", () => {
+test("No level opens two things and the gaps are known", () => {
   const levels = unlocks.map(({ level }) => level).filter((level) => level > 1);
   assert.equal(new Set(levels).size, levels.length);
   const empty = [];
   for (let level = 2; level <= 50; level++)
     if (!levels.includes(level)) empty.push(level);
-  assert.deepEqual(empty, [18]);
+  assert.deepEqual(empty, [45, 47, 49]);
   const keys = unlocks.map(unlockKey);
   assert.equal(new Set(keys).size, keys.length);
   for (const entry of unlocks) {
@@ -54,27 +57,16 @@ test("Every level after the first opens one thing and only room 5 is missing", (
   }
 });
 
-test("Camouflage opens by level for every gun", () => {
-  for (const [name, level] of [
-    ["Desert Dune", 5],
-    ["Forest Grid", 11],
-    ["Night Topo", 22],
-    ["Urban Shard", 29],
-    ["Jungle Tiger", 49],
-  ])
-    for (const gun of gunIds.keys()) {
-      assert.equal(skinState(atLevel(level - 1), name, gun).open, false);
-      assert.equal(skinState(atLevel(level), name, gun).open, true);
-    }
-  assert.ok(skinState(starter(), "Default", spark).open);
-});
-
-test("Kill skins count per gun and the pistol and sniper need fewer", () => {
-  for (const [name, many, few] of [
-    ["Matte Black", 25, 15],
-    ["Amber Fade", 100, 50],
-    ["Frost Circuit", 200, 100],
-  ])
+test("Skins count kills per gun and the pistol and sniper need fewer", () => {
+  assert.deepEqual(Object.keys(skinKills).sort(), Object.keys(patterns).sort());
+  const byKills = Object.entries(skinKills).filter(
+    ([name]) => skinState(starter(), name, spark).level === 1,
+  );
+  assert.equal(byKills.length, 7);
+  let last = 0;
+  for (const [name, [many, few]] of byKills) {
+    assert.ok(many >= 100 && many > last, name);
+    last = many;
     for (const [gun, need] of [
       [spark, many],
       [ak, many],
@@ -83,36 +75,45 @@ test("Kill skins count per gun and the pistol and sniper need fewer", () => {
       [summit, few],
     ]) {
       const id = gunIds[gun];
-      assert.equal(skinState(atLevel(1, { [id]: need - 1 }), name, gun).open, false);
+      assert.equal(skinState(atLevel(50, { [id]: need - 1 }), name, gun).open, false);
       const ready = atLevel(1, { [id]: need });
       assert.equal(skinState(ready, name, gun).open, true);
       assert.equal(skinState(ready, name, gun === ak ? spark : ak).open, false);
     }
+  }
+  assert.ok(skinState(starter(), "Default", spark).open);
 });
 
-test("Gold Prestige needs level 50 and the kills of that gun", () => {
-  const gold = (level, kills, gun) =>
-    skinState(atLevel(level, kills), "Gold Prestige", gun).open;
-  assert.equal(gold(50, { spark: 299 }, spark), false);
-  assert.equal(gold(49, { spark: 300 }, spark), false);
-  assert.equal(gold(50, { spark: 300 }, spark), true);
-  assert.equal(gold(50, { spark: 300 }, ak), false);
-  assert.equal(gold(50, { kite: 150 }, kite), true);
+test("Forest Grid and Gold Prestige need a level and the kills of that gun", () => {
+  for (const [name, level, many, few] of [
+    ["Forest Grid", 25, 300, 150],
+    ["Gold Prestige", 50, 600, 300],
+  ]) {
+    const open = (level, kills, gun) => skinState(atLevel(level, kills), name, gun).open;
+    assert.equal(open(level, { spark: many - 1 }, spark), false);
+    // Kills count below the level too.
+    assert.equal(open(level - 1, { spark: many }, spark), false);
+    assert.equal(skinState(atLevel(1, { spark: 40 }), name, spark).kills, 40);
+    assert.equal(open(level, { spark: many }, spark), true);
+    assert.equal(open(level, { spark: many }, ak), false);
+    assert.equal(open(level, { kite: few }, kite), true);
+  }
 });
 
 test("The kill that meets a condition reports the skin once", () => {
-  const account = atLevel(1, { spark: 23 });
+  const account = atLevel(1, { spark: 98 });
   assert.deepEqual(countKill(account, spark), []);
   assert.deepEqual(countKill(account, spark), [
-    { name: "Matte Black", gun: spark },
+    { name: "Desert Dune", gun: spark },
   ]);
   assert.deepEqual(countKill(account, spark), []);
   assert.deepEqual(countKill(account, 5), []);
-  const match = atLevel(1, { kite: 10 });
-  assert.deepEqual(settleMatch(match, Array(12).fill(kite), true).skins, [
-    { name: "Matte Black", gun: kite },
+  const match = atLevel(1, { kite: 40 });
+  assert.deepEqual(settleMatch(match, Array(25).fill(kite), true).skins, [
+    { name: "Desert Dune", gun: kite },
   ]);
-  assert.equal(match.kills.kite, 20);
+  // Only the first 20 kills of a match count.
+  assert.equal(match.kills.kite, 60);
 });
 
 test("Patches, prints and the basic colors open by level", () => {
@@ -121,8 +122,8 @@ test("Patches, prints and the basic colors open by level", () => {
   for (const name of ["Default", "Black", "Olive", "Tan"])
     assert.ok(open(1, "Shirt", name), name);
   assert.ok(open(1, "Pants camo", "Default"));
-  assert.equal(open(33, "Helmet patch", "Flag"), false);
-  assert.equal(open(34, "Helmet patch", "Flag"), true);
+  assert.equal(open(23, "Helmet patch", "Flag"), false);
+  assert.equal(open(24, "Helmet patch", "Flag"), true);
   // The patch and the print are both called Skull.
   assert.equal(open(45, "Balaclava print", "Skull"), true);
   assert.equal(open(45, "Patch", "Skull"), false);
@@ -130,15 +131,17 @@ test("Patches, prints and the basic colors open by level", () => {
 
 test("Every outfit opens exactly its colors and tone", () => {
   const added = {
-    "Night Watch": [31, "dye:Navy"],
-    Timber: [33, "dye:Forest", "camo:Moss"],
-    Concrete: [36, "dye:Slate", "camo:Coal"],
-    "Rust Belt": [38, "dye:Rust", "camo:Bark"],
-    Dust: [40, "camo:Clay"],
-    Blackout: [42, "camo:Graphite"],
-    Whiteout: [44, "dye:Arctic", "camo:Stone"],
-    Wasteland: [47, "dye:Earth", "camo:Mud"],
-    Crimson: [48, "dye:Red", "dye:Wine", "camo:Smoke"],
+    "Night Watch": [5, "dye:Navy"],
+    Timber: [11, "dye:Forest", "camo:Moss"],
+    Concrete: [17, "dye:Slate", "camo:Coal"],
+    "Rust Belt": [22, "dye:Rust", "camo:Bark"],
+    Dust: [27, "camo:Clay"],
+    Blackout: [31, "camo:Graphite"],
+    Whiteout: [35, "dye:Arctic", "camo:Stone"],
+    Wasteland: [38, "dye:Earth", "camo:Mud"],
+    Crimson: [40, "dye:Red", "dye:Wine", "camo:Smoke"],
+    "Night Raid": [44],
+    "Deep Woods": [48],
   };
   const choices = [
     ...Object.keys({ ...palette, ...extra.Balaclava }).map((x) => ["Balaclava", "dye:" + x]),
@@ -148,7 +151,7 @@ test("Every outfit opens exactly its colors and tone", () => {
     choices
       .filter(([part, key]) => lookState(atLevel(level), part, key.split(":")[1]).open)
       .map(([, key]) => key);
-  assert.deepEqual(open(30), ["dye:Black", "dye:Olive", "dye:Tan"]);
+  assert.deepEqual(open(4), ["dye:Black", "dye:Olive", "dye:Tan"]);
   assert.deepEqual(Object.keys(added), Object.keys(outfits).slice(1));
   for (const [name, [level, ...keys]] of Object.entries(added)) {
     const before = open(level - 1);
@@ -162,7 +165,7 @@ test("Every outfit opens exactly its colors and tone", () => {
     assert.ok(lookState(atLevel(level), "Outfit", name).open);
     // The outfit itself is wearable in the custom mode from that level.
     assert.deepEqual(lockedLooks(atLevel(level), outfits[name]), []);
-    assert.ok(lockedLooks(atLevel(level - 1), outfits[name]).length > 0);
+    assert.equal(lockedLooks(atLevel(level - 1), outfits[name]).length > 0, keys.length > 0);
   }
   assert.ok(lookState(starter(), "Outfit", "Recruit").open);
   assert.equal(choices.length, open(50).length);
@@ -171,13 +174,13 @@ test("Every outfit opens exactly its colors and tone", () => {
 test("The custom mode names the colors that are still locked", () => {
   const own = { ...outfits.Recruit, Shirt: "Wine", Pants: "Black", "Pants camo": "Moss" };
   assert.deepEqual(
-    lockedLooks(atLevel(32), own).map(({ part, name, level }) => [part, name, level]),
+    lockedLooks(atLevel(10), own).map(({ part, name, level }) => [part, name, level]),
     [
-      ["Shirt", "Wine", 48],
-      ["Pants camo", "Moss", 33],
+      ["Shirt", "Wine", 40],
+      ["Pants camo", "Moss", 11],
     ],
   );
-  assert.deepEqual(lockedLooks(atLevel(48), own), []);
+  assert.deepEqual(lockedLooks(atLevel(40), own), []);
 });
 
 test("The player's own outfits survive loading, broken ones do not", () => {
@@ -209,7 +212,7 @@ test("What an older profile wears stays unlocked and nothing else does", () => {
     Patch: "Wolf",
   };
   const account = load(old);
-  assert.equal(account.economyVersion, 6);
+  assert.equal(account.economyVersion, 7);
   assert.ok(skinState(account, "Frost Circuit", spark).open);
   assert.equal(skinState(account, "Frost Circuit", ak).open, false);
   assert.ok(skinState(account, "Jungle Tiger", kite).open);
@@ -227,7 +230,7 @@ test("What an older profile wears stays unlocked and nothing else does", () => {
   assert.equal(lookState(account, "Pants camo", "Smoke").open, false);
   // A second load adds nothing, and kept looks are not announced again.
   assert.deepEqual(load(account).unlocked, account.unlocked);
-  assert.deepEqual(openedBetween(account, 42, 43), []);
+  assert.deepEqual(openedBetween(account, 41, 42), []);
   // The conditions apply to profiles saved from now on.
   const fresh = atLevel(3);
   fresh.uniform = { Shirt: "Navy" };
@@ -264,12 +267,12 @@ test("The print color of a profile unlocks nothing and survives loading", () => 
 });
 
 test("Next unlocks mix items with skins and clothes", () => {
-  assert.deepEqual(nextUnlocks(atLevel(44)).map(unlockKey), [
+  assert.deepEqual(nextUnlocks(atLevel(41)).map(unlockKey), [
+    "patch:Wolf",
     "print:Skull",
+    "outfit:Night Raid",
     "patch:Skull",
-    "outfit:Wasteland",
-    "outfit:Crimson",
-    "skin:Jungle Tiger",
+    "outfit:Deep Woods",
   ]);
   for (const { kind, id } of unlocks)
     if (kind === "skin") assert.ok(Object.hasOwn(patterns, id), id);
@@ -282,10 +285,10 @@ test("The timeline marks every level as open, next or ahead", () => {
   assert.ok(now.slice(0, 19).every((state) => state === "open"));
   assert.equal(now[19], "next");
   assert.ok(now.slice(20).every((state) => state === "ahead"));
-  // Level 18 has no entry yet, so level 19 is the next one.
-  const before = trackLevels(atLevel(17));
-  assert.deepEqual(before[17], { level: 18, entries: [], state: "ahead" });
-  assert.equal(before[18].state, "next");
+  // Level 45 has no entry, so level 46 is the next one.
+  const before = trackLevels(atLevel(44));
+  assert.deepEqual(before[44], { level: 45, entries: [], state: "ahead" });
+  assert.equal(before[45].state, "next");
   assert.equal(before[0].entries.length > 1, true);
   // What a profile already owns counts as open.
   const owner = atLevel(19);
@@ -328,4 +331,17 @@ test("Attachments move between a gun and the stash without loss", () => {
   assert.equal(togglePart(p, stash, ak, "reflex"), false);
   assert.equal(togglePart(p, stash, spark, "silencer"), false);
   assert.equal(stash.length, 3);
+});
+
+test("Attachments that moved to a later level stay open for older profiles", () => {
+  const old = atLevel(24);
+  old.economyVersion = 6;
+  old.skins = [{ name: "Matte Black", mask: 15 }];
+  old.kills = { spark: 25 };
+  const account = load(old);
+  for (const [id, level] of Object.entries(secondLevels))
+    assert.equal(offer(account, id).open, level <= 24, id);
+  // The skin that is worn stays, although it now needs more kills.
+  assert.ok(skinState(account, "Matte Black", spark).open);
+  assert.equal(skinState(account, "Amber Fade", spark).open, false);
 });

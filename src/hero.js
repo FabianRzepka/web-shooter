@@ -18,6 +18,7 @@ import {
   triggerGrip,
 } from "./grasp.js";
 import { helmetBadge, shoulderBadge } from "./patches.js";
+import { valuableModel } from "./valuables.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
 import { bindSeat, bindWaist, collarRim, plates, pressedJacket, straps, wearOver } from "./waist.js";
 import { stepOnStairs } from "./stairs.js";
@@ -273,8 +274,12 @@ function supplyModels(chest) {
   }
   bake(med);
   bake(armor);
-  armor.visible = med.visible = false;
-  return { armor, med };
+  const antibiotics = group(chest),
+    bottle = valuableModel("antibiotics");
+  bottle.scale.setScalar(0.17);
+  antibiotics.add(bottle);
+  armor.visible = med.visible = antibiotics.visible = false;
+  return { armor, med, antibiotics };
 }
 // joints: the hanging arm of the jacket and the patch on it, from the asset.
 function armModel(parent, s, isBot, joints) {

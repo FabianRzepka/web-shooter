@@ -47,6 +47,8 @@ export const outfits = {
   Whiteout: outfit("Arctic", "Arctic", "Arctic", "Stone"),
   Wasteland: outfit("Black", "Olive", "Earth", "Mud"),
   Crimson: outfit("Slate", "Wine", "Wine", "Smoke"),
+  "Night Raid": outfit("Navy", "Black", "Navy", "Smoke"),
+  "Deep Woods": outfit("Forest", "Olive", "Forest", "Mud"),
 };
 export const pickOutfit = (look) =>
   Object.fromEntries(outfitKeys.map((key) => [key, look[key] ?? "Default"]));

@@ -62,12 +62,12 @@ test("A match with a card gives capped experience and weapon kills", () => {
     kills: { count: 20, xp: 100 },
     win: { count: 1, xp: 50 },
   });
-  assert.deepEqual(account.kills, { spark: 10 });
-  // Only the first ten kills count, each for its own gun. Fists have none.
-  const loss = settleMatch(account, [1, 5, ...guns(7, 4), 1, 1, 1], false, t0);
-  assert.equal(loss.gained, 12 * 5 + 25);
-  assert.deepEqual(account.kills, { spark: 10, kite: 2, badger: 7 });
-  assert.equal(account.xp, 150 + 85);
+  assert.deepEqual(account.kills, { spark: 20 });
+  // Only the first twenty kills count, each for its own gun. Fists have none.
+  const loss = settleMatch(account, [1, 5, ...guns(17, 4), 1, 1, 1], false, t0);
+  assert.equal(loss.gained, 20 * 5 + 25);
+  assert.deepEqual(account.kills, { spark: 20, kite: 2, badger: 17 });
+  assert.equal(account.xp, 150 + 125);
   assert.equal(account.credits, 0);
 });
 
