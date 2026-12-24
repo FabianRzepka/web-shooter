@@ -3,13 +3,17 @@ import assert from "node:assert/strict";
 import {
   batches,
   categories,
-  nextUnlocks,
   offer,
-  openedBetween,
-  shopLevels,
   trade,
 } from "../src/shop.js";
 import { levelStart } from "../src/ranks.js";
+import {
+  describe,
+  itemLevel,
+  nextUnlocks,
+  openedBetween,
+  unlocks,
+} from "../src/unlocks.js";
 import {
   starter,
   deploy,
@@ -42,8 +46,13 @@ test("Every shop item goes on sale at one level and costs only its price", () =>
       !/HP\d+|D\d+|^helmet\d+$/.test(id),
   );
   assert.deepEqual([...ids].sort(), baseItems.sort());
-  assert.deepEqual(Object.values(shopLevels).flat().sort(), [...ids].sort());
-  for (const [key, list] of Object.entries(shopLevels))
+  const listed = unlocks.flatMap(({ id, extra }) => [id, ...extra]);
+  assert.deepEqual([...listed].sort(), [...ids].sort());
+  const perLevel = {};
+  for (const id of listed)
+    (perLevel[itemLevel(id)] ??= []).push(id);
+  for (const [key, list] of Object.entries(perLevel)) {
+    if (Number(key) > 1) assert.ok(list.length <= 2, "Level " + key);
     for (const id of list) {
       const level = Number(key),
         { price } = itemInfo(id);
@@ -59,6 +68,7 @@ test("Every shop item goes on sale at one level and costs only its price", () =>
       assert.deepEqual(account.stash, [id]);
       assert.equal(account.credits, 500000 - price);
     }
+  }
 });
 
 test("Magazines go on sale with their first gun", () => {
@@ -70,24 +80,35 @@ test("Magazines go on sale with their first gun", () => {
 });
 
 test("The menu and the level-up screen list what a level opens", () => {
-  assert.deepEqual(
-    nextUnlocks(starter()).map(({ level }) => level),
-    [4, 7],
-  );
-  assert.deepEqual(openedBetween(starter(), 3, 4), shopLevels[4]);
-  assert.deepEqual(openedBetween(starter(), 4, 6), []);
-  assert.deepEqual(openedBetween(starter(), 6, 10), [
-    ...shopLevels[7],
-    ...shopLevels[10],
+  const ids = (list) => list.map(({ id }) => id);
+  assert.deepEqual(ids(nextUnlocks(starter())), [
+    "knife",
+    "badger",
+    "repair",
+    "angle",
+    "spark",
+  ]);
+  assert.deepEqual(ids(openedBetween(starter(), 2, 3)), ["badger"]);
+  assert.deepEqual(ids(openedBetween(starter(), 4, 5)), []);
+  assert.deepEqual(ids(openedBetween(starter(), 6, 9)), [
+    "spark",
+    "lightVest",
+    "lightStock",
   ]);
   const owner = starter();
-  owner.unlocked = ["badger", "knife", "badgerMag", "repair", "angle"];
-  assert.equal(nextUnlocks(owner)[0].level, 7);
-  assert.deepEqual(nextUnlocks(atLevel(30)), []);
+  owner.unlocked = ["knife", "badger", "repair"];
+  assert.equal(nextUnlocks(owner)[0].id, "angle");
+  assert.deepEqual(nextUnlocks(atLevel(32)), []);
+  assert.deepEqual(describe(openedBetween(starter(), 7, 8)[0]), {
+    name: "Light vest",
+    grade: "green",
+    type: "Armor",
+    star: false,
+  });
 });
 
 test("A golden key costs 200,000, survives storage and cannot be bought during a raid", () => {
-  const account = atLevel(30, 199999);
+  const account = atLevel(32, 199999);
   assert.equal(offer(account, "goldKey").price, 200000);
   assert.equal(offer(account, "bullion"), null);
   assert.ok(!trade(account, "goldKey"));
@@ -181,4 +202,19 @@ test("Large balances stay readable", () => {
   assert.equal(credits(1234567), "1,234,567 cr");
   assert.equal(credits(1234567, true), "1.23M cr");
   assert.equal(credits(999999, true), "999,999 cr");
+});
+
+test("Profiles from the first test build keep what their level had opened", () => {
+  const early = atLevel(16);
+  early.economyVersion = 3;
+  const account = readProfile({
+    getItem: (key) =>
+      key === "outpost.profile.v1" ? JSON.stringify(early) : null,
+  });
+  assert.equal(account.economyVersion, 4);
+  for (const id of ["vest", "grip", "silencer"])
+    assert.ok(offer(account, id).open, id);
+  assert.equal(offer(account, "summit").open, false);
+  assert.equal(offer(account, "greenDot").open, false);
+  assert.equal(offer(atLevel(16), "vest").open, false);
 });

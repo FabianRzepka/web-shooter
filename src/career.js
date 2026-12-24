@@ -1,6 +1,7 @@
 // Level card in the menu, the list of ranks and the experience part of the
 // end-of-raid screens. The rules live in ranks.js.
 import {
+  levelStart,
   pointEvery,
   progress,
   rankIcon,
@@ -10,8 +11,7 @@ import {
   xpSources,
 } from "./ranks.js";
 import { icon } from "./hud.js";
-import { items } from "./rules.js";
-import { nextUnlocks } from "./shop.js";
+import { describe, nextUnlocks, unlocks } from "./unlocks.js";
 
 const n = (value) => Math.round(value).toLocaleString("en-US");
 const points = (count) => count + (count === 1 ? " point" : " points");
@@ -53,34 +53,43 @@ export function showCareer(xp, card, purse) {
   purse.setAttribute("aria-label", points(p.points));
 }
 
-// What the coming levels put on sale, beside the character.
-export function showUnlocks(account, panel) {
+// The holder gets its picture from the renderer that also fills the shop.
+const picture = ({ id }) =>
+  '<span class="art" data-product="' + id + '"><i></i></span>';
+// The next entries of the unlock table, beside the character. `paint` draws the
+// pictures inside an element.
+export function showUnlocks(account, panel, paint) {
   const next = nextUnlocks(account);
+  const key = next.map(({ id }) => id).join() || "none";
+  if (panel.dataset.key === key) return;
+  panel.dataset.key = key;
   panel.innerHTML =
     "<h2>Next unlocks</h2>" +
     (next.length
-      ? next
-          .map(
-            ({ level, ids }) =>
-              "<section><h3>Level " +
-              level +
-              "</h3><ul>" +
-              ids
-                .map(
-                  (id) =>
-                    '<li class="' +
-                    items[id].grade +
-                    '"><i>' +
-                    icon(items[id].icon) +
-                    "</i>" +
-                    items[id].name +
-                    "</li>",
-                )
-                .join("") +
-              "</ul></section>",
-          )
-          .join("")
-      : "<p>Everything in the shop is open.</p>");
+      ? "<ul>" +
+        next
+          .map((entry) => {
+            const { name, type, grade } = describe(entry);
+            return (
+              '<li class="' +
+              grade +
+              '">' +
+              picture(entry) +
+              "<span><b>" +
+              name +
+              "</b><small>" +
+              type +
+              '</small></span><em aria-label="Level ' +
+              entry.level +
+              '">' +
+              entry.level +
+              "</em></li>"
+            );
+          })
+          .join("") +
+        "</ul>"
+      : "<p>Everything is open.</p>");
+  paint(panel);
 }
 
 export function rankList(xp) {
@@ -120,11 +129,25 @@ export function rankList(xp) {
         );
       })
       .join("") +
-    "</ol></div>"
+    "</ol><h3>Unlocks</h3><ul>" +
+    unlocks
+      .filter(({ level }) => level > 1)
+      .map(
+        (entry) =>
+          "<li" +
+          (entry.level > p.level ? ' class="ahead"' : "") +
+          "><b>" +
+          entry.level +
+          "</b>" +
+          describe(entry).name +
+          "</li>",
+      )
+      .join("") +
+    "</ul></div>"
   );
 }
 
-// `before` is the profile's experience before the raid, `gained` what it added.
+// `before` is the profile's experience before the raid or match, `gained` what it added.
 export function xpReport(earned, before, gained) {
   const p = progress(before);
   return (
@@ -133,7 +156,7 @@ export function xpReport(earned, before, gained) {
       .filter(([id]) => earned[id])
       .map(([id, label]) => {
         const { count, xp } = earned[id];
-        const many = id !== "extract" && id !== "loot";
+        const many = !["extract", "loot", "win", "match"].includes(id);
         return (
           "<span>" +
           label +
@@ -158,44 +181,139 @@ export function xpReport(earned, before, gained) {
   );
 }
 
-function celebrate(host, from, to, opened) {
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const cardLimit = 5;
+// The level-up screen. Timers only start sounds and count the number, the rest
+// is CSS. The first click jumps to the end and the second one closes it.
+function celebrate(host, from, to, opened, { paint, sound }) {
   const promoted = to.rank > from.rank,
     earned = to.points - from.points;
+  // Guns and legendary items come last.
+  const cards = [...opened]
+    .sort((a, b) => describe(a).star - describe(b).star)
+    .slice(-cardLimit);
+  const more = opened.length - cards.length;
+  const slam = promoted ? 800 : 120,
+    first = slam + (promoted ? 900 : 750),
+    step = 250;
   const el = document.createElement("button");
   el.id = "levelUp";
   el.className = "metal" + rankMetal(to.rank) + (promoted ? " promoted" : "");
-  el.setAttribute("aria-label", "Level " + to.level + " reached. Continue");
+  el.style.setProperty("--slam", slam + "ms");
+  el.setAttribute(
+    "aria-label",
+    "Level " +
+      to.level +
+      " reached. " +
+      (opened.length
+        ? "Unlocked: " + opened.map((x) => describe(x).name).join(", ") + ". "
+        : "") +
+      "Continue",
+  );
+  const old = '<span class="old">' + rankIcon(from.rank) + "</span>";
   el.innerHTML =
-    '<span class="crest"><i></i>' +
-    (promoted ? '<span class="old">' + rankIcon(from.rank) + "</span>" : "") +
+    '<span class="sweep"></span><span class="crest"><i></i>' +
+    (promoted ? old + old : "") +
     '<span class="new">' +
     rankIcon(to.rank) +
-    "</span></span>" +
-    "<em>" +
+    "</span>" +
+    Array.from(
+      { length: 14 },
+      (_, i) =>
+        '<u style="--turn:' +
+        Math.round((360 / 14) * i + (i % 3) * 7) +
+        "deg;--far:" +
+        (120 + ((i * 37) % 70)) +
+        'px"></u>',
+    ).join("") +
+    "</span><em>" +
     (promoted ? "New rank" : "Level up") +
     "</em><strong>" +
-    to.level +
-    "</strong><b>" +
-    ranks[to.rank] +
-    "</b>" +
-    (earned ? "<small>+" + points(earned) + "</small>" : "") +
-    (opened.length
-      ? "<small class=\"opened\">Now in the shop<span>" +
-        opened.map((id) => items[id].name).join(" · ") +
-        "</span></small>"
-      : "");
+    from.level +
+    "</strong>" +
+    bar(to) +
+    (promoted
+      ? '<span class="rankLine"><b>' +
+        ranks[to.rank] +
+        "</b>" +
+        (earned ? "<small>+" + points(earned) + "</small>" : "") +
+        "</span>"
+      : "") +
+    (cards.length
+      ? '<h3>Unlocked</h3><span class="won" style="--n:' +
+        cards.length +
+        '">' +
+        cards
+          .map((entry, i) => {
+            const { name, grade, star } = describe(entry);
+            return (
+              '<span class="prize ' +
+              grade +
+              (star && i === cards.length - 1 ? " star" : "") +
+              '" style="--at:' +
+              (first + i * step) +
+              'ms"><span class="face">' +
+              picture(entry) +
+              "</span><b>" +
+              name +
+              "</b><small>Now in the shop</small></span>"
+            );
+          })
+          .join("") +
+        "</span>"
+      : "") +
+    (more > 0 ? '<span class="more">+' + more + " more</span>" : "") +
+    '<span class="next">Click to continue</span>';
   host.append(el);
-  let timer;
-  const close = () => {
-    clearTimeout(timer);
-    if (!el.isConnected || el.classList.contains("leaving")) return;
+  paint?.(el);
+  const number = el.querySelector("strong");
+  const timers = [];
+  const at = (ms, run) => timers.push(setTimeout(run, ms));
+  const stop = () => {
+    for (const id of timers) clearTimeout(id);
+  };
+  const count = (level) => {
+    number.textContent = level;
+    number.classList.remove("roll");
+    void number.offsetWidth;
+    number.classList.add("roll");
+  };
+  const settle = () => {
+    stop();
+    number.textContent = to.level;
+    el.classList.add("done");
+  };
+  const star = cards.length > 0 && describe(cards.at(-1)).star;
+  if (calm()) {
+    settle();
+    if (promoted) sound?.fanfare();
+    else if (star) sound?.prize();
+    else sound?.slam();
+  } else {
+    at(slam, () => sound?.slam());
+    const rise = to.level - from.level,
+      beat = Math.min(200, 600 / rise);
+    for (let i = 1; i <= rise; i++)
+      at(slam + 200 + (i - 1) * beat, () => count(from.level + i));
+    if (promoted) at(slam + 250, () => sound?.fanfare());
+    cards.forEach((_, i) =>
+      at(first + i * step, () =>
+        star && i === cards.length - 1 ? sound?.prize() : sound?.card(),
+      ),
+    );
+    at(first + cards.length * step + 500, settle);
+  }
+  const back = document.activeElement;
+  el.focus({ preventScroll: true });
+  el.onclick = () => {
+    if (!el.classList.contains("done")) return settle();
+    if (el.classList.contains("leaving")) return;
     el.classList.add("leaving");
     setTimeout(() => el.remove(), 200);
+    back?.focus?.({ preventScroll: true });
   };
-  el.onclick = close;
-  timer = setTimeout(close, (promoted ? 3400 : 2400) + (opened.length ? 1600 : 0));
   return () => {
-    clearTimeout(timer);
+    stop();
     el.remove();
   };
 }
@@ -206,7 +324,7 @@ export function playXP(
   root,
   before,
   gained,
-  { host, delay = 900, onLevel, onRank, opened = () => [] } = {},
+  { host, delay = 900, sound, paint, opened = [] } = {},
 ) {
   const box = root.querySelector(".xpReport");
   const start = progress(before),
@@ -233,32 +351,55 @@ export function playXP(
       (extra ? " · +" + points(extra) : "");
     badge.hidden = false;
   };
-  if (!gained || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    show(end);
-    announce();
-    return () => {};
-  }
-  const duration = Math.min(2600, 1000 + 450 * (end.level - start.level));
-  const begin = performance.now() + delay;
   let cancelled = false,
     clear;
+  const party = () => {
+    if (!cancelled && host && box.isConnected)
+      clear = celebrate(host, start, end, opened, { paint, sound });
+  };
+  const rose = end.level > start.level;
+  if (!gained || calm()) {
+    show(end);
+    announce();
+    if (rose) party();
+    return () => {
+      cancelled = true;
+      clear?.();
+    };
+  }
+  // With a new level the bar first runs into the last threshold and stops there.
+  const goal = rose ? levelStart(end.level) - before : gained;
+  const duration = Math.min(2200, 1000 + 350 * (end.level - start.level));
+  const begin = performance.now() + delay;
+  let ticks = 0;
+  const flash = () => {
+    box.classList.remove("flash");
+    void box.offsetWidth;
+    box.classList.add("flash");
+  };
   const frame = (time) => {
     if (cancelled || !box.isConnected) return;
     const t = Math.min(1, Math.max(0, (time - begin) / duration));
     const level = shown.level;
-    show(t < 1 ? progress(before + gained * (1 - (1 - t) ** 3)) : end);
-    if (shown.level > level) {
-      onLevel?.(shown.level);
-      box.classList.remove("flash");
-      void box.offsetWidth;
-      box.classList.add("flash");
+    if (t < 1) {
+      show(progress(before + Math.min(goal * (1 - (1 - t) ** 3), goal - 1)));
+      if (t * 24 > ticks + 1) sound?.tick((ticks = Math.floor(t * 24)) / 24);
+      if (shown.level > level) {
+        sound?.pass();
+        flash();
+      }
+      return requestAnimationFrame(frame);
     }
-    if (t < 1) return requestAnimationFrame(frame);
-    announce();
-    if (end.level > start.level && host) {
-      if (end.rank > start.rank) onRank?.();
-      clear = celebrate(host, start, end, opened(start.level, end.level));
-    }
+    if (!rose) return show(end);
+    // The bar hits its end before the screen changes.
+    fill.style.transform = "none";
+    sound?.hit();
+    flash();
+    setTimeout(() => {
+      show(end);
+      announce();
+      party();
+    }, 320);
   };
   requestAnimationFrame(frame);
   return () => {

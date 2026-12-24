@@ -154,6 +154,8 @@ export function createMatch(classIndex = 0, kind = "respawn") {
     score: { [home]: 0, [away]: 0 },
     player: line("You", home),
     lines: roster.map((r) => line(r.name, r.team)),
+    // The weapon of each kill by the player, for the TDM cards.
+    guns: [],
     downed: false,
     wait: 0,
     winner: null,

@@ -830,6 +830,38 @@ try {
   await click(".lootList .gold[data-item=militaryPack]");
   assert.equal(await bagRows(), 7);
   await page.waitForSelector(".bagGrid [data-cell='41']");
+  // A finished match spends one card and pays experience and weapon kills.
+  const settled = await run(() => {
+    const { account } = debugGame.state;
+    account.cards = { count: 1, since: Date.now() };
+    const before = { xp: account.xp, spark: account.kills.spark ?? 0 };
+    const end = () => {
+      debugGame.startMatch(0, "respawn");
+      const { match } = debugGame.state;
+      match.guns.push(...Array(12).fill(0));
+      match.winner = "blue";
+      debugGame.step(1 / 60);
+      return document.querySelector("#modal").innerText;
+    };
+    const paid = end(),
+      xp = account.xp - before.xp;
+    const free = end();
+    return {
+      paid,
+      free,
+      xp,
+      later: account.xp - before.xp,
+      spark: account.kills.spark - before.spark,
+      count: account.cards.count,
+    };
+  });
+  assert.equal(settled.xp, 12 * 5 + 50);
+  assert.equal(settled.later, settled.xp);
+  assert.equal(settled.spark, 10);
+  assert.equal(settled.count, 0);
+  assert.match(settled.paid, /\+110 XP/);
+  assert.match(settled.free, /No card, no XP/);
+  await click('[data-act="leaveMatch"]');
   // Sprint beside the freight stairs and alternate jump bindings on descent.
   const hop = await run(() => {
     debugGame.startMatch(0, "respawn");

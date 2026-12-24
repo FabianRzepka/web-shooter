@@ -50,13 +50,15 @@ export function progress(xp) {
   };
 }
 
-// Where the experience of one raid came from, for the end screens.
+// Where the experience of a raid or a TDM match came from, for the end screens.
 export const xpSources = {
   kills: "Eliminations",
   heads: "Headshot kills",
   search: "Searches",
   extract: "Extraction",
   loot: "Loot value",
+  win: "Victory",
+  match: "Match finished",
 };
 export function credit(earned, source, amount) {
   if (!amount) return;

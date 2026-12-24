@@ -44,6 +44,7 @@ import {
   classMods,
 } from "./tdm.js";
 import {
+  cardStatus,
   classPicker,
   clearMatch,
   matchReport,
@@ -128,7 +129,8 @@ import {
   startingCredits,
 } from "./profile.js";
 import { credits } from "./money.js";
-import { credit } from "./ranks.js";
+import { countKill, refill, settleMatch } from "./cards.js";
+import { credit, progress } from "./ranks.js";
 import { playXP, rankList, showCareer, showUnlocks, xpReport } from "./career.js";
 import {
   raidStats,
@@ -216,7 +218,8 @@ import boltOpen from "./assets/bolt-open.wav?url";
 import boltClose from "./assets/bolt-close.wav?url";
 import ridgeShot from "./assets/ridge-shot.wav?url";
 import ridgeQuiet from "./assets/ridge-quiet.wav?url";
-import { openedBetween, shopView, trade } from "./shop.js";
+import { shopView, trade } from "./shop.js";
+import { openedBetween } from "./unlocks.js";
 import {
   suppressionState,
   pressure,
@@ -609,11 +612,25 @@ function save() {
     return false;
   }
 }
+function showCards() {
+  const text = cardStatus(account.cards);
+  if ($("tdmCards").innerHTML !== text) $("tdmCards").innerHTML = text;
+}
+// Cards return while the menu is open. Older profiles may start a timer here.
+setInterval(() => {
+  if (mode === "menu") showCards();
+}, 15000);
+// Fill every [data-product] holder inside `root` with its render.
+function paintItems(root) {
+  preview ??= studio(renderer, actor);
+  preview(p, account.skins, root);
+}
 function displayKit() {
   $("balance").textContent = credits(account.credits, true);
   $("balance").title = credits(account.credits);
   showCareer(account.xp, $("career"), $("points"));
-  showUnlocks(account, $("unlocks"));
+  showUnlocks(account, $("unlocks"), paintItems);
+  showCards();
   menu.equip(p);
 }
 function reset() {
@@ -1794,7 +1811,9 @@ function damageBot(
       practice || match ? null : p,
       killXP(bot.raider, head),
     );
+    if (kill && match) match.guns.push(type);
     if (kill && !practice && !match) {
+      countKill(account, type);
       credit(stats.earned, "kills", killXP(bot.raider, false));
       if (head) credit(stats.earned, "heads", xpRewards.headshot);
     }
@@ -2324,6 +2343,7 @@ function state(next) {
   modal.classList.toggle("wide", next === "bag");
   modal.classList.toggle("store", next === "shop");
   modal.classList.toggle("ranks", next === "ranks");
+  modal.scrollTop = 0;
   modal.classList.toggle("tactical", next === "tactical");
   modal.classList.toggle("classScreen", next === "classes");
   if (next !== "play") showBoard(match, false);
@@ -3009,15 +3029,38 @@ function countReport(options, before, gained, delay) {
   const stopXP = playXP(modal, before, gained, {
     host: $("veil"),
     delay,
-    onLevel: () => beep(740, 0.28, 0.06, "triangle", 1480),
-    onRank: () => beep(392, 0.9, 0.07, "triangle", 1175),
-    opened: (from, to) => openedBetween(account, from, to),
+    sound: levelSounds,
+    paint: paintItems,
+    opened: openedBetween(
+      account,
+      progress(before).level,
+      progress(before + gained).level,
+    ),
   });
   stopCount = () => {
     stopNumbers();
     stopXP();
   };
 }
+const chord = (notes, gap, length, volume) =>
+  notes.forEach((hz, i) =>
+    setTimeout(() => beep(hz, length, volume, "triangle", hz), i * gap),
+  );
+const levelSounds = {
+  tick: (share) => beep(420 + 520 * share, 0.04, 0.018, "triangle", 520 + 620 * share),
+  pass: () => beep(740, 0.28, 0.05, "triangle", 1480),
+  hit: () => beep(120, 0.4, 0.2, "sine", 38),
+  slam() {
+    beep(82, 0.55, 0.22, "sine", 32);
+    beep(660, 0.45, 0.05, "triangle", 990);
+  },
+  card() {
+    beep(1500, 0.035, 0.03, "square", 700);
+    beep(880, 0.16, 0.035, "triangle", 1320);
+  },
+  prize: () => chord([523, 659, 784, 1047], 75, 0.55, 0.055),
+  fanfare: () => chord([392, 523, 659, 784, 1047], 130, 0.8, 0.055),
+};
 // Each finished counter ticks once, rising in pitch down the report.
 function tally(i) {
   beep(620 + i * 55, 0.05, 0.035, "triangle", 1100 + i * 60);
@@ -3437,7 +3480,15 @@ function matchStep(dt) {
     "triangle",
     match.winner === home ? 960 : 54,
   );
-  modal.innerHTML = matchReport(match);
+  const before = account.xp ?? 0,
+    result = settleMatch(account, match.guns, match.winner === home);
+  if (result) save();
+  modal.innerHTML = matchReport(
+    match,
+    result && xpReport(result.earned, before, result.gained),
+    cardStatus(account.cards),
+  );
+  if (result) countReport({}, before, result.gained, 700);
 }
 function chooseClass() {
   state("classes");
@@ -3446,6 +3497,7 @@ function chooseClass() {
     !!match && !match.winner,
     armor,
     match && !match.winner ? match.kind : matchKind,
+    refill(account.cards),
   );
 }
 function pickKind(id) {

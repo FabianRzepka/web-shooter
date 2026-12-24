@@ -1,6 +1,7 @@
 // Score bar, kill feed, scoreboard and menus for team deathmatch.
 import { $, icon, weaponArt } from "./hud.js";
 import { FISTS, arms, items } from "./rules.js";
+import { cardKills, cardLimit, cardXP, nextCard, waitText } from "./cards.js";
 import {
   armorChoices,
   away,
@@ -189,7 +190,8 @@ export function showBoard(match, on) {
   board.hidden = !on;
   if (on) board.innerHTML = table(match);
 }
-export function matchReport(match) {
+// `experience` is the finished XP report, or empty when no card was left.
+export function matchReport(match, experience, cards) {
   const title =
     match.winner === home
       ? "Victory"
@@ -207,6 +209,10 @@ export function matchReport(match) {
     match.score[away] +
     "</p>" +
     table(match) +
+    (experience || '<p class="noCard">No card, no XP</p>') +
+    '<div class="cardLine">' +
+    cards +
+    "</div>" +
     '</div><footer><button data-act="matchAgain" class="primary">Play again</button>' +
     '<button data-act="matchClass">Change class</button>' +
     '<button data-act="leaveMatch">Main menu</button></footer>'
@@ -257,7 +263,22 @@ const kindRow = (kind) =>
     )
     .join("") +
   "</div>";
-export function classPicker(selected, running, armor, kind) {
+// Three card shapes and the time to the next one.
+export function cardStatus(cards) {
+  const wait = nextCard(cards),
+    { count } = cards;
+  return (
+    '<span class="cardText">' +
+    (count ? count + (count === 1 ? " card" : " cards") : "No cards") +
+    (wait ? " · Next in " + waitText(wait) : "") +
+    '</span><span class="cards" aria-hidden="true">' +
+    Array.from({ length: cardLimit }, (_, i) =>
+      i < count ? '<i class="ready"></i>' : "<i></i>",
+    ).join("") +
+    "</span>"
+  );
+}
+export function classPicker(selected, running, armor, kind, cards) {
   return (
     '<div class="classPick"><h2>Team deathmatch</h2><p>' +
     (running
@@ -275,6 +296,17 @@ export function classPicker(selected, running, armor, kind) {
           : "First team to " + scoreLimit + " eliminations wins.") +
         " Helmet and armor apply to everyone, bots included. Unlimited ammo, no backpacks.") +
     "</p>" +
+    '<div class="cardLine"><div>' +
+    cardStatus(cards) +
+    "</div><small>" +
+    (cards.count
+      ? "A finished match uses one card: up to " +
+        (cardXP.kill * cardXP.kills + cardXP.win) +
+        " XP, and your first " +
+        cardKills +
+        " kills count towards weapon skins."
+      : "You can still play for fun. Without a card a match gives no XP.") +
+    "</small></div>" +
     (running ? "" : kindRow(kind)) +
     armorRow("helmet", "Helmet", armor.helmet) +
     armorRow("vest", "Body armor", armor.vest) +

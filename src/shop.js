@@ -1,6 +1,7 @@
 import { fullDamageRange } from "./flight.js";
 import { credits } from "./money.js";
 import { progress } from "./ranks.js";
+import { itemLevel } from "./unlocks.js";
 import {
   addStack,
   arms,
@@ -49,64 +50,15 @@ const money = (n) => credits(n);
 // Stackable supplies can be bought in batches. Everything else comes one at a time.
 export const batches = (id) => (items[id]?.stackBase ? [1, 5, 10] : [1]);
 
-// Level that puts each item on sale. Magazines open with their first gun.
-// Found gear works at any level.
-export const shopLevels = {
-  1: [
-    "kite",
-    "lightHelmet",
-    "basicVest",
-    "scout",
-    "lightPouch",
-    "reflex",
-    "med",
-    "armor",
-    "bandage",
-    "pulse",
-    "coin",
-    "gear",
-    "core",
-  ],
-  4: ["badger", "knife", "badgerMag", "repair", "angle"],
-  7: ["spark", "energy", "lightVest", "helmet", "lightStock"],
-  10: ["chestRig", "scope", "comp"],
-  13: ["ak", "pack", "silencer"],
-  16: ["vest", "grip"],
-  20: ["summit", "ridge", "heavyStock", "greenDot"],
-  25: ["heavyHelmet", "phantom", "quickBolt"],
-  30: ["militaryPack", "goldKey"],
-};
-const levelOf = new Map(
-  Object.entries(shopLevels).flatMap(([level, ids]) =>
-    ids.map((id) => [id, Number(level)]),
-  ),
-);
-
 // Items bought with the old unlock fee stay open below their level.
 export function offer(account, id) {
   if (!catalog.has(id)) return null;
-  const level = levelOf.get(id);
+  const level = itemLevel(id);
   return {
     price: itemInfo(id).price,
     level,
     open: account.unlocked.includes(id) || progress(account.xp).level >= level,
   };
-}
-
-// Items that go on sale after level `from`, up to and including level `to`.
-export const openedBetween = (account, from, to) =>
-  [...levelOf]
-    .filter(([id, at]) => at > from && at <= to && !account.unlocked.includes(id))
-    .map(([id]) => id);
-// The next levels with something new for this profile.
-export function nextUnlocks(account, limit = 2) {
-  const { level } = progress(account.xp);
-  return Object.keys(shopLevels)
-    .map(Number)
-    .filter((at) => at > level)
-    .map((at) => ({ level: at, ids: openedBetween(account, at - 1, at) }))
-    .filter(({ ids }) => ids.length)
-    .slice(0, limit);
 }
 
 export function trade(account, id, quantity = 1) {

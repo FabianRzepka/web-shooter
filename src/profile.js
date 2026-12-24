@@ -36,6 +36,9 @@ import {
   quickLimit,
   mergeMags,
 } from "./rules.js";
+import { newCards, readCards } from "./cards.js";
+import { progress } from "./ranks.js";
+import { firstLevels } from "./unlocks.js";
 
 export const profileKey = "outpost.profile.v1";
 function startingKit() {
@@ -50,11 +53,13 @@ export const economyScale = 60;
 export function starter(credits = 0) {
   return {
     armorVersion: 2,
-    economyVersion: 3,
+    economyVersion: 4,
     weaponsVersion: 2,
     unlocked: [],
     credits,
     xp: 0,
+    cards: newCards(),
+    kills: {},
     stash: setColumns([], STASH_COLUMNS),
     kit: startingKit(),
     inRaid: false,
@@ -226,8 +231,22 @@ export function readProfile(storage) {
   // before, so profiles from that time can keep buying it.
   if (result.economyVersion < 3) {
     if (!result.unlocked.includes("goldKey")) result.unlocked.push("goldKey");
-    result.economyVersion = 3;
+    result.economyVersion = 4;
   }
+  // Version 4 spread the unlocks over more levels.
+  if (result.economyVersion < 4) {
+    const { level } = progress(result.xp);
+    for (const [id, at] of Object.entries(firstLevels))
+      if (level >= at && !result.unlocked.includes(id)) result.unlocked.push(id);
+    result.economyVersion = 4;
+  }
+  // TDM cards and kills per weapon arrived later. Skins read these counters.
+  result.cards = readCards(result.cards);
+  result.kills = Object.fromEntries(
+    gunIds
+      .map((id) => [id, result.kills?.[id]])
+      .filter(([, n]) => Number.isInteger(n) && n > 0),
+  );
   // Old saves had unlimited free weapons. Retain earned loot and release their attachments.
   if (!Object.hasOwn(result.kit, "sidearm")) {
     const k = result.kit;
