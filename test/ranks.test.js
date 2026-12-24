@@ -20,26 +20,28 @@ test("Level thresholds add up from the step costs", () => {
     if (level > 1) assert.equal(progress(total - 1).level, level - 1);
     total += levelStep(level);
   }
-  assert.equal(levelStart(10), 2340);
-  assert.equal(levelStart(50), 27440);
+  assert.equal(levelStep(1), 300);
+  assert.equal(levelStart(10), 4680);
+  assert.equal(levelStart(20), 15105);
+  assert.equal(levelStart(50), 79380);
 });
 
 test("The last level keeps counting experience and stays full", () => {
   const p = progress(1e6);
   assert.equal(p.level, 50);
-  assert.equal(p.points, 5);
+  assert.equal(p.points, 10);
   assert.equal(p.share, 1);
   assert.equal(p.total, 1e6);
   assert.equal(ranks[p.rank], "Commander");
 });
 
-test("Ranks change every five levels and points come every ten", () => {
+test("Every five levels bring a new rank and one point", () => {
   const at = (level) => progress(levelStart(level));
   assert.equal(ranks[at(4).rank], "Recruit");
   assert.equal(ranks[at(5).rank], "Private");
-  assert.equal(at(9).points, 0);
-  assert.equal(at(10).points, 1);
-  assert.equal(at(49).points, 4);
+  assert.equal(at(4).points, 0);
+  assert.equal(at(5).points, 1);
+  assert.equal(at(49).points, 9);
   ranks.forEach((_, i) => assert.equal(at(rankLevel(i)).rank, i));
 });
 
@@ -50,7 +52,7 @@ test("Missing or broken experience counts as level one", () => {
 
 test("An older profile gets its level from the experience it already has", () => {
   const saved = starter(500);
-  saved.xp = 2400;
+  saved.xp = 4700;
   const read = readProfile({
     getItem: (key) => (key === profileKey ? JSON.stringify(saved) : null),
   });
@@ -61,7 +63,7 @@ test("An older profile gets its level from the experience it already has", () =>
   });
   assert.equal(progress(bare.xp).level, 1);
   bare.inRaid = true;
-  settle(bare, { ...bare.kit, xp: 200 }, false);
+  settle(bare, { ...bare.kit, xp: 300 }, false);
   assert.equal(progress(bare.xp).level, 2);
 });
 

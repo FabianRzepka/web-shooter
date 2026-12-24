@@ -3,9 +3,11 @@
 
 export const maxLevel = 50;
 export const rankEvery = 5;
-export const pointEvery = 10;
+export const pointEvery = 5;
+const stepBase = 300,
+  stepGrowth = 55;
 // Experience needed to go from `level` to the next one.
-export const levelStep = (level) => 200 + 15 * (level - 1);
+export const levelStep = (level) => stepBase + stepGrowth * (level - 1);
 
 export const ranks = [
   "Recruit",
@@ -27,7 +29,7 @@ export const pointsAt = (level) => Math.floor(level / pointEvery);
 // Total experience at which a level begins.
 export function levelStart(level) {
   const done = level - 1;
-  return 200 * done + (15 * done * (done - 1)) / 2;
+  return stepBase * done + (stepGrowth * done * (done - 1)) / 2;
 }
 export function progress(xp) {
   const total = Math.max(0, Math.floor(Number(xp) || 0));
