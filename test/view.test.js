@@ -51,24 +51,20 @@ test("Aiming narrows the view steadily and keeps the player the same size", () =
   assert.ok(share(0) > 0.6 && share(0) < 0.7, `standing ${share(0)}`);
   assert.ok(share(1) > 1.05 && share(1) < 1.25, `aiming ${share(1)}`);
 });
-test("Free look starts in a sprint and leaves the heading alone", () => {
+test("Free look works in every stance and leaves the heading alone", () => {
   const look = lookState();
   const step = (o) =>
     stepLook(look, 1 / 60, {
       held: true,
-      sprint: false,
       engaging: false,
       ...o,
     });
+  assert.equal(step({ held: false }), 0);
+  assert.equal(look.active, false);
   assert.equal(step({}), 0);
-  assert.equal(look.active, false, "walking keeps the usual camera");
-  step({ sprint: true });
   assert.equal(look.active, true);
   turnLook(look, 9);
   near(look.yaw, (100 * Math.PI) / 180);
-  // Running out of breath must not swing the camera while the key is held.
-  assert.equal(step({ sprint: false }), 0);
-  assert.equal(look.active, true);
   for (let i = 0; i < 40; i++) assert.equal(step({ held: false }), 0);
   assert.ok(Math.abs(look.yaw) < 0.01, "the camera is behind the back again");
 });
@@ -76,7 +72,7 @@ test("Aiming in free look turns the player to the camera", () => {
   const look = lookState();
   let heading = 0.4;
   const step = (engaging) => {
-    heading += stepLook(look, 1 / 60, { held: true, sprint: true, engaging });
+    heading += stepLook(look, 1 / 60, { held: true, engaging });
   };
   step(false);
   turnLook(look, -1.2);

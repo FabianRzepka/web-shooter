@@ -2006,7 +2006,6 @@ function step(dt) {
   const sprint = staminaStep(p, dt, wantsSprint && dz > 0);
   const turned = stepLook(gaze, dt, {
     held: keys.has("AltLeft"),
-    sprint,
     engaging,
   });
   yaw += turned;
@@ -2546,7 +2545,7 @@ function guide() {
         ["Move · sprint · jump", "WASD · Shift · Space / Q"],
         ["Running hop / full jump", "Tap / hold Space, Q or middle mouse"],
         ["Camera", "Mouse or arrow keys"],
-        ["Look around while sprinting", "Hold left Alt"],
+        ["Look around freely", "Hold left Alt"],
         ["Crouch · switch shoulder", "C · V"],
         ["Fire · aim", "LMB · RMB"],
 

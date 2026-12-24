@@ -61,7 +61,7 @@ const playerHead = 0.65;
 // of the stances: trigger and support elbow out, then both elbows forward.
 const rifleElbows = {
   held: [0.62, 0.5, 0.1, 0.2],
-  aim: [0.5, 0.75, 0.2, 0.2],
+  aim: [0.5, 1.25, 0.2, 0.2],
   sprint: [0.72, 1.17, 0.18, -0.18],
   walk: [0.08, 0.58, 0.16, 0.17],
   lowered: [0, 0.9, 0, 0],
@@ -318,8 +318,9 @@ function reach(
   );
   goal.copy(target).multiply(space);
   // The supporting shoulder rolls forward before the arm reaches full extension.
+  // The player turns the whole body instead, so that the back keeps its width.
   const roll =
-    Math.min(0.088, Math.max(0, shoulder.distanceTo(goal) - free)) * extend;
+    Math.min(sleeve ? 0.02 : 0.088, Math.max(0, shoulder.distanceTo(goal) - free)) * extend;
   shoulder.z -= roll;
   shoulder.x -= s * 0.29 * roll;
   // swing carries the elbow from behind the ribs out under the gun.
@@ -344,9 +345,9 @@ function reach(
   if (sleeve) {
     // The shoulder blade slides around the ribs as the arm comes up in front.
     const raised = raisedArm((shoulder.z - elbow.z) / near);
-    shoulder.x -= s * 0.02 * raised;
+    shoulder.x -= s * 0.005 * raised;
     shoulder.y += 0.003 * raised;
-    shoulder.z -= 0.025 * raised;
+    shoulder.z -= 0.01 * raised;
     if (raised) solve();
   }
   elbow.divide(space);
@@ -421,6 +422,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       chest,
       fitHood.collar,
       arms.map(({ sleeve }) => sleeve),
+      legs.map(({ hip }) => hip),
     );
     jacket = torso.geometry;
     fitHood(collarRim(jacket));
@@ -732,10 +734,19 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       0.055 * plant +
       pitch * (0.36 - 0.16 * low) +
       (isBot ? 0 : 0.026 * weight * forward + 0.085 * sprint + 0.06 * plant + 0.054 * settled);
+    // Aiming turns the whole player sideways, from the feet to the shoulders. On
+    // the move the hips turn less, as they already follow a sidestep.
+    const aiming = isBot ? 0 : side * ads * (pistol || unarmed ? 0.5 : 1),
+      planted = 0.35 * brace * aiming,
+      bladed =
+        (0.42 * brace +
+          0.25 * weight * (1 - T.MathUtils.clamp(1.5 * side * hipTurn, 0, 1))) *
+        aiming;
     pelvis.rotation.y =
       (0.112 + 0.053 * sprint) * twist * (1 - 0.46 * plant) -
       hipTurn -
-      side * brace * (0.08 + (isBot ? 0.1 : 0.3) * ads) +
+      side * brace * (0.08 + (isBot ? 0.1 : 0) * ads) -
+      bladed +
       0.81 * lag +
       gait.hipLag * weight +
       0.14 * cut;
@@ -766,7 +777,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         (0.042 * balance - 0.052 * stride) * sway -
         shift * 0.78 +
         stagger * 0.12 +
-        side * (0.067 * action - (isBot ? 0 : 0.04) * settled),
+        side * (0.067 * action - (isBot ? 0 : 0.04 * settled - 0.03 * ads)),
       "YXZ",
     );
     head.position.set(
@@ -782,15 +793,14 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         (0.32 - 0.17 * pose.lift) * grip -
         0.088 * landing -
         // The head comes down to the sight, not the gun up to the eye.
-        (isBot ? 0 : pistol ? 0.1 : 0.17) * cheek +
+        (isBot ? 0 : 0.1) * cheek +
         0.18 * shot.settle,
       -chest.rotation.y -
         side * 0.115 * grip -
         // Running with free look, the head follows the camera part of the way.
         T.MathUtils.clamp(0.75 * gaze, -1.05, 1.05) +
         (0.04 * Math.sin(t * 1.7) + 0.09 * rest * Math.sin(t * 0.81)) * brace,
-      -0.033 * ads * side -
-        (isBot ? 0.055 : 0.075) * side * cheek -
+      -(isBot ? 0.033 * ads + 0.055 * cheek : 0.03 * cheek) * side -
         side * 0.043 * ready +
         0.032 * rest * Math.sin(t * 1.6) -
         0.56 * chest.rotation.z,
@@ -852,9 +862,9 @@ export function hero(world, isBot = false, weaponIndex = 0) {
             (s === -side ? 0.36 : 0.14) * settled) -
         (isBot
           ? (0.31 + 0.13 * s * strafe) * strafe + 0.16 * diagonal
-          : hipTurn + 0.4 * (course - hipTurn));
+          : hipTurn + 0.4 * (course - hipTurn) + 0.8 * planted);
       limb.target.set(
-        s * width * (isBot ? 1 : Math.cos(hipTurn)) +
+        s * width * (isBot ? 1 : Math.cos(hipTurn + planted)) +
           (lateral * swing) / body.scale.x,
         0.093 +
           step.lift * weight * (1 - compact) * (1 - 0.32 * plant) * (1 - 0.48 * stairs) +
@@ -865,7 +875,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
           s *
             (isBot
               ? 0.055 * strafe + 0.06 * diagonal
-              : (width * Math.sin(hipTurn) * body.scale.x) / body.scale.z) +
+              : (width * Math.sin(hipTurn + planted) * body.scale.x) / body.scale.z) +
           airBlend * (leading ? -0.12 - 0.18 * tuck : 0.09 + 0.14 * tuck),
       );
       if (turn || gait.pivot) {
@@ -1170,7 +1180,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       const apart = T.MathUtils.clamp(-side * hipTurn, 0, 0.7);
       const turned =
         side *
-        ((pistol ? 0.1 : 0.22) * liftGun + (pistol ? 0.06 : 0.17 - 0.12 * easy) * lowered) *
+        ((pistol ? 0.1 : 0.32) * liftGun + (pistol ? 0.06 : 0.17 - 0.12 * easy) * lowered) *
         (1 - 1.2 * apart);
       upright
         .set(0, 1, 0)
@@ -1182,12 +1192,12 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       if (pistol) hold.translateX(-side * 0.05 * liftGun);
       else {
         // The stock follows the shoulder back and the cheek follows the stock.
-        hold.translateX(-side * 0.045 * liftGun);
-        hold.translateZ(0.033 * liftGun);
+        hold.translateX(-side * 0.055 * liftGun);
+        hold.translateZ(0.065 * liftGun);
       }
     }
     // A stock rests on the vest, not inside of it.
-    if (plated && !pistol) hold.translateZ(-0.02 - 0.05 * liftGun);
+    if (plated && !pistol) hold.translateZ(-0.02 - 0.03 * liftGun);
     fitHood?.();
     if (!isBot)
       settleElbows(pistol ? pistolElbows : rifleElbows, {

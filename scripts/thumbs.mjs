@@ -39,6 +39,7 @@ try {
       root.updateMatrixWorld(true);
       const vertices = [],
         colors = [],
+        normals = [],
         faces = [];
       root.traverseVisible((o) => {
         if (!o.isMesh) return;
@@ -55,6 +56,15 @@ try {
               .toArray()
               .map(round),
           );
+          // Padded vests are cloth over a coarse shell, so they stay smooth.
+          if (/vest/i.test(id))
+            normals.push(
+              v
+                .fromBufferAttribute(a.normal, i)
+                .transformDirection(o.matrixWorld)
+                .toArray()
+                .map(round),
+            );
           const color = m.color.clone();
           if (m.vertexColors && a.color)
             color.multiply(m.color.clone().fromBufferAttribute(a.color, i));
@@ -72,7 +82,7 @@ try {
           );
       });
       if (!faces.length) throw Error("Empty model " + id);
-      models.push({ id, gun, attachment, vertices, colors, faces });
+      models.push({ id, gun, attachment, vertices, normals, colors, faces });
     }
     for (const id of ids) {
       const gun = items[id].gun;

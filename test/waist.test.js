@@ -311,6 +311,51 @@ test("Straps move with the cloth under them while the plates stay with the chest
   assert.ok(at.distanceTo(new Vector3(...places[0])) < 1e-3, at.toArray().join());
 });
 
+test("The groin panel hangs from the belt and gives way to a raised thigh", () => {
+  const body = new Group(),
+    pelvis = new Group(),
+    chest = new Group(),
+    jacket = new Mesh(),
+    hips = [new Group(), new Group()];
+  body.scale.copy(metres);
+  body.add(pelvis, chest);
+  pelvis.add(...hips);
+  chest.add(jacket);
+  const attribute = (values, size) => new Float32BufferAttribute(values, size);
+  jacket.geometry.setAttribute(
+    "position",
+    attribute([0, 0.1, -0.12, 0, 0.3, -0.12, 0, 0.5, -0.1], 3),
+  );
+  const torso = bindWaist(jacket, pelvis, chest, chest, [], hips);
+  const place = new Vector3(0, -0.1, -0.15),
+    mesh = new Mesh();
+  mesh.geometry.setAttribute(
+    "position",
+    attribute(place.clone().divide(metres).toArray(), 3),
+  );
+  const vest = new Group().add(mesh);
+  chest.add(vest);
+  wearOver(vest, torso, torso.geometry, plates);
+  const at = () => {
+    body.updateMatrixWorld(true);
+    const [layer] = vest.children;
+    return layer
+      .getVertexPosition(0, new Vector3())
+      .applyMatrix4(layer.matrixWorld);
+  };
+  assert.ok(at().distanceTo(place) < 1e-3, at().toArray().join());
+  // A short step leaves it alone, a high knee pushes the lower edge forwards.
+  hips[1].rotation.x = 0.2;
+  assert.ok(at().distanceTo(place) < 1e-3);
+  hips[1].rotation.x = 1;
+  const raised = at();
+  assert.ok(raised.z < place.z - 0.08 && raised.y > place.y, raised.toArray().join());
+  // It moves with the hips and not with the chest.
+  hips[1].rotation.x = 0;
+  chest.rotation.x = -0.4;
+  assert.ok(at().distanceTo(place) < 1e-3);
+});
+
 test("A shoulder takes its second shape only while its own arm is raised", () => {
   const pelvis = new Group(),
     chest = new Group(),

@@ -15,7 +15,7 @@ Every new agent checks the player with its own renders first. Do not rely on thi
 
 Set `CHROME_PATH` if Chrome is not installed and `RAID_URL` if the server uses another port. To compare with an older commit, check it out with `git worktree add`, serve it on another port and take the `before` captures from there.
 
-## Current state (2026-12-23)
+## Current state (2026-12-24)
 
 Work happens on `claude/project-thread-4aznun`. Fabian accepted the bare model of `a2e3ce0`. The equipment, the camera and free look await his review.
 
@@ -28,14 +28,14 @@ Work happens on `claude/project-thread-4aznun`. Fabian accepted the bare model o
 | Bare model after two GLB references | `3e2b4e8` | New head, jacket and plain trousers. Jacket and sleeves are one mesh on 15 bones (16 since the waist bone). Armed poses retuned, elbows off the body |
 | Fixes after Fabian's test | `448a950` | Shoulder shape for raised arms, balaclava inside the collar, even running, straight support hand, lower pistol, bandage on the sleeve, empty loading picture |
 | Back line while aiming | `a2e3ce0` | The arm no longer drags the side of the jacket, a waist bone keeps the girth in a twist, fuller shape under the raised arm, gun closer to the middle, support hand further forward with new fingers |
-| Equipment and camera | The commit that adds this row | New vests and harness skinned to the jacket, slimmer packs, collar fixed after a respawn, nearer camera with a setting for the field of view, free look in a sprint |
+| Equipment and camera | `5d65d68` | New vests and harness skinned to the jacket, slimmer packs, collar fixed after a respawn, nearer camera with a setting for the field of view, free look in a sprint |
+| Turn into the aim | The commit that adds this row | Hips and chest turn together while aiming and the shoulders stay in place, head upright, crook of the elbow closed, higher and lighter vests with a square front, tier 3 with a collar and a groin panel, free look in every stance |
 
 Open points:
 
 - Fabian's review of the equipment, the camera and free look.
 - Next: a lighter version of the player for the bots. Plan first, with a triangle budget. Build it only after Fabian agrees.
 - `body`, `head`, `hold` and the forearms carry fixed non-uniform scales that define the proportions. The jacket and the gloves compensate them through `metres` in [grasp.js](../../src/grasp.js).
-- From close up the crook of a strongly bent elbow shows a small dark pocket where the cloth folds.
 - GPU frame time was never measured on real hardware. The bare player has 41,721 triangles in 10 draws. Boots (4,068 each) and the face (4,256) are the densest parts left.
 
 ## Where to change what
@@ -54,6 +54,8 @@ Open points:
 | Elbow direction, gun position, torso turn, head | `animate` in [hero.js](../../src/hero.js). Guard player changes with `isBot`. |
 | Lowered rifle and pistol, at rest and standing | `eased` in `animate`: `carryPosition`, `carryAngles` and the `rest` rows of the elbow tables |
 | Straight back while aiming | `open` in `animate`, before the bladed turn |
+| Turn of the body while aiming | `bladed` (hips), `planted` (feet) and `turned` (chest) in `animate`. `reach` lets the player's shoulder roll forward by 2 cm at most. |
+| Groin panel of the heavy vest | `Apron` in [waist.js](../../src/waist.js) |
 | Arm length | `armReach` with a weapon, `freeReach` for empty hands. `reach` never stretches the player's bones. |
 | Vests and pack straps | `Player` collections in [equipment](../../assets/source/equipment). `wearOver`, `plates` and `straps` in [waist.js](../../src/waist.js) skin them to the jacket. After a change to the jacket, fit them again. |
 | Distance of the gun from a worn vest | `plated` in [hero.js](../../src/hero.js) |
@@ -78,9 +80,9 @@ After editing the blend file run `npm run assets:operator`. Keep the source, man
 - A standing player faces almost forward, so both arms show from behind.
 - The loading screen shows the depot without the player. The menu keeps the player.
 - Fabian checks motion in the test build. Give him only the test `index.html`: no films and no before and after sheets.
-- Vests sit close to the body and are curved in profile. The helmets stay as they are.
-- The camera is closer than before, like in PUBG and Fortnite, and the zoom while aiming is stronger. Free look works only in a sprint and only with left Alt held.
-- While aiming: support elbow wide, rifle away from the body, torso turned about 35 degrees and the head lowered to the gun.
+- Vests sit close to the body and are curved in profile. The hem stays clear of the belt, the front ends level between two wide straps. Tier 3 has a high collar and a groin panel. The helmets stay as they are.
+- The camera is closer than before, like in PUBG and Fortnite, and the zoom while aiming is stronger. Free look works in every stance while left Alt is held.
+- While aiming: support elbow wide, rifle away from the body, the whole body turned gently (about 30 degrees) and the head upright. The shoulders and the collar must not move ahead of the trunk.
 - The arm must read as part of the body: full at the shoulder, slimmer at the elbow, apart from the ribs.
 - Bots, hitboxes, damage and animation timing stay unchanged.
 

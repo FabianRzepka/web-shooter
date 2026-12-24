@@ -10,7 +10,7 @@ import {
   Uint8BufferAttribute,
   Vector3,
 } from "three";
-import { girth, slim } from "./grasp.js";
+import { girth, metres, slim } from "./grasp.js";
 import { armBones, sleeveShares } from "./tailoring.js";
 
 // The two joints share a bind origin in body space. Blend the baked jacket,
@@ -178,7 +178,44 @@ class Waist extends Bone {
       .premultiply(chest);
   }
 }
-export function bindWaist(mesh, pelvis, chest, collar = chest, sleeves = []) {
+// The groin panel of a heavy vest hangs from the belt line. The thigh that is
+// further forward pushes it out, so it never cuts through a raised knee.
+const belt = new Vector3(0, 0.1, -0.145);
+class Apron extends Bone {
+  constructor(pelvis, chest, hips) {
+    super();
+    this.pelvis = pelvis;
+    this.hips = hips;
+    chest.add(this);
+  }
+  updateMatrixWorld() {
+    const { matrixWorld: pelvis } = this.pelvis;
+    let raised = 0;
+    for (const hip of this.hips) {
+      turned.copy(pelvis).invert().multiply(hip.matrixWorld);
+      // The thigh points along -y of its joint.
+      const [, , , , out, along, ahead] = turned.elements,
+        angle = Math.atan2(ahead * metres.z, along);
+      // A thigh turned out to the side leaves room in the middle.
+      raised = Math.max(raised, angle * (1 - 0.7 * Math.abs(out)));
+    }
+    turned.makeRotationX(Math.max(0, 1.05 * raised - 0.3));
+    at.copy(belt).applyMatrix4(turned);
+    turned.setPosition(at.subVectors(belt, at));
+    this.matrixWorld
+      .multiplyMatrices(pelvis, slim)
+      .multiply(turned)
+      .multiply(girth);
+  }
+}
+export function bindWaist(
+  mesh,
+  pelvis,
+  chest,
+  collar = chest,
+  sleeves = [],
+  hips = [],
+) {
   const { geometry, material } = mesh;
   geometry.applyMatrix4(girth);
   jacketWeights(geometry, sleeves);
@@ -187,8 +224,15 @@ export function bindWaist(mesh, pelvis, chest, collar = chest, sleeves = []) {
   const torso = new SkinnedMesh(geometry, material);
   torso.bind(
     new Skeleton(
-      [pelvis, chest, collar, ...arms, new Waist(pelvis, chest)],
-      [slim, slim, slim, ...arms.map(() => new Matrix4()), slim],
+      [
+        pelvis,
+        chest,
+        collar,
+        ...arms,
+        new Waist(pelvis, chest),
+        new Apron(pelvis, chest, hips),
+      ],
+      [slim, slim, slim, ...arms.map(() => new Matrix4()), slim, slim],
     ),
     new Matrix4(),
   );
@@ -216,6 +260,8 @@ export function wearOver(gear, torso, jacket, follow) {
     { skinIndex, skinWeight } = jacket.attributes,
     sides = jacket.morphAttributes.position ?? [],
     joints = bones.map((_, i) => i),
+    waist = bones.length - 2,
+    apron = bones.length - 1,
     whole = new Float32Array(bones.length),
     shift = new Float32Array(3 * sides.length);
   for (const mesh of gear.children.filter((child) => child.isMesh)) {
@@ -241,11 +287,15 @@ export function wearOver(gear, torso, jacket, follow) {
         trunk = follow(point, false);
       let chest = 0;
       const shares = joints.map((joint) => {
-        const kept = joint > 2 && joint < bones.length - 1 ? limb : trunk;
+        const kept = joint > 2 && joint < waist ? limb : trunk;
         chest += whole[joint] * (1 - kept);
         return [joint, whole[joint] * kept];
       });
       shares[1][1] += chest;
+      // Only the groin panel reaches below the hem. It hangs on its own bone.
+      const hung = 1 - MathUtils.smoothstep(point.y, 0.1, 0.125);
+      for (const share of shares) share[1] *= 1 - hung;
+      shares[apron][1] = hung;
       return {
         shares: shares.filter(([joint, share]) => joint === 1 || share > 0),
         shift: shift.map((v) => v * limb),

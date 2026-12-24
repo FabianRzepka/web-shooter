@@ -25,7 +25,7 @@ export function boom(ads, steep, aspect) {
   };
 }
 
-// Free look. A running player keeps the direction while the camera turns.
+// Free look. The player keeps the direction while the camera turns.
 const reach = degToRad(100);
 export const lookState = () => ({ yaw: 0, turn: 0, active: false });
 export function turnLook(look, by) {
@@ -33,7 +33,7 @@ export function turnLook(look, by) {
 }
 // Returns the angle to add to the player's heading. Aiming and firing turn the
 // player to the camera, letting go of the key brings the camera back.
-export function stepLook(look, dt, { held, sprint, engaging }) {
+export function stepLook(look, dt, { held, engaging }) {
   look.turn = damp(look.turn, 0, 18, dt);
   if (engaging) {
     const by = look.yaw;
@@ -43,7 +43,7 @@ export function stepLook(look, dt, { held, sprint, engaging }) {
     look.turn -= by;
     return by;
   }
-  look.active = held && (look.active || sprint);
+  look.active = held;
   if (!look.active) {
     look.yaw = damp(look.yaw, 0, 12, dt);
     if (Math.abs(look.yaw) < 0.001) look.yaw = 0;

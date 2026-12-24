@@ -42,7 +42,7 @@ Your profile is local to this browser and origin. Credits from earlier builds ar
 | Space, Q or middle mouse | Jump while walking or sprinting. Tap for a low moving hop or hold for a full jump. Press again at least 0.45 seconds after landing. |
 | C, V | Toggle crouch, switch camera shoulder |
 | Mouse or arrows | Look around |
-| Left Alt while sprinting | Look up to 100° to either side and keep running straight. Let go to bring the camera back. Aiming or firing turns the operator to the view. |
+| Hold left Alt | Look up to 100° to either side while standing, walking or sprinting. The operator keeps the direction. Let go to bring the camera back. Aiming or firing turns the operator to the view. |
 | Left and right mouse buttons | Fire, aim |
 | 1 | Select the equipped rifle or sniper |
 | 2 | Select the pistol or fists |

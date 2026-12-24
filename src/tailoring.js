@@ -61,10 +61,11 @@ export const armBones = ["yoke", "arm", "mid", "low", "half", "fore"];
 export function sleeveShares(point, rest, out = []) {
   const at = shared.subVectors(point, rest.elbow);
   const y = at.dot(rest.along),
-    hollow = smoothstep(at.dot(rest.crook), -0.02, 0.035);
-  // Cloth in the crook folds close to the joint and rounds it outside.
+    hollow = smoothstep(at.dot(rest.crook), -0.06, -0.01);
+  // Cloth in the crook folds close to the joint and rounds it outside. A wider
+  // fold opens at its ends in a sharp bend.
   const from = lerp(0.03, 0, hollow),
-    to = lerp(0.1, 0.055, hollow);
+    to = lerp(0.1, 0.026, hollow);
   const fore = smoothstep(y, from, to),
     above = (1 - fore) * smoothstep(-y, from, to);
   const t = at.subVectors(point, rest.shoulder).dot(rest.upper) / rest.near;
