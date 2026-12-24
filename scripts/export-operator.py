@@ -24,7 +24,7 @@ def buffer(values, fmt, width, target, bounds=False):
     blob.extend(data)
     accessor = dict(bufferView=view, count=len(values)//width,
                     componentType={"f":5126,"H":5123,"B":5121}[fmt],
-                    type={1:"SCALAR",3:"VEC3"}[width])
+                    type={1:"SCALAR",3:"VEC3",4:"VEC4"}[width])
     if bounds:
         accessor["min"] = [min(values[i::width]) for i in range(width)]
         accessor["max"] = [max(values[i::width]) for i in range(width)]
@@ -71,12 +71,39 @@ for family in ("Player", "Bot"):
         attrs = dict(POSITION=buffer(pos,"f",3,34962,True),
                      NORMAL=buffer(normal,"f",3,34962),
                      COLOR_0=buffer(color,"f",3,34962))
-        if "Print" in mesh.attributes:
-            attrs["_PRINT"] = buffer([x.value for x in mesh.attributes["Print"].data],"B",1,34962)
+        # Worn print, baked folds, the leg that a piece of cloth belongs to and
+        # how far the jacket follows the shoulder and the arm.
+        for extra in ("Print", "Shade", "Leg", "Yoke", "Arm"):
+            if extra in mesh.attributes:
+                attrs["_"+extra.upper()] = buffer([x.value for x in mesh.attributes[extra].data],"B",1,34962)
+        # Vertex groups are named after the joints and numbered in their order. A
+        # point keeps its four strongest ones, the main joint first.
+        if obj.vertex_groups:
+            joints, weights = [], []
+            for v in mesh.vertices:
+                own = sorted(((round(g.weight, 4), -g.group) for g in v.groups), reverse=True)[:4]
+                total = sum(w for w, _ in own)
+                shares = [round(255 * w / total) for w, _ in own]
+                shares[0] += 255 - sum(shares)
+                rest = [0] * (4 - len(own))
+                joints.extend([-g if s else 0 for (_, g), s in zip(own, shares)] + rest)
+                weights.extend(shares + rest)
+            attrs["_JOINTS"] = buffer(joints,"B",4,34962)
+            attrs["_WEIGHTS"] = buffer(weights,"B",4,34962)
+        # The second shape of the jacket, for an arm raised in front. In metres.
+        for extra, stored in (("Raise", "_RAISE"), ("RaiseNormal", "_RAISE_NORMAL")):
+            if extra in mesh.attributes:
+                attrs[stored] = buffer([x + 0.0 for d in mesh.attributes[extra].data for x in xyz(d.vector)],"f",3,34962)
         name = family+"_"+part
         node = dict(name=name, mesh=len(glb["meshes"]))
-        if part == "sleeve":
-            node["extras"] = dict(rings=list(obj["rings"]))
+        if "arm" in obj:
+            node["extras"] = {k: [round(v, 5) for v in obj[k]] for k in ("arm", "patch")}
+        elif "rest" in obj:
+            # Place, rotation and scale of every joint in the pose of the mesh.
+            node["extras"] = dict(rest=[round(v, 5) for v in obj["rest"]])
+        elif "wrist" in obj:
+            node["extras"] = {k: [round(v, 5) for v in obj[k]] for k in ("wrist", "along")}
+            node["extras"]["side"] = int(obj["side"])
         root["children"].append(len(glb["nodes"]))
         glb["nodes"].append(node)
         glb["meshes"].append(dict(name=name, primitives=[

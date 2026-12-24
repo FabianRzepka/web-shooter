@@ -30,6 +30,7 @@ export const fleece = {
   shadow: 0x696968,
   seam: 0x747372,
   edge: 0x93918e,
+  tape: 0x4a4948,
 };
 export const canvas = {
   base: 0xa68056,
@@ -82,12 +83,9 @@ export function uniformDye(body) {
   body.traverse(({ geometry }) => {
     const color = geometry?.attributes.color;
     if (!color) return;
-    const sleeve = geometry.userData.sleeve;
     const groups = new Map();
     for (let i = 0; i < color.count; i++) {
-      const part = sleeve
-        ? "Shirt"
-        : lookup.get(sample.fromBufferAttribute(color, i).getHex());
+      const part = lookup.get(sample.fromBufferAttribute(color, i).getHex());
       if (!part) continue;
       if (!groups.has(part)) groups.set(part, []);
       groups.get(part).push(i);

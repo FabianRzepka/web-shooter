@@ -156,19 +156,46 @@ function printCamo(shader) {
     `,
     );
 }
-// Fine heather fibres over the larger weave. The second sample follows
-// the garment UVs through elbow and waist deformation.
-export const sweatshirtFabric = fabric.clone();
-sweatshirtFabric.roughness = 0.94;
-sweatshirtFabric.onBeforeCompile = (shader) => {
+// Uniform cloth: a dull twill, finer than the shared weave. It scatters light
+// instead of reflecting it, its nap catches some at the edges, and the folds are
+// baked per vertex. The camo print keeps the unscaled garment UVs.
+export const jacketFabric = fabric.clone();
+jacketFabric.roughness = 1;
+jacketFabric.bumpMap = weaveMap.clone();
+jacketFabric.bumpMap.repeat.set(7.3, 7.3);
+jacketFabric.bumpScale = 0.0012;
+jacketFabric.onBeforeCompile = (shader) => {
   fabric.onBeforeCompile(shader);
-  shader.fragmentShader = shader.fragmentShader.replace(
-    "#include <map_fragment>",
-    `#include <map_fragment>
-    float fibre = texture2D(map, vMapUv * vec2(2.4, 3.8)).r;
-    diffuseColor.rgb *= 1. + 1.35 * (fibre - .86);
-    `,
-  );
+  shader.vertexShader =
+    "attribute float shade; attribute vec3 taut; varying float vShade;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+vShade=1.275*shade;
+#ifdef USE_MORPHTARGETS
+vShade=mix(vShade,1.275*taut.x,clamp(dot(taut.yz,vec2(morphTargetInfluences[0],morphTargetInfluences[1])),0.,1.));
+#endif`,
+    );
+  shader.fragmentShader =
+    "varying float vShade;\n" +
+    shader.fragmentShader
+      .replace(
+        "#include <map_fragment>",
+        `// Fine threads up close, a slightly uneven dye further away.
+    float threads=texture2D(map,vMapUv*7.3).r-.86;
+    float dyed=camoNoise(vMapUv*11.)*.6+camoNoise(vMapUv*27.)*.4-.5;
+    diffuseColor.rgb *= vShade*(.86+1.2*threads+.13*dyed);`,
+      )
+      .replace(
+        "vec3(.059,.088,.106)*rim",
+        "(.5*diffuseColor.rgb+vec3(.018,.027,.032))*rim",
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `// Cloth seen inside a fold, where its smooth normal points away, is dark.
+    outgoingLight*=1.-.85*smoothstep(.08,.4,-dot(normal,normalize(vViewPosition)));
+#include <opaque_fragment>`,
+      );
 };
 export const fieldFabric = fabric.clone();
 fieldFabric.onBeforeCompile = (shader) => {
@@ -216,8 +243,8 @@ export function weave(root, kind) {
   for (const child of root.children)
     if (child.isMesh && child.material === smooth) {
       child.material =
-        kind === "sweatshirt"
-          ? sweatshirtFabric
+        kind === "jacket"
+          ? jacketFabric
           : kind === "shell"
             ? shell
             : child.geometry.hasAttribute("printMask")

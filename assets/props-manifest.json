@@ -3,24 +3,24 @@
     "source": "assets/source/equipment/vest.blend",
     "output": "assets/build/equipment/vest.glb",
     "groups": {
-      "Player": 17176,
-      "Bot": 1388
+      "Player": 4553,
+      "Bot": 1162
     }
   },
   "basicVest": {
     "source": "assets/source/equipment/basicVest.blend",
     "output": "assets/build/equipment/basicVest.glb",
     "groups": {
-      "Player": 3600,
-      "Bot": 528
+      "Player": 2292,
+      "Bot": 726
     }
   },
   "lightVest": {
     "source": "assets/source/equipment/lightVest.blend",
     "output": "assets/build/equipment/lightVest.glb",
     "groups": {
-      "Player": 4228,
-      "Bot": 692
+      "Player": 2844,
+      "Bot": 864
     }
   },
   "pack": {
@@ -28,7 +28,7 @@
     "output": "assets/build/equipment/pack.glb",
     "groups": {
       "Player": 1426,
-      "Bot": 664
+      "Bot": 582
     }
   },
   "militaryPack": {
@@ -36,7 +36,7 @@
     "output": "assets/build/equipment/militaryPack.glb",
     "groups": {
       "Player": 7620,
-      "Bot": 1764
+      "Bot": 810
     }
   },
   "scout": {
@@ -44,7 +44,7 @@
     "output": "assets/build/equipment/scout.glb",
     "groups": {
       "Player": 3300,
-      "Bot": 3300
+      "Bot": 770
     }
   },
   "lightHelmet": {
@@ -52,30 +52,30 @@
     "output": "assets/build/equipment/lightHelmet.glb",
     "groups": {
       "Player": 4768,
-      "Bot": 728
+      "Bot": 708
     }
   },
   "helmet": {
     "source": "assets/source/equipment/helmet.blend",
     "output": "assets/build/equipment/helmet.glb",
     "groups": {
-      "Player": 17544,
-      "Bot": 1124
+      "Player": 12160,
+      "Bot": 1037
     }
   },
   "heavyHelmet": {
     "source": "assets/source/equipment/heavyHelmet.blend",
     "output": "assets/build/equipment/heavyHelmet.glb",
     "groups": {
-      "Player": 18252,
-      "Bot": 5860
+      "Player": 12868,
+      "Bot": 1025
     }
   },
   "harness": {
     "source": "assets/source/equipment/harness.blend",
     "output": "assets/build/equipment/harness.glb",
     "groups": {
-      "Player": 2940
+      "Player": 1210
     }
   },
   "crate": {

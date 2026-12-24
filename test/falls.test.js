@@ -60,6 +60,22 @@ test("A shot to the legs drops the body towards the shooter", async () => {
   assert.ok(at(bot.rig.head).z < -0.3 && at(bot.rig.head).y < 0.4);
   falls.dispose();
 });
+test("A head that solves its own matrix keeps doing so after the respawn", async () => {
+  const falls = await createFalls([]);
+  const bot = fighter();
+  const { head, chest } = bot.rig;
+  head.matrixAutoUpdate = false;
+  head.matrix.makeTranslation(0, 0.7, 0.03);
+  const before = head.matrix.clone();
+  falls.drop(bot, bullet, true, "head");
+  for (let i = 0; i < 60; i++) falls.step(1 / 60);
+  assert.ok(!head.matrix.equals(before));
+  falls.clear();
+  assert.equal(head.matrixAutoUpdate, false);
+  assert.ok(head.matrix.equals(before));
+  assert.equal(chest.matrixAutoUpdate, true);
+  falls.dispose();
+});
 test("Arms, sleeves and the hidden weapon stay with the fallen body", async () => {
   for (const zone of ["head", "body", "legs", "none"]) {
     const falls = await createFalls([]);

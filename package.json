@@ -10,6 +10,7 @@
     "assets:loading": "node scripts/loading-art.mjs",
     "assets:thumbs": "node scripts/thumbs.mjs",
     "test:operator": "node scripts/check-operator.mjs",
+    "review:operator": "node scripts/operator-review.mjs",
     "assets:validate": "node scripts/assets.mjs validate",
     "assets:compare": "node scripts/check-weapons.mjs",
     "assets:watch": "node scripts/watch-assets.mjs",

@@ -123,6 +123,22 @@ test("A sprint stop transfers support in two stages and settles even in mirrored
   }
 });
 
+test("Boots pass each other in separate lanes along a sideways course", () => {
+  const scale = new Vector3(0.746, 1, 0.816);
+  for (const course of [Math.PI / 2, -Math.PI / 2]) {
+    // Both feet are on the line of travel while one swings past the other.
+    const legs = [-1, 1].map((s) => ({
+      target: new Vector3(0.02 * s, s < 0 ? 0.093 : 0.19, 0),
+      yaw: 0,
+      toe: 0,
+    }));
+    footwork(legs, scale)(newGait(), 1, false, 1 / 60, 0, course);
+    const dx = (legs[1].target.x - legs[0].target.x) * scale.x,
+      dz = (legs[1].target.z - legs[0].target.z) * scale.z;
+    assert.ok(dx * Math.cos(course) + dz * Math.sin(course) > 0.11);
+  }
+});
+
 test("Diagonal braking keeps the first landing fixed as stride weight fades", () => {
   const legs = [-1, 1].map((s) => ({
     target: new Vector3(s * 0.3, s < 0 ? 0.125 : 0.18, s * 0.19),

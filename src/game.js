@@ -83,6 +83,7 @@ import {
   addStack,
   baseId,
   quickItems,
+  quickKey,
   assignQuick,
   quickLimit,
   quickRoom,
@@ -192,6 +193,7 @@ import {
   xpRewards,
 } from "./rules.js";
 import { lensState, stepLens, showLens } from "./lens.js";
+import { boom, hipFov, lookState, stepLook, turnLook, viewFov } from "./view.js";
 import { breathState, stepBreath } from "./breath.js";
 import { $, gear, resizeHud, mapDraw, icon, useSlotArt } from "./hud.js";
 
@@ -407,6 +409,7 @@ let jump = jumpState(),
 let p,
   mode = "menu",
   yaw = 0,
+  gaze = lookState(),
   pitch = -0.115,
   vy = 0,
   time = 0,
@@ -635,6 +638,7 @@ function reset() {
   aimDepth = 0;
   gait = newGait();
   running = 0;
+  gaze = lookState();
   pos.set(start.x, 0, start.z);
   velocity.set(0, 0, 0);
   yaw = vy = reload = cool = ads = hit = red = feedback = 0;
@@ -839,30 +843,26 @@ function sightRay(v, x = 0, y = 0) {
   return v.set(x, y, -1).normalize().applyQuaternion(camera.quaternion);
 }
 function cameraStep() {
-  front.set(Math.sin(yaw), 0, -Math.cos(yaw));
+  const heading = yaw + gaze.yaw;
+  front.set(Math.sin(heading), 0, -Math.cos(heading));
   right.set(-front.z, 0, front.x);
-  actor.root.rotation.y = -yaw;
+  actor.root.rotation.y = -yaw - gaze.turn;
   const focus = pos.clone();
   focus.y +=
     1.61 + gait.elevation - 0.36 * stance.crouch - 0.045 * jump.landing;
   focus.y -= jump.cameraLag * (1 - ads);
   camera.rotation.set(
     pitch + fx.recoil + red * 0.009 + breath.y,
-    -yaw + fx.yaw - fx.side + breath.x,
+    -heading + fx.yaw - fx.side + breath.x,
     fx.yaw * 0.21 + red * 0.012 * Math.sin(time * 34),
     "YXZ",
   );
   const dir = camera.getWorldDirection(new V());
   const steep = T.MathUtils.smoothstep(-pitch, 0.19, 1.04);
+  const arm = boom(ads, steep, camera.aspect);
   const back = dir
-    .multiplyScalar(-3.63 + ads * 1.65)
-    .addScaledVector(
-      right,
-      Math.min(0.69, camera.aspect * 0.47) *
-        (1 - 0.43 * ads) *
-        (1 - 0.29 * steep) *
-        stance.shoulder,
-    );
+    .multiplyScalar(-arm.back)
+    .addScaledVector(right, arm.side * stance.shoulder);
   const len = back.length();
   back.normalize();
   const distance = wallDistance(focus, back, len, 0.18);
@@ -871,8 +871,13 @@ function cameraStep() {
     .addScaledVector(back, Math.max(0.09, distance - 0.04));
   camera.position.y = Math.max(groundAt(camera.position) + 0.24, camera.position.y);
   actor.body.visible = distance > 0.98 && !usingLens();
-  const zoom = weapon(p.index, p.mods).zoom;
-  camera.fov = (56 + running * 3.1) / (1 + ads * (zoom - 1));
+  camera.fov = viewFov({
+    setting: prefs.fov,
+    running,
+    ads,
+    zoom: weapon(p.index, p.mods).zoom,
+    lens: hasLens(),
+  });
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   world.sky.position.copy(camera.position);
@@ -1019,11 +1024,12 @@ function markerLeft(angle) {
   );
 }
 function hud() {
-  const exit = nearestExit(pos);
+  const exit = nearestExit(pos),
+    heading = yaw + gaze.yaw;
   const dist = Math.hypot(exit.x - pos.x, exit.z - pos.z);
   $("ruler").style.transform =
-    "translateX(" + (-54 * 30 - 15 - ((angle(yaw) * 180) / pi) * 6) + "px)";
-  const az = angle(Math.atan2(exit.x - pos.x, pos.z - exit.z) - yaw);
+    "translateX(" + (-54 * 30 - 15 - ((angle(heading) * 180) / pi) * 6) + "px)";
+  const az = angle(Math.atan2(exit.x - pos.x, pos.z - exit.z) - heading);
   const waypoint = $("waypoint");
   waypoint.hidden = dist <= exit.r || mode === "bag";
   waypoint.style.left = markerLeft(az);
@@ -1041,7 +1047,7 @@ function hud() {
   if (!marker.hidden) {
     const dx = safe.x - pos.x,
       dz = safe.z - pos.z;
-    const bearing = angle(Math.atan2(dx, -dz) - yaw);
+    const bearing = angle(Math.atan2(dx, -dz) - heading);
     marker.style.left = markerLeft(bearing);
     marker.style.top = bearing > 0.64 ? "24%" : "18%";
     marker.lastElementChild.textContent =
@@ -1151,7 +1157,7 @@ function hud() {
         ? "Unarmed · Search a chest with <kbd>E</kbd>"
         : "";
   else if (!p.ammo[p.index])
-    prompt = spare(p) ? "<kbd>R</kbd>" : "Out of ammo • Switch weapon or <kbd>F</kbd> Fists";
+    prompt = spare(p) ? "<kbd>R</kbd>" : "Out of ammo • Switch weapon or <kbd>3</kbd> Fists";
   if ($("action").innerHTML !== prompt) $("action").innerHTML = prompt;
   if (frame % 4 === 0) gear(p, supply);
 }
@@ -1198,7 +1204,7 @@ function animate(ms) {
     // Ease visual aim across abrupt depth changes at doorways. Projectiles
     // and the reticle still use the instantaneous sight ray.
     const depth = Math.max(
-      3.85 - ads * 1.63,
+      boom(ads, 0, 1).back + 0.22,
       trace(camera.position, aimDirection).dist,
     );
     aimDepth = aimDepth
@@ -1216,6 +1222,7 @@ function animate(ms) {
         reload: magazineProgress(),
         bolt: boltProgress(),
         pitch: pitch + fx.recoil,
+        gaze: gaze.yaw - gaze.turn,
         ads,
         run: running,
         landing: jump.grounded ? landingPose(jump.sinceImpact, jump.impact) : 0,
@@ -1227,6 +1234,7 @@ function animate(ms) {
         aimPoint: focusPoint,
         supply,
       });
+    // The detail distances were tuned at a vertical angle of 56 degrees.
     const zoom = Math.max(1, 56 / camera.fov);
     (practice ? rangeRoom : match ? arena : world).updateDetail(camera, zoom);
     for (const b of bots) {
@@ -1695,7 +1703,9 @@ function hurtPlayer(zone, dir, type, by, distance = 0, at = null) {
   const hue = guarded ? (head ? "#ffd14a" : "#89e3ff") : "#ff6046";
   $("damageArc").style.setProperty("--danger", hue);
   $("damageArc").style.transform =
-    "translate(-50%,-50%) rotate(" + (Math.atan2(-dir.x, dir.z) - yaw) + "rad)";
+    "translate(-50%,-50%) rotate(" +
+    (Math.atan2(-dir.x, dir.z) - yaw - gaze.yaw) +
+    "rad)";
   $("damageArc").animate(
     [{ opacity: 1 }, { opacity: 0.9, offset: 0.36 }, { opacity: 0 }],
     { duration: 790 },
@@ -1992,11 +2002,11 @@ function step(dt) {
     const rate = dt * mouseSpeed() * (1 - ads * 0.47);
     edgeX = T.MathUtils.damp(edgeX, turnX, 14, dt);
     edgeY = T.MathUtils.damp(edgeY, turnY, 14, dt);
-    yaw += edgeX * rate * 2.15;
+    turnView(edgeX * rate * 2.15);
     pitch = clamp(pitch - edgeY * rate * (prefs.invert ? -1.55 : 1.55), -1.05, 0.894);
   }
-  if (keys.has("ArrowLeft")) yaw -= dt * 1.8;
-  if (keys.has("ArrowRight")) yaw += dt * 1.8;
+  if (keys.has("ArrowLeft")) turnView(-dt * 1.8);
+  if (keys.has("ArrowRight")) turnView(dt * 1.8);
   if (keys.has("ArrowUp")) pitch = clamp(pitch + dt, -1.05, 0.894);
   if (keys.has("ArrowDown")) pitch = clamp(pitch - dt, -1.05, 0.894);
   updateStance(stance, dt, jump.grounded);
@@ -2008,7 +2018,15 @@ function step(dt) {
     !engaging;
   const dx = Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
     dz = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
-  const sprint = staminaStep(p, dt, wantsSprint && !!(dx || dz));
+  // Sprinting needs forward input. Sideways and backwards stay at a jog.
+  const sprint = staminaStep(p, dt, wantsSprint && dz > 0);
+  const turned = stepLook(gaze, dt, {
+    held: keys.has("AltLeft"),
+    engaging,
+  });
+  yaw += turned;
+  // The body catches up with the camera, so the aim itself has not moved.
+  lastYaw += turned;
   const held = weapon(p.index, p.mods);
   updateCarry(
     gait,
@@ -2116,7 +2134,7 @@ function step(dt) {
     gait,
     pos.x - oldX,
     pos.z - oldZ,
-    -yaw,
+    -yaw - gaze.turn,
     dt,
     running,
     stance.crouch,
@@ -2492,6 +2510,10 @@ function pause() {
       btn("quit", "Leave raid"),
   );
 }
+function turnView(by) {
+  if (gaze.active) turnLook(gaze, by);
+  else yaw += by;
+}
 function mouseSpeed() {
   return sensitivity * (1 + ads * (prefs.adsSpeed - 1));
 }
@@ -2517,6 +2539,8 @@ function applyPreference(id) {
     if (menuOrigin === "menu") menu.draw(performance.now());
     else renderWorld(effectScale());
   }
+  if (["fov", "defaults"].includes(id) && menuOrigin !== "menu" && !match?.downed)
+    cameraStep();
   if (!saveSettings(prefs)) notify("Settings available for this session only");
 }
 function settings() {
@@ -2537,13 +2561,14 @@ function guide() {
         ["Move · sprint · jump", "WASD · Shift · Space / Q"],
         ["Running hop / full jump", "Tap / hold Space, Q or middle mouse"],
         ["Camera", "Mouse or arrow keys"],
+        ["Look around freely", "Hold left Alt"],
         ["Crouch · switch shoulder", "C · V"],
         ["Fire · aim", "LMB · RMB"],
 
         ["Primary · pistol · reload", "1 · 2 · R"],
-        ["Fists / back to weapon", "F"],
+        ["Fists / back to weapon", "3"],
         ["Search · inventory · map", "E · Tab · M"],
-        ["Quick use · drag to rearrange", "3 · 4 · 5"],
+        ["Quick use · drag to rearrange", "4 · 5 · 6"],
         ["Cancel treatment", "X"],
         ["Pause · back", "Esc"],
       ]
@@ -2922,7 +2947,7 @@ function tally(i) {
 function fallen(result, report) {
   state("dead");
   deathTime = 0;
-  deathYaw = yaw;
+  deathYaw = yaw + gaze.yaw;
   actor.body.visible = true;
   if (result === "lost")
     falls.drop(
@@ -3027,7 +3052,7 @@ function practiceGun(i) {
   weaponChanged();
 }
 function showRangeGun(i) {
-  $("weaponKeys").innerHTML = rangeGuns
+  $("weaponKeys").innerHTML = [...rangeGuns, FISTS]
     .map(
       (g, n) =>
         '<span class="' +
@@ -3035,7 +3060,7 @@ function showRangeGun(i) {
         '"><kbd>' +
         (n + 1) +
         "</kbd> " +
-        arms[g].name +
+        (arms[g]?.name ?? "Fists") +
         "</span>",
     )
     .join("");
@@ -3077,6 +3102,7 @@ function resetPractice() {
   fx = impulseState();
   velocity.set(0, 0, 0);
   yaw = pitch = vy = turnX = turnY = ads = hit = 0;
+  gaze = lookState();
   resetSight();
   pos.set(0, 0, 20);
   practiceGun(p.index);
@@ -3206,6 +3232,7 @@ function spawnPlayer(fighters = alive()) {
   resetSight();
   pos.set(spot.x, 0, spot.z);
   yaw = lastYaw = spawnYaw(spot);
+  gaze = lookState();
   pitch = lastPitch = -0.06;
   actor.resetShot();
   weaponChanged();
@@ -3264,7 +3291,7 @@ function matchCamera(dt) {
   if (cut) camera.position.copy(deathEye);
   else camera.position.lerp(deathEye, 1 - Math.exp(-14 * dt));
   camera.lookAt(deathFocus);
-  camera.fov = 56;
+  camera.fov = hipFov(prefs.fov);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   world.sky.position.copy(camera.position);
@@ -3290,7 +3317,7 @@ function matchStep(dt) {
       const { by, type, zone } = match.attacker ?? {};
       cancelSupply();
       reload = deathTime = 0;
-      deathYaw = yaw;
+      deathYaw = yaw + gaze.yaw;
       match.downed = true;
       match.wait = respawnTime;
       watchYaw = null;
@@ -3515,7 +3542,7 @@ modal.onclick = (e) => {
 window.onkeydown = (e) => {
   if (boot.open) return;
   const k = e.code;
-  const quick = /^Digit[3-5]$/.test(k) && p?.quickSlots[+k.at(-1) - 3];
+  const quick = /^Digit[4-6]$/.test(k) && p?.quickSlots[+k.at(-1) - quickKey];
   if (
     mode === "menu" &&
     !menu.debug &&
@@ -3565,6 +3592,10 @@ window.onkeydown = (e) => {
       changeGun(k === "Digit1" ? p.primary : (p.sidearm ?? FISTS));
       renderBag();
     }
+    if (k === "Digit3") {
+      changeGun(toggleHands(p, lastGun));
+      renderBag();
+    }
     if (quick) {
       inventoryAction(quick);
     }
@@ -3594,8 +3625,8 @@ window.onkeydown = (e) => {
         "Digit3",
         "Digit4",
         "Digit5",
+        "Digit6",
         "KeyR",
-        "KeyF",
       ].includes(k)
     )
       cancelSupply();
@@ -3604,6 +3635,7 @@ window.onkeydown = (e) => {
     if (k === "Tab") return bag(null);
     if (k === "KeyE" && near) return bag(near);
     if (/^Digit[1-5]$/.test(k)) return practiceGun(rangeGuns[+k.at(-1) - 1]);
+    if (k === "Digit6") return changeGun(toggleHands(p, lastGun));
     if (k === "KeyX") return resetPractice();
     if (k === "KeyT" && p.index !== FISTS) {
       if (!compatible(p.index, "reflex")) return message("Fixed scope", 0.8);
@@ -3631,15 +3663,12 @@ window.onkeydown = (e) => {
   const steadies = aim && arms[p.index]?.bolt;
   if (jump.grounded && !steadies && (k === "ShiftLeft" || k === "ShiftRight"))
     stance.low = false;
-  if (k === "KeyV") {
-    stance.side *= -1;
-    message(stance.side < 0 ? "Left shoulder" : "Right shoulder", 0.54);
-  }
+  if (k === "KeyV") stance.side *= -1;
   if (k === "Tab") bag(null);
   if (!practice && !match && k === "KeyM") return tacticalMap();
   if (k === "KeyE" && near) interact();
   if (k === "KeyR") recharge();
-  if (k === "KeyF") changeGun(toggleHands(p, lastGun));
+  if (k === "Digit3") changeGun(toggleHands(p, lastGun));
   if (k === "Digit1" || k === "Digit2")
     changeGun(k === "Digit1" ? p.primary : (p.sidearm ?? FISTS));
   if (quick) consume(quick);
@@ -3650,6 +3679,8 @@ function requestJump() {
   stance.low = false;
 }
 window.onkeyup = (e) => {
+  // A released Alt would move the focus to the browser's menu.
+  if (mode === "play" && e.code === "AltLeft") e.preventDefault();
   keys.delete(e.code);
   if (match && e.code === "Tab") showBoard(match, false);
 };
@@ -3671,7 +3702,7 @@ window.onmousemove = (e) => {
     Math.abs(e.movementY) > innerHeight * 0.4
   )
     return;
-  yaw += clamp(e.movementX, -120, 120) * factor;
+  turnView(clamp(e.movementX, -120, 120) * factor);
   pitch = clamp(pitch - clamp(e.movementY, -105, 105) * factor * (prefs.invert ? -1 : 1), -1.05, 0.894);
 };
 canvas.onmousedown = (e) => {
@@ -3776,6 +3807,7 @@ if (__DEV__)
         pos,
         near,
         yaw,
+        gaze,
         pitch,
         frame,
         bots,

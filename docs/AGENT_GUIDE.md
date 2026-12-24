@@ -18,12 +18,12 @@ Paths below are relative to `src/`. Prefer testable modules for rules and calcul
 | Area | Responsibilities |
 |---|---|
 | Integration | `game.js` initializes the scene and coordinates input, camera, simulation, bots and game states. `index.html` and `style.css` define the UI shell. |
-| Combat | `rules.js` owns stats, gear, damage and compatible parts. `flight.js` handles projectiles. `movement.js`, `breath.js`, `lens.js` and `suppression.js` handle stance, spread, aiming and feedback. |
+| Combat | `rules.js` owns stats, gear, damage and compatible parts. `flight.js` handles projectiles. `movement.js`, `breath.js`, `lens.js` and `suppression.js` handle stance, spread, aiming and feedback. `view.js` handles the camera distance, the field of view and free look. |
 | Inventory and progression | `inventory.js` handles interactions, `loot.js` rolls supplies, `shop.js` handles purchases, `money.js` formats credits, `profile.js` persists and migrates saves. |
 | Interface and audio | `lobby.js`, `hud.js`, `combatHud.js`, `matchHud.js`, `debrief.js` and `sound.js`. Check both raid and TDM layouts when touching shared HUD elements. |
 | Raid world | `world.js`, `sector.js`, `structures.js`, `battlefield.js`, `gateways.js`, `landscape.js` and `region.js`. Check navigation, collision, spawns and extraction after moving cover or terrain. |
 | AI and modes | `ai.js`, `botAim.js`, `navigation.js` and `collision.js`. Range behavior lives in `range.js` and `targets.js`. TDM uses `tdm.js` and `arena.js`. |
-| Characters | `hero.js` controls poses. `assets/operator.js` loads geometry. `tailoring.js`, `waist.js`, `footwork.js`, `legIK.js` and `falls.js` control deformation, foot placement and ragdolls. |
+| Characters | `hero.js` controls poses. `grasp.js` fits the player's hands to each weapon. `assets/operator.js` loads geometry. `tailoring.js`, `waist.js`, `footwork.js`, `legIK.js` and `falls.js` control deformation, foot placement and ragdolls. |
 | Rendering | `assets/` contains model loaders. `models.js` handles weapons and attachments. `art.js`, `surfaces.js` and `detail.js` handle materials, batching and LOD. `inspect.js`, `thumbnails.js` and `skins.js` provide previews and finishes. `hangar.js` lights the menu depot once per window size and then draws it as a texture. |
 
 ## Development
@@ -46,7 +46,7 @@ Use Node.js 22 or 24 and npm from the repository root. In PowerShell, use `npm.c
 
 - Preserve `outpost.profile.v1` compatibility. Review [profile migrations](../src/profile.js) for changes to item IDs, weapon order, equipment indices or saved data. Test new and older profiles in an isolated browser context.
 - When prices, resale, loot, rewards or XP change, update [Economy](ECONOMY.md). For combat changes check [Combat balance](BALANCE.md) and its generator. Keep IDs consistent across saves, shop, rules, inventory, HUD, magazines, skins and models.
-- Keep procedural animation, joint axes, sleeve and mask ring order, and the [rig baseline](../assets/operator-rig.json) stable during geometry work. Investigate comparison failures before replacing baselines. Check scope detail and independent bot and player state.
+- Keep procedural animation, joint axes, mask ring order, the arm weights of the player's jacket, and the [rig baseline](../assets/operator-rig.json) stable during geometry work. Investigate comparison failures before replacing baselines. Check scope detail and independent bot and player state.
 
 ## Handoff
 

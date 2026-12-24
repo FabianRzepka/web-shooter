@@ -76,8 +76,10 @@ for white in (False, True):
         else:
             frames[m["id"]] = rect
         mesh = bpy.data.meshes.new(m["id"])
-        mesh.from_pydata(m["vertices"], [], m["faces"], shade_flat=True)
+        mesh.from_pydata(m["vertices"], [], m["faces"], shade_flat=not m["normals"])
         mesh.validate()
+        if m["normals"]:
+            mesh.normals_split_custom_set_from_vertices(m["normals"])
         attr = mesh.color_attributes.new("Tint", "FLOAT_COLOR", "POINT")
         colors = [[.56,.59,.65,1]]*len(mesh.vertices) if white else m["colors"]
         if "attachment" in m:

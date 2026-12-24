@@ -42,21 +42,22 @@ Your profile is local to this browser and origin. Credits from earlier builds ar
 | Space, Q or middle mouse | Jump while walking or sprinting. Tap for a low moving hop or hold for a full jump. Press again at least 0.45 seconds after landing. |
 | C, V | Toggle crouch, switch camera shoulder |
 | Mouse or arrows | Look around |
+| Hold left Alt | Look up to 100° to either side while standing, walking or sprinting. The operator keeps the direction. Let go to bring the camera back. Aiming or firing turns the operator to the view. |
 | Left and right mouse buttons | Fire, aim |
 | 1 | Select the equipped rifle or sniper |
 | 2 | Select the pistol, or fists when no pistol is equipped |
-| F | Put the weapon away and fight with fists. Press again to bring the same weapon back. |
-| 3, 4, 5 | Use medkit, plate or bandage. Drag supplies to rearrange these slots. Press X to cancel. |
+| 3 | Put the weapon away and fight with fists. Press again to bring the same weapon back. |
+| 4, 5, 6 | Use medkit, plate or bandage. Drag supplies to rearrange these slots. Press X to cancel. |
 | R | Reload |
 | M | Open or close the raid map. The raid pauses while the map is open. |
 | E, Tab | Search a container, open or close inventory |
 | Esc | Pause or leave the model viewer |
 
-Mouse lock allows continuous rotation. If the browser blocks it, move the cursor to the edge of the window, use the arrows or open the game in its own tab. Settings include sensitivity, sound level, render scale and an FPS counter.
+Mouse lock allows continuous rotation. If the browser blocks it, move the cursor to the edge of the window, use the arrows or open the game in its own tab. Settings include the field of view (75 to 95° horizontally at 16:9), sensitivity, sound level, render scale and an FPS counter. Sights show the same picture at every field of view.
 
 ## Current balance
 
-- Sprint starts on the ground and uses 16 stamina per second. Jumping preserves momentum. Pressing Shift in the air cannot increase speed. Recovery starts after 0.95 seconds at 22 points per second. After exhaustion you need 30 points to sprint again. Jumping and starting a sprint end crouch.
+- Sprint needs forward input (W, or W with A or D). Sideways and backwards the operator jogs. Sprint starts on the ground and uses 16 stamina per second. Jumping preserves momentum. Pressing Shift in the air cannot increase speed. Recovery starts after 0.95 seconds at 22 points per second. After exhaustion you need 30 points to sprint again. Jumping and starting a sprint end crouch.
 - Aiming or firing ends sprint. A quick trigger tap during a sprint fires once the weapon comes up, after at most 155 ms of animation.
 - The rifle fires continuously while held. The pistol fires once per click. The Ridge S1 sniper has a built-in 3.5× sight and a three-round magazine. You work the bolt after every shot, and an empty magazine reloads automatically if reserve ammo is available. The scope sways slightly; hold **Shift** while aiming to hold your breath for up to four seconds. Ridge S1 takes only a suppressor and the **Light bolt**, which shortens the time between shots from 1.9 to 1.55 seconds but adds 25% sway. Loot weapons in a raid or equip them from storage. Each weapon type grants a magazine on first equip per operator.
 - K-1, K-2 and K-3 helmets have 50, 75 and 100 HP and block 30%, 65% and 95% of the headshot bonus, capped by remaining helmet HP. Regular hits wear down the helmet by 1.1 times base damage, rounded to the nearest point. Exposed heads take double damage. A Ridge headshot destroys the helmet and deals 180 damage unless a K-3 has more than 50% remaining, in which case it deals 63. Click a looted helmet to swap.
@@ -94,9 +95,9 @@ Rapier simulates eleven linked bodies per defeated bot against the ground and wa
 
 ### Operator
 
-Edit [operator.blend](assets/source/operator/operator.blend) in Blender 5.3.1. The Player and Bot collections overlap. Enable one at a time in the Outliner. Bot starts hidden. Arms use a neutral editing pose. The linked second sleeve previews the shared player mesh. The older operator-reference.blend is an archive of the original posed characters.
+Edit [operator.blend](assets/source/operator/operator.blend) in Blender 5.3.1. The Player and Bot collections overlap. Enable one at a time in the Outliner. Bot starts hidden. Arms use a neutral editing pose. The older operator-reference.blend is an archive of the original posed characters.
 
-Use Edit Mode. Keep the local joint origins, object scales, part properties, Tint point colors and Print masks. GameNormal stores the original split shading. Remove this attribute on a resculpted piece to export Blender vertex normals. Keep the order of the 32 vertices per sleeve ring, the rings property and the 48 vertices per mask ring. The game still computes sleeve bends, collar motion, waist weights, IK and ragdoll. The rig in `src/hero.js` drives all bot body segments as a single skinned mesh. Gear and hair remain detachable.
+Use Edit Mode. Keep the local joint origins, object scales, part properties, Tint point colors and Print masks. GameNormal stores the original split shading. Remove this attribute on a resculpted piece to export Blender vertex normals. Keep the Yoke and Arm attributes and the arm and patch properties of the player's jacket, and the 48 vertices per mask ring. The game still computes arm bones, collar motion, waist weights, IK and ragdoll. The body of the bots is one object with a vertex group per joint and a `rest` property with the modelled pose. The rig in `src/hero.js` drives it as a single skinned mesh. Gear remains detachable.
 
 Run `npm run assets:operator` after saving. For deliberate topology changes review the per-part triangle counts in `assets/operator-manifest.json`. The exporter validates a temporary file before publishing `assets/build/operator/operator.glb`. Commit source, manifest and GLB together. The standard build, validation and watcher commands also include the operator. Meshopt compression for the HTML preserves float values and index order.
 
@@ -106,7 +107,7 @@ With Vite running, use `npm run test:operator -- --extended` to compare local tr
 
 After changing a model, its colors, or inventory items, run `npm run assets:thumbs` after the GLB export. This requires local Chrome and Blender 5.3 (or set `BLENDER` to its executable). A private Vite session gathers the visible meshes, including procedural items. Blender Eevee renders a transparent sheet. Chrome encodes the inventory atlas, five HUD weapon images, compatible attachment layers and two empty-slot outlines. Commit the generated WebP files and JSON together under `assets/build/thumbnails`. The watcher does not regenerate them.
 
-The loading screen uses `src/assets/loading.webp`, a picture of the menu depot with the current operator. Run `npm run assets:loading` with Vite running after changing either one.
+The loading screen uses `src/assets/loading.webp`, a picture of the empty menu depot. Run `npm run assets:loading` with Vite running after changing the depot.
 
 Run `npm run build` to embed the files for offline play. Base items share the atlas. Custom finishes and modifications use a cached 3D preview only in inventory and shop views. HUD slots overlay cyan WebP layers for compatible attachments on the white base weapon. `src/style.css` turns them grey. The layer list lives in `assets/build/thumbnails/hud.json`. Regenerate the whole set after changing sockets or compatibility. Run `npm run test:browser -- --no-previews` with Vite running to check the atlas and HUD.
 
@@ -150,7 +151,7 @@ Both `dist/` and the separate single-file `offline/` build are generated locally
 - `src/game.js` handles simulation, input, camera, bots and game states.
 - `src/rules.js` contains equipment, loot, stamina, damage and extraction rules.
 - `src/hero.js`, `src/models.js`, `src/art.js` and `src/world.js` generate and animate the 3D scene.
-- `src/movement.js` handles jumps, gait, stance, spread and camera impulses.
+- `src/movement.js` handles jumps, gait, stance, spread and camera impulses. `src/view.js` sets the field of view, the place of the camera behind the player and free look.
 - `src/flight.js` simulates player projectiles. `src/profile.js` handles persistent gear and credits.
 - `src/region.js` draws the mission chart. `src/landscape.js` generates clouds, ridges and foliage.
 - `src/sound.js` generates audio clips and mixes them with Web Audio.

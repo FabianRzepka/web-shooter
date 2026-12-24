@@ -1,5 +1,6 @@
 import * as T from "three";
 import { group, box, cyl, bake, weave, pi, V } from "./art.js";
+import { metres } from "./grasp.js";
 
 // Use the same materials and shapes in the inventory and the character's hands.
 export function careModel(id) {
@@ -54,7 +55,67 @@ export function careModel(id) {
 }
 
 const smooth = T.MathUtils.smoothstep;
-export function fieldCare(chest, head, arms, reach) {
+// The bandage goes twice around the middle of the forearm, from the wrist back
+// towards the elbow. Distances from the elbow in metres.
+const dressing = { turns: 2, from: 0.166, to: 0.112, width: 0.034 };
+// Forearm of the resting jacket as an axis and two directions across it.
+function forearm({ sleeve }) {
+  const { elbow, fore } = sleeve.rest;
+  const u = new V(0, 0, -1).cross(fore).normalize();
+  const v = fore.clone().cross(u);
+  const around = (angle, away, along, out) =>
+    out
+      .copy(elbow)
+      .addScaledVector(fore, along)
+      .addScaledVector(u, away * Math.cos(angle))
+      .addScaledVector(v, away * Math.sin(angle));
+  return { elbow, fore, u, v, around };
+}
+// A strip that lies on the cloth. Its triangles follow the bandage, so that
+// more of them show as the roll unwinds.
+function strip(limb, side, jacket) {
+  const { elbow, fore, u, v, around } = forearm(limb);
+  const cloth = [],
+    at = new V();
+  for (let i = 0; i < jacket.count; i++) {
+    if (jacket.getX(i) * side < 0.2) continue;
+    at.fromBufferAttribute(jacket, i).sub(elbow);
+    const along = at.dot(fore),
+      x = at.dot(u),
+      y = at.dot(v);
+    if (along > 0.07 && along < 0.21)
+      cloth.push([along, Math.atan2(y, x), Math.hypot(x, y)]);
+  }
+  const thickness = (angle, along) => {
+    let most = 0.03;
+    for (const [t, a, r] of cloth) {
+      const turn = Math.abs(
+        Math.atan2(Math.sin(a - angle), Math.cos(a - angle)),
+      );
+      if (Math.abs(t - along) < 0.02 && turn < 0.42) most = Math.max(most, r);
+    }
+    return most;
+  };
+  const pos = [],
+    indices = [];
+  for (let i = 0; i <= 96; i++) {
+    const t = i / 96,
+      angle = t * dressing.turns * 2 * pi,
+      along = T.MathUtils.lerp(dressing.from, dressing.to, t);
+    const away = thickness(angle, along) + 0.002 + 0.003 * t;
+    for (const edge of [-0.5, 0.5])
+      pos.push(...around(angle, away, along + edge * dressing.width, at));
+    const j = 2 * i;
+    if (i) indices.push(j - 2, j - 1, j, j, j - 1, j + 1);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+// jacket: points of the resting jacket in metres.
+export function fieldCare(chest, head, arms, reach, jacket) {
   const roll = careModel("bandage"),
     kit = careModel("repair");
   chest.add(roll, kit);
@@ -74,43 +135,19 @@ export function fieldCare(chest, head, arms, reach) {
   box(tool, 0xffc44a, 0.185, -0.176, 0, 0.107, 0.009, 0.08);
   bake(tool);
   weave(tool, "shell");
-  // A continuous strip follows the lower-arm joint. Expose successive triangles
-  // as the roll unwinds, keeping the free end aligned with the orbiting hand.
-  const wraps = arms.map(({ lower }) => {
-    const pos = [],
-      uv = [],
-      indices = [];
-    for (let i = 0; i <= 96; i++) {
-      const t = i / 96,
-        a = t * 4 * pi,
-        radius = 0.091 - 0.009 * t;
-      for (const edge of [-1, 1]) {
-        pos.push(
-          radius * Math.cos(a),
-          -0.084 - 0.083 * t + 0.024 * edge,
-          radius * Math.sin(a),
-        );
-        uv.push(8 * t, (edge + 1) / 2);
-      }
-      const j = 2 * i;
-      if (i) indices.push(j - 2, j - 1, j, j, j - 1, j + 1);
-    }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
+  const wraps = arms.map((limb, i) => {
     const cloth = new T.Mesh(
-      geo,
+      strip(limb, i ? 1 : -1, jacket),
       new T.MeshLambertMaterial({ color: 0xfff0ce, side: T.DoubleSide }),
     );
-    lower.add(cloth);
+    limb.sleeve.bones.at(-1).add(cloth);
     return cloth;
   });
+  const wound = arms.map(forearm);
   const point = new V(),
     home = new V(),
     axis = new V(1, 0, 0),
-    along = new V(0, -1, 0);
+    along = new V();
   function pose(id, t, s) {
     const wrapping = id === "bandage",
       fixing = id === "repair";
@@ -128,47 +165,40 @@ export function fieldCare(chest, head, arms, reach) {
     };
     chest.rotation.y = T.MathUtils.lerp(
       chest.rotation.y,
-      -s * (wrapping ? 1.19 : 0.18),
+      -s * (wrapping ? 0.42 : 0.18),
       active,
     );
     head.rotation.x = T.MathUtils.lerp(
       head.rotation.x,
-      wrapping ? -0.54 : -0.23,
+      wrapping ? -0.46 : -0.23,
       active,
     );
     head.rotation.y = T.MathUtils.lerp(
       head.rotation.y,
-      wrapping ? -0.26 * s : 0.12 * s,
+      wrapping ? 0.2 * s : 0.12 * s,
       active,
     );
     if (wrapping) {
       const progress = smooth(t, 0.19, 0.81),
-        angle = progress * 4 * pi;
-      move(s, point.set(0.067 * s, 0.46, -0.452));
-      const lower = arms[index].lower;
+        angle = progress * dressing.turns * 2 * pi;
+      // The hurt arm lies across the front, the other hand circles it.
+      move(s, point.set(-0.03 * s, 0.25, -0.4).divide(metres));
       wraps[index].geometry.setDrawRange(0, 6 * Math.round(progress * 96));
-      point.set(
-        0.133 * Math.cos(angle),
-        (-0.084 - 0.083 * progress) * lower.scale.y,
-        0.133 * Math.sin(angle),
-      );
-      point.applyQuaternion(lower.quaternion).add(lower.position);
-      roll.position
-        .copy(point)
-        .lerp(home.set(-s * 0.19, 0.07, -0.29), 1 - active);
-      roll.quaternion
-        .setFromUnitVectors(axis, along)
-        .premultiply(lower.quaternion);
+      const { matrix } = arms[index].sleeve.bones.at(-1),
+        { around, fore } = wound[index],
+        size = 0.62 - 0.2 * progress,
+        away = 0.062 + 0.04 * size,
+        place = T.MathUtils.lerp(dressing.from, dressing.to, progress);
+      along.copy(fore).transformDirection(matrix);
+      around(angle, away, place, roll.position).applyMatrix4(matrix);
+      // Held from outside, closer where the circle passes the stomach.
+      around(angle, away + 0.045, place, point).applyMatrix4(matrix);
+      point.z = Math.min(point.z, -0.2);
+      roll.position.lerp(home.set(-s * 0.19, 0.07, -0.29), 1 - active);
+      point.lerp(home, 1 - active);
+      roll.quaternion.setFromUnitVectors(axis, along);
       roll.rotateX(-angle * 2);
-      roll.scale
-        .set(1, 1 - 0.34 * progress, 1 - 0.34 * progress)
-        .multiplyScalar(1 - release);
-      point
-        .copy(roll.position)
-        .addScaledVector(
-          home.copy(along).applyQuaternion(lower.quaternion),
-          0.086,
-        );
+      roll.scale.set(size, size, size).multiplyScalar(1 - release);
       reach(arms[1 - index], -s, point, 0, 0.23);
     } else {
       const cycle = smooth(t, 0.23, 0.77) * pi * 8;

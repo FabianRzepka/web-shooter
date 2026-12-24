@@ -42,28 +42,37 @@ function reducedIndex(geometry, level, low) {
   }
   const size = geometry.hasAttribute("paintZone")
     ? level === 1
-      ? 0.009
-      : 0.018
+      ? 0.011
+      : 0.028
     : geometry.userData.operator
       ? level === 1
         ? 0.024
-        : 0.044
+        : 0.06
       : level === 1
         ? 0.016
-        : 0.035;
+        : 0.042;
   const pos = geometry.attributes.position;
   const cells = new Map(),
+    tones = new Map(),
     indices = [];
+  // The belt, boots and armbands of a patrol keep their outline and color.
+  const dye = skin && geometry.attributes.color;
+  function tone(i) {
+    if (!dye) return 0;
+    const id = dye.getX(i) + 4 * dye.getY(i) + 16 * dye.getZ(i);
+    if (!tones.has(id)) tones.set(id, tones.size);
+    return tones.get(id);
+  }
   function vertex(i) {
     if (geometry.index) i = geometry.index.getX(i);
     const x = Math.round(pos.getX(i) / size);
     const y = Math.round(pos.getY(i) / size);
     const z = Math.round(pos.getZ(i) / size);
-    // The merged patrol body uses joint-local coordinates. Never collapse
-    // a knee onto an elbow just because their local positions match.
-    const joints = geometry.attributes.skinIndex;
-    const joint = joints ? joints.getX(i) + 32 * joints.getY(i) : 0;
-    const key = x + 1024 * (y + 1024 * (z + 1024 * joint));
+    // Never collapse points of the patrol body across two main joints. The legs
+    // nearly touch, and a joint without cloth of its own would lose its shape.
+    const joint = geometry.attributes.skinIndex?.getX(i) ?? 0;
+    const part = joint + 32 * tone(i);
+    const key = x + 1024 * (y + 1024 * (z + 1024 * part));
     if (!cells.has(key)) cells.set(key, i);
     return cells.get(key);
   }

@@ -51,7 +51,7 @@ function makeEquipment(parent, id) {
   const bot = parent.userData.simple;
   const root = placeProp(group(parent), id, bot ? "Bot" : "Player");
   root.name = id;
-  if (id === "heavyHelmet") helmetMark(root);
+  if (id === "heavyHelmet" && !bot) helmetMark(root);
   bake(root);
   if (!bot) weave(root, /helmet/i.test(id) ? "shell" : undefined);
   for (const node of root.children) {

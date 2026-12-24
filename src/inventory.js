@@ -10,6 +10,7 @@ import {
   baseId,
   count,
   quickItems,
+  quickKey,
   quickLimit,
   magSlots,
   magOf,
@@ -440,7 +441,7 @@ function equippedSlot(p, name) {
     i = p[name],
     id = gunIds[i],
     current = i ?? (primary ? -1 : FISTS);
-  const label = primary ? "Rifle / sniper" : "Pistol / fists";
+  const label = primary ? "Rifle / sniper" : "Pistol";
   return `<div class="weaponRow ${current === p.index ? "chosen" : ""}">
  <button data-slot="${name}" class="socket carry ${items[id]?.grade ?? ""}" data-act="gun" data-i="${current}" ${id ? 'draggable="true" data-item="' + id + '"' : ""}>
  <kbd>${primary ? 1 : 2}</kbd><i class="${id ? "" : "weaponArt"}">${id ? icon(items[id].icon) : weaponArt(primary ? 0 : 1, null, true)}</i><span><small>${label}</small>${id ? items[id].name : primary ? "Empty" : "Fists"}</span>
@@ -527,7 +528,7 @@ export function inventory(p, loot, credits = 0) {
   const quick = p.quickSlots
     .map(
       (id, i) =>
-        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id].icon)}</i><kbd>${i + 3}</kbd><b class="qty">×${p[id]}/${quickLimit}</b></button>`,
+        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id].icon)}</i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickLimit}</b></button>`,
     )
     .join("");
   const title = base

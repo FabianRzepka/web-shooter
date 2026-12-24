@@ -101,7 +101,9 @@ export function lobby(renderer, previewSound, previewEffect) {
     near: 0.1,
     far: 12,
   });
-  main.shadow.mapSize.set(1024, 1024);
+  main.shadow.mapSize.set(2048, 2048);
+  // The weapon's shadow would otherwise read as a stain on the trousers.
+  main.shadow.intensity = 0.62;
   main.shadow.normalBias = 0.006;
   main.shadow.bias = -0.00015;
   const rim = new T.DirectionalLight(0xffffff, 1);
@@ -134,7 +136,7 @@ export function lobby(renderer, previewSound, previewEffect) {
   // The character's shadow on the depot floor.
   const platform = new T.Mesh(
     new T.CircleGeometry(1.7, 48),
-    new T.ShadowMaterial({ opacity: 0.55, depthWrite: false }),
+    new T.ShadowMaterial({ opacity: 0.88, depthWrite: false }),
   );
   platform.rotation.x = -Math.PI * 0.5;
   platform.receiveShadow = true;

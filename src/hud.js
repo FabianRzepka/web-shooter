@@ -1,4 +1,4 @@
-import { FISTS, spare, plateHP, items, mounts } from "./rules.js";
+import { FISTS, spare, plateHP, items, mounts, quickKey } from "./rules.js";
 import { buildings, roads } from "./world.js";
 import { elevation } from "./terrain.js";
 import {
@@ -176,7 +176,7 @@ export function gear(p, supply) {
   $("bleeding").hidden = !p.bleeding;
   if (p.bleeding)
     $("bleeding").textContent =
-      "BLEEDING · [" + (quickItems.indexOf("bandage") + 3) + "] Bandage";
+      "BLEEDING · [" + (quickItems.indexOf("bandage") + quickKey) + "] Bandage";
   $("lifeNum").textContent = p.hp;
   $("count").textContent = p.ammo[p.index] ?? "";
   $("stock").textContent =
@@ -212,16 +212,19 @@ export function gear(p, supply) {
   ].join();
   if ($("slots").dataset.key === key) return;
   $("slots").dataset.key = key;
-  // Bare hands light the pistol slot only while it is empty.
-  const active =
-    p.index === FISTS ? (p.sidearm == null ? 1 : -1) : p.index === 1 ? 1 : 0;
+  const active = p.index === FISTS ? 2 : p.index === 1 ? 1 : 0;
   $("slots").innerHTML = [
     weaponSlot(0, p.primary, active === 0, p.mods?.[p.primary]),
     weaponSlot(1, p.sidearm, active === 1, p.mods?.[p.sidearm]),
+    '<div class="slot melee' +
+      (active === 2 ? " active" : "") +
+      '" title="Fists"><span>3</span>' +
+      icon("fist") +
+      "</div>",
     ...quickItems.map(
       (id, i) =>
         '<div class="slot"><span>' +
-        (i + 3) +
+        (i + quickKey) +
         "</span>" +
         icon(items[id].icon) +
         "<b>" +

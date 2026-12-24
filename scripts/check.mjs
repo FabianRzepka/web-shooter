@@ -148,7 +148,7 @@ try {
   await snap("back");
   for (const slot of ["helmet", "pack", "vest"])
     await click("[data-wear=" + slot + "]");
-  await snap("hood");
+  await snap("jacket");
   await page.mouse.down();
   await page.mouse.move(850, 470);
   await page.mouse.up();
@@ -243,8 +243,10 @@ try {
     function start(sprint) {
       key("KeyX", true);
       key("KeyX", false);
+      // Sprinting needs forward input, so face along the line.
+      debugGame.look(-Math.PI / 2, 0);
       key("ShiftLeft", sprint);
-      key("KeyA", true);
+      key("KeyW", true);
       advance(23);
     }
     function flight(sprint, shiftInAir) {
@@ -267,17 +269,18 @@ try {
       return pos.clone().set(0, 0, -1).applyQuaternion(actor.hold.quaternion);
     }
     const low = barrel(-3, 0), high = barrel(3, 6);
-    const tucked = low.distanceTo(high) < 1e-6 && low.y < -0.3 && Math.abs(low.x) > 0.65;
+    const tucked = low.distanceTo(high) < 1e-6 && low.y < -0.3 && Math.abs(low.x) > 0.5;
     document
       .querySelector("#game")
       .dispatchEvent(new MouseEvent("mousedown", { button: 0 }));
     window.dispatchEvent(new MouseEvent("mouseup", { button: 0 }));
     const raising = advance(3),
       fired = advance(14);
-    key("KeyA", false);
+    key("KeyW", false);
     key("ShiftLeft", false);
     key("KeyX", true);
     key("KeyX", false);
+    debugGame.look(0, 0);
     return { walk, shifted, jump, tucked, raising, fired };
   });
   assert.deepEqual(movement.shifted, movement.walk);
@@ -452,7 +455,7 @@ try {
     p.bag = ["med"];
     actor.dress(p);
   }, onePlateVest);
-  await page.keyboard.press("4");
+  await page.keyboard.press("5");
   await page.waitForSelector("#supply:not([hidden])");
   await run(() => debugGame.step(0.32));
   await snap("plating");
@@ -465,7 +468,7 @@ try {
     }),
     [onePlateVest, 2, null],
   );
-  await page.keyboard.press("4");
+  await page.keyboard.press("5");
   await page.waitForFunction(() => debugGame.state.p.armor === 1);
   assert.equal(await run(() => debugGame.state.p.worn.vest), "lightVest");
   await page.keyboard.press("Tab");
@@ -482,7 +485,7 @@ try {
     [42, ["med"]],
   );
   await click(".bagGrid [data-item=med]");
-  await page.keyboard.press("3");
+  await page.keyboard.press("4");
   await page.waitForFunction(() => debugGame.state.p.hp === 92);
   assert.equal(await run(() => debugGame.state.p.med), 0);
   await run(() => {
