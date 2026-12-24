@@ -213,6 +213,7 @@ try {
     const { account } = debugGame.state;
     account.xp = 5000;
     account.credits = 120000;
+    window.stashBefore = [...account.stash];
   });
   await page.click("[data-tab=base]");
   assert.equal(await tab(), "base");
@@ -295,8 +296,8 @@ try {
   await page.click("[data-category=Weapons]");
   await run(() => {
     const { account } = debugGame.state;
-    for (let i = account.stash.length; i--; )
-      if (account.stash[i] === "coin") account.stash.splice(i, 1);
+    // The crate gave random items. Later steps need the stash as it was.
+    account.stash.splice(0, Infinity, ...window.stashBefore);
   });
   await page.keyboard.press("Escape");
   // Skills: learn one and take every point back.
