@@ -1402,6 +1402,9 @@ body:not(.hub) #topbar {
   width: 100%;
   height: clamp(44px, 8.4vh, 78px);
 }
+#lookList button[aria-pressed="true"] {
+  --fill: #2f2b18;
+}
 #lookList b {
   font: 700 19px/1.1 barlow-condensed;
   text-transform: uppercase;
@@ -1510,6 +1513,40 @@ body:not(.hub) #topbar {
   flex-wrap: wrap;
   gap: 6px;
   margin-left: auto;
+}
+#lookExtras.inks {
+  flex: 1 0 100%;
+  order: 1;
+  margin: 0;
+}
+#lookExtras.inks span {
+  flex: 1 0 100%;
+  color: #c3cbcd;
+  font-size: 14px;
+}
+#lookExtras em {
+  margin-left: 10px;
+  color: var(--gold);
+  font-style: normal;
+}
+#lookExtras [data-ink] {
+  position: relative;
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  background: var(--ink);
+}
+#lookExtras [data-ink="Auto"] {
+  color: #fff;
+  background: linear-gradient(135deg, #17191c 50%, #e4dfd0 50%);
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+#lookExtras [data-ink][aria-pressed="true"] {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+#lookExtras .faint {
+  opacity: 0.4;
 }
 #lookEquip {
   min-width: 132px;
@@ -1693,7 +1730,7 @@ body:not(.hub) #topbar {
     bottom: 0;
     left: 0;
     width: auto;
-    max-height: 47vh;
+    max-height: 43vh;
     overflow: auto;
     padding: 12px;
   }

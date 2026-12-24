@@ -14,11 +14,13 @@ import {
 import { itemLevel, lookState, skinKills, skinState } from "./unlocks.js";
 import {
   camoOf,
+  inkKey,
   lookSwatch,
   readLook,
   wardrobe as looks,
   wearBadges,
 } from "./uniform.js";
+import { hardToSee, printColor, printColors } from "./dyes.js";
 import { progress } from "./ranks.js";
 import { findGun, parts, togglePart } from "./fitting.js";
 
@@ -312,6 +314,7 @@ export function wardrobePanel({
       button.innerHTML = state.open ? "Camo" : lock("Camo · Level " + state.level);
       extras.append(button);
     }
+    if (part === "Balaclava print" && choice !== "Default") inkRow(current);
     const closed = states.filter(({ open }) => !open);
     const need = Math.max(...closed.map((state) => state.level));
     const opened = Math.max(...states.map((state) => state.level));
@@ -323,14 +326,43 @@ export function wardrobePanel({
           ? "Unlocked at level " + opened
           : "",
       !closed.length,
-      current[part] === look[part] && current[camo] === look[camo],
+      current[part] === look[part] &&
+        current[camo] === look[camo] &&
+        (part !== "Balaclava print" || current[inkKey] === look[inkKey]),
     );
+  }
+  // Colors of the drawing. One that is close to the mask is dimmed.
+  function inkRow(current) {
+    extras.classList.add("inks");
+    const faint = "Hard to see on this mask";
+    const label = document.createElement("span");
+    label.innerHTML =
+      "Color · " +
+      current[inkKey] +
+      (hardToSee(current[inkKey], current.Balaclava)
+        ? "<em>" + faint + "</em>"
+        : "");
+    extras.append(label);
+    for (const choice of Object.keys(printColors)) {
+      const button = document.createElement("button");
+      const dim = hardToSee(choice, current.Balaclava);
+      button.dataset.ink = choice;
+      button.title = choice + (dim ? " • " + faint : "");
+      button.setAttribute("aria-label", button.title);
+      button.setAttribute("aria-pressed", choice === current[inkKey]);
+      button.classList.toggle("faint", dim);
+      if (choice === "Auto") button.textContent = "A";
+      const color = printColor(choice, current.Balaclava);
+      button.style.setProperty("--ink", "#" + color.toString(16).padStart(6, "0"));
+      extras.append(button);
+    }
   }
   function render(lists = true) {
     const focus = document.activeElement?.value,
       inside = tiles.contains(document.activeElement);
     tiles.replaceChildren();
     extras.replaceChildren();
+    extras.className = "";
     heading();
     if (view === "weapons") {
       if (lists) weaponList();
@@ -402,7 +434,11 @@ export function wardrobePanel({
   extras.onclick = ({ target }) => {
     const button = target.closest("button");
     if (!button) return;
-    const { zone, camo } = button.dataset;
+    const { zone, camo, ink } = button.dataset;
+    if (ink) {
+      tryOn({ ...(tried ?? look), [inkKey]: ink });
+      return extras.querySelector('[aria-pressed="true"]').focus();
+    }
     if (camo) {
       const current = tried ?? look;
       return tryOn({

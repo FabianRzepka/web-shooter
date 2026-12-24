@@ -545,7 +545,7 @@ export function lobby(renderer, previewSound, previewEffect) {
           ? 0.31
           : $("uniform").hidden
             ? 0.44
-            : 0.35
+            : 0.365
       : profile
         ? 0.41
         : 0.48;

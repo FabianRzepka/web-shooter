@@ -88,6 +88,11 @@ try {
   await page.click("#lookList [data-part='Balaclava print']");
   await page.click("#lookTiles [value=Skull]");
   assert.ok(await page.isDisabled("#lookEquip"));
+  // A black drawing on the dark mask gets a note but can be tried on.
+  await page.click("#lookExtras [data-ink=Black]");
+  assert.match(await page.textContent("#lookExtras"), /Hard to see on this mask/);
+  await page.click("#lookExtras [data-ink=Auto]");
+  assert.doesNotMatch(await page.textContent("#lookExtras"), /Hard to see/);
   await page.click("#lookList [data-part=Shirt]");
   await page.click("#lookTiles [value=Olive]");
   await page.click("#lookEquip");

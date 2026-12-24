@@ -234,6 +234,7 @@ Levels open a skin for every gun. Kills count per gun, so each gun earns its own
 | Shirt camo, Trousers camo | 40, 42 |
 | Flag, Hazard, Star, Medic, Wolf, Skull patches, for the shoulder and the helmet | 34, 37, 39, 41, 43, 46 |
 | Balaclava prints: Stitched Smile, Fangs, Skull | 25, 35, 45 |
+| All colours of the prints | with the first print |
 
 Profiles from before these conditions (`economyVersion` below 5) keep the skins and clothes they wore. A kept kill skin stays open only for the gun that wore it.
 

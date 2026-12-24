@@ -122,6 +122,8 @@ export const skinsWon = (account, gun) =>
   });
 const lookKinds = {
   "Balaclava print": "print",
+  // Every colour comes with the first print.
+  "Print color": "ink",
   Patch: "patch",
   "Helmet patch": "patch",
   "Shirt camo": "camo",

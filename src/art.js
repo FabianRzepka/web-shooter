@@ -230,8 +230,10 @@ knit.onBeforeCompile = (shader) => {
 // plain knit. `drawing` is the tile of the strip, or -1 for none.
 const drawings = { value: null };
 const drawing = { value: -1 };
+const ink = { value: new T.Color() };
 export const maskPrints = ["Stitched Smile", "Fangs", "Skull"];
-export function printMask(name, ready) {
+export function printMask(name, color, ready) {
+  ink.value.setHex(color);
   drawing.value = maskPrints.indexOf(name);
   if (drawing.value < 0 || drawings.value) return;
   drawings.value = new T.TextureLoader().load(maskPrintsUrl, ready);
@@ -241,7 +243,7 @@ export const playerKnit = knit.clone();
 playerKnit.customProgramCacheKey = () => "playerKnit";
 playerKnit.onBeforeCompile = (shader) => {
   knit.onBeforeCompile(shader);
-  Object.assign(shader.uniforms, { drawings, drawing });
+  Object.assign(shader.uniforms, { drawings, drawing, inkColor: ink });
   shader.vertexShader =
     "varying float vHeight;\n" +
     shader.vertexShader.replace(
@@ -249,7 +251,7 @@ playerKnit.onBeforeCompile = (shader) => {
       "#include <begin_vertex>\nvHeight=position.y;",
     );
   shader.fragmentShader =
-    "uniform sampler2D drawings; uniform float drawing; varying float vHeight;\n" +
+    "uniform sampler2D drawings; uniform float drawing; uniform vec3 inkColor; varying float vHeight;\n" +
     shader.fragmentShader.replace(
       "#include <color_fragment>",
       `#include <color_fragment>
@@ -262,8 +264,8 @@ playerKnit.onBeforeCompile = (shader) => {
       vec2 tile=vec2((clamp(at.x,.01,.99)+drawing)/3.,at.y);
       float ink=inside.x*inside.y*smoothstep(.16,.62,textureGrad(drawings,tile,dFdx(vec2(at.x/3.,at.y)),dFdy(vec2(at.x/3.,at.y))).r);
       // The dye sits on the ribs and thins out between them.
-      vec3 bone=vec3(.60,.55,.45)*(1.+ribAA*.22*rib);
-      diffuseColor.rgb=mix(diffuseColor.rgb,bone,ink*(.9+ribAA*.1*rib));
+      vec3 dye=inkColor*.8*(1.+ribAA*.22*rib);
+      diffuseColor.rgb=mix(diffuseColor.rgb,dye,ink*(.9+ribAA*.1*rib));
     }`,
     );
 };

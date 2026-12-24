@@ -1,5 +1,6 @@
 import { BufferAttribute, Color } from "three";
 import { maskPrints, printMask } from "./art.js";
+import { extra, mask, palette, printColor, printColors } from "./dyes.js";
 import maskPrintsUrl from "./assets/mask-prints.webp";
 import {
   patchNames,
@@ -8,17 +9,6 @@ import {
   helmetPatch,
 } from "./patches.js";
 
-const palette = {
-  Black: 0x191c20,
-  Slate: 0x444c53,
-  Navy: 0x263953,
-  Forest: 0x304938,
-  Olive: 0x575b36,
-  Earth: 0x594334,
-  Tan: 0x8d7652,
-  Rust: 0x74402a,
-  Arctic: 0xc3c8cb,
-};
 export const fleece = {
   base: 0x858380,
   shadow: 0x696968,
@@ -32,9 +22,6 @@ export const canvas = {
   flap: 0xaf895e,
   seam: 0x735637,
 };
-export const mask = { base: 0x202129, edge: 0x36363d };
-// Colors offered for one part only, on top of the shared palette.
-const extra = { Balaclava: { Red: 0x7e1f22 } };
 const colorsFor = (part) => ({ ...palette, ...extra[part] });
 const parts = {
   Balaclava: Object.values(mask),
@@ -140,12 +127,16 @@ export const wardrobe = Object.fromEntries(
   rows.map(([part, options, kind]) => [part, { options, kind }]),
 );
 export const camoOf = camo;
+export const inkKey = "Print color";
 // Unknown or missing choices of a save fall back to the default. Older saves
 // stored a second color name for the camo: treat it as on.
 export function readLook(saved) {
   const look = {};
   for (const [part, { options }] of Object.entries(wardrobe))
     look[part] = Object.hasOwn(options, saved?.[part]) ? saved[part] : "Default";
+  look[inkKey] = Object.hasOwn(printColors, saved?.[inkKey])
+    ? saved[inkKey]
+    : "Auto";
   for (const key of Object.values(camo)) {
     const was = saved?.[key];
     look[key] = was && was !== "Default" ? "On" : "Default";
@@ -156,7 +147,11 @@ export function readLook(saved) {
 export function wearBadges(look, ready) {
   shoulderPatch.set(look.Patch);
   helmetPatch.set(look["Helmet patch"]);
-  printMask(look["Balaclava print"], ready);
+  printMask(
+    look["Balaclava print"],
+    printColor(look[inkKey], look.Balaclava),
+    ready,
+  );
 }
 // Draw a color, patch or print into a picture holder.
 export function lookSwatch(holder, kind, name) {

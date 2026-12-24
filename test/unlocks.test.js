@@ -15,6 +15,7 @@ import { countKill, settleMatch } from "../src/cards.js";
 import { profileKey, readProfile, starter } from "../src/profile.js";
 import { findGun, parts, togglePart } from "../src/fitting.js";
 import { gunIds } from "../src/rules.js";
+import { extra, hardToSee, palette, printColor, printColors } from "../src/dyes.js";
 import { operator } from "../src/profile.js";
 
 const atLevel = (level, kills = {}) =>
@@ -154,6 +155,35 @@ test("What an older profile wears stays unlocked and nothing else does", () => {
   const fresh = atLevel(3);
   fresh.uniform = { Shirt: "Navy" };
   assert.equal(lookState(load(fresh), "Shirt", "Navy").open, false);
+});
+
+test("Auto keeps a balaclava print readable on every mask", () => {
+  const { Bone, Black, Red } = printColors;
+  for (const name of ["Default", "Black", "Navy", "Slate", "Forest", "Red"])
+    assert.equal(printColor("Auto", name), Bone, name);
+  assert.equal(printColor("Auto", "Arctic"), Black);
+  for (const name of [...Object.keys(palette), ...Object.keys(extra.Balaclava), "Default"])
+    assert.equal(hardToSee("Auto", name), false, name);
+  // A picked color stays, also where it is hard to see.
+  assert.equal(printColor("Bone", "Arctic"), Bone);
+  assert.ok(hardToSee("Bone", "Arctic"));
+  assert.ok(hardToSee("Black", "Black"));
+  assert.ok(hardToSee("Red", "Red"));
+  assert.equal(printColor("Red", "Red"), Red);
+  // Missing and unknown values of a save count as Auto.
+  for (const old of [undefined, null, "Pink", "toString", 7])
+    assert.equal(printColor(old, "Arctic"), Black);
+});
+
+test("The print color of a profile unlocks nothing and survives loading", () => {
+  const old = atLevel(3);
+  old.economyVersion = 4;
+  old.uniform = { "Balaclava print": "Fangs", "Print color": "Red" };
+  const account = load(old);
+  assert.deepEqual(account.unlocked, ["print:Fangs"]);
+  assert.equal(account.uniform["Print color"], "Red");
+  assert.equal(lookState(account, "Balaclava", "Red").open, false);
+  assert.deepEqual(load(Object.assign(atLevel(3), { economyVersion: 4 })).unlocked, []);
 });
 
 test("Next unlocks mix items with skins and clothes", () => {
