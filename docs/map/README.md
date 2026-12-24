@@ -8,7 +8,7 @@ Work happens on `claude/project-thread-jx58rs`, which starts from the progressio
 
 | Stage | Content | Waits for |
 |---|---|---|
-| A | Bigger terrain, five locations, roads, bot routes, containers, random start, new exits | nothing |
+| A | Bigger terrain, five locations, roads, bot routes, containers, random start, new exits | done, Fabian played it and accepted it on 2026-12-24 |
 | B | Conditional exit for an Operator tag gained in the same raid | tag price and Hound's mission on the progression branch |
 | C | [Bunker](bunker.webp) interior in the south-east | A |
 | D | Keycard door, alarm, damaged cards and keys, random safe place | Decoder in the base |
@@ -88,3 +88,38 @@ Median of four runs per version, 2026-12-24, RTX 3060 Laptop GPU, Chrome without
 | North | 5.0 → 5.5 | 6.2 → 8.3 | 289 → 305 | 559k → 606k |
 
 Memory was not compared. The start scene uses the first insertion point of each version and the others stand at the same coordinates, so the surroundings differ.
+
+## Optimization before stage C
+
+Fabian asked to optimize what stands out. Measure first, then change, and keep a step only when the numbers show a gain.
+
+- Profile the five benchmark scenes of stage A plus one view inside each location. List draw calls and triangles by source (shadow passes, static batches, props, trees and grass, bots, labels, roller shutters).
+- The start scene grew the most, from 248 to 365 draw calls. Target at most 280 there, no more than the old counts plus 5% elsewhere, and P95 no worse than before stage A. These are targets, not promises: report what was reached.
+- Likely candidates: batch size of static geometry on the larger map, small props and grass drawn too far away, signs as separate meshes, bots far from the player (rendering, animation and decisions), shadow casters outside the view.
+- Appearance at normal play distance stays the same, zoomed scopes included. Distant bots keep fighting and moving correctly. The count of visible lights never changes during a raid, because that recompiles every lit material.
+
+## Stage C, the bunker
+
+![Floor plan](bunker.webp)
+
+A building that the player can enter without a card, on the level pad of the bunker site. Turn the plan so that the main entrance faces the road. One storey, 28 × 22 m outside, 3.2–3.6 m clear height. Earth and grass cover the roof and three sides, so it reads as a bunker in the hillside from every direction. New geometry follows the way the other buildings are made.
+
+| Room | Size in the plan | Contents |
+|---|---|---|
+| Entrance hall | 12 × 11 m | blast door frame that stands open, 1 container, 2 pieces of cover |
+| Machine room | 8 × 11 m | generator, pipes, 1 container |
+| Crew quarters | 8 × 11 m | bunks, 2 lockers |
+| Corridor | 28 × 4 m | 2 pieces of low cover, the service exit at one end |
+| Rooms A, B, C | 9–10 × 7 m | two are open with 1 container each, one is sealed |
+
+- **Sealed room:** drawn anew for every raid out of the three. Its steel door is shut and carries a card reader with a red lamp. The prompt says that a keycard is needed. Nothing opens it in this stage. The other two doors stand open. Nobody, no bullet, no bot and no supply roll reaches the sealed room, and the camera does not show its inside.
+- **Door as a switchable wall:** movement, bullets, bot sight, bot routes, ragdolls and the camera must agree on whether it is shut. Build it as a testable module, so that stage D only adds the card, the alarm and the opening.
+- **Two ways in:** the main entrance at least 3 m wide and the service exit at least 2 m wide. Bots use both.
+- **Guards:** 5 posts for the location, 3 of them inside, 16 guards on the map in total. They patrol inside and out and do not get stuck in doorways.
+- **Containers:** 6 as in the table. The two on the empty pad go away. 38 in a raid with the crate at the start. Compute the average loot again.
+- **Light and sound:** dark, with emergency lamps, in the style of the menu depot. Emissive strips and baked or constant light, no lights that switch on and off. The player must be able to see an unlit guard at 10 m without a torch. Steps sound like concrete.
+- **Camera:** the third person camera never shows the outside of a wall or the sealed room, also with the back to a wall and in doorways.
+- **Maps:** the tactical map shows the building and its entrances. The location is now called BUNKER.
+- **Not in this stage:** keycards, keys, the vault loot, alarm and reinforcements, the graphics card, new items, prices or loot tables.
+
+Done when a test finds bot routes through both entrances into every open room and none into the sealed one, for each of the three choices; another test covers the switchable wall; the checks of stage A pass; the benchmark includes the hall and the corridor with guards; and screenshots of every room, both entrances and the roof were inspected.
