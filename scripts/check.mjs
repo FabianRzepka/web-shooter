@@ -916,16 +916,17 @@ try {
       debugGame.state.ads > 0.99 && Math.abs(debugGame.state.camera.fov - fov) < 0.1, fov);
     const powerShown = (text) => page.waitForFunction((text) =>
       document.querySelector(".lensPower .on")?.textContent === text, text);
-    const ring = () => run(() => getComputedStyle(document.querySelector(".markRing")).display);
+    const ring = () => run(() => getComputedStyle(document.querySelector(".fixedMark")).display);
     await aimWith("mousedown");
     await fovNear(16);
     assert.notEqual(await ring(), "none");
+    assert.ok(await page.isHidden(".steppedMark"));
     assert.ok(await page.isHidden(".lensPower"));
     await page.keyboard.press("t");
     await fovNear(16);
     assert.ok(await run(() => debugGame.state.actor.guns[2].parts.zoomScope.visible));
     // The HUD follows with the next frame.
-    await page.waitForFunction(() => getComputedStyle(document.querySelector(".markRing")).display === "none");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".fixedMark")).display === "none");
     await page.mouse.wheel(0, -100);
     await fovNear(10);
     await powerShown("5.6×");

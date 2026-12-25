@@ -2492,7 +2492,9 @@ body:not(.hub) #topbar {
   color: #10161c;
   background: #fff;
 }
-.stepped .markRing,
+.stepped .fixedMark,
+#lens:not(.stepped) .steppedMark,
+.compact .steppedMark,
 #lens:not(.stepped) .lensPower,
 .compact .lensPower,
 .compact .lensBreath,
