@@ -3,6 +3,7 @@ import {
   spare,
   magRounds,
   perk,
+  staminaMax,
   plateHP,
   items,
   mounts,
@@ -68,6 +69,8 @@ const shapes = {
   ammo: '<path d="M4 27V10L7 4 10 10V27ZM13 27V7L16 1 19 7V27ZM22 27V10L25 4 28 10V27ZM4 28H28V31H4Z"/>',
   bandage:
     '<g transform="rotate(-45 16 16)"><rect x="1" y="9" width="30" height="14" rx="6" fill="#ffe1b3"/><rect x="10" y="10" width="12" height="12" rx="2" fill="#fff"/><path fill="#dc4141" d="M15 12h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></g>',
+  frag: '<path fill-rule="evenodd" d="M12 2H20V5H26V8L23 9V17H20V8H12ZM16 10A10 10 0 1 1 15.9 10ZM10 18V20H22V18ZM10 23V25H22V23Z"/>',
+  can: '<path fill-rule="evenodd" d="M10 1H22V4L25 7V26L22 31H10L7 26V7L10 4ZM17 9L11 19H15L14 26 21 15H17Z"/>',
   repair:
     '<path fill="#ffc15a" d="M2 25l13-13a9 9 0 0 1 11-11l-6 6 5 5 6-6a9 9 0 0 1-11 11L7 30z"/><circle cx="7" cy="25" r="2" fill="#343742"/>',
   med: '<rect x="1" y="8" width="30" height="21" rx="4" fill="#ff5750"/><path d="M9 9V4H23V9H20V7H12V9ZM13 11H19V15H23V21H19V25H13V21H9V15H13Z"/>',
@@ -226,9 +229,10 @@ export function gear(p, supply) {
         ? "low"
         : "";
   nameGun(gun?.name ?? items[p.worn.melee]?.name ?? "Fists");
-  const breath = perk(p, "stamina");
+  const breath = staminaMax(p);
   $("stamina").style.width = (100 * p.stamina) / breath + "%";
   $("stamina").classList.toggle("tired", p.exhausted);
+  $("stamina").classList.toggle("boosted", p.boost > 0);
   $("stamina").closest(".line").classList.toggle("rested", p.stamina >= breath);
   $("helmetStatus").hidden = !p.worn.helmet;
   $("vestStatus").hidden = !p.worn.vest;
@@ -264,7 +268,7 @@ export function gear(p, supply) {
     ...quickItems.map(
       (id, i) =>
         '<div class="slot"><span>' +
-        (i + quickKey) +
+        (id === "frag" ? "G" : i + quickKey) +
         "</span>" +
         icon(items[id].icon) +
         "<b>" +

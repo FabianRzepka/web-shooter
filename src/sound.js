@@ -13,8 +13,8 @@ function plate(t) {
 }
 
 const footsteps = ["step", "stepGrass", "stepConcrete", "stepMetal"];
-const lengths = { break: 0.14, ownBreak: 0.32 };
-const loudShots = new Set(["m4", "spark", "pulse", "pistol", "ridgeShot"]);
+const lengths = { break: 0.14, ownBreak: 0.32, blast: 1.7 };
+const loudShots = new Set(["m4", "spark", "pulse", "pistol", "ridgeShot", "blast"]);
 const db = (value) => 10 ** (value / 20);
 
 // Count distinct shooters, so one automatic rifle cannot crowd out distant cues.
@@ -158,6 +158,15 @@ export function synthesize(kind, rate = 44100, random = Math.random) {
         (n - mid) * tick(0, 420) * 1.6 +
         (mid - low) * tick(0.001, 160) * 0.9 +
         0.18 * Math.sin(tau * 3100 * t) * tick(0, 300);
+    } else if (kind === "blast") {
+      // A grenade: a hard crack, a falling boom and rubble that rolls out.
+      phase += (tau * (34 + 120 * Math.exp(-t * 26))) / rate;
+      sample =
+        2.2 * (n - mid) * tick(0, 95) +
+        1.5 * (mid - low) * tick(0.004, 26) +
+        1.5 * Math.sin(phase) * tick(0.002, 7) +
+        5.5 * low * tick(0.01, 4.4) +
+        1.1 * (body - low) * tick(0.05, 5) * (0.7 + 0.3 * Math.sin(t * 61));
     } else if (kind === "thud") {
       // A round slapping into dirt or cover beside the player.
       sample =
@@ -307,6 +316,7 @@ export function mixer(ctx, recordings = {}) {
     "whiz",
     "snap",
     "thud",
+    "blast",
   ])
     clips.set(name, makeClip(name));
   for (const [name, url] of Object.entries(recordings)) {

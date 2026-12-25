@@ -92,8 +92,8 @@ export function starter(credits = 0) {
 }
 // Quick slots and pockets above the limit give their surplus to the stash.
 export function fitQuick(kit, stash, perks) {
-  const limit = quickMax({ perks });
   for (const id of quickItems) {
+    const limit = quickMax({ perks }, id);
     let extra = Math.max(0, (kit[id] ?? 0) - limit);
     if (extra) kit[id] = limit;
     for (; extra > 0; extra -= stackLimit) {
@@ -117,6 +117,7 @@ export function kitOf(p) {
     cells,
     med,
     bandage,
+    frag = 0,
     quickSlots,
     armor,
     primary,
@@ -137,6 +138,7 @@ export function kitOf(p) {
       cells,
       med,
       bandage,
+      frag,
       quickSlots,
       mags,
       armor,
@@ -367,6 +369,11 @@ export function readProfile(storage) {
     }
   // Quick-use slots used to hold any amount. Move the surplus to the stash.
   fitQuick(kit, result.stash, perksOf(result));
+  // The grenade came later and takes the last slot.
+  if (Array.isArray(kit.quickSlots))
+    kit.quickSlots = [
+      ...new Set([...kit.quickSlots.filter((id) => quickItems.includes(id)), ...quickItems]),
+    ];
   if (Array.isArray(result.stashCells))
     positions.set(result.stash, result.stashCells);
   setColumns(result.stash, STASH_COLUMNS);

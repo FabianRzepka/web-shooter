@@ -45,8 +45,9 @@ test("A grip reduces the first impulse and the reflex changes zoom", () => {
   assert.ok(gun.adsSpeed > 1 && gun.raise > 1);
   kit.mods[0] = { optic: "greenDot" };
   const green = weapon(0, kit.mods);
-  assert.ok(green.adsSpeed > gun.adsSpeed && green.raise > gun.raise);
-  assert.ok(green.spread < arms[0].spread);
+  // The red dot is the quick one, the green dot the accurate one.
+  assert.ok(gun.adsSpeed > green.adsSpeed && gun.raise > green.raise);
+  assert.ok(green.spread < gun.spread && green.zoom > gun.zoom);
 });
 test("Muzzle and grip attachments shape the recoil pattern", () => {
   const shape = (mods) => {

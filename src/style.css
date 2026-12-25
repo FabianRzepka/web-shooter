@@ -2298,6 +2298,10 @@ body:not(.hub) #topbar {
 #stamina {
   background: #f2f5fa;
 }
+#stamina.boosted {
+  background: #ffd94a;
+  box-shadow: 0 0 7px #ffd94aa0;
+}
 #stamina.tired {
   background: #ff8457;
 }
@@ -5331,6 +5335,9 @@ body.fallen #game {
 }
 
 /* Pouch and magazine slots above quick use */
+#modal.wide .workshop .hotbar:not(.magBar) {
+  grid-template-columns: repeat(5, 1fr);
+}
 #modal.wide .workshop .hotbar.magBar {
   grid-template-columns: 1.4fr repeat(4, 1fr);
 }

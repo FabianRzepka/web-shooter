@@ -278,9 +278,13 @@ function supplyModels(chest) {
     bottle = valuableModel("antibiotics");
   bottle.scale.setScalar(0.17);
   antibiotics.add(bottle);
-  armor.visible = med.visible = antibiotics.visible = false;
+  const energyDrink = group(chest),
+    can = valuableModel("energyDrink");
+  can.scale.setScalar(0.15);
+  energyDrink.add(can);
+  armor.visible = med.visible = antibiotics.visible = energyDrink.visible = false;
   // The surgical kit is packed like the medkit.
-  return { armor, med, antibiotics, surgicalKit: med };
+  return { armor, med, antibiotics, energyDrink, surgicalKit: med };
 }
 // joints: the hanging arm of the jacket and the patch on it, from the asset.
 function armModel(parent, s, isBot, joints) {

@@ -528,5 +528,19 @@ export function tactics(
     b.aim += ((b.alert ? 0.6 : 0) - b.aim) * (1 - Math.exp(-7 * dt));
     return b.visible && b.order !== "hide" ? b.target : null;
   }
-  return { update, sees, nav };
+  // A live grenade: run for the first open spot that puts ground in between.
+  function flee(b, from) {
+    if (b.hp <= 0 || b.route || b.crossing?.length) return false;
+    const q = location(b),
+      away = Math.atan2(q.z - from.z, q.x - from.x);
+    for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+      const spot = {
+        x: Math.round((q.x + Math.cos(away + turn) * 7) * 2) / 2,
+        z: Math.round((q.z + Math.sin(away + turn) * 7) * 2) / 2,
+      };
+      if (nav.open(spot.x, spot.z) && travel(b, "flank", spot, 14)) return true;
+    }
+    return false;
+  }
+  return { update, sees, nav, flee };
 }

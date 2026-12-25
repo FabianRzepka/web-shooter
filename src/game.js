@@ -127,6 +127,16 @@ import {
   FISTS,
 } from "./rules.js";
 import { aimedShot, advance, zoneDamage } from "./flight.js";
+import {
+  blastNoise,
+  blastPower,
+  fuse,
+  reach as blastReach,
+  stepFrag,
+  throwFrag,
+  windup,
+} from "./frag.js";
+import { valuableModel } from "./valuables.js";
 import { drawRegion } from "./region.js";
 import {
   detachMods,
@@ -225,6 +235,7 @@ import {
   equip,
   weapon,
   hurt,
+  blast,
   value,
   takeOff,
   loadout,
@@ -928,6 +939,7 @@ function reset() {
   flashPending = false;
   for (const wisp of smoke) wisp.age = 1;
   shots.length = 0;
+  clearFrags();
   for (const c of world.containers) if (c.ground) scene.remove(c.fx);
   const { start, rivals: insertions } = deployment(entry);
   insertion = start;
@@ -1752,6 +1764,153 @@ function weaponChanged() {
   soundEffect("latch", 0.32, 0, 0.84);
   gear(p, supply);
 }
+// Grenades in the air and the blasts that fade out.
+const frags = [];
+let toss = 0;
+const throwing = () => toss > 0;
+const firstFrag = { made: null };
+function fragModel() {
+  firstFrag.made ??= valuableModel("frag");
+  const model = firstFrag.made.clone();
+  model.scale.setScalar(0.13);
+  scene.add(model);
+  return model;
+}
+const blastLook = new T.MeshBasicMaterial({
+  color: 0xffc46b,
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+});
+const fireball = new T.Mesh(new T.SphereGeometry(1, 20, 14), blastLook);
+const dust = glow(scene, 0, 0, 0, 1, 0xb5a68c, 0);
+fireball.visible = dust.visible = false;
+fireball.castShadow = false;
+scene.add(fireball);
+let blastAge = 9;
+function clearFrags() {
+  for (const f of frags.splice(0)) scene.remove(f.model);
+  toss = 0;
+  blastAge = 9;
+  fireball.visible = dust.visible = false;
+}
+function readyFrag() {
+  if (match || mode !== "play" || throwing() || p.hp <= 0) return;
+  if (!practice && !p.frag) return message("No grenades", 0.9);
+  if (supply) cancelSupply();
+  if (reload > 0 || bolt > 0) return;
+  toss = windup;
+  trigger = false;
+  shotQueued = 0;
+  // The gun dips out of the way of the arm.
+  fx.swap = 0.29 * perk(p, "swap");
+  soundEffect("latch", 0.3, 0, 1.7);
+}
+const freeWay = (at, way, length) =>
+  Math.min(
+    wallDistance(at, way, length),
+    way.y < 0 ? Math.max(0, at.y - groundAt(at)) : Infinity,
+  );
+function releaseFrag() {
+  if (!practice) p.frag--;
+  const from = pos.clone();
+  from.y += 1.62 - 0.4 * stance.crouch;
+  const hand = right.clone().multiplyScalar(0.28 * stance.side);
+  const side = hand.length();
+  if (wallDistance(from, hand.clone().normalize(), side + 0.1) > side + 0.09)
+    from.add(hand);
+  const f = throwFrag(from, sightRay(new V()));
+  f.velocity.addScaledVector(velocity, 0.5);
+  f.model = fragModel();
+  frags.push(f);
+  soundEffect("whiz", 0.2, 0, 0.6);
+  gear(p, supply);
+}
+function stepFrags(dt) {
+  if (toss > 0) {
+    toss -= dt;
+    if (toss <= 0) {
+      toss = 0;
+      cool = Math.max(cool, 0.25);
+      releaseFrag();
+    }
+  }
+  for (let i = frags.length; i--; ) {
+    const f = frags[i];
+    const done = stepFrag(f, dt, freeWay);
+    f.model.position.copy(f.position);
+    f.model.rotation.x += dt * f.velocity.length();
+    f.model.rotation.z += dt * f.velocity.length() * 0.6;
+    if (f.bounce > 1.5) {
+      const gap = f.position.distanceTo(pos);
+      soundEffect("latch", Math.min(0.4, f.bounce * 0.05) / (1 + gap * 0.1), 0, 1.9);
+    }
+    // Whoever sees it land beside them runs, after a moment to react.
+    if (!practice && f.left < fuse - 0.7)
+      for (const b of bots) {
+        if (b.hp <= 0 || f.seen?.has(b)) continue;
+        if (b.root.position.distanceTo(f.position) > blastReach) continue;
+        (f.seen ??= new Set()).add(b);
+        notice(b, playerTarget);
+        if (Math.random() < (b.raider ? 0.85 : 0.6)) ai.flee(b, f.position);
+      }
+    if (!done) continue;
+    frags.splice(i, 1);
+    scene.remove(f.model);
+    explode(f.position);
+  }
+  if (blastAge < 1) {
+    blastAge += dt * 1.4;
+    const flash = Math.min(1, blastAge * 6);
+    fireball.visible = flash < 1;
+    fireball.scale.setScalar(0.4 + 2.4 * flash);
+    blastLook.opacity = 1 - flash;
+    dust.visible = blastAge < 1;
+    dust.scale.setScalar(2 + 5 * Math.sqrt(blastAge));
+    dust.position.y += dt * 0.7;
+    dust.material.opacity = 0.62 * (1 - blastAge) ** 1.5;
+  }
+}
+function explode(at) {
+  const from = at.clone();
+  from.y += 0.25;
+  const away = pos.distanceTo(at);
+  soundEffect(
+    "blast",
+    1.5 / (1 + away * 0.045),
+    away > 1 ? 0.6 * from.clone().sub(pos).normalize().dot(right) : 0,
+  );
+  blastAge = 0;
+  fireball.position.copy(from);
+  dust.position.copy(from);
+  burst(from, 0xffd27a, 26, null, "spark");
+  burst(from, 0x8a7b61, 30, null, "shard");
+  for (const s of sparks) if (s.life > 0 && s.m.position.equals(from)) {
+    s.v.multiplyScalar(3.2);
+    s.life *= 1.9;
+  }
+  for (const b of bots) {
+    if (b.hp <= 0) continue;
+    const gap = b.root.position.distanceTo(at);
+    if (!practice && !match && gap < blastNoise) notice(b, playerTarget);
+    if (gap >= blastReach) continue;
+    const chest = b.root.position.clone();
+    chest.y += 1.05 - 0.3 * b.duck;
+    if (!blastReaches(from, chest)) continue;
+    const push = chest.clone().sub(from).normalize();
+    damageBot(b, "body", chest, blastPower(gap), push.multiplyScalar(20), 0, 0, null, true);
+  }
+  const chest = pos.clone();
+  chest.y += 1.05 - 0.3 * stance.crouch;
+  if (away < blastReach && !practice && p.hp > 0 && blastReaches(from, chest))
+    hurtPlayer("blast", chest.clone().sub(from).normalize(), 0, null, 0, null, blastPower(away));
+  if (away < 20) pressure(pin, 0, 1, 1 - away / 20);
+}
+function blastReaches(from, to) {
+  const way = to.clone().sub(from),
+    length = way.length();
+  return wallDistance(from, way.normalize(), length) > length - 0.3;
+}
 // Items left at the player's feet join the nearest ground pile.
 function dropOnGround(dropped) {
   let pile = world.containers.find(
@@ -1781,7 +1940,7 @@ function dropOnGround(dropped) {
 }
 function recharge() {
   if (p.index === FISTS) return;
-  if (reload > 0 || !canReload(p)) return;
+  if (reload > 0 || throwing() || !canReload(p)) return;
   reload = weapon(p.index, p.mods).load;
   bolt = 0;
   for (const b of bots)
@@ -1792,7 +1951,7 @@ function recharge() {
 function attack() {
   if (match?.downed || match?.phase === "intro") return;
   const gun = weapon(p.index, p.mods);
-  if (supply || cool > 0 || reload > 0 || bolt > 0) return;
+  if (supply || throwing() || cool > 0 || reload > 0 || bolt > 0) return;
   if (p.index !== FISTS && gait.carry > 0) return;
   if (p.index === FISTS) {
     const blow = melee(p);
@@ -2024,16 +2183,19 @@ let stats = raidStats(),
   deathYaw = 0,
   deathReady = null,
   stopCount = null;
-function hurtPlayer(zone, dir, type, by, distance = 0, at = null) {
+function hurtPlayer(zone, dir, type, by, distance = 0, at = null, power = null) {
   if (match && match.phase !== "live") return;
   const head = zone === "head";
   const before = p.hp;
-  const result = hurt(
-    p,
-    zoneDamage(arms[type]?.power ?? 8, zone, distance, type),
-    zone,
-    type,
-  );
+  const result =
+    power != null
+      ? blast(p, power)
+      : hurt(
+          p,
+          zoneDamage(arms[type]?.power ?? 8, zone, distance, type),
+          zone,
+          type,
+        );
   const guarded = result.slot;
   if (at && (!guarded || p.hp <= 0))
     blood.spray(at, dir.clone().normalize(), head ? 1.8 : 1);
@@ -2048,6 +2210,9 @@ function hurtPlayer(zone, dir, type, by, distance = 0, at = null) {
       gun: arms[by.weaponIndex]?.name ?? "Rifle",
       zone: { head: "Head", body: "Thorax", legs: "Legs" }[zone] ?? zone,
     };
+  // Only the player throws grenades.
+  if (before > 0 && p.hp <= 0 && power != null)
+    stats.killer = { who: "Your own grenade", gun: "Frag grenade", zone: "Blast" };
   const hue = guarded ? (head ? "#ffd14a" : "#89e3ff") : "#ff6046";
   $("damageArc").style.setProperty("--danger", hue);
   $("damageArc").style.transform =
@@ -2081,15 +2246,17 @@ function damageBot(
   distance = 0,
   type = 0,
   shooter = null,
+  // A grenade: `power` is what reaches the bot, and no gun gets the kill.
+  thrown = false,
 ) {
   if (match && match.phase !== "live") return;
   const head = zone === "head";
   const amount = zoneDamage(power, zone, distance, type);
   const helmetId = items[bot.worn.helmet]?.base;
   const before = bot.hp;
-  const event = hurt(bot, amount, zone, type);
+  const event = thrown ? blast(bot, power) : hurt(bot, amount, zone, type);
   if (!practice && !shooter) {
-    stats.hits++;
+    stats.hits += !thrown;
     stats.heads += head;
     stats.dealt += before - bot.hp;
   }
@@ -2138,7 +2305,7 @@ function damageBot(
     );
     if (kill && match) match.guns.push(type);
     if (kill && !practice && !match) {
-      for (const won of countKill(account, type)) {
+      for (const won of thrown ? [] : countKill(account, type)) {
         stats.skins.push(won);
         notify("Skin unlocked • " + skinWonText(won));
       }
@@ -2555,6 +2722,7 @@ function step(dt) {
   if ((trigger && arms[p.index]?.auto) || shotQueued > 0) attack();
   shotQueued = Math.max(0, shotQueued - dt);
   updateShots(dt);
+  stepFrags(dt);
   falls.step(dt);
   for (const b of bots) {
     const { x, z } = b.root.position;
@@ -2945,7 +3113,7 @@ function bunkerAlarm() {
     if (b.start) {
       const path = ai.nav.route(b.root.position, {
         x: reader.x + (b.i % 3) - 1,
-        z: reader.z - 1.4,
+        z: reader.z - 1.4 - (b.i % 2) * 1.1,
       });
       if (!path) continue;
       b.route = [b.start, ...path.map(({ x, z }) => [x, z])];
@@ -3040,7 +3208,7 @@ function adjustKey(action) {
     raid.vault.lamp.material.color.setHex(0xff5533);
     play();
     beep(830, 0.64, 0.09, "sawtooth", 390);
-    message("Alarm • 3 reinforcements inbound", 3);
+    message("Alarm • " + alarmRoutes.length + " reinforcements inbound", 3);
     return;
   }
   if (action === "left" || action === "right")
@@ -3145,7 +3313,8 @@ function guide() {
         ["Primary · pistol · reload", "1 · 2 · R"],
         ["Fists or knife / back to weapon", "3"],
         ["Search · inventory · map", "E · Tab · M"],
-        ["Quick use · drag to rearrange", "4 · 5 · 6"],
+        ["Quick use · drag to rearrange", "4 · 5 · 6 · 7"],
+        ["Throw a grenade", "G"],
         ["Cancel treatment", "X"],
         ["Pause · back", "Esc"],
       ]
@@ -3351,7 +3520,7 @@ function inventoryAction(a, i, slot, owner) {
     const list = listOf(i.act);
     if (!i.quick && list?.[+i.i] !== i.item) return;
     if (!i.quick && !quickRoom(p, i.item))
-      return notify("Quick slot full · max " + quickMax(p));
+      return notify("Quick slot full · max " + quickMax(p, i.item));
     if (!assignQuick(p, i.item, slot)) return;
     if (!i.quick) transfer(p, list, +i.i);
     if (loot?.fx) loot.fx.visible = stocked(loot);
@@ -3480,7 +3649,7 @@ function inventoryAction(a, i, slot, owner) {
       );
   } else if (a === "bagItem" && quickItems.includes(baseId(p.bag[i]))) {
     if (!transfer(p, p.bag, i))
-      return notify("Quick slot full · max " + quickMax(p));
+      return notify("Quick slot full · max " + quickMax(p, p.bag[i]));
   } else if (a === "bagItem" && items[p.bag[i]]?.slot) {
     if (!equip(view, i)) return notify("Free space before switching packs");
   } else if (a === "bagItem" && !loot && magOf(p.bag[i])) {
@@ -3541,6 +3710,7 @@ function cancelSupply() {
   $("hud").classList.remove("treating");
 }
 function consume(id, list = null, index = -1, container = null) {
+  if (id === "frag") return notify("Throw grenades with G or " + (p.quickSlots.indexOf(id) + quickKey));
   const next = beginSupply(p, id, list, index, container);
   if (next.error) return notify(next.error);
   if (reload > 0) return notify("Finish reloading first");
@@ -3558,6 +3728,7 @@ function consume(id, list = null, index = -1, container = null) {
     bandage: "Bandaging wound",
     antibiotics: "Taking antibiotics",
     surgicalKit: "Treating wounds",
+    energyDrink: "Drinking",
     repair: "Repairing helmet",
   }[id];
   $("supplyIcon").innerHTML = icon(items[id].icon);
@@ -4324,7 +4495,7 @@ modal.onclick = (e) => {
 window.onkeydown = (e) => {
   if (boot.open) return;
   const k = e.code;
-  const quick = /^Digit[4-6]$/.test(k) && p?.quickSlots[+k.at(-1) - quickKey];
+  const quick = /^Digit[4-7]$/.test(k) && p?.quickSlots[+k.at(-1) - quickKey];
   if (
     mode === "menu" &&
     !menu.debug &&
@@ -4397,6 +4568,7 @@ window.onkeydown = (e) => {
         "Digit4",
         "Digit5",
         "Digit6",
+        "Digit7",
         "KeyR",
       ].includes(k)
     )
@@ -4442,6 +4614,7 @@ window.onkeydown = (e) => {
   if (k === "Digit3") changeGun(toggleHands(p, lastGun));
   if (k === "Digit1" || k === "Digit2")
     changeGun(k === "Digit1" ? p.primary : (p.sidearm ?? FISTS));
+  if (k === "KeyG" || quick === "frag") return readyFrag();
   if (quick) consume(quick);
 };
 function requestJump() {

@@ -98,7 +98,7 @@ test("Spawn slots are spaced apart and alarm teams start outside the barracks", 
     for (const b of spawnPoints)
       if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1);
   const safe = newSafe();
-  assert.equal(alarmRoutes.length, 3);
+  assert.equal(alarmRoutes.length, 5);
   for (const [[x, z]] of alarmRoutes)
     assert.ok(Math.hypot(x - safe.x, z - safe.z) > 25);
 });

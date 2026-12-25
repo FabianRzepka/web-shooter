@@ -12,6 +12,7 @@ import {
   count,
   looseSupplies,
   quickItems,
+  treatments,
   quickKey,
   quickMax,
   perk,
@@ -104,7 +105,7 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
     "<header>" +
     items[source.item].name +
     "<small>ACTIONS</small></header>" +
-    ([...looseSupplies, ...quickItems].includes(baseId(source.item)) &&
+    ([...looseSupplies, ...treatments].includes(baseId(source.item)) &&
     !loot?.global
       ? '<button data-cmd="useOne">Use</button>'
       : "") +
@@ -394,6 +395,7 @@ const bonusRows = {
   noise: ["Noise", true],
   reach: ["Range", false],
   pace: ["Bullet speed", false],
+  steady: ["Spread on the move", true],
 };
 function modStats(item) {
   return (
@@ -610,7 +612,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
   const quick = p.quickSlots
     .map(
       (id, i) =>
-        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id].icon)}</i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p)}</b></button>`,
+        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id].icon)}</i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p, id)}</b></button>`,
     )
     .join("");
   const title = base

@@ -394,6 +394,20 @@ export const items = {
     exclusive: true,
     kept: true,
   },
+  energyDrink: {
+    name: "Energy drink",
+    value: 1800,
+    effect: "+40 stamina and faster recovery for 90 s · Right-click to use",
+    icon: "can",
+    grade: "green",
+    exclusive: true,
+  },
+  frag: {
+    name: "Frag grenade",
+    effect: "Throw with G · Deadly within 3 m, hurts up to 7 m, also you",
+    icon: "frag",
+    grade: "blue",
+  },
   bandage: {
     name: "Bandage",
     effect: "Stops bleeding and restores up to 20 health",
@@ -511,16 +525,16 @@ export const items = {
     icon: "optic",
     grade: "green",
     slot: "optic",
-    effect: "Zoom ×1.35 · Aim +8% · Sprint to fire +5%",
-    bonus: { zoom: 1.35, adsSpeed: 1.08, raise: 1.05 },
+    effect: "Zoom ×1.35 · Aim +15% · Sprint to fire +12%",
+    bonus: { zoom: 1.35, adsSpeed: 1.15, raise: 1.12 },
   },
   greenDot: {
     name: "Green dot",
     icon: "optic",
     grade: "gold",
     slot: "optic",
-    effect: "Zoom ×1.4 · Aim +15% · Sprint to fire +12% · Spread −6%",
-    bonus: { zoom: 1.4, adsSpeed: 1.15, raise: 1.12, spread: 0.94 },
+    effect: "Zoom ×1.4 · Spread −6%",
+    bonus: { zoom: 1.4, spread: 0.94 },
   },
   scope: {
     name: "Scope ×2.0",
@@ -594,8 +608,10 @@ export const items = {
     grade: "blue",
     slot: "module",
     exclusive: true,
-    effect: "Range +20% · Bullet speed +15% · Aim −12%",
-    bonus: { reach: 1.2, pace: 1.15, adsSpeed: 0.88 },
+    effect: "Range +20% (SMG +10%) · Bullet speed +15% · Aim −25%",
+    bonus: { reach: 1.2, pace: 1.15, adsSpeed: 0.75 },
+    // The SMG stays a gun for short range.
+    only: { 4: { reach: 1.1 } },
   },
   quickChip: {
     name: "Quick chip",
@@ -603,8 +619,8 @@ export const items = {
     grade: "blue",
     slot: "module",
     exclusive: true,
-    effect: "Aim +12% · Range −20%",
-    bonus: { adsSpeed: 1.12, reach: 0.8 },
+    effect: "Aim +25% · Sprint to fire +15% · Range −20% · Recoil +8%",
+    bonus: { adsSpeed: 1.25, raise: 1.15, reach: 0.8, kick: 1.08 },
   },
   stableChip: {
     name: "Stable chip",
@@ -612,8 +628,8 @@ export const items = {
     grade: "blue",
     slot: "module",
     exclusive: true,
-    effect: "Recoil −12% · Aim −8%",
-    bonus: { kick: 0.88, adsSpeed: 0.92 },
+    effect: "Recoil −15% · Aim −20% · Spread on the move +25%",
+    bonus: { kick: 0.85, adsSpeed: 0.8, steady: 1.25 },
   },
   quickBolt: {
     name: "Light bolt",
@@ -716,7 +732,7 @@ export function weapon(i, mods) {
     return { name: "Fists", load: 1, spread: 0, zoom: 1, delay: fists.delay };
   const stats = { ...arms[i], noise: 1, sway: 1, reach: 1, zoom: i === 2 ? 3.5 : 1.25 };
   for (const id of Object.values(mods[i])) {
-    for (const [k, v] of Object.entries(items[id].bonus)) {
+    for (const [k, v] of Object.entries({ ...items[id].bonus, ...items[id].only?.[i] })) {
       if (k === "zoom") stats.zoom = v;
       else stats[k] *= v;
     }
@@ -773,6 +789,9 @@ export function fresh() {
     bleedTime: 0,
     med: 0,
     armor: 0,
+    frag: 0,
+    // Seconds left of an energy drink.
+    boost: 0,
     bag: [],
     pockets: [],
     vault: [],
@@ -928,15 +947,19 @@ export function stowGun(p, slot, dst) {
 }
 export const magazines = ["energy", "pulse", "ridge", "badgerMag"];
 export const stackLimit = 5;
-export const quickItems = ["med", "armor", "bandage"];
+export const quickItems = ["med", "armor", "bandage", "frag"];
+// What bots pick up and use. They do not throw grenades.
+export const treatments = ["med", "armor", "bandage"];
 // Keys 1 and 2 hold the guns, 3 the hands. Quick use starts here.
 export const quickKey = 4;
 // Each quick-use slot holds at most this many units; spares ride in the backpack
 // and have to be moved over by hand.
 export const quickLimit = plainPerks.quick;
-export const quickMax = (p) => perk(p, "quick");
+export const fragLimit = 2;
+export const quickMax = (p, id = null) =>
+  baseId(id) === "frag" ? fragLimit : perk(p, "quick");
 export const quickRoom = (p, id) =>
-  Math.max(0, quickMax(p) - (p[baseId(id)] ?? 0));
+  Math.max(0, quickMax(p, id) - (p[baseId(id)] ?? 0));
 export const baseId = (id) => items[id]?.stackBase ?? id;
 export const count = (id) => items[id]?.count ?? 1;
 export const stackId = (id, n) => (n === 1 ? baseId(id) : baseId(id) + "~" + n);
@@ -1362,6 +1385,38 @@ export function hurt(p, h, zone = "body", type = 0) {
   }
   return slot ? { damage, armorDamage, broken, slot } : { damage, broken };
 }
+// A grenade throws fragments at the whole body. Plates take two fifths of them
+// and lose half a plate, or a whole one close to the blast.
+export function blast(p, h) {
+  const power = Math.round(h),
+    guarded = protection(p) > 0,
+    damage = Math.round(power * (guarded ? 0.6 : 1));
+  let armorDamage = 0,
+    broken = false;
+  if (guarded) {
+    const vest = items[p.worn.vest],
+      hp = Math.max(0, vest.hp - plateHit * (power >= 60 ? 2 : 1));
+    armorDamage = vest.hp - hp;
+    const condition = vest.durability - Math.ceil(armorDamage / 5);
+    broken = !hp || condition <= 0;
+    if (condition <= 0) delete p.worn.vest;
+    else p.worn.vest = vestId(vest.base, hp, condition);
+  }
+  p.hp = Math.max(0, p.hp - damage);
+  if (p.recentHits && p.hp > 0 && damage >= 30) {
+    p.bleeding = true;
+    p.recentHits = [];
+  }
+  return guarded
+    ? { damage, armorDamage, broken, slot: "vest" }
+    : { damage, broken };
+}
+// The energy drink lifts the limit and the recovery while it lasts.
+export const drinkTime = 90;
+const drinkStamina = 40,
+  drinkRegen = 1.5;
+export const staminaMax = (p) =>
+  perk(p, "stamina") + (p.boost > 0 ? drinkStamina : 0);
 export function staminaStep(p, dt, wantsSprint) {
   if (wantsSprint && !p.exhausted && p.stamina > 0) {
     p.stamina = Math.max(0, p.stamina - 16 * perk(p, "sprint") * dt);
@@ -1372,8 +1427,8 @@ export function staminaStep(p, dt, wantsSprint) {
   const available = Math.max(0, dt - p.recovery);
   p.recovery = Math.max(0, p.recovery - dt);
   p.stamina = Math.min(
-    perk(p, "stamina"),
-    p.stamina + 22 * perk(p, "regen") * available,
+    staminaMax(p),
+    p.stamina + 22 * perk(p, "regen") * (p.boost > 0 ? drinkRegen : 1) * available,
   );
   if (p.stamina >= perk(p, "restart")) p.exhausted = false;
   return false;
@@ -1385,6 +1440,7 @@ export function tick(p, dt, distance) {
     p.bleedTime -= seconds;
     p.hp = Math.max(0, p.hp - seconds);
   }
+  p.boost = Math.max(0, (p.boost ?? 0) - dt);
   p.time = Math.max(0, p.time - dt);
   p.escape = distance <= exit.r ? p.escape + dt : 0;
   if (p.hp <= 0) return "lost";
@@ -1393,7 +1449,7 @@ export function tick(p, dt, distance) {
   return "play";
 }
 // Supplies that are used from the backpack or a container, not from a key.
-export const looseSupplies = ["repair", "antibiotics", "surgicalKit"];
+export const looseSupplies = ["repair", "antibiotics", "surgicalKit", "energyDrink"];
 const stopsBleeding = (p, id) =>
   id === "bandage" ||
   id === "antibiotics" ||
@@ -1407,10 +1463,11 @@ export function supplyError(p, id, list, index) {
     return hat.durability === 100 ? "Helmet already repaired" : "";
   }
   if (
-    ![...quickItems, ...looseSupplies].includes(id) ||
+    ![...treatments, ...looseSupplies].includes(id) ||
     (list ? baseId(list[index]) !== id : !p[id])
   )
     return "No supplies left";
+  if (id === "energyDrink") return p.boost > 0 ? "Still energized" : "";
   if (p.bleeding && stopsBleeding(p, id)) return "";
   if (items[id].heal) return p.hp >= 100 ? "Health full" : "";
   const vest = items[p.worn.vest];
@@ -1420,7 +1477,11 @@ export function supplyError(p, id, list, index) {
 export function use(p, id, list, index) {
   if (supplyError(p, id, list, index)) return false;
   if (items[id].heal) p.hp = Math.min(100, p.hp + perk(p, id));
-  if (id === "repair") p.worn.helmet = items[p.worn.helmet].base;
+  if (id === "energyDrink") {
+    p.boost = drinkTime;
+    p.stamina = staminaMax(p);
+    p.exhausted = false;
+  } else if (id === "repair") p.worn.helmet = items[p.worn.helmet].base;
   else if (stopsBleeding(p, id)) {
     p.bleeding = false;
     p.bleedTime = 0;
@@ -1491,6 +1552,8 @@ const kg = {
   blood: 0.05,
   weaponParts: 0.6,
   antibiotics: 0.1,
+  energyDrink: 0.3,
+  frag: 0.4,
   tag: 0.03,
   cpu: 0.06,
   lens: 0.12,
@@ -1534,6 +1597,7 @@ const prices = {
   repair: 14000,
   med: 6500,
   armor: 6500,
+  frag: 9000,
   lightHelmet: 14000,
   heavyHelmet: 68000,
   helmet: 32000,
@@ -1629,6 +1693,7 @@ export function weight(p) {
     p.bandage * kg.bandage +
     p.med * kg.med +
     p.armor * kg.armor +
+    (p.frag ?? 0) * kg.frag +
     p.ammo.reduce((sum, n, i) => sum + n * roundKg[ammoPool(i)], 0) +
     p.reserve.reduce((sum, n, i) => sum + n * roundKg[i], 0)
   );
