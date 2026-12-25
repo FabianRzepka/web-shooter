@@ -12,7 +12,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 | Catalog, quantities, purchase | [shop.js](../src/shop.js) — `categories`, `offer`, `batches`, `trade` |
 | What every level opens | [unlocks.js](../src/unlocks.js) — `unlocks`, `itemLevel`, `openedBetween`, `nextUnlocks` |
 | Conditions of skins and clothes | [unlocks.js](../src/unlocks.js) — `skinKills`, `skinState`, `lookState`, `keepWorn` |
-| TDM cards and kills per weapon | [cards.js](../src/cards.js) — `cardLimit`, `cardTime`, `cardXP`, `cardKills`, `refill`, `settleMatch`, `countKill` |
+| TDM cards and kills per weapon | [cards.js](../src/cards.js) — `cardLimit`, `cardTime`, `cardXP`, `refill`, `settleMatch`, `countKill` |
 | Loot pools and key chance | [loot.js](../src/loot.js) — `rollSupply`, `finds`, `tagChance` |
 | Missions and their rewards | [missions.js](../src/missions.js) — `story`, `pools`, `taskPay`, `record`, `handIn`, `collect`, `renew`. Screens in [missionView.js](../src/missionView.js) |
 | Skills and contact perks | [skills.js](../src/skills.js) — `skills`, `contactPerks`, `resetPrice`, `perksOf`. Screen in [skillView.js](../src/skillView.js), plain values in `plainPerks` of [rules.js](../src/rules.js) |
@@ -404,11 +404,11 @@ Extra shelf adds 18 stash cells. Volt's perk speeds up crates in [the base](#wor
 
 ## TDM cards
 
-A card makes one TDM match count. A profile holds at most 3 cards and a new or older profile starts with 3. One card returns every 4 hours, also while the game is closed. The timer runs only below 3 cards, and a clock moved back restarts the wait of 4 hours at most.
+A card makes one TDM match count towards the level. A profile holds at most 3 cards and a new or older profile starts with 3. One card returns every 4 hours, also while the game is closed. The timer runs only below 3 cards, and a clock moved back restarts the wait of 4 hours at most.
 
 - A finished match spends one card. Leaving early spends nothing and gives nothing. Without a card TDM stays playable and gives no XP.
 - XP: 5 per kill for up to 20 kills, plus 50 for a win or 25 for a loss or a draw. The maximum is 150 XP, a little under half of an average raid (335 XP). TDM gives no credits.
-- The first 20 kills of a match with a card count towards weapon skins, each for the gun that made it. Raid kills count without a limit, also in a lost raid. The counters are in `account.kills`. Kills made before the counters existed were not recorded.
+- Every kill of a finished match counts towards weapon skins, with or without a card, each for the gun that made it. Raid kills count without a limit, also in a lost raid. The counters are in `account.kills`. Kills made before the counters existed were not recorded.
 
 Six cards a day, the most that four-hour refills allow, give at most 900 XP. A player who uses three cards a day gets at most 450 XP.
 
@@ -472,6 +472,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-25** — The level of the stash became the level of the base. It asks for rooms and changes the hall, which followed the player level before. The gym and the motorcycle, for a few hours a free part of stash levels 4 and 5, are for sale again with a neon sign and a golden statue, because nothing big was left to buy after level 30.
 - **2026-12-25** — The black market, statistics and stash rows per room arrived. Upgrades of modules ask for different parts, handguard modules for one Microchip instead of two, and guns, drives and documents got a use in the base. Rounds without a magazine from old saves, which the HUD counted but no slot showed, become magazines in the stash.
 - **2026-12-24** — Three skills were replaced after a play test: Mission sense by Scrounger, Appraiser by Mag work and Night shift by Big pockets. Saved trees keep the new ones in the same places. Raids no longer mark containers with mission items; the items carry a dot in the inventory.
+- **2026-12-25** — Fabian wanted more TDM kills for skins. Every kill of a finished match counts now, with or without a card; before, the first 20 with a card did. XP keeps its card and its limit of 20 kills.
 - **2026-12-24** — Handguard modules gave Weapon parts and Microchips a late use. They stay out of random loot, so Barrel's story is the only way to them.
 - **2026-12-24** — Modules started to work. Crates, graphics cards and damaged keys joined the loot. The first drop chances (Sealed crates worth 7,000 cr, more Military crates) raised the valuables of a map by 18%, so both were cut.
 - **2026-12-24** — The base opened and gave the stash a size. Rooms and stash levels are the first large use for credits besides gear.

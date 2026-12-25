@@ -94,7 +94,7 @@ export function createArena(scene) {
     [-1, "#dd4a364d"],
   ]) {
     c.fillStyle = color;
-    c.fillRect(-arenaWidth / 2, s > 0 ? 25 : -30, arenaWidth, 5);
+    c.fillRect(-arenaWidth / 2, s > 0 ? arenaDepth / 2 - 5 : -arenaDepth / 2, arenaWidth, 5);
   }
   for (const { x, z, w, d, h, y, kind, angle } of layout) {
     if (y && kind !== "plank") continue;

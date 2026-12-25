@@ -1248,8 +1248,8 @@ try {
   await click(".lootList .gold[data-item=militaryPack]");
   assert.equal(await bagRows(), 7);
   await page.waitForSelector(".bagGrid [data-cell='41']");
-  // A finished match spends one card and pays experience and weapon kills, for
-  // at most 20 kills.
+  // A finished match spends one card and pays experience for at most 20 kills.
+  // Every kill counts for the skins, also without a card.
   const settled = await run(() => {
     const { account } = debugGame.state;
     account.cards = { count: 1, since: Date.now() };
@@ -1276,17 +1276,33 @@ try {
   });
   assert.equal(settled.xp, 20 * 5 + 50);
   assert.equal(settled.later, settled.xp);
-  assert.equal(settled.spark, 20);
+  assert.equal(settled.spark, 50);
   assert.equal(settled.count, 0);
   assert.match(settled.paid, /\+150 XP/);
   assert.match(settled.free, /No card, no XP/);
   await click('[data-act="leaveMatch"]');
+  // An own loadout: build it, change a part, go back with Escape and play it.
+  await click("#tdm");
+  await click('[data-act="editLoadout"][data-i="0"]');
+  await click('[data-act="setLoadout"][data-gun="2"]');
+  await click('[data-act="setLoadout"][data-id="quickBolt"]');
+  await snap("loadout-editor");
+  await page.keyboard.press("Escape");
+  await snap("classes");
+  await click('[data-act="pickClass"][data-i="4"]');
+  const own = await run(() => {
+    const { p, bots } = debugGame.state;
+    return { gun: p.index, bolt: p.mods[2].bolt, bots: bots.map((b) => b.weaponIndex) };
+  });
+  assert.deepEqual([own.gun, own.bolt], [2, "quickBolt"]);
+  assert.equal(own.bots.length, 15);
+  assert.ok(new Set(own.bots).size >= 3);
   // Sprint beside the freight stairs and alternate jump bindings on descent.
   const hop = await run(() => {
     debugGame.startMatch(0, "respawn");
     const { pos, jump, velocity, bots } = debugGame.state;
     for (const bot of bots) bot.wait = 999;
-    pos.set(-9, 0, 21);
+    pos.set(-11, 0, 21);
     debugGame.look(0, 0);
     const key = (code, down) => window.dispatchEvent(
       new KeyboardEvent(down ? "keydown" : "keyup", { code, shiftKey: true }),

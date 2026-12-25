@@ -189,69 +189,78 @@ for row in range(6):
         left += width
 end()
 
+# Same size as arenaWidth and arenaDepth in src/tdm.js. Twelve bays long.
+W, D = 52, 64
+X, Z, bay = W/2, D/2, D/12
 start('Hall')
-box('Apron', '97938b', 0, -0.12, 0, 47, 0.24, 61, 4)
-for i in range(-3, 4):
+box('Apron', '97938b', 0, -0.12, 0, W+1, 0.24, D+1, 4)
+for i in range(-4, 5):
     for j in range(-5, 6):
-        x, z = i*6, j*6
+        x, z = i*6, j*bay
         if not i:
-            box('Seams', '686e70', 0, 0, z, 46, 0.004, 0.028)
-        if not j:
-            box('Seams', '686e70', x+3, 0, 0, 0.028, 0.004, 60)
+            box('Seams', '686e70', 0, 0, z, W, 0.004, 0.028)
+        if not j and abs(x+3) < X:
+            box('Seams', '686e70', x+3, 0, 0, 0.028, 0.004, D)
         if abs(i) in (1, 3) and abs(j) < 4:
-            box('Bay paint', 'ffcf65', x-(4.4 if i>0 else -4.4), 0.005, z, 0.11, 0.006, 5.85)
-            box('Bay paint', 'ffcf65', x if abs(i)==1 else x*0.96, 0.005, z, 8.9 if abs(i)==1 else 7.3, 0.006, 0.11)
+            k = 7 if abs(i)==1 else 20.5
+            x = k if i>0 else -k
+            box('Bay paint', 'ffcf65', x-(4.4 if i>0 else -4.4), 0.005, z, 0.11, 0.006, bay-0.15)
+            box('Bay paint', 'ffcf65', x, 0.005, z, 8.9 if abs(i)==1 else 7.3, 0.006, 0.11)
 for s in (-1, 1):
     team = '2573b6' if s > 0 else 'be4934'
-    box('Dock wall', 'ada393', 0, 6, s*30.3, 46, 12, 0.6, 4)
-    box('Dock stripe', team, 0, 4.5, s*30, 46, 3, 0.09)
-    stencil('DOCK   ' + ('01' if s > 0 else '02'), 0, 7.6, s*29.9, 2.4, pi if s > 0 else 0)
-    box('Marking', team, 0, 0.006, 25*s, 46, 0.01, 0.32)
-    for x in (-14, 0, 14):
-        box('Shutter', black, x, 2.7, s*29.94, 8.5, 5.4, 0.15)
+    box('Dock wall', 'ada393', 0, 6, s*(Z+0.3), W, 12, 0.6, 4)
+    box('Dock stripe', team, 0, 4.5, s*Z, W, 3, 0.09)
+    stencil('DOCK   ' + ('01' if s > 0 else '02'), 0, 7.6, s*(Z-0.1), 2.4, pi if s > 0 else 0)
+    box('Marking', team, 0, 0.006, (Z-5)*s, W, 0.01, 0.32)
+    for x in (-15.5, 0, 15.5):
+        box('Shutter', black, x, 2.7, s*(Z-0.06), 8.5, 5.4, 0.15)
         for i in range(16):
-            box('Slats', iron, x, i*0.32+0.16, s*29.85, 8, 0.3, 0.05)
+            box('Slats', iron, x, i*0.32+0.16, s*(Z-0.15), 8, 0.3, 0.05)
         for t in (-1, 1):
-            box('Guards', yellow, x+t*4.15, 0.8, s*29.78, 0.22, 1.6, 0.22)
+            box('Guards', yellow, x+t*4.15, 0.8, s*(Z-0.22), 0.22, 1.6, 0.22)
     # Flush approach chevrons mark the two high routes from each dock.
-    for x, z in ((-12, 20.25), (13.5, 19.35)):
+    for x, z in ((-14, 20.25), (15.5, 19.35)):
         for t in (-1, 1):
             for i in range(2):
                 box('Stair paint', ivory, s*(x+t*0.33), 0.014, s*(z+i*0.46),
                     0.8, 0.008, 0.14, yaw=-t*0.47)
-    box('Side wall', 'b4ac9f', s*23.35, 6, 0, 0.52, 12, 60, 4)
-    box('Skirt', '596671', s*23.08, 1.2, 0, 0.18, 2.4, 60, 4)
-    box('Rail', iron, s*22.8, 9.2, 0, 0.45, 0.6, 60)
+    box('Side wall', 'b4ac9f', s*(X+0.35), 6, 0, 0.52, 12, D, 4)
+    box('Skirt', '596671', s*(X+0.08), 1.2, 0, 0.18, 2.4, D, 4)
+    box('Rail', iron, s*(X-0.2), 9.2, 0, 0.45, 0.6, D)
     for y in (5.0, 5.18):
-        box('Conduit', iron, s*22.86, y, 0, 0.09, 0.09, 60)
-    for j in range(-5, 5):
-        z = j*6+3
-        box('Columns', iron, s*23.06, 6, z-3, 0.42, 12, 0.38)
-        box('Junction', black, s*22.82, 5.1, z-3, 0.19, 0.48, 0.42)
-        box('Dock lamp', iron, s*22.8, 3.86, z-3, 0.35, 0.28, 0.71)
-        box('Lens', ivory, s*22.61, 3.86, z-3, 0.06, 0.16, 0.56)
-        for k in range(4):
-            box('Warning', yellow, s*22.835, 0.27+k*0.39, z-3, 0.03, 0.2, 0.38)
-        box('Windows', black, s*23, 7, z, 0.25, 3.2, 4.7)
+        box('Conduit', iron, s*(X-0.14), y, 0, 0.09, 0.09, D)
+    for j in range(-6, 6):
+        z = (j+0.5)*bay
+        post = j*bay
+        if j > -6:
+            box('Columns', iron, s*(X+0.06), 6, post, 0.42, 12, 0.38)
+            box('Junction', black, s*(X-0.18), 5.1, post, 0.19, 0.48, 0.42)
+            box('Dock lamp', iron, s*(X-0.2), 3.86, post, 0.35, 0.28, 0.71)
+            box('Lens', ivory, s*(X-0.39), 3.86, post, 0.06, 0.16, 0.56)
+            for k in range(4):
+                box('Warning', yellow, s*(X-0.165), 0.27+k*0.39, post, 0.03, 0.2, 0.38)
+        box('Windows', black, s*X, 7, z, 0.25, 3.2, 4.7)
         for k in range(-2, 3):
             for h in (6.25, 7.75):
-                box('Panes', glass, s*22.87, h, z+k*0.9, 0.065, 1.42, 0.82)
-        box('Stripe', '2573b6' if z>0 else 'be4934', s*23, 2.6, z, 0.12, 0.4, 5.8)
-        stencil(('A' if s<0 else 'B') + str(5+j), s*22.94, 4, z, 1.65, -s*pi/2)
+                box('Panes', glass, s*(X-0.13), h, z+k*0.9, 0.065, 1.42, 0.82)
+        box('Stripe', '2573b6' if z>0 else 'be4934', s*X, 2.6, z, 0.12, 0.4, bay-0.2)
+        stencil(('A' if s<0 else 'B') + str(7+j), s*(X-0.06), 4, z, 1.65, -s*pi/2)
 end()
 
 start('Canopy')
-box('Ceiling', '53606b', 0, 12.1, 0, 47, 0.2, 61)
-for j in range(-5, 5):
-    z = 6*j
-    for h in (10, 11.8):
-        box('Truss', iron, 0, h, z, 46, 0.24, 0.32)
-    for i in range(16):
-        box('Web', iron, 2.875*i-21.5625, 10.9, z, 3.4, 0.14, 0.17, roll=(-1)**i*0.54)
-    for x in (-15, -5, 5, 15):
-        box('Lamp', black, x, 9.8, z, 3.6, 0.24, 0.68)
-        box('Diffuser', ivory, x, 9.65, z, 3.35, 0.09, 0.55)
-        box('Roof light', glass, x, 11.95, z+3, 3.5, 0.14, 4.8)
+box('Ceiling', '53606b', 0, 12.1, 0, W+1, 0.2, D+1)
+for j in range(-6, 6):
+    z = bay*j
+    if j > -6:
+        for h in (10, 11.8):
+            box('Truss', iron, 0, h, z, W, 0.24, 0.32)
+        for i in range(18):
+            box('Web', iron, W/18*(i-8.5), 10.9, z, 3.4, 0.14, 0.17, roll=(-1)**i*0.54)
+    for x in (-18, -6, 6, 18):
+        if j > -6:
+            box('Lamp', black, x, 9.8, z, 3.6, 0.24, 0.68)
+            box('Diffuser', ivory, x, 9.65, z, 3.35, 0.09, 0.55)
+        box('Roof light', glass, x, 11.95, z+bay/2, 3.5, 0.14, 4.5)
 end()
 
 for layer in bpy.context.view_layer.layer_collection.children:

@@ -1,5 +1,5 @@
-// TDM cards. A card makes one finished match count towards the level and the
-// weapon skins. No DOM here, and callers pass the time, so tests set the clock.
+// TDM cards. A card makes one finished match count towards the level. Kills
+// count towards the weapon skins with or without one. No DOM here, and callers pass the time, so tests set the clock.
 import { gunIds } from "./rules.js";
 import { credit } from "./ranks.js";
 import { skinsWon } from "./unlocks.js";
@@ -7,7 +7,6 @@ import { skinsWon } from "./unlocks.js";
 export const cardLimit = 3;
 export const cardTime = 4 * 60 * 60 * 1000;
 export const cardXP = { kill: 5, kills: 20, win: 50, other: 25 };
-export const cardKills = 20;
 
 // `since` is when the current card started to return. It is null at the limit.
 export const newCards = () => ({ count: cardLimit, since: null });
@@ -52,10 +51,12 @@ export function countKill(account, gun) {
 }
 
 // Settle a finished match. `guns` lists the weapon of each kill in order.
-// Without a card nothing changes and the result is null.
+// Every kill counts towards the skins. Without a card there is no experience
+// and `earned` is null.
 export function settleMatch(account, guns, won, now = Date.now()) {
-  const cards = refill(account.cards, now);
-  if (!cards.count) return null;
+  const skins = guns.flatMap((gun) => countKill(account, gun)),
+    cards = refill(account.cards, now);
+  if (!cards.count) return { earned: null, gained: 0, skins };
   if (cards.count-- === cardLimit) cards.since = now;
   const earned = {};
   for (let i = 0; i < Math.min(guns.length, cardXP.kills); i++)
@@ -63,8 +64,5 @@ export function settleMatch(account, guns, won, now = Date.now()) {
   credit(earned, won ? "win" : "match", won ? cardXP.win : cardXP.other);
   const gained = Object.values(earned).reduce((n, { xp }) => n + xp, 0);
   account.xp = (account.xp ?? 0) + gained;
-  const skins = guns
-    .slice(0, cardKills)
-    .flatMap((gun) => countKill(account, gun));
   return { earned, gained, skins };
 }
