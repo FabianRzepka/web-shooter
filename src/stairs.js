@@ -31,15 +31,13 @@ export function stairFlight(walls) {
   };
 }
 
-export function stairPace(g, target, arena = false) {
+// Every flight is climbed at the same pace, in raids and in the freight hall.
+export function stairPace(g, target) {
   if (!g.flight || !g.stairs) return 1;
   const speed = Math.hypot(target.x, target.z);
   if (!speed) return 1;
-  const uphill = target.z * g.flight.sign < 0;
   // Keep the short freight approaches fast enough to sprint onto the roof.
-  const factor = arena
-    ? 0.76 + 0.1 * MathUtils.smoothstep(speed, 4.13, 6.45)
-    : uphill ? 0.5 : 0.535;
+  const factor = 0.76 + 0.1 * MathUtils.smoothstep(speed, 4.13, 6.45);
   return 1 - (1 - factor) * g.stairs * Math.abs(target.z) / speed;
 }
 

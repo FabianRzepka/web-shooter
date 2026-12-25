@@ -66,7 +66,7 @@ Mouse lock allows continuous rotation. If the browser blocks it, move the cursor
 
 ## Current balance
 
-- Sprint needs forward input (W, or W with A or D). Sideways and backwards the operator jogs. Sprint starts on the ground and uses 16 stamina per second. Jumping preserves momentum. Pressing Shift in the air cannot increase speed. Recovery starts after 0.95 seconds at 22 points per second. After exhaustion you need 30 points to sprint again. Jumping and starting a sprint end crouch.
+- Sprint needs forward input (W, or W with A or D). Sideways and backwards the operator jogs. Sprint starts on the ground and uses 16 stamina per second. Jumping preserves momentum. Pressing Shift in the air cannot increase speed. Recovery starts after 0.95 seconds at 22 points per second. After exhaustion you need 30 points to sprint again. Jumping and starting a sprint end crouch. Stairs slow the operator equally in raids and in the freight hall, to 76% of a jog and 86% of a sprint. Ground steeper than 45 degrees, such as the cut banks beside the bunker, cannot be climbed. Boots slip down it.
 - Aiming or firing ends sprint. A quick trigger tap during a sprint fires once the weapon comes up, after at most 155 ms of animation.
 - The rifle fires continuously while held. The pistol fires once per click. The Ridge S1 sniper has a built-in 3.5× sight and a three-round magazine. You work the bolt after every shot, and an empty magazine reloads automatically if reserve ammo is available. The scope sways slightly; hold **Shift** while aiming to hold your breath for up to four seconds. Ridge S1 takes only a suppressor and the **Light bolt**, which shortens the time between shots from 1.9 to 1.55 seconds but adds 25% sway. Loot weapons in a raid or equip them from storage. Each weapon type grants a magazine on first equip per operator.
 - K-1, K-2 and K-3 helmets have 50, 75 and 100 HP and block 30%, 65% and 95% of the headshot bonus, capped by remaining helmet HP. Regular hits wear down the helmet by 1.1 times base damage, rounded to the nearest point. Exposed heads take double damage. A Ridge headshot destroys the helmet and deals 180 damage unless a K-3 has more than 50% remaining, in which case it deals 63. Click a looted helmet to swap.
@@ -168,7 +168,7 @@ Both `dist/` and the separate single-file `offline/` build are generated locally
 - `src/game.js` handles simulation, input, camera, bots and game states.
 - `src/rules.js` contains equipment, loot, stamina, damage and extraction rules.
 - `src/hero.js`, `src/models.js`, `src/art.js` and `src/world.js` generate and animate the 3D scene.
-- `src/movement.js` handles jumps, gait, stance, spread and camera impulses. `src/view.js` sets the field of view, the place of the camera behind the player and free look.
+- `src/leap.js` holds the leg and body poses of a jump. `src/movement.js` handles jumps, gait, stance, spread and camera impulses. `src/view.js` sets the field of view, the place of the camera behind the player and free look.
 - `src/flight.js` simulates player projectiles. `src/profile.js` handles persistent gear and credits.
 - `src/region.js` draws the mission chart. `src/landscape.js` generates clouds, ridges and foliage.
 - `src/sound.js` generates audio clips and mixes them with Web Audio.

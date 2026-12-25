@@ -62,6 +62,7 @@ The layout is data in [locations.js](../../src/locations.js) and is checked by [
 
 - Location centres and guards match the table above. A raid draws 34 containers from 71 places: 6 barracks, 6 hospital, 7 works, 5 depot, 2 bunker site, 7 between them (two of those are the cabins) and one crate at the start of the player. An inactive place shows nothing and has no collision for the player, bots or bullets.
 - The two tunnels end at (133, −100) and (−133, 95), beyond the edge. A shutter with a CLOSED board blocks the one nearer to the start.
+- `steepest` in `src/terrain.js` is the steepest climbable ground, one metre per metre or 45 degrees. Players and bots walk along the foot of anything steeper, and bots plan around it.
 - The bunker pad lies at ground level, cut into a ridge, instead of on top of a hill. A flat pad at height 0 keeps the later building free of slopes.
 - Rivals leave from about 248 s, the same share of the raid as before.
 - The ground texture has 10 instead of 12 pixels per metre and the sun shadow covers a larger area at the same resolution, so both are slightly coarser.

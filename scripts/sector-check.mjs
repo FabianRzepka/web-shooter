@@ -279,7 +279,7 @@ try {
   });
   await snap("barracks");
   const upper = await run(() => {
-    walk("KeyW", 355);
+    walk("KeyW", 281);
     const s = debugGame.state;
     return s.pos.toArray();
   });

@@ -111,8 +111,9 @@ export function tactics(
   rng = Math.random,
   goals = [],
   gate = () => exits[0],
+  steep = null,
 ) {
-  const nav = navigation(walls);
+  const nav = navigation(walls, steep);
   const candidates = [player, ...bots];
   const free = (b, at) =>
     !bots.some(

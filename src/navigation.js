@@ -16,6 +16,13 @@ const point = (i) => ({
   x: (i % width) / scale + west,
   z: Math.floor(i / width) / scale + top,
 });
+const slopeSamples = [
+  [0, 0],
+  [0.3, 0],
+  [-0.3, 0],
+  [0, 0.3],
+  [0, -0.3],
+];
 const directions = [
   1,
   -1,
@@ -27,12 +34,24 @@ const directions = [
   -1 - width,
 ];
 
-export function navigation(walls) {
+// `steep` tells whether the ground at a point is too steep to climb.
+export function navigation(walls, steep = null) {
   const blocked = new Uint8Array(count),
     area = new Uint16Array(count),
     queue = new Int32Array(count + 1),
     cover = [];
   // Read the walls again after some of them were moved, see setWall().
+  // The ground never changes, so its steep cells are looked up once.
+  const slopes = [];
+  if (steep)
+    for (let i = 0; i < count; i++) {
+      const { x, z } = point(i);
+      for (const [u, v] of slopeSamples)
+        if (steep(x + u, z + v)) {
+          slopes.push(i);
+          break;
+        }
+    }
   function refresh() {
     blocked.fill(1);
     for (let z = north + 0.5; z < south; z += 0.5) {
@@ -60,6 +79,7 @@ export function navigation(walls) {
             if (footprint(w, x, z, margin)) blocked[cell(x, z)] = 1;
         } else blocked.fill(1, cell(left, z), cell(right, z) + 1);
     }
+    for (const i of slopes) blocked[i] = 1;
     // Sample usable sides, including the ends of long walls. Visibility is
     // checked separately against the current threat when a position is selected.
     const sites = new Set();
