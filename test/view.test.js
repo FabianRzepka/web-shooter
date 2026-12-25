@@ -24,7 +24,7 @@ test("Settings saved before the picture options existed keep their values", () =
   const old = { fov: 90, shadows: "Low", effects: "Off" };
   const now = preferences(old);
   for (const [id, value] of Object.entries(old)) assert.equal(now[id], value);
-  assert.deepEqual([now.farShadows, now.film, now.glow, now.brightness], ["Far", true, true, 100]);
+  assert.deepEqual([now.farShadows, now.film, now.glow, now.rays, now.brightness], ["Far", true, true, "Soft", 100]);
   assert.equal(preferences({ brightness: 300 }).brightness, 100);
   assert.equal(preferences({ farShadows: "Off" }).farShadows, "Far");
 });

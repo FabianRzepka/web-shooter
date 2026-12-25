@@ -143,7 +143,7 @@ export function contactPass(renderer, scene, camera) {
   const deep = renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float");
   let target = plain,
     look = {};
-  const spill = glowPass(renderer);
+  const spill = glowPass(renderer, camera, haze.sun);
   const uniforms = {
     frame: { value: target.texture },
     depthMap: { value: target.depthTexture },
@@ -177,8 +177,9 @@ export function contactPass(renderer, scene, camera) {
   const ortho = new T.OrthographicCamera();
   // Only raids get the cinematic treatment.
   const raid = () => deep && haze.amount > 0;
+  const rays = () => ({ Soft: 1.7, Strong: 3.2 })[look.rays] ?? 0;
   function choose(quality) {
-    const next = quality >= 1 && raid() && (look.film || look.glow) ? bright : plain;
+    const next = quality >= 1 && raid() && (look.film || look.glow || rays()) ? bright : plain;
     if (next === target) return;
     target.setSize(1, 1);
     target = next;
@@ -191,7 +192,7 @@ export function contactPass(renderer, scene, camera) {
     const filter = quality < 1 && level !== 1 ? `brightness(${level})` : "";
     if (renderer.domElement.style.filter !== filter) renderer.domElement.style.filter = filter;
     const film = raid() && look.film,
-      glow = raid() && look.glow;
+      glow = raid() && (look.glow || rays() > 0);
     choose(quality);
     if (quality < 1) {
       target.setSize(1, 1);
@@ -212,7 +213,7 @@ export function contactPass(renderer, scene, camera) {
     uniforms.brightness.value = level;
     uniforms.tick.value = (uniforms.tick.value + 1) % 64;
     uniforms.glow.value = glow ? 0.3 : 0;
-    if (glow) uniforms.glowMap.value = spill(target, size.x, size.y);
+    if (glow) uniforms.glowMap.value = spill(target, size.x, size.y, look.glow, rays());
     renderer.setRenderTarget(null);
     renderer.render(screen, ortho);
     renderer.info.autoReset = true;
@@ -244,7 +245,7 @@ export function contactPass(renderer, scene, camera) {
       new Promise((resolve) => setTimeout(resolve, 6000)),
     ]);
   };
-  // The settings that change the picture: film, glow and brightness.
+  // The settings that change the picture: film, glow, sun rays and brightness.
   render.look = (prefs) => (look = prefs);
   // Screen-space suppression treatment, set each frame by the game.
   render.suppress = (fringe, smear, dx, dy, drain = 0, chroma = 0) => {

@@ -7,6 +7,7 @@ const sections = {
     ["effects", "Screen effects", "Auto", ["Auto", "On", "Off"]],
     ["film", "Cinematic look", true],
     ["glow", "Lamp glow", true],
+    ["rays", "Sun rays", "Soft", ["Off", "Soft", "Strong"]],
     ["brightness", "Brightness", 100, 80, 140, 5, "%"],
   ],
   Controls: [

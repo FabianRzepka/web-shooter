@@ -3537,7 +3537,7 @@ function syncPreferences() {
 }
 function applyPreference(id) {
   syncPreferences();
-  if (["quality", "shadows", "farShadows", "effects", "film", "glow", "brightness", "defaults"].includes(id)) {
+  if (["quality", "shadows", "farShadows", "effects", "film", "glow", "rays", "brightness", "defaults"].includes(id)) {
     quality = prefs.quality;
     resize();
     renderWorld.warm(effectScale());
