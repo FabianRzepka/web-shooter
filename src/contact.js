@@ -6,8 +6,9 @@ const fragmentShader = `
   uniform sampler2D frame, depthMap;
   uniform vec2 pixel, clip;
   uniform float focus;
-  // Suppression: soft corner blur, colour drain and a one-sided smear.
-  uniform float fringe, smear, drain;
+  // Suppression: soft corner blur, a faint colour fringe and a one-sided
+  // smear. Colour drain comes from low health.
+  uniform float fringe, smear, drain, chroma;
   uniform vec2 smearDir;
   varying vec2 coord;
 
@@ -63,6 +64,12 @@ const fragmentShader = `
         color=mix(color,soft/8.,min(1.,w*1.3));
       }
     }
+    // Faint red/blue split toward the corners, a few pixels at most.
+    if(chroma>.01){
+      vec2 o=p*dot(p,p)*.011*chroma;
+      color.r=mix(color.r,texture2D(frame,coord+o).r,.7);
+      color.b=mix(color.b,texture2D(frame,coord-o).b,.7);
+    }
     if(drain>.005)color=mix(color,vec3(dot(color,vec3(.2126,.7152,.0722))),drain);
     float z=distanceAt(coord);
     if(z<40.)color*=1.-contact(z)*vec3(1.,.92,.8);
@@ -93,6 +100,7 @@ export function contactPass(renderer, scene, camera) {
     fringe: { value: 0 },
     smear: { value: 0 },
     drain: { value: 0 },
+    chroma: { value: 0 },
     smearDir: { value: new T.Vector2(0, 1) },
   };
   const screen = new T.Mesh(
@@ -153,8 +161,9 @@ export function contactPass(renderer, scene, camera) {
     ]);
   };
   // Screen-space suppression treatment, set each frame by the game.
-  render.suppress = (fringe, smear, dx, dy, drain = 0) => {
+  render.suppress = (fringe, smear, dx, dy, drain = 0, chroma = 0) => {
     uniforms.drain.value = drain;
+    uniforms.chroma.value = chroma;
     uniforms.fringe.value = fringe;
     uniforms.smear.value = smear;
     uniforms.smearDir.value.set(dx, dy);

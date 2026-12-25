@@ -43,19 +43,25 @@ function ramp(level, from) {
   return t * t * (3 - 2 * t);
 }
 
-// What to draw and hear: vignette, colour fringe, muffling (0..1 each),
-// colour drain, plus the one-sided smear along (dx, dy).
+// What to draw and hear: vignette, corner blur, a faint colour fringe and
+// muffling (0..1 each), plus the one-sided smear along (dx, dy). No colour
+// drain here: greying out is kept for low health so the two don't read alike.
 export function look(s) {
   return {
     vignette: ramp(s.level, 0.12),
     fringe: ramp(s.level, 0.3),
+    chroma: ramp(s.level, 0.25),
     muffle: 0.7 * ramp(s.level, 0.35),
-    // Washed-out colour only under heavy, direct fire, and gently.
-    drain: 0.3 * ramp(s.level, 0.45),
     smear: s.side * (0.55 + 0.45 * s.level),
     dx: s.dx,
     dy: s.dy,
   };
+}
+
+// Gentle greying as health runs low: none above 45 hp, 0.2 at 10 hp or less.
+export function woundDrain(hp, max = 100) {
+  const t = Math.min(1, Math.max(0, (0.45 * max - hp) / (0.35 * max)));
+  return 0.2 * t * t * (3 - 2 * t);
 }
 
 // 0..1 overall strength, used by tests and the HUD.
