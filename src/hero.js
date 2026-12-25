@@ -21,6 +21,7 @@ import { helmetBadge, shoulderBadge } from "./patches.js";
 import { valuableModel } from "./valuables.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
 import { bindSeat, bindWaist, collarRim, plates, pressedJacket, straps, wearOver } from "./waist.js";
+import { leapPose } from "./leap.js";
 import { stepOnStairs } from "./stairs.js";
 import { footwork } from "./footwork.js";
 import { magazineMotion } from "./magazine.js";
@@ -492,6 +493,10 @@ export function hero(world, isBot = false, botGuns = [0]) {
     hipSink = 0,
     course = 0;
   let airBlend = 0,
+    flown = 0,
+    airTime = 0,
+    // The gun, the pack and the arms trail the rise and the fall of the body.
+    drift = 0,
     lead = 1,
     gripped = false,
     // Room that the front plate takes behind the stock, on top of 2 cm.
@@ -554,7 +559,7 @@ export function hero(world, isBot = false, botGuns = [0]) {
     {
       air = false,
       slope = null,
-      runningJump = false,
+      flight = 0,
       reload = 0,
       bolt = 0,
       pitch = 0,
@@ -590,7 +595,19 @@ export function hero(world, isBot = false, botGuns = [0]) {
     const { brake, cut } = gait;
     const compression = brake * (1 - 0.55 * crouch);
     if (!air && airBlend < 0.01) lead = Math.cos(phase) > 0 ? -1 : 1;
-    airBlend = T.MathUtils.damp(airBlend, air ? 1 : 0, air ? 15 : 32, dt);
+    airBlend = T.MathUtils.damp(airBlend, air ? 1 : 0, air ? 24 : 32, dt);
+    if (air) {
+      flown = flight;
+      airTime += dt;
+    } else airTime = 0;
+    drift = T.MathUtils.damp(
+      drift,
+      air ? T.MathUtils.clamp(-vy / 7, -1, 1) : 0,
+      air ? 13 : 10,
+      dt,
+    );
+    // The knees take up the landing visibly from the camera behind the player.
+    landing *= 1.25;
     const weight = travel * (1 - airBlend);
     const sprint = T.MathUtils.smoothstep(run, 0, 1) * pace * travel;
     const carry = carryWeight(gait);
@@ -599,6 +616,14 @@ export function hero(world, isBot = false, botGuns = [0]) {
     // Draw the stock in before lifting it to the cheek.
     const draw = 4 * carry * (1 - carry) * gait.brace;
     const strafe = lateral * weight;
+    const aloft = airBlend * travel;
+    // Sideways and backwards the legs stay closer together.
+    const leap = leapPose(
+      flown,
+      T.MathUtils.smoothstep(speed, 0.6, 4.6) *
+        (0.35 + 0.65 * Math.max(0, forward) ** 2),
+      Math.max(0, airTime - 0.8),
+    );
     // Lead a diagonal with the outside hip, reversing the turn when backing up.
     const diagonal = 2 * strafe * forward;
     let hipTurn = 0.38 * strafe + 0.19 * diagonal;
@@ -693,7 +718,7 @@ export function hero(world, isBot = false, botGuns = [0]) {
     const cheek =
       T.MathUtils.smoothstep(sight, 0.35, 1) * shouldering * (1 - downward);
     // A standing player who neither aims nor fires faces almost forward.
-    const easy = isBot ? 0 : shouldering * (1 - sight) * (1 - gait.brace) * (1 - weight);
+    const easy = isBot ? 0 : shouldering * (1 - sight) * (1 - gait.brace) * (1 - weight - aloft);
     // The player's hips stay low enough for a stretched leg to reach the
     // ground. Otherwise fitPelvis would pull them down once in every step and
     // let them jump up again.
@@ -725,8 +750,8 @@ export function hero(world, isBot = false, botGuns = [0]) {
         bounce *
         (1 - 0.64 * low) -
       (0.055 + 0.035 * weight) * stairs * (1 - 0.75 * low) -
-      0.136 * landing -
-      0.047 * airBlend -
+      0.136 * landing +
+      leap.height * airBlend -
       (0.33 - 0.05 * weight) * low -
       0.011 * rest -
       0.025 * Math.abs(drive) -
@@ -769,7 +794,8 @@ export function hero(world, isBot = false, botGuns = [0]) {
       0.065 * forwardLean -
       0.07 * sprint -
       0.049 * sprint * Math.max(0, forward) * (1 - stairs) * (1 - airBlend) -
-      0.092 * climb * forward -
+      0.092 * climb * forward +
+      airBlend * leap.lean * (1 - 0.6 * ads) -
       0.147 * landing -
       0.119 * drive * (1 - 0.76 * gait.brace) -
       0.095 * compression +
@@ -794,7 +820,8 @@ export function hero(world, isBot = false, botGuns = [0]) {
       bladed +
       0.81 * lag +
       gait.hipLag * weight +
-      0.14 * cut;
+      0.14 * cut +
+      0.13 * airBlend * lead * leap.split;
     pelvis.rotation.z =
       (0.043 - 0.019 * stride) * sway + 0.009 * twist + 0.036 * transfer +
       side * 0.024 * settled;
@@ -810,6 +837,8 @@ export function hero(world, isBot = false, botGuns = [0]) {
             ? 0
             : 0.13 * weight * (1 - ads) + 0.14 * settled + 0.13 * easy)) -
         (isBot ? 0 : (0.2 - 0.12 * ads) * hipTurn) -
+        // The shoulders counter the legs of a leap.
+        0.17 * airBlend * lead * leap.split * (1 - 0.7 * ads) -
         // With both hands on a gun the shoulders swing in place of the arms.
         (0.078 +
           0.038 * stride +
@@ -856,12 +885,10 @@ export function hero(world, isBot = false, botGuns = [0]) {
     bag.position.y =
       -0.015 * weight * Math.cos(2 * support - 0.91) +
       0.023 * landing +
-      0.023 * compression;
+      0.023 * compression +
+      0.03 * drift;
     bag.rotation.z = 0.039 * shoulders + 0.035 * bank + side * 0.13 * impact;
 
-    const tuck = runningJump
-      ? 0.57 * T.MathUtils.smoothstep(vy, -3.8, 0.4)
-      : T.MathUtils.smoothstep(vy, -6.4, -0.2);
     const shuffle = Math.abs(aside) * weight;
     const retreat = Math.max(0, -ahead) * weight;
     const compact = (0.5 * shuffle ** 2 + 0.37 * retreat ** 2) *
@@ -877,7 +904,7 @@ export function hero(world, isBot = false, botGuns = [0]) {
         ahead * (1 - stairs) * (1 - 0.55 * hill),
       );
       const swing = step.reach * weight * contact * length;
-      const leading = s === lead;
+      const airborne = s === lead ? leap.lead : leap.trail;
       const width =
         (isBot ? 0.153 : 0.166) +
         0.075 * low +
@@ -897,8 +924,8 @@ export function hero(world, isBot = false, botGuns = [0]) {
           brace +
           0.068 * plant * (1 - 0.75 * weight));
       limb.toe =
-        -step.toe * weight * ahead * (1 - compact) * (1 - 0.32 * plant) -
-        airBlend * ((leading ? 0.09 : 0.51) * tuck + 0.095);
+        -step.toe * weight * ahead * (1 - compact) * (1 - 0.32 * plant) +
+        airBlend * airborne.toe;
       limb.yaw =
         -s *
           (0.103 -
@@ -915,7 +942,7 @@ export function hero(world, isBot = false, botGuns = [0]) {
           (lateral * swing) / body.scale.x,
         0.093 +
           step.lift * weight * (1 - compact) * (1 - 0.32 * plant) * (1 - 0.48 * stairs) +
-          airBlend * (0.045 + (leading ? 0.305 : 0.13) * tuck),
+          airBlend * airborne.lift,
         (-forward * swing) / body.scale.z -
           stance +
           0.024 * low +
@@ -923,7 +950,9 @@ export function hero(world, isBot = false, botGuns = [0]) {
             (isBot
               ? 0.055 * strafe + 0.06 * diagonal
               : (width * Math.sin(hipTurn + planted) * body.scale.x) / body.scale.z) +
-          airBlend * (leading ? -0.12 - 0.18 * tuck : 0.09 + 0.14 * tuck),
+          // A jump backwards reaches behind, one on the spot faces forward.
+          (airBlend * airborne.reach * (2 * T.MathUtils.smoothstep(-forward, 0.15, 0.6) - 1)) /
+            body.scale.z,
       );
       if (turn || gait.pivot) {
         const progress = T.MathUtils.smoothstep(
@@ -1080,7 +1109,7 @@ export function hero(world, isBot = false, botGuns = [0]) {
     // Walking without aiming: muzzle low and angled across the body instead
     // of tracking the crosshair. Aiming or firing restores it at once.
     const patrol =
-      shouldering * (1 - gait.brace) * (1 - sight) * weight * (1 - tuckGun);
+      shouldering * (1 - gait.brace) * (1 - sight) * (weight + aloft) * (1 - tuckGun);
     // The gun follows the player's shoulders a little later. One elbow drives
     // back while the other one comes forward.
     const haul =
@@ -1140,7 +1169,7 @@ export function hero(world, isBot = false, botGuns = [0]) {
     // else lowered as soon as they stand.
     const offSights = isBot ? 0 : shouldering * (1 - sight) * (1 - tuckGun);
     const hipGun = pistol ? 0 : offSights * gait.brace,
-      lowGun = offSights * (1 - gait.brace) * (1 - weight);
+      lowGun = offSights * (1 - gait.brace) * (1 - weight - aloft);
     if (hipGun > 0) {
       hold.position.x -= side * 0.06 * hipGun;
       hold.position.y += 0.08 * hipGun;
@@ -1162,6 +1191,14 @@ export function hero(world, isBot = false, botGuns = [0]) {
       }
       hold.position.lerp(carryPosition, eased);
       hold.quaternion.slerp(carryRotation.setFromEuler(carryAngles), eased);
+    }
+    // Weight of the gun: it lags behind the push, floats over the top of the
+    // jump and dips on the landing. The sights stay steadier.
+    if (drift) {
+      const loose = drift * (1 - 0.8 * ads);
+      hold.position.y += 0.05 * loose;
+      hold.position.z -= 0.015 * Math.abs(loose);
+      hold.rotateX(0.1 * loose);
     }
     hold.rotateY(swayGun + side * 0.09 * shot.settle);
     hold.rotateZ(side * (0.23 * recoil - 0.07 * seat - 0.17 * align) + swayGun);

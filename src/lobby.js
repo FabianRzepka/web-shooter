@@ -527,7 +527,7 @@ export function lobby(renderer, previewSound, previewEffect) {
           ? operator.root.localToWorld(sightTarget.set(0, 1.61, -20))
           : null,
       air,
-      runningJump: hop,
+      flight: air ? jumpTime / flight : 0,
       vy: air ? 9 * flight - 18 * jumpTime : 0,
       landing: landingPose(jumpTime - flight, hop ? 0.65 : 1),
       reload:

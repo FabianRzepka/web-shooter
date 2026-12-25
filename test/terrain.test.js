@@ -2,7 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
 import R from "@dimforge/rapier3d-compat";
-import { elevation, terrainDistance, terrainCollider } from "../src/terrain.js";
+import {
+  climb,
+  elevation,
+  slip,
+  steepest,
+  terrainDistance,
+  terrainCollider,
+  tooSteep,
+} from "../src/terrain.js";
+import { navigation } from "../src/navigation.js";
 import { spawnPoints } from "../src/rules.js";
 import { cabins, tunnels, barracks, tents } from "../src/sector.js";
 import { locations, places, warehouses } from "../src/locations.js";
@@ -74,4 +83,45 @@ test("Ragdolls and grazing projectiles follow the same terrain triangles", async
   } finally {
     world.free();
   }
+});
+
+function hike(x, z, dx, dz, ticks) {
+  const v = { x, y: elevation(x, z), z },
+    step = {};
+  for (let i = 0; i < ticks; i++) {
+    climb(v, dx, dz, step);
+    v.x += step.x;
+    v.z += step.z;
+    v.y = elevation(v.x, v.z);
+  }
+  return v;
+}
+test("The cut banks by the bunker cannot be climbed, the hills can", () => {
+  for (const x of [102, 103, 104])
+    for (const dz of [-0.07, 0.07]) {
+      const v = hike(x, 99, 0, dz, 300);
+      assert.ok(v.y < 2, x + " climbed to " + v.y);
+    }
+  // The ridge walk of the south hill and the gentle flank of the bunker stay open.
+  assert.ok(hike(8, 66, 0, 0.0689, 200).y > 4);
+  assert.ok(hike(57, 100, 0.0689, 0, 100).y > 4.5);
+});
+test("A walk against a steep face follows its foot", () => {
+  const v = hike(100, 99, 0.05, -0.05, 100);
+  assert.ok(v.x > 103 && v.y < 1.2);
+});
+test("Boots slip down a steep face and stand still elsewhere", () => {
+  const v = { x: 99, z: 96.6 };
+  v.y = elevation(v.x, v.z);
+  assert.ok(tooSteep(v.x, v.z));
+  const step = slip(v, 1 / 60, {});
+  assert.ok(elevation(v.x + step.x, v.z + step.z) < v.y - (steepest * 3) / 60);
+  assert.equal(slip({ ...v, y: v.y + 1 }, 1 / 60, {}), null);
+  assert.equal(slip({ x: 80, y: 0, z: 80 }, 1 / 60, {}), null);
+});
+test("Bots plan around steep ground without losing any part of the map", () => {
+  const nav = navigation([], tooSteep);
+  assert.ok(!nav.open(99, 96.5) && nav.open(99, 99));
+  for (const { x, z } of [...places, ...spawnPoints])
+    assert.ok(nav.route({ x: 0, z: 0 }, { x, z }), x + "," + z);
 });
