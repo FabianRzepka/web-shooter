@@ -26,7 +26,7 @@ You enter at one of eight points along the edge of the map, drawn for each raid.
 
 Each raid draws 35 containers from 74 places, so a crate you found last time may be missing. Most stand inside the locations: medical supplies in the Hospital, tools in the Works, weapons in the Barracks. The rest are caches in the woods and between the hills. About one raid in three has a gold zone, one location drawn at random. The map shows it in gold, its containers hold more, and rivals like to go there.
 
-In the Bunker one of three back rooms, a different one each raid, stays behind a sealed door. A **Bunker keycard** opens it once. Guards of the Hospital, the Works and the Depot rarely carry one (4% each, 8% in the gold zone), and a card you extract with works in any later raid. Swiping it starts a 20-second alarm: the guards who are left come to the door and three more run in from outside. The room holds a case with valuables worth about 137,000 credits on average.
+In the Bunker one of three back rooms, a different one each raid, stays behind a sealed door. A **Bunker keycard** opens it once. Guards of the Hospital, the Works and the Depot rarely carry one (4% each, 8% in the gold zone), and a card you extract with works in any later raid. Swiping it starts a 20-second alarm: the guards who are left come to the door and five more run in from outside. The room holds a case with valuables worth about 137,000 credits on average.
 
 Two abandoned cabins stand away from the locations, one south-west and one north-east of the Depot. Enter them from the south. Each weapon case holds a Spark AR, Ember K7 or Honey Badger with matching ammunition. Patrols do not visit the cabins. Use the concrete barriers and parked vehicles for cover when crossing the outpost. Approach the back of a Humvee and press **E** to search its trunk, a grid of 6 × 2 cells.
 
@@ -44,7 +44,7 @@ Both groups look for cover, peek and try to flank. They turn towards a target be
 
 Buy a **Golden key** in **Shop → Valuables** for 200,000 credits from level 32. Move it from the Stash to your backpack before deployment. Medical, maintenance, armory and supply crates outside the barracks each have a 0.4% chance of containing a key. A key found in the field works immediately.
 
-Carrying the key marks the safe on the HUD and map. Go northwest to **North Military Base**. Use the south gate beside the Humvee, the east gate by the tower or the breach in the western fence. The armory and aid tents flank the barracks. Enter **B–09** from the south and take the stairs to the upper floor. Turn right at the landing. Press **E** at the safe. Select a tooth with **← / →** and adjust its height with **↑ / ↓** to align its tip with the white line. Press **Enter** to turn the key or **Esc** to cancel. A correct fit consumes one key and triggers a 30-second alarm. Three reinforcements approach from separate directions. Return to the open safe and press **E** to collect its contents. Extract and sell the two gold bars for 150,000 credits each.
+Carrying the key marks the safe on the HUD and map. Go northwest to **North Military Base**. Use the south gate beside the Humvee, the east gate by the tower or the breach in the western fence. The armory and aid tents flank the barracks. Enter **B–09** from the south and take the stairs to the upper floor. Turn right at the landing. Press **E** at the safe. Select a tooth with **← / →** and adjust its height with **↑ / ↓** to align its tip with the white line. Press **Enter** to turn the key or **Esc** to cancel. A correct fit consumes one key and triggers a 30-second alarm. Five reinforcements approach from separate directions: three climb to the safe and two hold the yard in front of the door. Return to the open safe and press **E** to collect its contents. Extract and sell the two gold bars for 150,000 credits each.
 
 Your profile is local to this browser and origin. Credits from earlier builds are imported on first use. Offline files and hosted versions may use different browser storage. If storage is unavailable, the profile lasts only for this session. Use one game tab at a time.
 
@@ -60,6 +60,7 @@ Your profile is local to this browser and origin. Credits from earlier builds ar
 | 2 | Select the pistol, or fists when no pistol is equipped |
 | 3 | Put the weapon away and fight with fists, or with the combat knife when one is equipped. Press again to bring the same weapon back. |
 | 4, 5, 6 | Use medkit, plate or bandage. Drag supplies to rearrange these slots. Press X to cancel. |
+| G, 7 | Take out a frag grenade. Hold the left mouse button to draw the arm back and let go to throw, or just click. The right one changes between a far and a near throw. G again, 1, 2 or 3 put it away unused. |
 | R | Reload |
 | M | Open or close the raid map. The raid pauses while the map is open. |
 | E, Tab | Search a container, open or close inventory |
@@ -79,6 +80,11 @@ Mouse lock allows continuous rotation. If the browser blocks it, move the cursor
 - Repair kits take two cells. Find one in a maintenance crate or buy one in the shop. During a raid, drag it onto your equipped helmet or right-click it and select **Use** to fully restore a damaged helmet in 6 seconds. Destroyed helmets are lost.
 - A combat knife goes into its own slot beside quick use and replaces the fists: 55 damage instead of 30, a reach of 1.75 m instead of 1.52 m and 0.6 seconds between attacks. Two hits to the torso stop a target without a vest. Buy it in the shop or look in lockers, armory crates and supply crates.
 - A medkit restores up to 50 health in 3 seconds. One plate fills one slot in 2 seconds. Movement slows to 25% while using supplies. Items are consumed only on completion. Cancel with X, the same shortcut, sprint, jump, aim, fire, reload, switching weapons or opening the inventory. Using an item directly from a chest requires staying near it.
+
+- A frag grenade is drawn first and thrown when you let go of the button. The far throw goes overhand, the near one from below and less than half as far. A dotted arc shows its way and a ring the place where it ends. It explodes 2.6 seconds after it leaves the hand, kills within about 3 m and hurts up to 7 m away, the thrower too. A quick slot holds two. Bots run from it. It is a rare find in raids: in the barracks safe, the sealed room of the bunker, supply drops and, seldom, armory crates or the packs of rivals. The firing range has no limit on grenades. Team deathmatch has none.
+- An energy drink takes 1.6 seconds and gives 40 more stamina with 50% faster recovery for 90 seconds. Find one in most containers or make two from Antibiotics in the base.
+- The Extended mag holds 45 rounds for the Spark and the Ember, with 20% longer reloads and 10% slower aiming while it is loaded. R takes the magazine with the most rounds. Click another magazine in the inventory to choose it. **Unload** on the weapon card takes the magazine out.
+- One raid in five has a supply drop about halfway through. Violet smoke and the map show where the crate lands.
 
 ## Combat feedback
 

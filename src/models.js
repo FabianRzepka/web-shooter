@@ -403,6 +403,23 @@ export function rifle(parent, variant) {
       chipModel(id, part).position.set(...chipPlaces[variant]);
       part.visible = false;
     }
+  // The extended magazine is the same one with a longer foot.
+  let foot = null;
+  function longFoot() {
+    const at = geometry.Magazine.attributes.position;
+    geometry.Magazine.computeBoundingBox();
+    const { min, max } = geometry.Magazine.boundingBox;
+    let from = Infinity,
+      to = -Infinity;
+    for (let i = 0; i < at.count; i++)
+      if (at.getY(i) < min.y + 0.03) {
+        from = Math.min(from, at.getZ(i));
+        to = Math.max(to, at.getZ(i));
+      }
+    const part = box(magazine, 0x23282c, 0, min.y - 0.022, (from + to) / 2 - 0.006, (max.x - min.x) * 1.04, 0.062, (to - from) * 0.96, 0.004);
+    box(part, 0xb98a35, 0, -0.012, 0, (max.x - min.x) * 1.06, 0.008, (to - from) * 0.98);
+    return part;
+  }
   let ringed = null;
   const showBands = () => {
     for (const name in bands)
@@ -429,6 +446,10 @@ export function rifle(parent, variant) {
       if (variant !== 1 && !plain && skin.mask & 1)
         trim ??= fieldTrim(root, variant);
       if (trim) trim.visible = !plain && !!(skin.mask & 1);
+    },
+    extend(on) {
+      if (on) foot ??= longFoot();
+      if (foot) foot.visible = on;
     },
     update(slots = {}) {
       for (const [name, node] of Object.entries(parts))

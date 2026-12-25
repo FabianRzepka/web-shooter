@@ -2,7 +2,9 @@ import {
   FISTS,
   spare,
   magRounds,
+  gunCap,
   perk,
+  staminaMax,
   plateHP,
   items,
   mounts,
@@ -68,6 +70,8 @@ const shapes = {
   ammo: '<path d="M4 27V10L7 4 10 10V27ZM13 27V7L16 1 19 7V27ZM22 27V10L25 4 28 10V27ZM4 28H28V31H4Z"/>',
   bandage:
     '<g transform="rotate(-45 16 16)"><rect x="1" y="9" width="30" height="14" rx="6" fill="#ffe1b3"/><rect x="10" y="10" width="12" height="12" rx="2" fill="#fff"/><path fill="#dc4141" d="M15 12h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></g>',
+  frag: '<path fill-rule="evenodd" d="M12 2H20V5H26V8L23 9V17H20V8H12ZM16 10A10 10 0 1 1 15.9 10ZM10 18V20H22V18ZM10 23V25H22V23Z"/>',
+  can: '<path fill-rule="evenodd" d="M10 1H22V4L25 7V26L22 31H10L7 26V7L10 4ZM17 9L11 19H15L14 26 21 15H17Z"/>',
   repair:
     '<path fill="#ffc15a" d="M2 25l13-13a9 9 0 0 1 11-11l-6 6 5 5 6-6a9 9 0 0 1-11 11L7 30z"/><circle cx="7" cy="25" r="2" fill="#343742"/>',
   med: '<rect x="1" y="8" width="30" height="21" rx="4" fill="#ff5750"/><path d="M9 9V4H23V9H20V7H12V9ZM13 11H19V15H23V21H19V25H13V21H9V15H13Z"/>',
@@ -162,7 +166,7 @@ export function plateMeter(vest) {
     "</em>"
   );
 }
-export function gear(p, supply) {
+export function gear(p, supply, fragOut = false) {
   $("timer").textContent = [Math.floor(p.time / 60), Math.floor(p.time % 60)]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
@@ -202,33 +206,38 @@ export function gear(p, supply) {
     $("bleeding").textContent =
       "BLEEDING · [" + (quickItems.indexOf("bandage") + quickKey) + "] Bandage";
   $("lifeNum").textContent = p.hp;
-  $("count").textContent = p.ammo[p.index] ?? "";
+  // A grenade in the hand shows how many are left, without end on the range.
+  const endless = p.reserve[0] === Infinity;
+  $("count").textContent = fragOut ? (endless ? "∞" : p.frag) : (p.ammo[p.index] ?? "");
   $("stock").textContent =
-    p.index === FISTS ? "" : spare(p) === Infinity ? "∞" : spare(p);
+    p.index === FISTS || fragOut ? "" : spare(p) === Infinity ? "∞" : spare(p);
   const gun = arms[p.index],
-    rounds = p.ammo[p.index];
+    rounds = p.ammo[p.index],
+    size = gunCap(p, p.index);
   // One mark per magazine, as high as it is full.
-  const marks = spare(p) === Infinity ? [] : magRounds(p),
-    look = p.index + ":" + marks.join();
+  const marks = fragOut || spare(p) === Infinity ? [] : magRounds(p),
+    tallest = Math.max(size, ...marks),
+    look = p.index + ":" + size + ":" + marks.join();
   if ($("mags").dataset.look !== look) {
     $("mags").dataset.look = look;
     $("mags").innerHTML =
       marks
         .slice(0, 6)
-        .map((n) => '<i style="--full:' + n / gun.capacity + '"></i>')
+        .map((n) => '<i style="--full:' + n / tallest + '"></i>')
         .join("") + (marks.length > 6 ? "<b>+" + (marks.length - 6) + "</b>" : "");
   }
-  $("ammo").dataset.level = !gun
+  $("ammo").dataset.level = !gun || fragOut
     ? ""
     : rounds === 0
       ? "empty"
-      : rounds <= gun.capacity * 0.2
+      : rounds <= size * 0.2
         ? "low"
         : "";
-  nameGun(gun?.name ?? items[p.worn.melee]?.name ?? "Fists");
-  const breath = perk(p, "stamina");
+  nameGun(fragOut ? items.frag.name : gun?.name ?? items[p.worn.melee]?.name ?? "Fists");
+  const breath = staminaMax(p);
   $("stamina").style.width = (100 * p.stamina) / breath + "%";
   $("stamina").classList.toggle("tired", p.exhausted);
+  $("stamina").classList.toggle("boosted", p.boost > 0);
   $("stamina").closest(".line").classList.toggle("rested", p.stamina >= breath);
   $("helmetStatus").hidden = !p.worn.helmet;
   $("vestStatus").hidden = !p.worn.vest;
@@ -246,10 +255,11 @@ export function gear(p, supply) {
     ...quickItems,
     ...quickItems.map((id) => p[id]),
     !!slotArt,
+    !!fragOut,
   ].join();
   if ($("slots").dataset.key === key) return;
   $("slots").dataset.key = key;
-  const active = p.index === FISTS ? 2 : p.index === 1 ? 1 : 0;
+  const active = fragOut ? -1 : p.index === FISTS ? 2 : p.index === 1 ? 1 : 0;
   const knife = items[p.worn.melee];
   $("slots").innerHTML = [
     weaponSlot(0, p.primary, active === 0, p.mods?.[p.primary]),
@@ -263,8 +273,10 @@ export function gear(p, supply) {
       "</div>",
     ...quickItems.map(
       (id, i) =>
-        '<div class="slot"><span>' +
-        (i + quickKey) +
+        '<div class="slot' +
+        (id === "frag" && fragOut ? " active" : "") +
+        '"><span>' +
+        (id === "frag" ? "G" : i + quickKey) +
         "</span>" +
         icon(items[id].icon) +
         "<b>" +
@@ -446,7 +458,7 @@ export function mapDraw(trees) {
     t.stroke();
   }
   const mini = $("map").getContext("2d");
-  return function (x, z, yaw, exit, golden, markSafe, canvas) {
+  return function (x, z, yaw, exit, golden, markSafe, canvas, drop = null) {
     const full = !!canvas,
       c = full ? canvas.getContext("2d") : mini;
     c.save();
@@ -544,6 +556,26 @@ export function mapDraw(trees) {
       c.fill();
       c.fillRect(-0.49, -0.42, 0.98, 2.18);
       c.restore();
+    }
+    if (drop) {
+      c.save();
+      c.translate(drop.x, drop.z);
+      c.fillStyle = "#c98bff";
+      c.strokeStyle = "#2a1540";
+      c.lineWidth = 0.7;
+      // A small parachute over a crate.
+      c.beginPath();
+      c.arc(0, -1.2, 4, Math.PI, 0);
+      c.lineTo(1.7, 2);
+      c.lineTo(-1.7, 2);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = "#fff4d0";
+      c.fillRect(-1.6, 1.6, 3.2, 2.6);
+      c.strokeRect(-1.6, 1.6, 3.2, 2.6);
+      c.restore();
+      if (full) tag("SUPPLY DROP", drop.x, drop.z - 8, "#dcb4ff");
     }
     for (const point of exits) {
       c.save();

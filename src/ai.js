@@ -22,6 +22,9 @@ export function deployment(rng = Math.random) {
     ),
   };
 }
+// How far a fighter on alert looks for the opponent. The rifle with a scope
+// reaches across the open ground. Team matches keep their own distance.
+export const alertSight = (b) => (b.team ? 33 : b.weaponIndex === 2 ? 90 : 50);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const location = (b) => b.root.position;
 export function hostile(a, b) {
@@ -137,7 +140,7 @@ export function tactics(
       if (t.hp <= 0 || !hostile(b, t)) continue;
       if (b.target && b.lock > 0 && b.target !== t) continue;
       const at = location(t);
-      const range = b.alert ? 33 : b.raider ? 26 : 22;
+      const range = b.alert ? alertSight(b) : b.raider ? 26 : 22;
       const d = (at.x - q.x) ** 2 + (at.z - q.z) ** 2 + (at.y - q.y) ** 2;
       // A distant, silent opponent behind a patrol is not instantly spotted.
       if (!b.alert && d > 8 * 8) {
@@ -526,5 +529,19 @@ export function tactics(
     b.aim += ((b.alert ? 0.6 : 0) - b.aim) * (1 - Math.exp(-7 * dt));
     return b.visible && b.order !== "hide" ? b.target : null;
   }
-  return { update, sees, nav };
+  // A live grenade: run for the first open spot that puts ground in between.
+  function flee(b, from) {
+    if (b.hp <= 0 || b.route || b.crossing?.length) return false;
+    const q = location(b),
+      away = Math.atan2(q.z - from.z, q.x - from.x);
+    for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+      const spot = {
+        x: Math.round((q.x + Math.cos(away + turn) * 7) * 2) / 2,
+        z: Math.round((q.z + Math.sin(away + turn) * 7) * 2) / 2,
+      };
+      if (nav.open(spot.x, spot.z) && travel(b, "flank", spot, 14)) return true;
+    }
+    return false;
+  }
+  return { update, sees, nav, flee };
 }

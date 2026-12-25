@@ -12,12 +12,14 @@ import {
   count,
   looseSupplies,
   quickItems,
+  treatments,
   quickKey,
   quickMax,
   perk,
   magSlots,
   magOf,
   roundsIn,
+  canReload,
   loadPace,
   weightLimit,
   carried,
@@ -105,7 +107,7 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
     "<header>" +
     items[source.item].name +
     "<small>ACTIONS</small></header>" +
-    ([...looseSupplies, ...quickItems].includes(baseId(source.item)) &&
+    ([...looseSupplies, ...treatments].includes(baseId(source.item)) &&
     !loot?.global
       ? '<button data-cmd="useOne">Use</button>'
       : "") +
@@ -116,8 +118,7 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
       ? (p.ammo[items[source.item].gun] > 0
           ? '<button data-cmd="unloadGun">Unload weapon</button>'
           : "") +
-        (p.ammo[items[source.item].gun] <
-        arms[items[source.item].gun].capacity
+        (canReload(p, items[source.item].gun)
           ? '<button data-cmd="loadGun">Load magazine</button>'
           : "")
       : "") +
@@ -395,6 +396,7 @@ const bonusRows = {
   noise: ["Noise", true],
   reach: ["Range", false],
   pace: ["Bullet speed", false],
+  steady: ["Spread on the move", true],
 };
 function modStats(item) {
   return (
@@ -431,7 +433,7 @@ function showStats(p, element) {
   } else {
     const mods =
       element.dataset.act === "gun" ? p.mods : { [index]: item.mods ?? {} };
-    const gun = weapon(index, mods);
+    const gun = weapon(index, mods, element.dataset.act === "gun" ? p.loaded : null);
     const damage = [25, 60, 100]
       .map(
         (distance) =>
@@ -478,6 +480,7 @@ function equippedSlot(p, name) {
  ${dots(p.mods[i])}
  ${id ? "<b>" + p.ammo[i] + " / " + spare(p, i) + "</b>" : ""}</button>
  ${attachmentRow(p, i)}
+ ${id && p.ammo[i] > 0 && Number.isFinite(p.ammo[i]) ? '<button class="unload" data-act="unloadGun" data-gun="' + id + '" title="Take the magazine out. It goes to a free magazine slot, else to the backpack">Unload</button>' : ""}
  ${id ? '<button class="unstrap" data-act="unstrap" data-slot="' + name + '" title="Move to pack">×</button>' : ""}</div>`;
 }
 // The operator and the items that missions ask for, for the tiles below.
@@ -611,7 +614,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
   const quick = p.quickSlots
     .map(
       (id, i) =>
-        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id].icon)}</i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p)}</b></button>`,
+        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id].icon)}</i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p, id)}</b></button>`,
     )
     .join("");
   const title = base

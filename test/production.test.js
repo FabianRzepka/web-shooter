@@ -19,7 +19,7 @@ import {
   takeJob,
   upgradeModule,
 } from "../src/production.js";
-import { finds, rollSupply, supplyTypes } from "../src/loot.js";
+import { finds, moduleChance, rollSupply, supplyTypes } from "../src/loot.js";
 import { missionAt, record, spares, story } from "../src/missions.js";
 import { itemInfo, items, sellPrice, used } from "../src/rules.js";
 import { profileKey, readProfile, rememberStorage, starter } from "../src/profile.js";
@@ -102,9 +102,14 @@ test("Handguard modules wait for the last mission of Barrel", () => {
   assert.equal(before - account.credits, 20000);
   assert.equal(account.stash.length, 0);
   assert.deepEqual(takeJob(account, "workshop", 0, T0 + 12 * minute), ["rangeChip"]);
-  for (const type of Object.keys(supplyTypes))
-    for (let i = 0; i < 300; i++)
-      assert.ok(!rollSupply(type).some((id) => items[id].slot === "module"));
+  // Only the locked places hold one now and then.
+  for (const type of Object.keys(supplyTypes)) {
+    let found = 0;
+    for (let i = 0; i < 2000; i++)
+      found += rollSupply(type).some((id) => items[id].slot === "module");
+    const share = moduleChance[type] ?? 0;
+    assert.ok(Math.abs(found / 2000 - share) < (share ? 0.05 : 1e-9), type + " " + found);
+  }
 });
 
 test("Levels add places and speed, and jobs wait for each other", () => {

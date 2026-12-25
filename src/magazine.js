@@ -52,6 +52,9 @@ export function magazineMotion(chest, hold) {
       spent.geometry = mag.geometry;
       spent.material = mag.material;
       spent.visible = true;
+      spent.children.forEach((part, i) => {
+        part.visible = !!mag.children[i]?.visible;
+      });
       spent.scale.copy(hold.scale);
       const tumble = Math.max(0, age - 0.07);
       spent.quaternion.copy(rotation);

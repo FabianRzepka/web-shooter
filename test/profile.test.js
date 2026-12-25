@@ -25,7 +25,7 @@ const newer = () => {
 
 test("A save with things from another build loads and keeps everything this one knows", () => {
   const account = load(newer());
-  assert.deepEqual(account.kit.quickSlots, ["bandage", "med", "armor"]);
+  assert.deepEqual(account.kit.quickSlots, ["bandage", "med", "armor", "frag"]);
   assert.deepEqual(account.kit.bag, ["coin"]);
   assert.deepEqual(account.kit.pockets, []);
   assert.deepEqual(account.kit.mags, []);
@@ -84,4 +84,18 @@ test("A sniper with a part from another build waits whole instead of stopping th
   assert.deepEqual([...read.stash], ["coin"]);
   assert.deepEqual(read.kit.mods[2], { muzzle: "phantom" });
   assert.deepEqual([...read.aside].sort(), ["futureSight", "summit+futureSight+silencer"]);
+});
+
+test("Grenades from the bench of an earlier build come home, waiting or still in the queue", () => {
+  const account = starter();
+  account.aside = ["frag", "frag"];
+  account.base.jobs.production = [
+    { key: "frag", time: 480000, ends: 1, out: ["frag", "frag"] },
+  ];
+  const next = load(account);
+  assert.equal(next.aside, undefined);
+  const count = (list) =>
+    list.reduce((n, id) => n + (id === "frag" ? 1 : +(id.match(/^frag~(\d+)$/)?.[1] ?? 0)), 0);
+  assert.equal(count(next.stash), 2);
+  assert.equal(count(next.base.jobs.production.flatMap(({ out }) => out)), 2);
 });

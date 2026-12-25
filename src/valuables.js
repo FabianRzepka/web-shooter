@@ -71,6 +71,36 @@ const models = {
     block(0x2f9e63, 0, -0.12, 0.305, 0.07, 0.24, 0.02);
     block(0x2f9e63, 0, -0.12, 0.305, 0.24, 0.07, 0.02);
   },
+  energyDrink(g, block, tube) {
+    tube(0x1b2f8f, 0, -0.02, 0, 0.3, 0.86);
+    tube(0xf0c419, 0, 0.02, 0, 0.305, 0.4);
+    cyl(g, 0xc9d2d6, 0, 0.45, 0, 0.25, 0.3, 0.09, 32);
+    cyl(g, 0xc9d2d6, 0, -0.48, 0, 0.3, 0.24, 0.07, 32);
+    tube(0x9aa6ac, 0, 0.5, 0, 0.25, 0.02);
+    block(0xdfe6e9, 0, 0.52, 0.06, 0.1, 0.02, 0.2);
+    block(0x1b2f8f, 0.045, 0.1, 0.305, 0.08, 0.2, 0.02).rotation.z = -0.45;
+    block(0x1b2f8f, -0.045, -0.05, 0.305, 0.08, 0.2, 0.02).rotation.z = -0.45;
+    block(0x1b2f8f, 0, 0.025, 0.305, 0.2, 0.06, 0.02);
+  },
+  frag(g, block, tube) {
+    ball(g, 0x4c5a38, 0, -0.14, 0, 0.36);
+    for (const y of [-0.32, -0.14, 0.04]) tube(0x39452b, 0, y, 0, y === -0.14 ? 0.368 : 0.325, 0.035);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI;
+      block(0x39452b, 0, -0.14, 0, 0.735, 0.03, 0.03).rotation.y = a;
+    }
+    tube(0xd9b13a, 0, 0.17, 0, 0.2, 0.05);
+    tube(0x7f898e, 0, 0.28, 0, 0.13, 0.2);
+    block(0xa9b3b7, 0.02, 0.41, 0, 0.3, 0.07, 0.13);
+    const lever = block(0xa9b3b7, 0.29, 0.13, 0, 0.05, 0.6, 0.12);
+    lever.rotation.z = 0.3;
+    const ring = new T.Mesh(
+      new T.TorusGeometry(0.12, 0.02, 8, 24),
+      new T.MeshStandardMaterial({ color: 0xd6dcde }),
+    );
+    ring.position.set(-0.23, 0.3, 0.05);
+    g.add(ring);
+  },
   tag(g, block) {
     for (const [x, z, turn] of [[-0.12, -0.05, 0.16], [0.14, 0.06, -0.12]]) {
       const plate = new T.Group();

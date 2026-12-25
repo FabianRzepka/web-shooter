@@ -20,9 +20,9 @@ test("Modules fit every gun with a handguard, in a slot of their own", () => {
 
 test("A module changes only what its text says", () => {
   const changes = {
-    rangeChip: { reach: 1.2, pace: 1.15, adsSpeed: 0.88 },
-    quickChip: { adsSpeed: 1.12, reach: 0.8 },
-    stableChip: { kick: 0.88, adsSpeed: 0.92 },
+    rangeChip: { reach: 1.2, pace: 1.15, adsSpeed: 0.75 },
+    quickChip: { adsSpeed: 1.25, raise: 1.15, reach: 0.8, kick: 1.08 },
+    stableChip: { kick: 0.85, adsSpeed: 0.8, steady: 1.25 },
   };
   for (const gun of [0, 2, 3, 4])
     for (const id of chips) {
@@ -30,7 +30,14 @@ test("A module changes only what its text says", () => {
         now = fitted(gun, id);
       for (const key of Object.keys(now))
         if (typeof now[key] === "number")
-          assert.ok(Math.abs(now[key] - bare[key] * (changes[id][key] ?? 1)) < 1e-9, id + " " + key);
+          assert.ok(
+            Math.abs(
+              now[key] -
+                bare[key] *
+                  (gun === 4 && key === "reach" && id === "rangeChip" ? 1.1 : (changes[id][key] ?? 1)),
+            ) < 1e-9,
+            id + " " + key,
+          );
     }
 });
 

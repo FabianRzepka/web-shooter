@@ -39,7 +39,7 @@ const main = [
   item(12, "scope"),
   item(13, "comp"),
   item(14, "chestRig"),
-  item(15, "ak"),
+  item(15, "ak", "bigMag"),
   item(16, "pack"),
   look(17, "outfit", "Concrete"),
   item(18, "silencer"),

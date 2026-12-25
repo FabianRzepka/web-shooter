@@ -13,9 +13,9 @@ function plate(t) {
 }
 
 const footsteps = ["step", "stepGrass", "stepConcrete", "stepMetal"];
-const lengths = { break: 0.14, ownBreak: 0.32 };
+const lengths = { break: 0.14, ownBreak: 0.32, blast: 1.7, plane: 9 };
 const loudShots = new Set([
-  "akShot", "sparkShot", "badgerShot", "pulse", "pistol", "ridgeShot",
+  "akShot", "sparkShot", "badgerShot", "pulse", "pistol", "ridgeShot", "blast",
 ]);
 const quietShots = new Set([
   "akQuiet", "sparkQuiet", "badgerQuiet", "quiet", "ridgeQuiet",
@@ -157,6 +157,28 @@ export function synthesize(kind, rate = 44100, random = Math.random) {
         (n - mid) * tick(0, 420) * 1.6 +
         (mid - low) * tick(0.001, 160) * 0.9 +
         0.18 * Math.sin(tau * 3100 * t) * tick(0, 300);
+    } else if (kind === "plane") {
+      // Propellers that come closer, pass over and leave with a lower pitch.
+      const near = Math.exp(-(((t - 4.2) / 2) ** 2)),
+        hz = 78 - 11 * Math.tanh((t - 4.2) * 0.9);
+      phase += (tau * hz) / rate;
+      sample =
+        (0.4 * Math.sin(phase) +
+          0.24 * Math.sin(2.01 * phase) +
+          0.13 * Math.sin(3.03 * phase + 0.6) +
+          1.3 * low +
+          0.35 * (body - low)) *
+        near *
+        (0.85 + 0.15 * Math.sin(tau * 7.3 * t));
+    } else if (kind === "blast") {
+      // A grenade: a hard crack, a falling boom and rubble that rolls out.
+      phase += (tau * (34 + 120 * Math.exp(-t * 26))) / rate;
+      sample =
+        2.2 * (n - mid) * tick(0, 95) +
+        1.5 * (mid - low) * tick(0.004, 26) +
+        1.5 * Math.sin(phase) * tick(0.002, 7) +
+        5.5 * low * tick(0.01, 4.4) +
+        1.1 * (body - low) * tick(0.05, 5) * (0.7 + 0.3 * Math.sin(t * 61));
     } else if (kind === "thud") {
       // A round slapping into dirt or cover beside the player.
       sample =
@@ -307,6 +329,8 @@ export function mixer(ctx, recordings = {}) {
     "whiz",
     "snap",
     "thud",
+    "blast",
+    "plane",
   ])
     clips.set(name, makeClip(name));
   for (const [name, url] of Object.entries(recordings)) {

@@ -92,8 +92,8 @@ export function starter(credits = 0) {
 }
 // Quick slots and pockets above the limit give their surplus to the stash.
 export function fitQuick(kit, stash, perks) {
-  const limit = quickMax({ perks });
   for (const id of quickItems) {
+    const limit = quickMax({ perks }, id);
     let extra = Math.max(0, (kit[id] ?? 0) - limit);
     if (extra) kit[id] = limit;
     for (; extra > 0; extra -= stackLimit) {
@@ -117,6 +117,7 @@ export function kitOf(p) {
     cells,
     med,
     bandage,
+    frag = 0,
     quickSlots,
     armor,
     primary,
@@ -124,6 +125,7 @@ export function kitOf(p) {
     index,
     reserve,
     ammo,
+    loaded = [],
     issued,
     mags = [],
   } = p;
@@ -137,12 +139,14 @@ export function kitOf(p) {
       cells,
       med,
       bandage,
+      frag,
       quickSlots,
       mags,
       armor,
       primary,
       sidearm,
       ammo,
+      loaded,
       issued,
       index,
       reserve,

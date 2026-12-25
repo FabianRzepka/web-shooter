@@ -97,8 +97,8 @@ test("Quick items swap positions and retain their binding after a lost raid", ()
   account.kit = kitOf(p);
   deploy(account);
   settle(account, p, false);
-  assert.deepEqual(operator(account).quickSlots, ["bandage", "med", "armor"]);
-  assert.deepEqual(fresh().quickSlots, ["med", "armor", "bandage"]);
+  assert.deepEqual(operator(account).quickSlots, ["bandage", "med", "armor", "frag"]);
+  assert.deepEqual(fresh().quickSlots, ["med", "armor", "bandage", "frag"]);
 });
 
 test("Repair kit needs two cells and is spent only after repairing a worn helmet", () => {

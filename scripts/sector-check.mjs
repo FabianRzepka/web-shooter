@@ -324,7 +324,7 @@ try {
     const s = debugGame.state;
     return [s.safe.phase, s.p.bag, s.bots.filter((b) => b.hp > 0).length];
   });
-  assert.deepEqual(alarm, ["opening", [], 22]);
+  assert.deepEqual(alarm, ["opening", [], 24]);
   await snap("alarm");
   const report = await run(() => {
     const s = debugGame.state,
@@ -345,7 +345,9 @@ try {
   });
   console.log("Reinforcements", JSON.stringify(report));
   assert.deepEqual(report.slice(0, 2), ["opening", 0]);
-  assert.ok(report[2].every(([i, n, xyz]) => i === n && xyz[1] === 3.6));
+  // Three climb to the safe and two hold the yard.
+  assert.ok(report[2].every(([i, n]) => i === n));
+  assert.deepEqual(report[2].map(([, , xyz]) => xyz[1]), [3.6, 3.6, 3.6, 0, 0]);
   // Let one guard fire before resuming the controlled looting scenario.
   assert.ok(
     await run(() => {

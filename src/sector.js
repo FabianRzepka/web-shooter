@@ -228,7 +228,25 @@ export const alarmRoutes = [
     [-22, -80],
     [-53, -80],
   ],
-].map((path, i) => [...path, [-53, -82], [-53, -92.6], [-52 + i * 1.6, -92]]);
+]
+  .map((path, i) => [...path, [-53, -82], [-53, -92.6], [-52 + i * 1.6, -92]])
+  // Two more hold the yard in front of the only door.
+  .concat([
+    [
+      [-14, -112],
+      [-15.5, -103.5],
+      [-25, -83.5],
+      [-41.5, -82],
+      [-50, -79],
+    ],
+    [
+      [-20, -62],
+      [-28, -64],
+      [-36, -67],
+      [-48, -68],
+      [-56, -78],
+    ],
+  ]);
 // A gallery can only be entered through its mouth. Both far ends are sealed.
 export function withinSector(v, dx, dz, r) {
   const x = v.x + dx,
@@ -285,6 +303,8 @@ export const backupPosts = [
   [48, 66],
   [98, 48],
   [46, 82],
+  [110, 60],
+  [40, 46],
 ];
 export function tickSafe(safe, dt) {
   if (safe.phase !== "opening") return false;

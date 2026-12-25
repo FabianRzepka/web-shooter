@@ -45,8 +45,10 @@ export const recipes = {
     recipe("badgerMag", 2, { weaponParts: 1 }),
     recipe("energy", 2, { weaponParts: 1 }),
     recipe("ridge", 4, { weaponParts: 1 }),
+    recipe("energyDrink", 2, { antibiotics: 1 }),
     recipe("repair", 1, { weaponParts: 1, wire: 1 }, 2),
     recipe("armor", 3, { weaponParts: 2, wire: 1 }, 2),
+    recipe("bigMag", 1, { weaponParts: 2 }, 2),
     // No shop has it.
     recipe("surgicalKit", 1, { antibiotics: 2, blood: 2 }, 3),
   ],
@@ -68,7 +70,7 @@ export const crates = {
 };
 export const cratePool = {
   grey: ["wire", "oil", "energy", "pulse", "badgerMag"],
-  green: ["med", "bandage", "weaponParts", "weaponParts", "blood", "antibiotics", "reflex", "lightStock"],
+  green: ["med", "bandage", "weaponParts", "weaponParts", "blood", "antibiotics", "energyDrink", "reflex", "lightStock"],
   blue: ["gear", "cpu", "cpu", "lens", "powerCell", "repair", "comp", "angle"],
   violet: ["watch", "drive", "surgicalKit", "silverCase", "scope", "silencer", "grip", "quickBolt"],
   gold: ["documents", "greenDot", "phantom", "heavyStock"],
