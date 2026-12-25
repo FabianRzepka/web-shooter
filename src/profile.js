@@ -246,6 +246,12 @@ function setAside(profile) {
       cells.forEach((id, i) => {
         if (id && !known(id)) cells[i] = null;
       });
+  // A load of the drone and what a bench is making hold items too.
+  const { drone } = profile.base ?? {};
+  if (Array.isArray(drone?.load)) drone.load = sift(drone.load);
+  for (const jobs of Object.values(profile.base?.jobs ?? {}))
+    if (Array.isArray(jobs))
+      for (const job of jobs) if (Array.isArray(job?.out)) job.out = sift(job.out);
   for (const slots of [kit.worn, ...(Array.isArray(kit.mods) ? kit.mods : [])])
     for (const [slot, id] of Object.entries(slots ?? {}))
       if (id && !sift([id]).length) delete slots[slot];

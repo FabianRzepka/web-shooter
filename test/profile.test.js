@@ -71,3 +71,17 @@ test("A sniper with a part from another build waits whole instead of stopping th
   assert.deepEqual(read.kit.mods[2], { muzzle: "phantom" });
   assert.deepEqual([...read.aside].sort(), ["futureSight", "summit+futureSight+silencer"]);
 });
+
+test("Unknown things in a queue of the base wait too, and known jobs go on", () => {
+  const account = starter();
+  account.base.jobs.production = [
+    { key: "futureBomb", time: 480000, ends: 5e11, out: ["futureBomb", "futureBomb"] },
+    { key: "med", time: 480000, ends: 5e11, out: ["med"] },
+  ];
+  account.base.drone.load = ["coin", "futureThing"];
+  const next = load(account);
+  assert.deepEqual([...next.aside].sort(), ["futureBomb", "futureBomb", "futureThing"]);
+  assert.deepEqual(next.base.drone.load, ["coin"]);
+  assert.deepEqual(next.base.jobs.production.map(({ out }) => out), [["med"]]);
+  assert.deepEqual(load(next).aside, next.aside);
+});
