@@ -29,6 +29,26 @@ export function aimedShot(type, origin, point, power, gun) {
   delta.y += 0.5 * fall * duration * duration;
   return projectile(type, origin, delta, power, gun);
 }
+// The camera stands beside the gun, so a round that meets the sight line only at
+// the target can hit things next to it on the way. Through a scope the round
+// joins the sight line this many metres past the muzzle and stays on it.
+export const joinDistance = 6;
+// `direction` is a unit vector from the eye, `range` the distance to what it
+// meets. `clear(from, direction, length)` tells if the way to the line is free.
+// Returns null when the target or cover is nearer, for a shot from the muzzle.
+export function scopedShot(type, origin, eye, direction, range, power, gun, clear) {
+  const along = origin.clone().sub(eye).dot(direction) + joinDistance;
+  if (range <= along) return null;
+  const start = eye.clone().addScaledVector(direction, along),
+    way = start.clone().sub(origin),
+    length = way.length();
+  if (!clear(origin, way.normalize(), length)) return null;
+  const point = eye.clone().addScaledVector(direction, range);
+  const shot = aimedShot(type, start, point, power, gun);
+  shot.travelled = length;
+  shot.range -= length;
+  return shot;
+}
 // Sweep the entire segment so thin objects are still hit between rendered frames.
 export function advance(shot, dt, trace) {
   const delta = shot.velocity.clone().multiplyScalar(dt);
