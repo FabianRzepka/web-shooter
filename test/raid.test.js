@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
-import { aimedShot, projectile, advance, zoneDamage } from "../src/flight.js";
+import { aimedShot, projectile, advance, scopedShot, zoneDamage } from "../src/flight.js";
 import {
   footCycle,
   spreadRadius,
@@ -205,6 +205,25 @@ test("Stash lanes survive a reload and loose rounds become magazines", async () 
   assert.equal(loaded.stash.filter((id) => id === "ridge" || id.startsWith("ridge~")).length, 1);
 });
 
+test("A round through a scope stays on the sight line on the way to the target", () => {
+  const eye = new Vector3(0, 1.6, 0),
+    ahead = new Vector3(0, 0, -1),
+    free = () => true;
+  for (const side of [-1, 1]) {
+    const muzzle = new Vector3(side * 0.5, 1.38, -3);
+    const shot = scopedShot(2, muzzle, eye, ahead, 50, 90, undefined, free);
+    assert.equal(shot.position.z, -9);
+    assert.ok(Math.abs(shot.range + shot.travelled - 170) < 1e-9);
+    while (shot.position.z > -50) {
+      const left = (shot.position.z + 50) / -shot.velocity.z;
+      advance(shot, Math.max(1e-5, Math.min(1 / 240, left)), empty);
+      assert.ok(Math.hypot(shot.position.x, shot.position.y - 1.6) < 0.02);
+    }
+    // Cover beside the muzzle and near targets keep the shot from the muzzle.
+    assert.equal(scopedShot(2, muzzle, eye, ahead, 50, 90, undefined, () => false), null);
+    assert.equal(scopedShot(2, muzzle, eye, ahead, 8, 90, undefined, free), null);
+  }
+});
 test("The sight stays centred from either camera shoulder", () => {
   for (const type of [0, 1, 2])
     for (const side of [-1, 1])

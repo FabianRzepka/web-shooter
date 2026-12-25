@@ -142,7 +142,7 @@ import {
   toggleHands,
   FISTS,
 } from "./rules.js";
-import { aimedShot, advance, zoneDamage } from "./flight.js";
+import { aimedShot, advance, scopedShot, zoneDamage } from "./flight.js";
 import {
   blastNoise,
   blastPower,
@@ -2229,6 +2229,18 @@ function attack() {
 
   // Converge on the reticle plane. Close cover still intercepts the real projectile.
   const range = trace(camera.position, direction).dist;
+  const scoped =
+    usingLens() &&
+    scopedShot(
+      p.index,
+      origin,
+      camera.position,
+      direction,
+      range,
+      gun.power,
+      gun,
+      (from, way, length) => !trace(from, way, length).contact,
+    );
   const destination = direction
     .multiplyScalar(
       Math.max(
@@ -2237,7 +2249,9 @@ function attack() {
       ),
     )
     .add(camera.position);
-  shots.push(aimedShot(p.index, origin, destination, gun.power, gun));
+  shots.push(
+    scoped || aimedShot(p.index, origin, destination, gun.power, gun),
+  );
   if (!practice) stats.shots++;
   gear(p, supply, fragOut());
 }
