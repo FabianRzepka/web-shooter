@@ -99,7 +99,13 @@ import {
   pourable,
   addStack,
   baseId,
-  quickItems,
+  quickTypes,
+  inQuick,
+  placeQuick,
+  bindQuick,
+  fragsAtHand,
+  takeFrag,
+  sprintPace,
   quickKey,
   assignQuick,
   quickMax,
@@ -183,6 +189,7 @@ import {
   readProfile,
   deploy,
   fitQuick,
+  saveText,
   pocketIn,
   vaultIn,
   closeVault,
@@ -745,7 +752,7 @@ function save() {
   if (!saveEnabled) return false;
   try {
     rememberStorage(account);
-    localStorage.setItem(profileKey, JSON.stringify(account));
+    localStorage.setItem(profileKey, saveText(account));
     return true;
   } catch {
     saveEnabled = false;
@@ -1948,7 +1955,7 @@ function clearFrags() {
 function readyFrag() {
   if (match || mode !== "play" || throwing() || p.hp <= 0) return;
   if (fragOut()) return stowFrag();
-  if (!practice && !p.frag) return message("No grenades", 0.9);
+  if (!practice && !fragsAtHand(p)) return message("No grenades", 0.9);
   if (supply) return notify("Finish the treatment first");
   if (reload > 0) return notify("Finish reloading first");
   nextGun = p.index;
@@ -2009,7 +2016,8 @@ function previewThrow() {
   arc.show(camera.position);
 }
 function releaseFrag() {
-  if (!practice) p.frag--;
+  // It may have left the backpack since it was drawn.
+  if (!practice && !takeFrag(p)) return;
   cameraStep();
   const f = launch(newFrag());
   f.model = fragModel();
@@ -2852,7 +2860,7 @@ function step(dt) {
       : aim
         ? 2.77
         : sprint
-          ? 6.45
+          ? 6.45 * (fragOut() ? 1 : sprintPace(p))
           : engaging && !handed
             ? 3.25
             : 4.13;
@@ -3593,7 +3601,7 @@ function guide() {
         ["Primary · pistol · reload", "1 · 2 · R"],
         ["Fists or knife / back to weapon", "3"],
         ["Search · inventory · map", "E · Tab · M"],
-        ["Quick use · drag to rearrange", "4 · 5 · 6 · 7"],
+        ["Quick use · choose in the inventory", "4 · 5 · 6 · 7"],
         ["Take out a grenade · put it away", "G"],
         ["Throw it: draw back · throw", "Hold LMB · let go"],
         ["Far or near throw", "RMB"],
@@ -3602,7 +3610,7 @@ function guide() {
       ]
         .map(([a, b]) => row(a, "<kbd>" + b + "</kbd>"))
         .join("") +
-      '<p class="note">Click or drag gear to equip it. Drag medkits, plates or bandages onto any quick slot. Drag a repair kit onto your helmet or right-click it. Opening your inventory pauses the raid.</p>',
+      '<p class="note">Click or drag gear to equip it. Drag any supplies onto a quick slot or right-click the slot to choose what it holds. Drag a repair kit onto your helmet or right-click it. Opening your inventory pauses the raid.</p>',
     btn("back", "Back", true),
   );
 }
@@ -3727,6 +3735,9 @@ function inventoryAction(a, i, slot, owner) {
   // The list that a dragged or clicked item lies in.
   const listOf = (act) =>
     ({ mag: p.mags, pocket: p.pockets, take: loot?.loot, bagItem: p.bag, vault: p.vault })[act];
+  // Where the supplies of a slot go when another type takes it over.
+  const quickOuts = () =>
+    loot?.global ? [account.stash, p.bag] : loot ? [p.bag, loot.loot] : [p.bag];
   if (a === "toCase") {
     openTab("base");
     return page.open("vault");
@@ -3765,7 +3776,7 @@ function inventoryAction(a, i, slot, owner) {
   if (a === "pocket") {
     const id = p.pockets?.[i];
     if (!id) return notify("Drag a small item here");
-    if (quickItems.includes(baseId(id)) && !loot && transfer(p, p.pockets, i)) return renderBag();
+    if (inQuick(p, id) && !loot && transfer(p, p.pockets, i)) return renderBag();
     if (!cargoAction(p, loot, "fast", { act: "pocket", i, item: id })) return notify("Inventory full");
     if (loot?.fx) loot.fx.visible = stocked(loot);
     return renderBag();
@@ -3801,10 +3812,19 @@ function inventoryAction(a, i, slot, owner) {
   if (a === "assignQuick") {
     const list = listOf(i.act);
     if (!i.quick && list?.[+i.i] !== i.item) return;
-    if (!i.quick && !quickRoom(p, i.item))
-      return notify("Quick slot full · max " + quickMax(p, i.item));
-    if (!assignQuick(p, i.item, slot)) return;
-    if (!i.quick) transfer(p, list, +i.i);
+    if (i.quick) {
+      if (!assignQuick(p, i.item, slot)) return;
+    } else {
+      if (!quickRoom(p, i.item))
+        return notify("Quick slot full · max " + quickMax(p, i.item));
+      if (!placeQuick(p, list, +i.i, slot, quickOuts()))
+        return notify("No room for what is in this slot");
+    }
+    if (loot?.fx) loot.fx.visible = stocked(loot);
+    return renderBag();
+  }
+  if (a === "bindQuick") {
+    if (!bindQuick(p, i, slot, quickOuts())) return notify("No room for what is in this slot");
     if (loot?.fx) loot.fx.visible = stocked(loot);
     return renderBag();
   }
@@ -3920,7 +3940,7 @@ function inventoryAction(a, i, slot, owner) {
   } else if (a === "gun") {
     if (i < 0) return notify("Drag a rifle or sniper here");
     p.index = i;
-  } else if (quickItems.includes(a)) {
+  } else if (quickTypes.includes(a)) {
     if (loot?.global) {
       if (!p[a]) return notify("No supplies in this slot");
       if (!addStack(account.stash, a)) return notify("Stash full");
@@ -3932,7 +3952,7 @@ function inventoryAction(a, i, slot, owner) {
       return notify(
         slot === "pack" ? "Free up pocket space first" : "Inventory full",
       );
-  } else if (a === "bagItem" && quickItems.includes(baseId(p.bag[i]))) {
+  } else if (a === "bagItem" && inQuick(p, p.bag[i])) {
     if (!transfer(p, p.bag, i))
       return notify("Quick slot full · max " + quickMax(p, p.bag[i]));
   } else if (a === "bagItem" && items[p.bag[i]]?.slot) {
@@ -3995,7 +4015,7 @@ function cancelSupply() {
   $("hud").classList.remove("treating");
 }
 function consume(id, list = null, index = -1, container = null) {
-  if (id === "frag") return notify("Take a grenade out with G or " + (p.quickSlots.indexOf(id) + quickKey) + ", hold the left mouse button and let go to throw");
+  if (id === "frag") return notify("Take a grenade out with G, hold the left mouse button and let go to throw");
   const next = beginSupply(p, id, list, index, container);
   if (next.error) return notify(next.error);
   if (reload > 0) return notify("Finish reloading first");

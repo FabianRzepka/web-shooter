@@ -1,5 +1,5 @@
 // Run with node scripts/balance.mjs to print the current balance tables.
-import { arms, fists, FISTS, fresh, hurt, items, itemInfo, weapon } from "../src/rules.js";
+import { arms, fists, FISTS, fresh, hurt, items, itemInfo, knifePace, weapon } from "../src/rules.js";
 import { zoneDamage } from "../src/flight.js";
 import {
   impulse,
@@ -128,6 +128,9 @@ for (const zone of ["body", "head", "legs"]) {
 line("## Melee\n");
 line(
   "An attack without a gun hits the first target straight ahead at chest height. A worn knife replaces the fists. Cells show hits to the torso / milliseconds from the first hit.\n",
+);
+line(
+  `A sprint with the knife in hand is ${Math.round((knifePace - 1) * 100)}% faster (\`knifePace\`), ${(6.45 * knifePace).toFixed(2)} m/s instead of 6.45 m/s. Fists, walking and a drawn grenade keep the usual speed. The cost of a second of sprint stays the same and the slowdown of a heavy load applies on top.\n`,
 );
 table(
   ["Attack", "Damage", "Reach (m)", "Delay (s)", "Unarmored", "Tier 1", "Tier 2", "Tier 3"],

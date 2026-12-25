@@ -100,6 +100,8 @@ A plate stops two ordinary torso hits. Each still deals 30% blunt damage without
 
 An attack without a gun hits the first target straight ahead at chest height. A worn knife replaces the fists. Cells show hits to the torso / milliseconds from the first hit.
 
+A sprint with the knife in hand is 8% faster (`knifePace`), 6.97 m/s instead of 6.45 m/s. Fists, walking and a drawn grenade keep the usual speed. The cost of a second of sprint stays the same and the slowdown of a heavy load applies on top.
+
 | Attack | Damage | Reach (m) | Delay (s) | Unarmored | Tier 1 | Tier 2 | Tier 3 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Fists | 30 | 1.52 | 0.45 | 4 / 1350 | 5 / 1800 | 7 / 2700 | 8 / 3150 |

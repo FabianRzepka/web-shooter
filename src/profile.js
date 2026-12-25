@@ -33,6 +33,9 @@ import {
   takeOff,
   loadout,
   quickItems,
+  quickTypes,
+  looseSupplies,
+  inQuick,
   quickMax,
   perk,
   mergeMags,
@@ -91,14 +94,19 @@ export function starter(credits = 0) {
   sizeStash(account);
   return account;
 }
+// How many of `n` supplies leave a quick slot as one item.
+const quickUnit = (id, n) => Math.min(items[id].stackBase ? stackLimit : 1, n);
 // Quick slots and pockets above the limit give their surplus to the stash.
 export function fitQuick(kit, stash, perks) {
-  for (const id of quickItems) {
-    const limit = quickMax({ perks }, id);
+  for (const id of quickTypes) {
+    // A type without a slot has no place on the operator.
+    const limit = inQuick(kit, id) ? quickMax({ perks }, id) : 0;
     let extra = Math.max(0, (kit[id] ?? 0) - limit);
     if (extra) kit[id] = limit;
-    for (; extra > 0; extra -= stackLimit) {
-      const spare = stackId(id, Math.min(stackLimit, extra));
+    while (extra > 0) {
+      const n = quickUnit(id, extra),
+        spare = stackId(id, n);
+      extra -= n;
       // Never lose supplies to a full stash.
       if (!addStack(stash, spare)) stash.push(spare);
     }
@@ -141,6 +149,7 @@ export function kitOf(p) {
       med,
       bandage,
       frag,
+      ...Object.fromEntries(looseSupplies.map((id) => [id, p[id] ?? 0])),
       quickSlots,
       mags,
       armor,
@@ -262,13 +271,40 @@ function setAside(profile) {
         aside.push(...Array(Math.max(0, Math.min(99, kit[id]))).fill(id));
         delete kit[id];
       }
-    // Every slot of this build once, in the order of the player.
+    // The slots of the player, each type once. The usual ones fill the gaps.
     kit.quickSlots = [
-      ...new Set([...kit.quickSlots.filter((id) => quickItems.includes(id)), ...quickItems]),
-    ];
+      ...new Set([...kit.quickSlots.filter((id) => quickTypes.includes(id)), ...quickItems]),
+    ].slice(0, quickItems.length);
   }
   if (aside.length) profile.aside = aside;
   else delete profile.aside;
+}
+// Builds from before the free choice of quick slots drop the supplies that only
+// this one keeps in a slot. The save therefore lists them in `aside`, which an
+// older build moves to the stash, and `kit.held` says how many belong in a slot.
+export function saveText(profile) {
+  const kit = { ...profile.kit },
+    held = {},
+    aside = [...(profile.aside ?? [])];
+  for (const id of looseSupplies) {
+    if (kit[id] > 0) {
+      held[id] = kit[id];
+      aside.push(...Array(kit[id]).fill(id));
+    }
+    delete kit[id];
+  }
+  if (Object.keys(held).length) kit.held = held;
+  return JSON.stringify({ ...profile, kit, ...(aside.length ? { aside } : {}) });
+}
+function takeHeld({ kit, aside }) {
+  const { held } = kit;
+  delete kit.held;
+  if (!held || !Array.isArray(aside)) return;
+  for (const id of looseSupplies)
+    for (let n = held[id]; n > 0 && aside.includes(id); n--) {
+      aside.splice(aside.indexOf(id), 1);
+      kit[id] = (kit[id] ?? 0) + 1;
+    }
 }
 export function readProfile(storage) {
   const saved = storage.getItem(profileKey);
@@ -321,6 +357,7 @@ export function readProfile(storage) {
     result.kit.worn.vest = restoreVest(result.kit.worn.vest);
   if (!Array.isArray(result.stash) || !Number.isFinite(result.credits) || !result.kit)
     throw new Error("Invalid profile");
+  takeHeld(result);
   setAside(result);
   if (!result.economyVersion) {
     result.credits = Math.round(result.credits * economyScale);
@@ -637,7 +674,7 @@ export function pocketIn(p, list, from, k) {
   p.pockets ??= [];
   if (!pocketFits(id)) return false;
   if (act === "quick") {
-    const n = Math.min(stackLimit, p[id] ?? 0);
+    const n = quickUnit(id, p[id] ?? 0);
     if (!n || !pocketAdd(p, stackId(id, n))) return false;
     p[id] -= n;
     return true;
@@ -760,7 +797,7 @@ export function moveItem(p, list, from, to) {
     dst.push(id);
     return true;
   } else if (from.act === "quick" && p[id] > 0 && fitsAt(slots, cell, id)) {
-    const n = Math.min(stackLimit, p[id]);
+    const n = quickUnit(id, p[id]);
     p[id] -= n;
     cells[cell] = stackId(id, n);
     dst.push(cells[cell]);
@@ -885,7 +922,7 @@ export function cargoAction(p, loot, cmd, from, to, ground) {
   }
   if (cmd === "split") {
     const n = Math.min(
-        stackLimit,
+        quick ? quickUnit(key, stackLimit) : stackLimit,
         Math.floor((quick ? p[key] : count(id)) / 2),
       ),
       bag = src ?? p.bag;
@@ -905,7 +942,7 @@ export function cargoAction(p, loot, cmd, from, to, ground) {
   if (!dst || dst === src) return false;
   if (from.act === "gun") return stowGun(p, from.slot, dst);
   if (from.act === "remove") return takeOff(view, from.slot, dst);
-  const n = quick ? Math.min(p[key], stackLimit) : count(id);
+  const n = quick ? quickUnit(key, p[key]) : count(id);
   if (
     !n ||
     !addStack(dst, stackId(id, n), dst === p.bag ? capacity(p) : Infinity)

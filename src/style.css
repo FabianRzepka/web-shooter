@@ -5414,7 +5414,7 @@ body.fallen #game {
 #modal.wide .workshop .gearSlot[data-slot="melee"] i {
   height: 80%;
 }
-#modal.wide .workshop .magBar h3 small {
+#modal.wide .workshop .hotbar h3 small {
   margin-left: 8px;
   color: #9da6aa;
 }

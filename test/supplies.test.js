@@ -93,7 +93,7 @@ test("Quick items swap positions and retain their binding after a lost raid", ()
     account = starter();
   assert.ok(assignQuick(p, "bandage~2", "med"));
   assert.ok(assignQuick(p, "armor", "med"));
-  assert.equal(assignQuick(p, "repair", "armor"), false);
+  assert.equal(assignQuick(p, "watch", "armor"), false);
   account.kit = kitOf(p);
   deploy(account);
   settle(account, p, false);

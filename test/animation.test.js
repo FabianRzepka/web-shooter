@@ -33,6 +33,7 @@ test("A planted boot tracks the ground across paces and directions", () => {
     [1, 0, 0, 0],
     [4.13, 0, 0, 0],
     [6.45, 1, 0, 0],
+    [6.97, 1, 0, 0],
     [2.4, 0, 1, 0],
     [4.13, 0, 0, 1],
     [4.13, 0, 0, -Math.SQRT1_2],
@@ -58,6 +59,7 @@ test("Running boots match ground velocity on both sides of contact and recover h
   for (const [speed, run] of [
     [4.13, 0],
     [6.45, 1],
+    [6.97, 1],
   ]) {
     const length = stepLength(run, 0, speed, 0);
     const contact = supportFraction(length, run, 0);

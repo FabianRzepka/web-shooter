@@ -11,7 +11,8 @@ import {
   baseId,
   count,
   looseSupplies,
-  quickItems,
+  quickTypes,
+  inQuick,
   treatments,
   quickKey,
   quickMax,
@@ -72,7 +73,7 @@ import {
   weapon,
   loadout,
 } from "./rules.js";
-import { $, icon, plateMeter, weaponArt } from "./hud.js";
+import { $, icon, quickIcon, plateMeter, weaponArt } from "./hud.js";
 
 function conditionMeters(data) {
   return (data.plates ? plateMeter(data) : "") + meter(data.durability);
@@ -104,12 +105,14 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
   menu.id = "partsMenu";
   menu.setAttribute("role", "group");
   const entries = mounts.filter((k) => mods[k]);
+  // An empty quick slot only offers the choice of its type.
+  const empty = source.quick && !(+source.amount);
   menu.innerHTML =
     "<header>" +
     items[source.item].name +
     "<small>ACTIONS</small></header>" +
     ([...looseSupplies, ...treatments].includes(baseId(source.item)) &&
-    !loot?.global
+    !loot?.global && !empty
       ? '<button data-cmd="useOne">Use</button>'
       : "") +
     ((source.amount ?? count(source.item)) > 1
@@ -130,13 +133,13 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
     (["take", "bagItem"].includes(source.act) &&
     (items[source.item].slot ||
       items[source.item].gun != null ||
-      quickItems.includes(baseId(source.item)))
+      inQuick(p, source.item))
       ? '<button data-cmd="equip">Equip</button>'
       : "") +
     (vaultFits(source.item) && source.act !== "vault"
       ? '<button data-cmd="vaultIn">Put in the safe case</button>'
       : "") +
-    (!loot?.global && !(loot?.ground && source.act === "take")
+    (!loot?.global && !empty && !(loot?.ground && source.act === "take")
       ? '<button data-cmd="ground">Drop on ground</button>'
       : "") +
     (loot?.global && source.act === "take"
@@ -154,15 +157,25 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
       })
       .join("") +
     (entries.length > 1 ? '<button data-part="all">Detach all</button>' : "") +
+    (source.quick
+      ? "<small>PUT IN THIS SLOT</small>" +
+        quickTypes
+          .filter((id) => id !== source.quick)
+          .map((id) => {
+            const at = p.quickSlots.indexOf(id);
+            return `<button data-put="${id}" data-product="${id}" class="partRow ${items[id].grade}"><i></i><span>${items[id].name}<small>${at < 0 ? "Up to " + quickMax(p, id) : "Now on key " + (at + quickKey)}</small></span><small>${at < 0 ? "Choose" : "Swap"}</small></button>`;
+          })
+          .join("")
+      : "") +
     (source.act === "take"
       ? "<button data-move>Move to backpack</button>"
-      : loot
+      : loot && !empty
         ? "<button data-move>Move to " +
           (loot.global ? "stash" : "container") +
           "</button>"
         : "");
   parent.append(menu);
-  if (entries.length) preview(menu);
+  if (entries.length || source.quick) preview(menu);
   const area = parent.getBoundingClientRect(),
     at = b.getBoundingClientRect();
   const scale = area.width / parent.offsetWidth;
@@ -183,6 +196,7 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
     menu.remove();
     if (button.dataset.part)
       return action("detach", source, button.dataset.part);
+    if (button.dataset.put) return action("bindQuick", button.dataset.put, source.quick);
     if (button.dataset.cmd === "equip") return action(source.act, +source.i);
     action(button.dataset.cmd ?? "fast", source);
   };
@@ -615,7 +629,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
   const quick = p.quickSlots
     .map(
       (id, i) =>
-        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id].icon)}</i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p, id)}</b></button>`,
+        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""} title="${items[id].name} · Right-click to change"><i>${quickIcon(id)}</i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p, id)}</b></button>`,
     )
     .join("");
   const title = base
@@ -631,7 +645,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
  <div class="pair">${equippedSlot(p, "primary")}${equippedSlot(p, "sidearm")}</div>
  <div class="sockets">${["helmet", "pack", "vest"].map((k) => slot(p, k)).join("")}</div>
  <div class="hotbar magBar"><h3>Magazines <small>${(p.mags ?? []).length} / ${magSlots(p)}</small>${pourable(magLists(p, loot)).length ? '<button class="tidy" data-act="combineMags" title="Pour partial magazines together">Combine</button>' : ""}</h3>${slot(p, "pouch")}${magTiles(p)}</div>
- <div class="hotbar"><h3>Quick use</h3>${slot(p, "melee")}${quick}</div>
+ <div class="hotbar"><h3>Quick use <small>Drag or right-click to change</small></h3>${slot(p, "melee")}${quick}</div>
  </div><div class="packRail"><h3>Backpack <small>${used(p.bag)} / ${capacity(p)}</small>${sort("bag")}</h3>
  <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem")}</div>
  <h3 class="pocketTitle">Pockets <small>${(p.pockets ?? []).length} / ${pocketSlots(p)}</small></h3>
@@ -890,7 +904,7 @@ export function bindInventory(root, getState, action, notify, preview) {
     const valid = slot
       ? el.classList.contains("match")
       : quick
-        ? quickItems.includes(baseId(drag.item))
+        ? quickTypes.includes(baseId(drag.item))
         : !el.classList.contains("locked") &&
           (!el.dataset.item ||
             (area(el.dataset.item) === 1 &&
@@ -953,7 +967,7 @@ export function bindInventory(root, getState, action, notify, preview) {
         ? action("install", source, at)
         : notify("Incompatible attachment");
     }
-    if (quick && quickItems.includes(baseId(source.item)))
+    if (quick && quickTypes.includes(baseId(source.item)))
       return action("assignQuick", source, quick);
     if (pours(source, el))
       return action("mergeMag", source, { ...el.dataset });
@@ -999,10 +1013,11 @@ export function bindInventory(root, getState, action, notify, preview) {
   };
   root.oncontextmenu = (e) => {
     e.preventDefault();
-    const b = e.target.closest("[data-item]");
+    const b = e.target.closest("[data-item],[data-quick]");
     if (!b) return;
     $("partsMenu")?.remove();
     const source = { ...b.dataset };
+    source.item ??= source.quick;
     const { p, loot } = getState();
     const data = items[source.item];
     const mods = source.act === "gun" ? p.mods[data.gun] : data.mods;

@@ -1071,6 +1071,42 @@ try {
   await page.keyboard.press("4");
   await page.waitForFunction(() => debugGame.state.p.hp === 92);
   assert.equal(await run(() => debugGame.state.p.med), 0);
+  // The player chooses what the quick slots hold: by dragging or from the menu.
+  await run(() => {
+    const { p } = debugGame.state;
+    Object.assign(p, { bag: ["energyDrink", "energyDrink", "antibiotics"], frag: 1 });
+  });
+  await page.keyboard.press("Tab");
+  await page.locator(".bagGrid [data-item=energyDrink]").first().dragTo(page.locator("[data-quick=armor]"));
+  await page.locator("[data-quick=med]").click({ button: "right" });
+  await page.waitForSelector("#partsMenu [data-put=armor] i :is(img, .thumbFrame)");
+  await snap("quickSlots");
+  await click("#partsMenu [data-put=armor]");
+  await page.locator("[data-quick=frag]").click({ button: "right" });
+  await click("#partsMenu [data-put=antibiotics]");
+  assert.deepEqual(
+    await run(() => {
+      const { p } = debugGame.state;
+      return [p.quickSlots, p.armor, p.energyDrink, p.antibiotics, p.frag, [...p.bag].sort()];
+    }),
+    [["armor", "energyDrink", "bandage", "antibiotics"], 1, 1, 1, 0, ["energyDrink", "frag"]],
+  );
+  await page.keyboard.press("Tab");
+  assert.deepEqual(await page.locator("#slots .slot:nth-child(n + 4) span").allTextContents(), ["4", "5", "6", "7", "G"]);
+  await snap("quickSlotsHud");
+  await page.keyboard.press("5");
+  await page.waitForFunction(() => debugGame.state.p.boost > 0);
+  assert.equal(await run(() => debugGame.state.p.energyDrink), 0);
+  // Without a slot the grenade still comes out of the backpack with G.
+  await page.keyboard.press("g");
+  await page.waitForFunction(() => document.querySelector("#slots .slot.active span")?.textContent === "G");
+  await page.keyboard.press("g");
+  await page.waitForFunction(() => document.querySelector("#slots .slot.active span")?.textContent !== "G");
+  await run(() => {
+    Object.assign(debugGame.state.p, {
+      quickSlots: ["med", "armor", "bandage", "frag"], bag: [], armor: 1, antibiotics: 0, frag: 0, boost: 0,
+    });
+  });
   await run(() => {
     const { p, actor } = debugGame.state;
     delete p.worn.vest;

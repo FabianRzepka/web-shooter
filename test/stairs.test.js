@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { newGait, stepLength } from "../src/movement.js";
+import { knifePace } from "../src/rules.js";
 import { stairFlight, stairPace, trackStairs, stepOnStairs } from "../src/stairs.js";
 
 test("Both flight orientations ease into climbing and preserve lateral speed", () => {
@@ -28,6 +29,8 @@ test("Every flight preserves a distinct sprint without excessive cadence", () =>
     assert.ok(sprint > 5 && sprint < 6.45 && sprint > 1.6 * walk);
     assert.ok(walk / stepLength(0, 0, walk, 0, 0, 1) < 3.7);
     assert.ok(sprint / stepLength(1, 0, sprint, 0, 0, 1) < 4.3);
+    const knife = pace(6.45 * knifePace);
+    assert.ok(knife > sprint && knife / stepLength(1, 0, knife, 0, 0, 1) < 4.3);
   }
 });
 

@@ -822,6 +822,11 @@ export function fresh() {
     med: 0,
     armor: 0,
     frag: 0,
+    // Only a quick slot of their own holds these, see `looseSupplies`.
+    antibiotics: 0,
+    surgicalKit: 0,
+    energyDrink: 0,
+    repair: 0,
     // Seconds left of an energy drink.
     boost: 0,
     bag: [],
@@ -986,7 +991,13 @@ export const bigMags = {
 };
 export const allMagazines = [...magazines, ...Object.keys(bigMags)];
 export const stackLimit = 5;
+// The quick slots of a new player. Each of them can hold any of `quickTypes`.
 export const quickItems = ["med", "armor", "bandage", "frag"];
+// Supplies without a slot at first. They are used from the backpack, a container
+// or the quick slot that the player gives them. They do not stack.
+export const looseSupplies = ["antibiotics", "surgicalKit", "energyDrink", "repair"];
+export const quickTypes = [...quickItems, ...looseSupplies];
+export const inQuick = (p, id) => (p.quickSlots ?? quickItems).includes(baseId(id));
 // What bots pick up and use. They do not throw grenades.
 export const treatments = ["med", "armor", "bandage"];
 // Keys 1 and 2 hold the guns, 3 the hands. Quick use starts here.
@@ -995,8 +1006,13 @@ export const quickKey = 4;
 // and have to be moved over by hand.
 export const quickLimit = plainPerks.quick;
 export const fragLimit = 2;
+export const looseLimit = 2;
 export const quickMax = (p, id = null) =>
-  baseId(id) === "frag" ? fragLimit : perk(p, "quick");
+  baseId(id) === "frag"
+    ? fragLimit
+    : looseSupplies.includes(id)
+      ? looseLimit
+      : perk(p, "quick");
 export const quickRoom = (p, id) =>
   Math.max(0, quickMax(p, id) - (p[baseId(id)] ?? 0));
 export const baseId = (id) => items[id]?.stackBase ?? id;
@@ -1269,19 +1285,86 @@ export function unloadGun(p, g) {
   if (p.loaded) p.loaded[g] = null;
   return true;
 }
-export function assignQuick(p, id, target) {
+export function assignQuick(p, id, target, outs = [p.bag]) {
   const slots = p.quickSlots,
     from = slots.indexOf(baseId(id)),
     to = slots.indexOf(target);
-  if (from < 0 || to < 0) return false;
-  [slots[from], slots[to]] = [slots[to], slots[from]];
+  if (!quickTypes.includes(baseId(id)) || to < 0) return false;
+  if (from >= 0) {
+    [slots[from], slots[to]] = [slots[to], slots[from]];
+    return true;
+  }
+  // Another type takes the slot over. What was in it goes to the first of `outs`
+  // with room for all of it.
+  if (p[target] > 0) {
+    const units = items[target].stackBase
+        ? [stackId(target, p[target])]
+        : Array(p[target]).fill(target),
+      fits = (list) =>
+        units.length > 1
+          ? room(list, units, list === p.bag ? capacity(p) : cargoLimit(list))
+          : true;
+    const put = outs.some(
+      (list) =>
+        fits(list) &&
+        units.every((unit) => addStack(list, unit, list === p.bag ? capacity(p) : Infinity)),
+    );
+    if (!put) return false;
+    p[target] = 0;
+  }
+  slots[to] = baseId(id);
+  return true;
+}
+// Drop the item `list[i]` on the slot of `target`.
+export function placeQuick(p, list, i, target, outs = [p.bag]) {
+  const id = list[i];
+  if (!quickTypes.includes(baseId(id))) return false;
+  if (inQuick(p, id)) {
+    if (!quickRoom(p, id) || !assignQuick(p, id, target)) return false;
+    return transfer(p, list, i);
+  }
+  // An item that goes in whole leaves its place to what comes out.
+  const whole = count(id) <= quickMax(p, id);
+  if (whole) list.splice(i, 1);
+  const done = assignQuick(p, id, target, outs);
+  if (!whole) return done && transfer(p, list, i);
+  if (done) p[baseId(id)] = count(id);
+  else list.splice(i, 0, id);
+  return done;
+}
+// Pick a type for the slot of `target` and fill it with what is at hand.
+export function bindQuick(p, id, target, outs = [p.bag]) {
+  const fresh = !inQuick(p, id);
+  if (!assignQuick(p, id, target, outs)) return false;
+  if (fresh)
+    for (const list of [p.bag, p.pockets ?? []])
+      for (let i; quickRoom(p, id) > 0 && (i = list.findIndex((x) => baseId(x) === id)) >= 0; )
+        transfer(p, list, i);
+  return true;
+}
+// Grenades within reach of G: those in their slot, or in the backpack and the
+// pockets when no slot is theirs.
+export const fragsAtHand = (p) =>
+  inQuick(p, "frag")
+    ? p.frag
+    : [...p.bag, ...(p.pockets ?? [])].reduce(
+        (n, id) => n + (baseId(id) === "frag" ? count(id) : 0),
+        0,
+      );
+export function takeFrag(p) {
+  if (!(fragsAtHand(p) > 0)) return false;
+  if (inQuick(p, "frag")) p.frag--;
+  else {
+    const list = [p.bag, p.pockets ?? []].find((x) => x.some((id) => baseId(id) === "frag"));
+    removeUnit(list, list.findIndex((id) => baseId(id) === "frag"));
+  }
   return true;
 }
 export function transfer(p, loot, i) {
   const id = loot[i],
     base = baseId(id);
   if (!items[id]) return false;
-  if (quickItems.includes(base)) {
+  if (inQuick(p, base)) {
     // Fill the quick slot up to its limit; the rest goes to the backpack.
     const n = Math.min(count(id), quickRoom(p, base)),
       left = count(id) - n;
@@ -1485,8 +1568,6 @@ export function tick(p, dt, distance) {
   if (p.escape >= 4) return "won";
   return "play";
 }
-// Supplies that are used from the backpack or a container, not from a key.
-export const looseSupplies = ["repair", "antibiotics", "surgicalKit", "energyDrink"];
 const stopsBleeding = (p, id) =>
   id === "bandage" ||
   id === "antibiotics" ||
@@ -1494,7 +1575,7 @@ const stopsBleeding = (p, id) =>
   (id === "med" && perk(p, "stopBleed"));
 export function supplyError(p, id, list, index) {
   if (id === "repair") {
-    if (list?.[index] !== id) return "No repair kit";
+    if (list ? list[index] !== id : !p.repair) return "No repair kit";
     const hat = items[p.worn.helmet];
     if (!hat) return "Equip a helmet first";
     return hat.durability === 100 ? "Helmet already repaired" : "";
@@ -1511,6 +1592,11 @@ export function supplyError(p, id, list, index) {
   if (!vest) return "Equip a vest first";
   return vest.hp >= items[vest.base].hp ? "Armor full" : "";
 }
+// What to press against bleeding: the first quick slot that stops it, or null.
+export const bleedCure = (p) =>
+  ["bandage", "antibiotics", "med", "surgicalKit"].find(
+    (id) => inQuick(p, id) && p[id] > 0 && stopsBleeding(p, id),
+  ) ?? null;
 export function use(p, id, list, index) {
   if (supplyError(p, id, list, index)) return false;
   if (items[id].heal) p.hp = Math.min(100, p.hp + perk(p, id));
@@ -1622,6 +1708,10 @@ const kg = {
 // Up to here an operator moves at full speed. Every kilogram above takes its
 // share, down to the slowest pace.
 export const weightLimit = (p) => perk(p, "kg");
+// A sprint with the knife in hand is this much faster. Fists give nothing.
+export const knifePace = 1.08;
+export const sprintPace = (p) =>
+  p.index === FISTS && items[p.worn?.melee]?.melee ? knifePace : 1;
 export const loadPace = (p) =>
   Math.max(0.8, 1 - 0.012 * Math.max(0, weight(p) - weightLimit(p)));
 // Shop prices in credits. See docs/ECONOMY.md for the scale and rationale.
@@ -1718,7 +1808,7 @@ export function gearValue(p) {
   ].filter(Boolean);
   return Math.round(
     ids.reduce((sum, id) => sum + itemInfo(id).price, 0) +
-      quickItems.reduce((sum, id) => sum + (p[id] ?? 0) * itemInfo(id).price, 0),
+      quickTypes.reduce((sum, id) => sum + (p[id] ?? 0) * itemInfo(id).price, 0),
   );
 }
 export function weight(p) {
@@ -1732,10 +1822,7 @@ export function weight(p) {
   ];
   return (
     ids.filter(Boolean).reduce((n, id) => n + itemInfo(id).mass, 0) +
-    p.bandage * kg.bandage +
-    p.med * kg.med +
-    p.armor * kg.armor +
-    (p.frag ?? 0) * kg.frag +
+    quickTypes.reduce((sum, id) => sum + (p[id] ?? 0) * kg[id], 0) +
     p.ammo.reduce((sum, n, i) => sum + n * roundKg[ammoPool(i)], 0) +
     p.reserve.reduce((sum, n, i) => sum + n * roundKg[i], 0)
   );
