@@ -5418,6 +5418,13 @@ body.fallen #game {
   margin-left: 8px;
   color: #9da6aa;
 }
+#modal.wide .workshop .hotbar:not(.magBar) h3 {
+  white-space: nowrap;
+}
+#modal.wide .workshop .hotbar:not(.magBar) h3 small {
+  font-size: 11px;
+  letter-spacing: 0.5px;
+}
 
 /* Storage grids as joined squares: smaller cells, thin shared lines, nine
    columns in the stash (data-cols), six in the backpack and containers. */

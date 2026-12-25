@@ -645,7 +645,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
  <div class="pair">${equippedSlot(p, "primary")}${equippedSlot(p, "sidearm")}</div>
  <div class="sockets">${["helmet", "pack", "vest"].map((k) => slot(p, k)).join("")}</div>
  <div class="hotbar magBar"><h3>Magazines <small>${(p.mags ?? []).length} / ${magSlots(p)}</small>${pourable(magLists(p, loot)).length ? '<button class="tidy" data-act="combineMags" title="Pour partial magazines together">Combine</button>' : ""}</h3>${slot(p, "pouch")}${magTiles(p)}</div>
- <div class="hotbar"><h3>Quick use <small>Drag or right-click to change</small></h3>${slot(p, "melee")}${quick}</div>
+ <div class="hotbar"><h3>Quick use <small>Right-click to change</small></h3>${slot(p, "melee")}${quick}</div>
  </div><div class="packRail"><h3>Backpack <small>${used(p.bag)} / ${capacity(p)}</small>${sort("bag")}</h3>
  <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem")}</div>
  <h3 class="pocketTitle">Pockets <small>${(p.pockets ?? []).length} / ${pocketSlots(p)}</small></h3>
