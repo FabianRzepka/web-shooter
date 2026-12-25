@@ -43,7 +43,6 @@ import { contacts, storyById } from "./missions.js";
 import { floorOf, lookAt, roomCentre, spots } from "./baseScene.js";
 import { boosted, buyFuel, fuelled, fuelOffer, fuelPrice, fuelSpeed, fuelTime, refuel, spareFuel, speedOf, tankSize, tankState } from "./generator.js";
 import { progress } from "./ranks.js";
-import { buyDecor } from "./decor.js";
 import { chargeTime, droneLevel, droneLevels, droneState, droneStash, hasDrone, sendDrone, takeLoad } from "./drone.js";
 import { rentVault, upgradeVault } from "./vault.js";
 import { baseId, count, items, used } from "./rules.js";
@@ -225,7 +224,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
   }
   function droneLabel() {
     const { state, note, share } = droneStatus();
-    return label("drone", "1.4 2 -5.9", "Drone", note, state, {
+    return label("drone", "4 1.95 8.6", "Drone", note, state, {
       share,
       raise: nextUpgrade(account, "drone")?.state === "open",
       bars: pips(moduleLevel(account, "drone"), moduleLimit),
@@ -252,7 +251,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       (roomOf(picked) === number ? " picked" : "") +
       (fresh === number ? " fresh" : "") +
       '">' +
-      (number === 1 ? Object.keys(spots).filter((x) => x !== "drone" || hasDrone(account)) : [number])
+      (number === 1 ? Object.keys(spots).filter((x) => x !== "drone") : [number])
         .map(
           (pick) =>
             '<button class="bsFloor" tabindex="-1" aria-hidden="true" data-pick="' +
@@ -268,7 +267,6 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
             bars: pips(account.base.stash, stashLevels.length),
             raise: nextStash(account).state === "open",
           }) +
-          (hasDrone(account) ? droneLabel() : "") +
           label("generator", "-3.1 2.5 -2.8", "Generator", fuelNote(), account.base.fuel ? "work" : "stuck") +
           label("computer", "0.8 2.75 -2.9", "Computer", marketOpen(account) ? "Market · " + waitText(marketLeft(Date.now())) : "Turn on", "mint")
         : state === "mine"
@@ -374,7 +372,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         : deal(
             offer,
             "Level " + offer.number + " · " + n(cells + Math.max(0, gain)) + " cells",
-            (gain > 0 ? n(gain) + " more cells than now." : "You already have this much space.") + (offer.number === droneStash ? " It also brings the drone." : "") + " Takes " + stashMinutes + " min.",
+            (gain > 0 ? n(gain) + " more cells than now." : "You already have this much space.") + (offer.number === droneStash ? " It also brings the drone." : offer.number === 4 ? " It also brings a gym." : offer.number === 5 ? " It also brings a motorcycle." : "") + " Takes " + stashMinutes + " min.",
             "stash",
           )) +
       '<p class="bsNote">Raid loot that does not fit stays in your backpack.</p>'
@@ -767,6 +765,10 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
     root.innerHTML =
       '<div class="base">' +
       rooms.map((_, i) => room(i + 1)).join("") +
+      // The drone stands in front of the rooms, so it also comes above them.
+      (hasDrone(account)
+        ? '<div data-place="1" class="bsRoom mine"><button class="bsFloor" tabindex="-1" aria-hidden="true" data-pick="drone"></button>' + droneLabel() + "</div>"
+        : "") +
       '<aside class="bsPanel">' +
       (picked === "computer" ? computer() : picked === "stash" ? stash() : picked === "generator" ? generator() : picked === "drone" ? drone() : moduleRoom(picked)) +
       "</aside>" +
@@ -816,7 +818,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       root.querySelector('[data-module="' + id + '"]')?.focus({ preventScroll: true });
     },
     act(button) {
-      const { pick, buy, module, shop, stash: open, start, take, upgrade: raise, cash, card, app: program, power, offer, wanted, refuel: pour, vaultUp, decor: piece, rent, fill, fly, load } = button.dataset,
+      const { pick, buy, module, shop, stash: open, start, take, upgrade: raise, cash, card, app: program, power, offer, wanted, refuel: pour, vaultUp, rent, fill, fly, load } = button.dataset,
         now = Date.now(),
         id = moduleIn(picked);
       if (open !== undefined) return openStash();
@@ -841,9 +843,6 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         changed("case");
       } else if (vaultUp !== undefined) {
         if (!upgradeVault(account)) return;
-        changed("case");
-      } else if (piece) {
-        if (!buyDecor(account, piece)) return;
         changed("case");
       } else if (fly !== undefined) {
         if (!sendDrone(account, now)) return;

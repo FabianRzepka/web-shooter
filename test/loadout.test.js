@@ -5,6 +5,8 @@ import {
   equipGun,
   stowGun,
   weight,
+  gearValue,
+  itemInfo,
   FISTS,
   toggleHands,
   compatible,
@@ -182,4 +184,14 @@ test("Same-model variants keep their own mods and weight across storage and relo
   equipGun(kit, list, 0);
   assert.ok(swapMod(kit, 0, 1, "optic"));
   assert.equal(kit.mods[1].optic, "reflex");
+});
+
+test("The gear on the operator has a value apart from the loot", () => {
+  const p = operator(starter());
+  const base = gearValue(p);
+  assert.ok(base > 0);
+  p.bag.push("bullion");
+  assert.equal(gearValue(p), base, "loot does not count");
+  p.med = (p.med ?? 0) + 1;
+  assert.equal(gearValue(p) - base, itemInfo("med").price);
 });

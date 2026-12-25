@@ -324,7 +324,7 @@ The case is rented for 15,000 cr per 24 hours of real time, at most two days ahe
 
 ### Drone
 
-Stash level 3 brings a drone on a pad behind the back wall ([drone.js](../src/drone.js)). The player sends it out, it comes back with a load and waits until somebody opens it. The battery charges for 2 hours after the last flight, counted from the landing. Time runs in raids and while the game is closed. It costs nothing but attention, because nobody sends it out while the player is away.
+Stash level 3 brings a drone on a pad in front of the rooms ([drone.js](../src/drone.js)). The player sends it out, it comes back with a load and waits until somebody opens it. The battery charges for 2 hours after the last flight, counted from the landing. Time runs in raids and while the game is closed. It costs nothing but attention, because nobody sends it out while the player is away.
 
 | Level | Flight | Flights per battery | Items | Sale value per flight | Per hour, if every flight starts at once |
 |---:|---:|---:|---:|---:|---:|
@@ -334,20 +334,11 @@ Stash level 3 brings a drone on a pad behind the back wall ([drone.js](../src/dr
 
 Every level has the same odds: 62% grey, 30% green, 7% blue, 0.9% violet and 0.1% gold (`droneOdds`), and an item sells for about 2,400 cr on average. A whole battery of level 3 brings about 48,000 cr in 5 hours 20 minutes, which is less than one average raid. The per hour column is a ceiling that needs a click every 40 minutes.
 
-### Decorations
-
-The computer sells them in the tab *Decorations*. They stand in the hall around the rooms and change no rule. They give credits and parts a use when every room and stash size is bought. The rules are in [decor.js](../src/decor.js).
-
-| Decoration | Player level | Price | Parts |
-|---|---:|---:|---|
-| Gym corner | 38 | 400,000 | 6 Weapon parts |
-| Motorcycle | 41 | 550,000 | 8 Weapon parts, 6 Gun oil |
-
 ### Look of the bunker
 
 The bunker changes with the player level at 10 (lamps and cables), 20 (painted walls), 30 (new furniture) and 40 (trophies). It costs nothing and changes no rule (`looks` in [baseScene.js](../src/baseScene.js)).
 
-Every room also wears the color of its module (`tones`). Level 1 is raw concrete, level 2 has painted bands and a painted floor, level 3 has whole painted walls, golden edges and a glowing strip. The Credit rig follows its graphics cards. The first room follows the stash: size 2 brings the bands, size 3 the drone and size 4 the full color.
+Every room also wears the color of its module (`tones`). Level 1 is raw concrete, level 2 has painted bands and a painted floor, level 3 has whole painted walls, golden edges and a glowing strip. The Credit rig follows its graphics cards. The first room follows the stash: size 2 brings the bands, size 3 the drone, size 4 the full color and a gym, and size 5 a motorcycle. The gym and the motorcycle change no rule.
 
 ### The Decoder is gone
 

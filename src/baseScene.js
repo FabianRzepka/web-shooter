@@ -33,8 +33,8 @@ export const spots = {
   stash: [-4.3, -1.75, -1.55, 2.3],
   generator: [-4.3, -1.75, -3.3, -1.75],
   computer: [-0.85, 2.25, -3.3, -1.05],
-  // Behind the back wall of the first room.
-  drone: [0.1, 3, -6.9, -4.5],
+  // In front of the rooms.
+  drone: [2.7, 5.9, 7.62, 9.95],
 };
 const middle = new T.Vector3(size - 0.4, 0, size / 2 - 0.4);
 // How the bunker looks: from these player levels on it is another place.
@@ -505,9 +505,10 @@ const builders = {
       rod(solid, 0x0e1213, [-1.4 + i * 0.2, 0.1, 0.7], [1.4, 0.1, 1.5 + i * 0.1], 0.035);
   },
 };
-// Decorations stand on the strip around the rooms. `lamp` lights the piece.
+// The last two stash levels bring something for the hall: `stash` is the level. `lamp` lights the piece.
 const pieces = {
   gym: {
+    stash: 4,
     at: [-0.4, -0.1, 8.55],
     turn: 0,
     tall: 1.1,
@@ -537,6 +538,7 @@ const pieces = {
     },
   },
   bike: {
+    stash: 5,
     at: [13.6, -0.1, 4.6],
     turn: 1.2,
     tall: 0.6,
@@ -587,7 +589,7 @@ const padLight = {
   flying: [0x86e8d2, 5],
 };
 function dronePad(root, { pad = "ready", levels }) {
-  const holder = group(root, 1.4, -0.1, -5.7),
+  const holder = group(root, 4, -0.1, 8.8),
     solid = group(holder),
     [color] = padLight[pad],
     level = levels.drone ?? 1;
@@ -720,7 +722,7 @@ export function baseScene(renderer) {
     return [id, light];
   });
   const pad = new T.PointLight(0xffffff, 0, 7, 1.5);
-  pad.position.set(1.4, 2.2, -5);
+  pad.position.set(4, 2.2, 9.6);
   root.add(pad);
   const spot = (color, power, from, to, angle, shadow) => {
     const light = new T.SpotLight(color, power, 0, angle, 0.8, 1.2);
@@ -786,7 +788,7 @@ export function baseScene(renderer) {
       dronePad(content, base);
     }
     for (const [id, light] of gleams) {
-      const mine = base.decor.includes(id);
+      const mine = base.stash >= pieces[id].stash;
       light.intensity = mine ? pieces[id].lamp[1] : 0;
       if (mine) decorate(content, id);
     }
@@ -930,7 +932,7 @@ export function baseScene(renderer) {
   const build = (base, level) => {
     look = level;
     style = styles[look];
-    const key = JSON.stringify([level, base.pad, base.levels, base.rooms, base.stash, base.modules, base.cards, Math.ceil(base.fuel / fuelTime), base.decor]);
+    const key = JSON.stringify([level, base.pad, base.levels, base.rooms, base.stash, base.modules, base.cards, Math.ceil(base.fuel / fuelTime)]);
     if (key !== built) furnish(base);
     built = key;
   };
@@ -966,13 +968,6 @@ export function baseScene(renderer) {
     // Picture of a module or a stash size for the unlock lists and the shop.
     picture(kind, id, w, h) {
       const base = newBase();
-      if (kind === "decor") {
-        base.decor = [id];
-        build(base, 2);
-        const [x, , z] = pieces[id].at;
-        frame(new T.Vector3(x, pieces[id].tall, z), 2.9, w / h);
-        return snapshot(w, h);
-      }
       const place = Math.min(Object.keys(builders).indexOf(id) + 2, base.modules.length + 1);
       if (kind === "module") {
         base.rooms = place;

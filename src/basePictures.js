@@ -1,4 +1,4 @@
-// Renders of modules, decorations and stash sizes for the unlock lists and the shop, made by
+// Renders of modules and stash sizes for the unlock lists and the shop, made by
 // scripts/base-pictures.mjs from the scene of the base. A new room is shown with
 // a module in it.
 import { modules } from "./base.js";

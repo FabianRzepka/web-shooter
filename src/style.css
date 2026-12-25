@@ -4102,6 +4102,16 @@ body:not(.hub) #topbar {
   font: 600 15px Barlow;
   box-shadow: none;
 }
+#modal.wide .floatBar .worth {
+  display: flex;
+  gap: 26px;
+  margin: 0 auto 0 12px;
+}
+.worth b {
+  margin-left: 6px;
+  color: #ffd44f;
+  font-variant-numeric: tabular-nums;
+}
 #modal.wide .floatBar strong,
 #modal.wide .tidy {
   color: #ffd44f;
@@ -9706,38 +9716,9 @@ input:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.dkDecor {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.dkDecor article {
-  grid-template-rows: auto auto auto 1fr auto;
-}
-.dkDecor article > button {
-  grid-row: 5;
-}
-#modal .dkDecor p {
-  min-height: 0;
-}
-#modal .dkDecor article > i {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 30 / 19;
-  overflow: hidden;
-}
-.dkDecor article > i img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 .mass > b {
   margin-right: 6px;
   color: #ff9c8a;
-}
-@media (max-width: 980px) {
-  .dkDecor {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 .dkOffers button svg {
   width: 16px;
@@ -9774,18 +9755,6 @@ input:focus-visible {
   color: #c3cbcd;
   font: 500 13px/1.3 barlow, sans-serif;
   text-transform: none;
-}
-.dkDecor .dkParts .bsTile {
-  width: 40px;
-  height: 40px;
-}
-.dkDecor .dkParts .bsTile i {
-  width: 34px;
-  height: 34px;
-}
-.dkDecor .dkParts li {
-  grid-template-rows: auto auto;
-  align-content: start;
 }
 .dkBody .primary:disabled {
   opacity: 0.4;

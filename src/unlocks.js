@@ -6,7 +6,6 @@ import { maxLevel, progress } from "./ranks.js";
 import { skinChoice } from "./skins.js";
 import { camoOf, camoTone, garments, outfits } from "./dyes.js";
 import { rooms, stashLevels } from "./base.js";
-import { decor } from "./decor.js";
 
 // Extra ids open together with the entry and are not listed on their own.
 const item = (level, id, ...extra) => ({ level, kind: "item", id, extra });
@@ -81,7 +80,6 @@ const inBase = (kind, table) =>
 const built = [
   ...inBase("room", rooms),
   ...inBase("stash", stashLevels),
-  ...Object.entries(decor).map(([id, { level }]) => look(level, "decor", id)),
 ];
 export const unlocks = [...main, ...built].sort((a, b) => a.level - b.level);
 
@@ -217,7 +215,7 @@ export function keepWorn(account) {
 
 const baseField = { room: "rooms", stash: "stash" };
 const bought = ({ base }, { kind, id }) =>
-  kind === "decor" ? base?.decor.includes(id) : +id <= (base?.[baseField[kind]] ?? 1);
+  +id <= (base?.[baseField[kind]] ?? 1);
 // Entries after level `from`, up to and including level `to`. What a profile
 // already has the right to use is left out.
 export const openedBetween = (account, from, to) =>
@@ -274,14 +272,6 @@ const lookTypes = {
 // Name, kind of thing and rarity for the menu and the level-up screen.
 export function describe(entry) {
   const { kind, id } = entry;
-  if (kind === "decor")
-    return {
-      name: decor[id].name,
-      type: "Base",
-      grade: "violet",
-      note: "For sale at the computer",
-      star: false,
-    };
   if (built.includes(entry)) {
     const stash = kind === "stash";
     return {

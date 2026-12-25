@@ -20,6 +20,9 @@ import {
   roundsIn,
   loadPace,
   weightLimit,
+  carried,
+  gearValue,
+  saleValue,
   sellPrice,
   partMags,
   pocketFits,
@@ -593,7 +596,7 @@ function vaultTiles(p, rent) {
 }
 // `needs` are the items that missions ask for. `spare` is the value of the
 // valuables that the bulk sale takes.
-export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, rent } = {}) {
+export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, rent, raid } = {}) {
   searcher = p;
   wanted = needs;
   const base = !!loot?.global;
@@ -616,7 +619,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
       : loot?.drop
         ? "Field cache"
         : (supplyTypes[loot?.type]?.[0] ?? "Chest");
-  return `<div class="floatBar"><strong title="${money(credits)}">◈ &nbsp;${money(credits, true)}</strong><button data-act="play"><kbd>ESC</kbd> Close</button></div>
+  return `<div class="floatBar"><strong title="${money(credits)}">◈ &nbsp;${money(credits, true)}</strong>${raid ? `<div class="worth"><span title="Shop value of everything you wear and hold">Gear <b>${money(gearValue(p))}</b></span><span title="Sale value of your backpack, pockets and safe case">Loot <b>${money(saleValue(carried(p)))}</b></span></div>` : ""}<button data-act="play"><kbd>ESC</kbd> Close</button></div>
  <div class="workshop">
  <section class="kitPanel"><div class="equipmentRail"><h3>Equipment <small class="mass" title="Every kilogram above ${weightLimit(p)} kg slows you down in raids">${slower ? `<b>−${slower}% speed</b> ` : ""}${mass.toFixed(1)} / ${weightLimit(p)} kg ${meter(mass, weightLimit(p))}</small></h3>
  <div class="pair">${equippedSlot(p, "primary")}${equippedSlot(p, "sidearm")}</div>

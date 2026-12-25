@@ -466,6 +466,8 @@ try {
   }, exits[1]);
   assert.equal(await run(() => debugGame.state.mode), "end");
   assert.match(await page.locator("#modal h2").innerText(), /Extracted/i);
+  // The report names the value of the loot.
+  assert.match(await page.locator(".dTotal b").getAttribute("data-count"), /^\d+$/);
   assert.deepEqual(errors, []);
   console.log("Sector check passed");
 } finally {

@@ -857,7 +857,7 @@ function paintItems(root) {
   for (const holder of root.querySelectorAll("[data-look] > i")) {
     const { look, worn, large } = holder.parentElement.dataset;
     const [kind, name] = look.split(":");
-    if (["room", "stash", "module", "decor"].includes(kind)) {
+    if (["room", "stash", "module"].includes(kind)) {
       holder.innerHTML = basePicture(kind, name);
       continue;
     }
@@ -905,7 +905,7 @@ function showUnlock({ kind, id }) {
       ?.scrollIntoView({ block: "center" });
     return;
   }
-  if (["room", "stash", "decor"].includes(kind)) return openTab("base");
+  if (["room", "stash"].includes(kind)) return openTab("base");
   openTab(kind === "skin" ? "weapons" : "operator");
   wardrobe.point({ kind, id });
 }
@@ -3222,6 +3222,7 @@ function renderBag() {
   const raiding = !practice && !match;
   refreshCase();
   modal.innerHTML = inventory(p, loot, account.credits, {
+    raid: account.inRaid && raiding,
     rent: { left: rentLeft(account), state: account.inRaid ? "raid" : raiding ? "menu" : "off" },
     needs: raiding ? needs(account) : {},
     spare: loot?.global
@@ -3609,7 +3610,7 @@ function finish(result) {
   modal.innerHTML =
     extractionReport({
       ...report,
-      loot: carried,
+      loot: worth,
       balance: bank,
       saved,
     }) +

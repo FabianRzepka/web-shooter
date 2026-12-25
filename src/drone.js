@@ -1,4 +1,4 @@
-// The drone behind the back wall. It flies out for small finds while the player
+// The drone in front of the base. It flies out for small finds while the player
 // does something else, and rests after a few flights. No DOM here.
 import { items } from "./rules.js";
 import { moduleLevel, stashFits, storeAll } from "./base.js";

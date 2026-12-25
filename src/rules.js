@@ -1595,6 +1595,21 @@ export function itemInfo(id) {
 }
 // Mass of one round per magazine pool.
 const roundKg = [0.015, 0.012, 0.03, 0.009];
+// What the operator wears and holds is worth in the shop, by its condition and
+// rounds. The backpack, the pockets and the safe case count as loot.
+export function gearValue(p) {
+  const ids = [
+    ...(p.mags ?? []),
+    ...Object.values(p.worn),
+    ...p.mods.flatMap((m) => Object.values(m)),
+    gunIds[p.primary],
+    gunIds[p.sidearm],
+  ].filter(Boolean);
+  return Math.round(
+    ids.reduce((sum, id) => sum + itemInfo(id).price, 0) +
+      quickItems.reduce((sum, id) => sum + (p[id] ?? 0) * itemInfo(id).price, 0),
+  );
+}
 export function weight(p) {
   const ids = [
     ...carried(p),

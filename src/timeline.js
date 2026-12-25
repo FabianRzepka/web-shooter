@@ -20,7 +20,6 @@ import {
 import { itemFacts } from "./shop.js";
 import { bar, picture } from "./career.js";
 import { rooms, stashLevels } from "./base.js";
-import { decor } from "./decor.js";
 import { credits } from "./money.js";
 
 const n = (value) => value.toLocaleString("en-US");
@@ -31,7 +30,7 @@ const rarity = {
   violet: "Epic",
   gold: "Legendary",
 };
-const places = { item: "Show in shop", skin: "Weapons", room: "Base", stash: "Base", decor: "Base" };
+const places = { item: "Show in shop", skin: "Weapons", room: "Base", stash: "Base" };
 const lookFacts = {
   patch: "For the shoulder and the helmet",
   print: "Pick its colour in the Operator tab",
@@ -61,7 +60,6 @@ function facts({ kind, id }) {
   if (kind === "room")
     return credits(rooms[id - 1].price) + " at the computer. Holds one more module";
   if (kind === "stash") return credits(stashLevels[id - 1].price) + " in the base";
-  if (kind === "decor") return decor[id].text + ". " + credits(decor[id].price) + " at the computer";
   return lookFacts[kind];
 }
 // Level 1 is one card with the whole starting kit.

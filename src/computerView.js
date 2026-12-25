@@ -16,7 +16,6 @@ import {
   wantedPrice,
 } from "./market.js";
 import { share } from "./stats.js";
-import { decor, decorState } from "./decor.js";
 import { nextVault, rentLeft, rentPrice, rentState, vaultLevels } from "./vault.js";
 import { waitText } from "./cards.js";
 import { itemFacts } from "./shop.js";
@@ -40,10 +39,6 @@ export const apps = {
   vault: {
     name: "Safe case",
     art: glyph('<path d="M6 16h36v24H6z"/><path d="M17 16V9h14v7M24 24v8"/>'),
-  },
-  decor: {
-    name: "Decorations",
-    art: glyph('<path d="M14 6h20v12a10 10 0 0 1-20 0zM14 10H6c0 8 3 11 8 11M34 10h8c0 8-3 11-8 11M24 28v8M14 42h20M18 36h12v6H18z"/>'),
   },
   market: {
     name: "Black market",
@@ -246,27 +241,6 @@ function safeCase(account, held, pips, time) {
     "</div>"
   );
 }
-function decorations(account, held) {
-  return (
-    '<p class="dkHint">They stand in the hall beside your rooms and take no place for a module.</p><div class="dkOffers dkDecor">' +
-    Object.entries(decor)
-      .map(([id, { name, text, level, price, from }]) => {
-        const state = decorState(account, id);
-        return (
-          '<article class="violet" data-look="decor:' + id + '"><i></i><b>' + name + "</b><p>" + text + "</p>" +
-          (state === "owned" ? "" : partList(from, held)) +
-          (state === "owned"
-            ? "<button disabled>" + icon("check") + "In your base</button>"
-            : state === "level"
-              ? "<button disabled>" + icon("lock") + "Level " + level + " · " + credits(price) + "</button>"
-              : '<button class="primary" data-decor="' + id + '"' + (state === "open" ? "" : " disabled") + ">Buy · " + credits(price) + "</button>") +
-          "</article>"
-        );
-      })
-      .join("") +
-    "</div>"
-  );
-}
 function market(account, now, held) {
   const offers = marketAt(account, now);
   if (!offers)
@@ -342,7 +316,6 @@ export function desktop(account, app, now, tools) {
     base: () => overview(account, tools),
     stats: () => statistics(account),
     vault: () => safeCase(account, tools.held, tools.pips, now),
-    decor: () => decorations(account, tools.held),
     market: () => market(account, now, tools.held),
   }[app];
   const locked = account.base.rooms < marketRoom;

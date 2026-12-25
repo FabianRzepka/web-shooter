@@ -1,10 +1,9 @@
-// Render the modules, decorations and stash sizes of the unlock lists and the shop into src/assets/base.
+// Render the modules and stash sizes of the unlock lists and the shop into src/assets/base.
 // Needs a running dev server. Run it after src/baseScene.js changed how a room
 // looks: npm run assets:base
 import { chromium } from "playwright-core";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { modules, stashLevels } from "../src/base.js";
-import { decor } from "../src/decor.js";
 
 const out = "src/assets/base/";
 mkdirSync(out, { recursive: true });
@@ -15,7 +14,6 @@ await page.goto(process.env.RAID_URL ?? "http://127.0.0.1:3000");
 await page.waitForFunction(() => window.debugGame && !document.querySelector("#boot").open);
 const list = [
   ...Object.keys(modules).map((id) => ["module", id]),
-  ...Object.keys(decor).map((id) => ["decor", id]),
   ...stashLevels.slice(1).map((_, i) => ["stash", i + 2]),
 ];
 // Written at the end, because a new file reloads the page.
