@@ -168,7 +168,7 @@ Decisions of Fabian on 2026-12-25: a random tunnel is open instead of the one fa
 - **Card:** `keycard`, single use, from guards of the Hospital, Works and Depot (`dropsCard` in [loot.js](../../src/loot.js)). It opens whichever room is sealed. No damaged card so far.
 - **Alarm:** 20 seconds (`swipeCard` in [sector.js](../../src/sector.js)). Three more operators wait hidden at `backupPosts`, find their own route and arrive after about 13 seconds. They guard the corridor afterwards.
 - **Sealed room:** its crate and a case of the type `vault` stand there from the start but join the containers of the raid when the door opens (`openRoom` in [world.js](../../src/world.js)).
-- **Gold zone:** one of the five locations per raid, `golden` of the world. `stockPlace` in [loot.js](../../src/loot.js) fills its containers, `goldZone` holds the numbers, and the [economy](../ECONOMY.md) the result. Rivals weigh the distance to its containers at 45%.
+- **Gold zone:** one of the five locations in 35% of the raids (`goldChance` in [locations.js](../../src/locations.js)), `golden` of the world, which is null in the others. `stockPlace` in [loot.js](../../src/loot.js) fills its containers, `goldZone` holds the numbers, and the [economy](../ECONOMY.md) the result. Rivals weigh the distance to its containers at 45%.
 - **Exits:** from the starts at (61, −118) and (−50, 118) the open tunnel can be only 74 and 86 m away. All other pairs are at least 109 m apart.
 
 ### Frame times with the bunker and the sandbags

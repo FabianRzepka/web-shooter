@@ -354,9 +354,11 @@ function shuffled(list, rng) {
   }
   return out;
 }
-// The location with the richest supplies of a raid.
+// The share of raids with a gold zone.
+export const goldChance = 0.35;
+// The location with the richest supplies of a raid, or null.
 export const drawGoldZone = (rng = Math.random) =>
-  locations[Math.floor(rng() * locations.length)].id;
+  rng() < goldChance ? locations[Math.floor(rng() * locations.length)].id : null;
 // The supplies in the locked room of the bunker, for whoever opens it.
 export const lockedPlaces = (sealed) => places.filter((p) => p.room === sealed);
 // The other places that hold supplies in one raid.

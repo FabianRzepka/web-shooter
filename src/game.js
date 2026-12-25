@@ -454,6 +454,7 @@ const squad = roster.map(({ name, team }, i) => {
 // Where the player and the rivals enter, and the only open exit.
 let entry = Math.random,
   exitDraw = Math.random,
+  zoneDraw,
   insertion = spawnPoints[0],
   way = drawExit();
 for (const b of [...guards, ...squad]) {
@@ -954,7 +955,7 @@ function reset() {
   const { start, rivals: insertions } = deployment(entry);
   insertion = start;
   way = drawExit(exitDraw);
-  raid.arrange(start, way);
+  raid.arrange(start, way, undefined, zoneDraw);
   ai.nav.refresh();
   raidFalls.refresh();
   sunlight.refresh();
@@ -2977,7 +2978,7 @@ function tacticalMap() {
     missionList(account, carried(p)) +
     "</div></aside></div>" +
     '<div class="mapLegend"><span>▲ You</span><span>◇ Open exit · 4 s</span>' +
-    "<span>■ Gold zone · Richer loot</span>" +
+    (raid.golden ? "<span>■ Gold zone · Richer loot</span>" : "") +
     (safeMarked() ? "<span>● Barracks safe · 2F</span>" : "") +
     (doorMarked() ? "<span>● Sealed room · Bunker</span>" : "") +
     "</div>";
@@ -4274,8 +4275,8 @@ $("deploy").onclick = async () => {
     save();
     boot.close();
     await play();
-    const { name } = locations.find((l) => l.id === raid.golden);
-    message("Gold zone • " + name, 5);
+    const zone = locations.find((l) => l.id === raid.golden);
+    if (zone) message("Gold zone • " + zone.name, 5);
   } catch (error) {
     console.error(error);
     boot.close();
@@ -4722,8 +4723,10 @@ if (__DEV__)
     },
     step,
     startMatch,
-    // Fix the insertion of the next raids, for tests.
-    enter(index, exit) {
+    // Fix the insertion of the next raids, for tests. `zone` is the id of the
+    // gold zone or null for none, and undefined draws it as usual.
+    enter(index, exit, zone) {
+      zoneDraw = zone;
       entry = () => (index + 0.5) / spawnPoints.length;
       if (exit != null) exitDraw = () => (exit + 0.5) / 2;
     },

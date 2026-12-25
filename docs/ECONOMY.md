@@ -382,7 +382,7 @@ The bulk sale in the stash leaves enough parts for the biggest recipe and the ne
 | Sealed crate | `sealedCrate` | 5,000 | supply crates 8%, armory crates 5%, lockers 2% |
 | Military crate | `militaryCrate` | 20,000 | armory crates 2%, supply crates 0.5% |
 | Fuel canister | `fuel` | 6,000 | maintenance crates, 12%; Production bench from 2 Gun oil and Copper wire |
-| Bunker keycard | `keycard` | 20,000 | guards of the Hospital, Works and Depot, 4%, or 8% in the gold zone |
+| Bunker keycard | `keycard` | 20,000 | guards of the Hospital, Works and Depot, 4%, or 8% where the gold zone is |
 
 They sell at full value, but the bulk sale leaves them alone. Opened crates are worth more than sealed ones: about 7,300 cr and 24,000 cr when everything inside is sold. A Military crate always ends with something violet or gold.
 
@@ -485,15 +485,16 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — The bunker holds 6 containers instead of 2, so a raid draws 38 instead of 34. Valuables of a full clear, counted as above with the current loot tables, went from about 154,000 to 169,000 cr. The bunker holds 26,000 cr of them instead of 11,000. Prices and loot tables stayed the same.
 - **2026-12-25** — Fabian asked for a gold zone and for the earnings of the whole map to be balanced again. A raid draws 35 containers instead of 38 (one less in the Works, in the bunker and in the woods). In the gold zone half of the containers hold one more find of their own pool and 20% a prize worth 11,000 to 20,000 cr. In all other containers with finds each valuable is missing with a chance of 30%, except things for the base. A full clear is worth about 153,000 cr, counted as above over 20,000 raids: 154,000 before the bunker, 169,000 with it.
 - **2026-12-25** — The sealed room of the bunker opens with a keycard. Its case holds about 137,000 cr, two fifths of the barracks safe, and one golden key in ten cases. Killing all eight guards who may carry a card gives one in 28% of raids, or in 34 to 37% when the gold zone is at one of their locations. Keys and damaged keys no longer lie in the barracks beside the safe.
+- **2026-12-25** — Fabian wanted the gold zone in some raids only, so 35% of them have one (`goldChance`). Valuables elsewhere are now missing with a chance of 10% instead of 30%, in raids with and without a zone. A full clear, counted as above over 20,000 raids, is worth about 174,000 cr with a zone, 138,000 without and 151,000 on average, against 153,000 before. Killing all eight guards who may carry a card gives one in 28% of the raids without a zone and in 29.5% of all raids, computed from the chances.
 
 Valuables of a location by the zone, without opponents and the sealed room:
 
 | Location | Usual (cr) | As the gold zone (cr) |
 |---|---:|---:|
-| Barracks | 10,000 | 48,000 |
-| Hospital | 12,000 | 52,000 |
-| Works | 41,000 | 95,000 |
-| Depot | 15,000 | 50,000 |
-| Bunker | 16,000 | 51,000 |
+| Barracks | 13,000 | 48,000 |
+| Hospital | 15,000 | 51,000 |
+| Works | 52,000 | 96,000 |
+| Depot | 19,000 | 51,000 |
+| Bunker | 20,000 | 51,000 |
 
 After changing this system, run `node --test test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
