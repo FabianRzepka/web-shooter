@@ -249,7 +249,7 @@ test("Red goggles need 20 extractions and the Kraken patch a find in the bunker"
   account.stats.extracted = 19;
   assert.deepEqual(deedsWon(account), []);
   assert.equal(open("Goggles", "Red"), false);
-  assert.equal(lookState(account, "Goggles", "Red").note, "19 / 20 extractions");
+  assert.equal(lookState(account, "Goggles", "Red").note, "19 / 20");
   // The counter alone is enough, also for a profile from before the goggles.
   account.stats.extracted = 20;
   assert.ok(open("Goggles", "Red"));

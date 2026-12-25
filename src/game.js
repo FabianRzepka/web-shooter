@@ -5078,11 +5078,11 @@ $("deploy").disabled = false;
 requestAnimationFrame(animate);
 if (__DEV__)
   window.debugGame = {
-    // Source of the atlas in src/assets/looks.
-    async lookPicture(kind, name) {
+    // Source of the atlas in src/assets/looks. A gun gives a large picture.
+    async lookPicture(kind, name, gun) {
       if (kind === "skin") {
         const root = document.createElement("div");
-        root.innerHTML = '<span data-product="spark" data-skin="' + name + '"><i></i></span>';
+        root.innerHTML = `<span data-product="${gun ?? "spark"}" data-skin="${name}"${gun ? " data-large" : ""}><i></i></span>`;
         paintItems(root);
         return root.querySelector("img")?.src;
       }

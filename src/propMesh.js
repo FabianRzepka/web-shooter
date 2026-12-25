@@ -172,15 +172,21 @@ const frostLight = [
   ["#include <metalnessmap_fragment>", "\n metalnessFactor = mix(metalnessFactor, .05, on);"],
 ];
 // Arctic White and Sunset Tiger also cover the hardware of the receiver and the
-// stock. Barrel, sights and the darkest fittings stay black. The rifle grips
-// are white on the first and stay black on the second.
-const wrapColor = (grip) => `
+// stock. Barrel, sights and the darkest fittings stay black. The first also
+// paints the rail and the grip of a rifle, the second keeps both black.
+const wrapColor = (white) => `
         float on = step(.5,painted);
-        float near = step(-.245,localPos.z) * step(localPos.z,.095) * step(-.09,localPos.y) * step(localPos.y,.106);
+        float handle = rifle * step(localPos.y,${white ? "-.04" : "-.055"}) * step(-.045,localPos.z) * step(localPos.z,.13);
+        float near = step(-.245,localPos.z) * step(localPos.z,.095) * step(-.09,localPos.y) * step(localPos.y,${white ? ".106" : ".08"});
         near *= max(step(-.04,localPos.y), step(-.137,localPos.z));
-        float ribs = step(.02,abs(localPos.x)) * step(localPos.y,-.055) * step(-.045,localPos.z) * step(localPos.z,.085) * step(.025,vColor.g);
         float fittings = max(near * zones.z, step(.13,localPos.z) * zones.x) * step(.05,vColor.g);
-        on = max(on, step(.5,hardware) * ${grip ? "max(fittings, ribs * zones.x)" : "fittings * (1. - ribs)"});
+        paint = texture2D(skinMap, paintUV * mix(2.25, ${white ? "2.25" : "1.55"}, rifle)).rgb;
+        ${
+          white
+            ? "on = max(on, step(.5,hardware) * max(fittings, handle * zones.x));"
+            : `on = max(on, step(.5,hardware) * fittings);
+        paint = mix(paint, vec3(.013), handle);`
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb, paint * (.88 + .22*tone), on);`;
 const wrapLight = [
   ["#include <roughnessmap_fragment>", "\n roughnessFactor = mix(roughnessFactor, .66, on);"],
@@ -278,7 +284,7 @@ export function weaponFinish({ name, mask }, variant = 0) {
   const gilded = name === "Gold Prestige";
   const arctic = name === "Arctic White";
   const striped = name === "Sunset Tiger";
-  const key = name + mask + (matte || amber || frost || gilded ? "-" + variant : "");
+  const key = name + mask + (matte || amber || frost || gilded || arctic || striped ? "-" + variant : "");
   if (!finishes.has(key)) {
     const material = coat.clone();
     // The hook source is the same for every skin, so name the shader variant.
@@ -306,9 +312,12 @@ export function weaponFinish({ name, mask }, variant = 0) {
         float tone = diffuseColor.g;
         ${matte ? matteColor : amber ? fadeColor : frost ? frostColor : gilded ? goldColor : arctic || striped ? wrapColor(arctic) : "diffuseColor.rgb = mix(diffuseColor.rgb, paint * (.86 + .38*tone), step(.5,painted));"}`,
         );
-      if (arctic || striped)
+      if (arctic || striped) {
+        shader.uniforms.rifle = { value: Number(variant !== 1) };
+        shader.fragmentShader = "uniform float rifle;\n" + shader.fragmentShader;
         for (const [chunk, code] of wrapLight)
           shader.fragmentShader = shader.fragmentShader.replace(chunk, chunk + code);
+      }
       if (frost) {
         shader.uniforms.blockRow = { value: new T.Vector4(...blockRow[variant]) };
         shader.uniforms.seamRow = { value: new T.Vector2(...seamRows[variant]) };

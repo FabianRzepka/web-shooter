@@ -209,13 +209,13 @@ export const deeds = {
     hint: "Extract 20 times",
     need: 20,
     have: ({ stats }) => stats?.extracted ?? 0,
-    note: (have) => have + " / 20 extractions",
+    note: (have) => have + " / 20",
   },
   "patch:Kraken": {
     name: "Kraken patch",
     hint: "Search the case in the sealed room of the bunker",
     box: "vault",
-    note: () => "Hidden in raids",
+    note: () => "In raids",
   },
 };
 const done = (account, { need, have }) => !!need && have(account) >= need;

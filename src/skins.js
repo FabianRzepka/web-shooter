@@ -6,7 +6,7 @@ export const patterns = {
   "Jungle Tiger": ["#20271f", "#414430", "#70724b", "#af9e74"],
   "Urban Shard": ["#252b2e", "#434b50", "#687070", "#92958c"],
   // Muted orange, its shade, its light, worn black.
-  "Sunset Tiger": ["#b8683a", "#98502b", "#cc8352", "#17181a"],
+  "Sunset Tiger": ["#8e4c28", "#733b1f", "#a1623c", "#141517"],
   "Matte Black": ["#101113", "#131416", "#16171a", "#1a1b1e"],
   // Snow, drifts, thin ice, deep shade.
   "Arctic White": ["#e8ebec", "#b7bdc1", "#d2d7d9", "#9aa1a6"],
@@ -119,7 +119,7 @@ function circuit(ctx, size, colors, random) {
 }
 // Large snow camouflage with crisp edges, seamless in both directions.
 function drifts(ctx, size, colors, random) {
-  const cells = 6,
+  const cells = 10,
     layers = [0, 1, 2, 3].map(() =>
       Array.from({ length: cells * cells }, () => random()),
     );
