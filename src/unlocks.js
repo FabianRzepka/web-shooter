@@ -11,6 +11,7 @@ import { decor } from "./decor.js";
 // Extra ids open together with the entry and are not listed on their own.
 const item = (level, id, ...extra) => ({ level, kind: "item", id, extra });
 const look = (level, kind, id) => ({ level, kind, id, extra: [] });
+// The second entry of a level is always a small look, a patch or goggles.
 const main = [
   item(1, "kite", "pulse"),
   ...[
@@ -31,6 +32,7 @@ const main = [
   item(4, "repair"),
   look(5, "outfit", "Night Watch"),
   item(6, "angle"),
+  look(6, "patch", "Combat Duck"),
   item(7, "spark", "energy"),
   item(8, "lightVest"),
   item(9, "lightStock"),
@@ -38,41 +40,52 @@ const main = [
   look(11, "outfit", "Timber"),
   item(12, "scope"),
   item(13, "comp"),
+  look(13, "patch", "Black Cat"),
   item(14, "chestRig"),
   item(15, "ak", "bigMag"),
   item(16, "pack"),
+  look(16, "patch", "Gas Mask"),
   look(17, "outfit", "Concrete"),
   item(18, "silencer"),
   look(19, "print", "Stitched Smile"),
   item(20, "summit", "ridge"),
   item(21, "vest"),
+  look(21, "patch", "Night Owl"),
   look(22, "outfit", "Rust Belt"),
   item(23, "grip", "zoomScope"),
+  look(23, "goggles", "Blue"),
   look(24, "patch", "Dead Smile"),
   look(25, "skin", "Forest Grid"),
   item(26, "heavyHelmet"),
   look(27, "outfit", "Dust"),
   item(28, "greenDot"),
+  look(28, "patch", "Visitor"),
   look(29, "patch", "Hazard"),
   item(30, "militaryPack"),
   look(31, "outfit", "Blackout"),
+  look(31, "goggles", "Green"),
   item(32, "goldKey"),
   look(33, "print", "Fangs"),
   item(34, "heavyStock"),
+  look(34, "patch", "Oni"),
   look(35, "outfit", "Whiteout"),
   look(36, "patch", "Star"),
   item(37, "quickBolt"),
+  look(37, "patch", "Kraken"),
   look(38, "outfit", "Wasteland"),
   look(39, "patch", "Cobra"),
   look(40, "outfit", "Crimson"),
+  look(40, "goggles", "Red"),
   item(41, "phantom"),
   look(42, "patch", "Wolf"),
   look(43, "print", "Skull"),
   look(44, "outfit", "Night Raid"),
+  look(44, "patch", "Phoenix"),
   look(45, "skin", "Gold Prestige"),
   look(46, "patch", "Skull"),
   look(47, "patch", "Ace"),
   look(48, "outfit", "Deep Woods"),
+  look(48, "goggles", "Silver"),
   look(49, "patch", "Reaper"),
   // Level 50 opens the golden operator of the base, see decor.js.
 ];
@@ -135,6 +148,7 @@ export const skinKills = {
   "Urban Shard": [200, 100],
   "Matte Black": [250, 125],
   "Jungle Tiger": [300, 150],
+  "Arctic White": [350, 175],
   "Amber Fade": [400, 200],
   "Frost Circuit": [500, 250],
   "Forest Grid": [300, 150],
@@ -169,6 +183,8 @@ const lookKinds = {
   "Print color": "ink",
   Patch: "patch",
   "Helmet patch": "patch",
+  "Backpack patch": "patch",
+  Goggles: "goggles",
   "Shirt camo": "camo",
   "Pants camo": "camo",
   Outfit: "outfit",
@@ -271,6 +287,7 @@ const lookTypes = {
   outfit: ["Outfit", "blue", "In the Operator tab"],
   patch: ["Patch", "green", "In the Operator tab"],
   print: ["Balaclava print", "gold", "In the Operator tab"],
+  goggles: ["Goggles", "blue", "In the Operator tab"],
 };
 // Name, kind of thing and rarity for the menu and the level-up screen.
 export function describe(entry) {
@@ -298,10 +315,10 @@ export function describe(entry) {
   if (kind !== "item") {
     const [type, grade, note] = lookTypes[kind],
       legendary = id === "Gold Prestige",
-      epic = id === "Crimson";
+      epic = id === "Crimson" || (kind === "goggles" && id === "Silver");
     return {
       name:
-        id + (kind === "patch" ? " patch" : ""),
+        id + ({ patch: " patch", goggles: " goggles" }[kind] ?? ""),
       type,
       grade: legendary ? "gold" : epic ? "violet" : grade,
       note,

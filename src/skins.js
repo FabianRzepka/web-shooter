@@ -7,6 +7,8 @@ export const patterns = {
   "Urban Shard": ["#252b2e", "#434b50", "#687070", "#92958c"],
   "Night Topo": ["#171e20", "#2d3837", "#58625a", "#92917b"],
   "Matte Black": ["#101113", "#131416", "#16171a", "#1a1b1e"],
+  // Snow, drifts, thin ice, deep shade.
+  "Arctic White": ["#e8ebec", "#b7bdc1", "#d2d7d9", "#9aa1a6"],
   // Body, then the handguard fade from deep to light amber.
   "Amber Fade": ["#383a42", "#7a3309", "#b45a12", "#d48a26"],
   // Smoked shell, fine lines, warm grey, ice blue.
@@ -17,6 +19,7 @@ export const patterns = {
 // Finishes that hide the camouflage webbing.
 export const plainSkins = [
   "Matte Black",
+  "Arctic White",
   "Amber Fade",
   "Frost Circuit",
   "Gold Prestige",
@@ -32,6 +35,8 @@ const presets = {
   "Urban Shard": 12,
   "Night Topo": 6,
   "Matte Black": 15,
+  // The magazine stays dark.
+  "Arctic White": 7,
   "Amber Fade": 15,
   "Frost Circuit": 15,
   "Gold Prestige": 15,
@@ -105,6 +110,50 @@ function circuit(ctx, size, colors, random) {
     });
   }
   ctx.globalAlpha = 1;
+}
+// Large snow camouflage with crisp edges, seamless in both directions.
+function drifts(ctx, size, colors, random) {
+  const cells = 6,
+    layers = [0, 1, 2, 3].map(() =>
+      Array.from({ length: cells * cells }, () => random()),
+    );
+  const smooth = (t) => t * t * (3 - 2 * t);
+  // Value noise that repeats after the tile.
+  const noise = (layer, u, v) => {
+    const x = Math.floor(u),
+      y = Math.floor(v),
+      s = smooth(u - x),
+      t = smooth(v - y);
+    const at = (i, j) =>
+      layers[layer][
+        ((((y + j) % cells) + cells) % cells) * cells +
+          ((((x + i) % cells) + cells) % cells)
+      ];
+    return (
+      (at(0, 0) * (1 - s) + at(1, 0) * s) * (1 - t) +
+      (at(0, 1) * (1 - s) + at(1, 1) * s) * t
+    );
+  };
+  const rgb = colors.map((hex) =>
+    [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+  );
+  const pixels = ctx.createImageData(size, size),
+    edge = (value, at) => Math.min(1, Math.max(0, (value - at) / 0.012 + 0.5));
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = (x * cells) / size,
+        v = (y * cells) / size;
+      const du = 1.5 * (noise(1, u, v) - 0.5),
+        dv = 1.5 * (noise(2, u, v) - 0.5);
+      const drift = edge(noise(0, u + du, v + dv), 0.53),
+        ice = edge(noise(3, u + dv, v - du), 0.66);
+      for (let c = 0; c < 3; c++) {
+        const snow = rgb[0][c] + (rgb[2][c] - rgb[0][c]) * ice;
+        pixels.data[(y * size + x) * 4 + c] = snow + (rgb[1][c] - snow) * drift;
+      }
+      pixels.data[(y * size + x) * 4 + 3] = 255;
+    }
+  ctx.putImageData(pixels, 0, 0);
 }
 // Scrollwork for Gold Prestige: vines that curl into spirals and carry small
 // leaves, seamless in both directions.
@@ -273,6 +322,8 @@ export function skinTile(name) {
     ctx.fillRect(size * 0.2, 0, size, size);
     ctx.fillStyle = colors[2];
     for (const y of [60, 231, 402]) ctx.fillRect(22, y, 58, 14);
+  } else if (name === "Arctic White") {
+    drifts(ctx, size, colors, random);
   } else if (name === "Frost Circuit") {
     circuit(ctx, size, colors, random);
   } else if (name === "Gold Prestige") {

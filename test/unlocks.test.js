@@ -43,12 +43,35 @@ const load = (saved) =>
 const [spark, kite, summit, ak, badger] = [0, 1, 2, 3, 4];
 
 const inBase = ({ kind }) => ["room", "stash", "decor"].includes(kind);
-test("Apart from the base no level opens two things and the only gap is the last level", () => {
-  const levels = unlocks
-    .filter((entry) => !inBase(entry))
-    .map(({ level }) => level)
-    .filter((level) => level > 1);
-  assert.equal(new Set(levels).size, levels.length);
+test("A level opens one thing, sometimes with a patch or goggles, and the only gap is the last level", () => {
+  const levels = [],
+    extras = [];
+  for (const entry of unlocks) {
+    if (inBase(entry) || entry.level === 1) continue;
+    (levels.includes(entry.level) ? extras : levels).push(
+      levels.includes(entry.level) ? entry : entry.level,
+    );
+  }
+  assert.deepEqual(
+    extras.map((entry) => entry.level + " " + unlockKey(entry)),
+    [
+      "6 patch:Combat Duck",
+      "13 patch:Black Cat",
+      "16 patch:Gas Mask",
+      "21 patch:Night Owl",
+      "23 goggles:Blue",
+      "28 patch:Visitor",
+      "31 goggles:Green",
+      "34 patch:Oni",
+      "37 patch:Kraken",
+      "40 goggles:Red",
+      "44 patch:Phoenix",
+      "48 goggles:Silver",
+    ],
+  );
+  // Never on a level that also opens something in the base.
+  const base = unlocks.filter(inBase).map(({ level }) => level);
+  assert.ok(extras.every(({ level }) => !base.includes(level)));
   const empty = [];
   for (let level = 2; level <= 50; level++)
     if (!levels.includes(level)) empty.push(level);
@@ -85,7 +108,9 @@ test("Skins count kills per gun and the pistol and sniper need fewer", () => {
   const byKills = Object.entries(skinKills).filter(
     ([name]) => skinState(starter(), name, spark).level === 1,
   );
-  assert.equal(byKills.length, 7);
+  assert.equal(byKills.length, 8);
+  // Arctic White lies halfway between the first and the last skin.
+  assert.deepEqual(skinKills["Arctic White"], [350, 175]);
   let last = 0;
   for (const [name, [many, few]] of byKills) {
     assert.ok(many >= 100 && many > last, name);
@@ -149,6 +174,36 @@ test("Patches, prints and the basic colors open by level", () => {
   // The patch and the print are both called Skull.
   assert.equal(open(45, "Balaclava print", "Skull"), true);
   assert.equal(open(45, "Patch", "Skull"), false);
+});
+
+test("A patch opens for every place at once and goggles have their own levels", () => {
+  for (const part of ["Patch", "Helmet patch", "Backpack patch"]) {
+    assert.equal(lookState(atLevel(5), part, "Combat Duck").open, false);
+    assert.equal(lookState(atLevel(6), part, "Combat Duck").open, true);
+    assert.ok(lookState(starter(), part, "Default").open);
+  }
+  for (const [name, level] of [["Blue", 23], ["Green", 31], ["Red", 40], ["Silver", 48]]) {
+    assert.equal(lookState(atLevel(level - 1), "Goggles", name).open, false);
+    assert.equal(lookState(atLevel(level), "Goggles", name).open, true);
+  }
+  // Red goggles do not open the red balaclava and the other way round.
+  const account = Object.assign(starter(), { unlocked: ["dye:Red"] });
+  assert.equal(lookState(account, "Goggles", "Red").open, false);
+  assert.ok(lookState(account, "Balaclava", "Red").open);
+});
+
+test("Profiles with and without the new looks load either way", () => {
+  const old = atLevel(30);
+  old.uniform = { Patch: "Hazard", "Helmet patch": "Star" };
+  assert.deepEqual(load(old).uniform, old.uniform);
+  const now = atLevel(50);
+  now.uniform = { "Backpack patch": "Kraken", Goggles: "Silver" };
+  now.skins = [{ name: "Arctic White", mask: 7 }];
+  assert.deepEqual(load(now).uniform, now.uniform);
+  assert.deepEqual(load(now).skins, now.skins);
+  // Names of another build stay in the save and never stop it from loading.
+  now.uniform = { "Backpack patch": "Unknown", Goggles: "Purple", Visor: "Red" };
+  assert.deepEqual(load(now).uniform, now.uniform);
 });
 
 test("Every outfit opens exactly its colors and tone", () => {
@@ -293,8 +348,8 @@ test("Next unlocks mix items with skins and clothes", () => {
     "patch:Wolf",
     "print:Skull",
     "outfit:Night Raid",
+    "patch:Phoenix",
     "skin:Gold Prestige",
-    "patch:Skull",
   ]);
   assert.deepEqual(nextUnlocks(atLevel(49)).map(unlockKey), ["decor:statue"]);
   // The last level still ends the level-up screen with a golden card.

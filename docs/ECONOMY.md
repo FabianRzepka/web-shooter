@@ -436,6 +436,7 @@ Skins and clothes cost nothing. A level or kills open them, and a locked one can
 | Urban Shard | 200 kills | 100 kills |
 | Matte Black | 250 kills | 125 kills |
 | Jungle Tiger | 300 kills | 150 kills |
+| Arctic White | 350 kills | 175 kills |
 | Amber Fade | 400 kills | 200 kills |
 | Frost Circuit | 500 kills | 250 kills |
 | Forest Grid | level 25 and 300 kills | level 25 and 150 kills |
@@ -448,9 +449,13 @@ Kills count per gun, so each gun earns its own skins. For Forest Grid and Gold P
 | Recruit outfit, and Default, Black, Olive and Tan for own outfits | 1 |
 | Outfits: Night Watch, Timber, Concrete, Rust Belt, Dust | 5, 11, 17, 22, 27 |
 | Outfits: Blackout, Whiteout, Wasteland, Crimson, Night Raid, Deep Woods | 31, 35, 38, 40, 44, 48 |
-| Dead Smile, Hazard, Star, Cobra, Wolf, Skull, Ace, Reaper patches, for the shoulder and the helmet | 24, 29, 36, 39, 42, 46, 47, 49 |
+| Dead Smile, Hazard, Star, Cobra, Wolf, Skull, Ace, Reaper patches | 24, 29, 36, 39, 42, 46, 47, 49 |
+| Combat Duck, Black Cat, Gas Mask, Night Owl, Visitor, Oni, Kraken, Phoenix patches, next to another unlock | 6, 13, 16, 21, 28, 34, 37, 44 |
+| Goggles: Blue, Green, Red, Silver, next to another unlock | 23, 31, 40, 48 |
 | Balaclava prints: Stitched Smile, Fangs, Skull | 19, 33, 43 |
 | All colours of the prints | with the first print |
+
+A patch opens for the shoulder, the helmet and the backpack at once. The backpack shows it from the Field pack up, because the Scout pack has no room for it. Goggles belong to the K-2 and K-3 helmet; the K-1 has none.
 
 An outfit also opens its colours and its camo tone for the player's own outfits, Crimson the red balaclava too. The table is `outfits` in [dyes.js](../src/dyes.js). Three own outfits are kept in `account.outfits`.
 
@@ -488,6 +493,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-25** — The level of the stash became the level of the base. It asks for rooms and changes the hall, which followed the player level before. The gym and the motorcycle, for a few hours a free part of stash levels 4 and 5, are for sale again with a neon sign and a golden statue, because nothing big was left to buy after level 30.
 - **2026-12-25** — The black market, statistics and stash rows per room arrived. Upgrades of modules ask for different parts, handguard modules for one Microchip instead of two, and guns, drives and documents got a use in the base. Rounds without a magazine from old saves, which the HUD counted but no slot showed, become magazines in the stash.
 - **2026-12-24** — Three skills were replaced after a play test: Mission sense by Scrounger, Appraiser by Mag work and Night shift by Big pockets. Saved trees keep the new ones in the same places. Raids no longer mark containers with mission items; the items carry a dot in the inventory.
+- **2026-12-25** — Arctic White, eight patches, four colours of goggles and a patch on the backpack arrived. Every level up to 49 already opened something, so the patches and goggles share a level with a bigger unlock, at most one per level and never on a level of the base. The first patch now comes at level 6 instead of 24.
 - **2026-12-25** — Fabian wanted more TDM kills for skins. Every kill of a finished match counts now, with or without a card; before, the first 20 with a card did. XP keeps its card and its limit of 20 kills.
 - **2026-12-24** — Handguard modules gave Weapon parts and Microchips a late use. They stay out of random loot, so Barrel's story is the only way to them.
 - **2026-12-24** — Modules started to work. Crates, graphics cards and damaged keys joined the loot. The first drop chances (Sealed crates worth 7,000 cr, more Military crates) raised the valuables of a map by 18%, so both were cut.

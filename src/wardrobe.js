@@ -65,7 +65,21 @@ const views = {
   operator: { outfits: "Outfits", custom: "Custom", skills: "Skills" },
 };
 export const operatorViews = Object.entries(views.operator);
-const headParts = ["Balaclava", "Balaclava print", "Helmet patch"];
+// Where the camera goes for a part. All others show the whole operator.
+const places = {
+  Balaclava: "head",
+  "Balaclava print": "head",
+  "Helmet patch": "helmet",
+  "Backpack patch": "pack",
+  Goggles: "goggles",
+};
+// Gear that carries a look.
+const carriers = {
+  "Backpack patch": "Shows on the Field pack and the Military pack",
+  Goggles: "Shows on the K-2 and K-3 helmet",
+};
+// What a part without a choice is called.
+const bareName = (part) => (part === "Goggles" ? "Standard" : "None");
 const lock = (text) => icon("lock") + text;
 // What is still missing for a locked skin.
 function missing({ level, need, kills }, reached) {
@@ -190,7 +204,7 @@ export function wardrobePanel({
           (key === "Outfit"
             ? outfitName(current)
             : current[key] === "Default" && looks[key].kind
-              ? "None"
+              ? bareName(key)
               : current[key]) +
           (camo === "Default" ? "" : " · " + camo) +
           "</small></button>"
@@ -217,7 +231,7 @@ export function wardrobePanel({
   }
   function swatch(holder, key, choice) {
     const { options, kind } = looks[key];
-    if (choice !== "Default") lookSwatch(holder, kind ?? "dye", choice);
+    if (choice !== "Default" || kind === "goggles") lookSwatch(holder, kind ?? "dye", choice);
     else if (kind) holder.className = "look none";
     else {
       holder.className = "look dye";
@@ -529,9 +543,9 @@ export function wardrobePanel({
               " at level " +
               need,
           )
-        : opened > 1
-          ? "Unlocked at level " + opened
-          : "",
+        : [opened > 1 && "Unlocked at level " + opened, carriers[part]]
+            .filter(Boolean)
+            .join(" · "),
       !closed.length,
       Object.keys(look).every((key) => current[key] === look[key]),
     );
@@ -585,7 +599,7 @@ export function wardrobePanel({
       const state = lookState(account, part, choice);
       const holder = tile(
         choice,
-        choice === "Default" && kind ? "None" : choice,
+        choice === "Default" && kind ? bareName(part) : choice,
         choice === look[part]
           ? cloth
             ? "Worn"
@@ -609,7 +623,7 @@ export function wardrobePanel({
     if (part === "Balaclava print" && choice !== "Default") inkRow(current);
     if (cloth) slotRow(current);
     lookFooter(
-      choice === "Default" && kind ? "None" : choice,
+      choice === "Default" && kind ? bareName(part) : choice,
       current,
       lookState(account, part, choice).level,
     );
@@ -744,7 +758,7 @@ export function wardrobePanel({
     if (nextPart) {
       dropLocked();
       part = nextPart;
-      closeUp(headParts.includes(part), part === "Helmet patch");
+      closeUp(places[part]);
     } else {
       takeOff();
       trial = null;
@@ -842,7 +856,7 @@ export function wardrobePanel({
     custom = value === "custom";
     if (custom && part === "Outfit") part = "Shirt";
     else if (!custom && garments.includes(part)) part = "Outfit";
-    closeUp(headParts.includes(part), part === "Helmet patch");
+    closeUp(places[part]);
     render();
     tray.scrollTop = 0;
   }
@@ -861,10 +875,7 @@ export function wardrobePanel({
       fitting = false;
       model();
     } else if (view === "weapons") inspectGun(null);
-    closeUp(
-      next === "operator" && headParts.includes(part),
-      part === "Helmet patch",
-    );
+    closeUp(next === "operator" && places[part]);
     view = next;
     panel.hidden = !next;
     panel.className = next ?? "";
@@ -875,9 +886,9 @@ export function wardrobePanel({
   function point({ kind, id }) {
     if (kind === "skin") tryOn(skinChoice(id));
     else {
-      part = { print: "Balaclava print", patch: "Patch" }[kind] ?? "Outfit";
+      part = { print: "Balaclava print", patch: "Patch", goggles: "Goggles" }[kind] ?? "Outfit";
       custom = false;
-      closeUp(headParts.includes(part));
+      closeUp(places[part]);
       tryOn({ ...look, ...(kind === "outfit" ? outfits[id] : { [part]: id }) });
     }
   }

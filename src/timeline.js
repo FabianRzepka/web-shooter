@@ -34,7 +34,8 @@ const rarity = {
 };
 const places = { item: "Show in shop", skin: "Weapons", room: "Base", stash: "Base", decor: "Base" };
 const lookFacts = {
-  patch: "For the shoulder and the helmet",
+  patch: "For the shoulder, the helmet and the backpack, from the Field pack up",
+  goggles: "For the K-2 and K-3 helmet",
   print: "Pick its colour in the Operator tab",
 };
 function facts({ kind, id }) {

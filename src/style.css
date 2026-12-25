@@ -1939,6 +1939,9 @@ body:not(.hub) #topbar {
   background-color: #000;
   filter: sepia(0.35);
 }
+#uniform i.look.goggles {
+  background-size: 100% 100%;
+}
 #uniform i.look.none {
   background: linear-gradient(
       135deg,

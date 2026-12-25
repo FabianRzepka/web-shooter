@@ -171,6 +171,20 @@ const frostLight = [
   ["#include <roughnessmap_fragment>", "\n roughnessFactor = mix(roughnessFactor, .24, glassy);"],
   ["#include <metalnessmap_fragment>", "\n metalnessFactor = mix(metalnessFactor, .05, on);"],
 ];
+// Arctic White: snow camouflage that also covers the hardware of the receiver,
+// the stock and the grip. Barrel, sights and the darkest fittings stay black.
+const arcticColor = `
+        float on = step(.5,painted);
+        float near = step(-.245,localPos.z) * step(localPos.z,.095) * step(-.09,localPos.y) * step(localPos.y,.106);
+        near *= max(step(-.04,localPos.y), step(-.137,localPos.z));
+        float ribs = step(.02,abs(localPos.x)) * step(localPos.y,-.055) * step(-.045,localPos.z) * step(localPos.z,.085) * step(.025,vColor.g);
+        float fittings = max(near * zones.z, step(.13,localPos.z) * zones.x) * step(.05,vColor.g);
+        on = max(on, step(.5,hardware) * max(fittings, ribs * zones.x));
+        diffuseColor.rgb = mix(diffuseColor.rgb, paint * (.88 + .22*tone), on);`;
+const arcticLight = [
+  ["#include <roughnessmap_fragment>", "\n roughnessFactor = mix(roughnessFactor, .66, on);"],
+  ["#include <metalnessmap_fragment>", "\n metalnessFactor = mix(metalnessFactor, .03, on);"],
+];
 // Gold Prestige: polished gold handguard and grip panels, gold rings on the
 // magazine and the muzzle, engraved black everywhere else.
 const magLow = [-0.262, -0.2168, -0.16, -0.272, -0.292];
@@ -261,12 +275,13 @@ export function weaponFinish({ name, mask }, variant = 0) {
   const amber = name === "Amber Fade";
   const frost = name === "Frost Circuit";
   const gilded = name === "Gold Prestige";
+  const arctic = name === "Arctic White";
   const key = name + mask + (matte || amber || frost || gilded ? "-" + variant : "");
   if (!finishes.has(key)) {
     const material = coat.clone();
     // The hook source is the same for every skin, so name the shader variant.
     material.customProgramCacheKey = () =>
-      "skin" + (matte ? "Matte" : amber ? "Amber" : frost ? "Frost" : gilded ? "Gold" : "");
+      "skin" + (matte ? "Matte" : amber ? "Amber" : frost ? "Frost" : gilded ? "Gold" : arctic ? "Arctic" : "");
     material.onBeforeCompile = (shader) => {
       coat.onBeforeCompile(shader);
       shader.uniforms.skinMap = { value: tile };
@@ -287,8 +302,11 @@ export function weaponFinish({ name, mask }, variant = 0) {
         vec2 paintUV = vec2(localPos.z + .68*localPos.x, localPos.y + .47*localPos.x);
         vec3 paint = texture2D(skinMap, paintUV * 2.25).rgb;
         float tone = diffuseColor.g;
-        ${matte ? matteColor : amber ? fadeColor : frost ? frostColor : gilded ? goldColor : "diffuseColor.rgb = mix(diffuseColor.rgb, paint * (.86 + .38*tone), step(.5,painted));"}`,
+        ${matte ? matteColor : amber ? fadeColor : frost ? frostColor : gilded ? goldColor : arctic ? arcticColor : "diffuseColor.rgb = mix(diffuseColor.rgb, paint * (.86 + .38*tone), step(.5,painted));"}`,
         );
+      if (arctic)
+        for (const [chunk, code] of arcticLight)
+          shader.fragmentShader = shader.fragmentShader.replace(chunk, chunk + code);
       if (frost) {
         shader.uniforms.blockRow = { value: new T.Vector4(...blockRow[variant]) };
         shader.uniforms.seamRow = { value: new T.Vector2(...seamRows[variant]) };

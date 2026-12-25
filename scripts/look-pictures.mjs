@@ -1,4 +1,4 @@
-// Render outfits, prints, patches and weapon skins of the unlock lists into one
+// Render outfits, prints, patches, goggles and weapon skins of the unlock lists into one
 // atlas, src/assets/looks. Needs a running dev server. Run it after a look or
 // the operator changed: npm run assets:looks
 import { chromium } from "playwright-core";
@@ -26,7 +26,7 @@ const { data, frames } = await page.evaluate(async () => {
   const list = [
     ...Object.keys(outfits).map((id) => ["outfit", id]),
     ...unlocks
-      .filter(({ kind }) => kind === "print" || kind === "patch")
+      .filter(({ kind }) => ["print", "patch", "goggles"].includes(kind))
       .map(({ kind, id }) => [kind, id]),
     ...Object.keys(patterns).map((id) => ["skin", id]),
   ];
