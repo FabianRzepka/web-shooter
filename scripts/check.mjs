@@ -470,6 +470,38 @@ try {
   assert.deepEqual(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).kit.vault), ["coin"]);
   await page.click(".vault [data-item=coin]");
   assert.equal(await page.locator(".vault [data-item]").count(), 0);
+  // The case is drawn in two columns. Every size opens the cells in reading order.
+  const small = ["coin", "watch", "keycard", "cpu"];
+  for (const level of [1, 2, 3]) {
+    await page.evaluate((level) => (debugGame.state.account.base.vault = level), level);
+    await page.click("[data-tab=play]");
+    await page.click("[data-tab=stash]");
+    const tiles = await page.locator(".vault > *").evaluateAll((list) => {
+      const [first] = list.map((el) => el.getBoundingClientRect());
+      return list.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [Math.round((r.x - first.x) / r.width), Math.round((r.y - first.y) / r.height), el.classList.contains("locked")];
+      });
+    });
+    const open = [1, 2, 4][level - 1];
+    assert.deepEqual(tiles, [[0, 0], [1, 0], [0, 1], [1, 1]].map((at, k) => [...at, k >= open]));
+  }
+  // The biggest one takes four different things, by the menu and by dragging, and gives them back.
+  await page.evaluate((ids) => debugGame.state.account.stash.unshift(...ids), small);
+  await page.click("[data-tab=play]");
+  await page.click("[data-tab=stash]");
+  for (const [k, id] of small.entries()) {
+    const from = page.locator(".cargo [data-item=" + id + "]").first();
+    if (k % 2) await from.dragTo(page.locator(".vault > *").nth(k));
+    else {
+      await from.click({ button: "right" });
+      await page.click("[data-cmd=vaultIn]");
+    }
+  }
+  assert.deepEqual(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).kit.vault), small);
+  for (const id of small) await page.click(".vault [data-item=" + id + "]");
+  assert.equal(await page.locator(".vault [data-item]").count(), 0);
+  await run(() => (debugGame.state.account.base.vault = 1));
   await run(() => {
     const { stash } = debugGame.state.account;
     // A crate may have left a bandage, and its stack would take another one.

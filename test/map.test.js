@@ -13,8 +13,8 @@ import {
   warehouses,
   wild,
 } from "../src/locations.js";
-import { rollSupply, stockPlace } from "../src/loot.js";
-import { cargoLimit, drawExit, exits, items, spawnPoints } from "../src/rules.js";
+import { dropsCard, rollSupply, stockPlace } from "../src/loot.js";
+import { baseId, cargoLimit, drawExit, exits, items, spawnPoints } from "../src/rules.js";
 import { barricades, fence, limit, sandbags, tunnels, vehicles } from "../src/sector.js";
 import { cargoWalls, deliveries, sandbagStack } from "../src/freight.js";
 import { bunkerWalls } from "../src/bunkerPlan.js";
@@ -76,31 +76,53 @@ test("Every raid draws the planned supplies, mostly away from the roads", () => 
   assert.equal(seen.size, places.length);
 });
 
-test("The gold zone is far richer, and a whole map is worth as much as before", () => {
+test("A third of the raids has a gold zone, far richer than a plain location, and an average map is worth as much as before", () => {
   const rng = random(9173),
-    raids = 6000,
+    raids = 9000,
     sums = { all: 0, gold: 0, plain: 0 };
   const drawn = new Set();
+  let zones = 0,
+    plain = 0;
   for (let i = 0; i < raids; i++) {
     const golden = drawGoldZone(rng);
-    drawn.add(golden);
+    if (golden) {
+      zones++;
+      drawn.add(golden);
+    }
+    plain += golden ? 4 : 5;
     for (const place of drawPlaces(rng, spawnPoints[i % 8])) {
       let worth = 0;
       for (const id of stockPlace(place, golden, rng)) worth += items[id].value ?? 0;
       sums.all += worth;
       if (place.at === golden) sums.gold += worth;
-      else if (place.at !== "wild" && place.at !== "start") sums.plain += worth / 4;
+      else if (place.at !== "wild" && place.at !== "start") sums.plain += worth;
     }
   }
   assert.equal(drawn.size, 5);
+  assert.ok(Math.abs(zones / raids - 0.35) < 0.02, String(zones / raids));
   // 154,000 cr before the bunker and the zone, see docs/ECONOMY.md.
   const all = sums.all / raids;
   assert.ok(all > 146000 && all < 160000, String(all));
-  assert.ok(sums.gold > 2.5 * sums.plain, JSON.stringify(sums));
+  assert.ok(sums.gold / zones > 2.2 * (sums.plain / plain), JSON.stringify(sums));
+});
+
+test("A raid without a gold zone stocks every place, and no guard doubles the card", () => {
+  assert.equal(drawGoldZone(() => 0.35), null);
+  assert.equal(drawGoldZone(() => 0.34), locations[1].id);
+  const rng = random(611);
+  for (const place of places)
+    for (let i = 0; i < 20; i++) {
+      const list = stockPlace(place, null, rng);
+      assert.ok(list.length && list.every((id) => items[baseId(id)]), place.type);
+    }
+  for (const post of ["hospital", "works", "depot"]) {
+    assert.equal(dropsCard(post, null, () => 0.039), true);
+    assert.equal(dropsCard(post, null, () => 0.041), false);
+  }
 });
 
 test("Trunks keep their size, and entry crates and weapon cases their contents", () => {
-  for (const golden of ["barracks", "works"]) {
+  for (const golden of ["barracks", "works", null]) {
     const trunk = stockPlace({ type: "trunk", at: "barracks" }, golden, () => 0);
     assert.equal(cargoLimit(trunk), 12);
     for (const [type, at] of [["starter", "start"], ["cabin", "wild"], ["vault", "bunker"]])

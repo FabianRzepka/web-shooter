@@ -1105,14 +1105,15 @@ export async function createWorld(scene, loading) {
     bunker.update(camera, zoom);
   }
   // Choose the supplies of a raid. The list keeps its identity for the bots.
-  function arrange(insertion, exit, rng) {
+  // `golden` is the gold zone, or null in a raid without one.
+  function arrange(insertion, exit, rng, golden = drawGoldZone(rng)) {
     const sealed = drawSealed(rng);
     bunker.sealed = sealed;
     bunker.reader = bunker.readerAt(sealed);
     bunker.doors.seal(sealed);
     const chosen = new Set(drawPlaces(rng, insertion, sealed)),
       kept = new Set(lockedPlaces(sealed));
-    this.golden = drawGoldZone(rng);
+    this.golden = golden;
     containers.length = 0;
     // Nobody can reach these before the door opens.
     bunker.locked = caches.filter((c) => kept.has(c.place));

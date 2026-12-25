@@ -9083,8 +9083,53 @@ input:focus-visible {
   vertical-align: -2px;
   color: #7fe3cf;
 }
+/* The title stands beside the case, because two rows under it would not fit
+   below a big backpack. */
+.caseRow.rented {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  margin-top: 10px;
+}
+.caseRow.rented .vault {
+  order: -1;
+}
+#modal.wide .workshop .caseRow.rented .vaultTitle {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 0;
+}
+.caseRow.rented .vaultTitle svg {
+  margin: 0;
+}
+.caseRow.rented .vaultTitle em {
+  flex-basis: 100%;
+}
 .workshop .vault .pocket:not(.locked) {
   box-shadow: inset 0 0 0 1px #7fe3cf80;
+}
+/* On low screens the raid inventory uses the whole height, so that the hint
+   stays visible under the biggest backpack. The zoom also shrinks vh. */
+@media (min-width: 801px) and (max-height: 800px) {
+  #modal.wide,
+  #modal.wide:has(.cargo[hidden]) {
+    max-height: 100vh;
+  }
+  #modal.wide .floatBar {
+    margin-bottom: 6px;
+  }
+  #modal.wide .advice {
+    height: 32px;
+    min-height: 0;
+    padding-top: 9px;
+  }
+}
+@media (min-width: 801px) and (max-height: 760px) {
+  #modal.wide,
+  #modal.wide:has(.cargo[hidden]) {
+    max-height: calc(100vh / 0.86);
+  }
 }
 /* A rare find in a container: a flash and light that runs over the tile. */
 .lootList .pocket.shine {
