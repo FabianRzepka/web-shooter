@@ -346,6 +346,20 @@ function loading(percent, label) {
     requestAnimationFrame(() => setTimeout(resolve, 0)),
   );
 }
+// A new browser stalls for 0.1 to 0.3 s when it first draws the gradients of
+// these marks. Draw faint copies behind the bar, not at the first hit.
+function drawMarksOnce() {
+  const copies = ["damageArc", "red", "pinned", "pinMarks"].map((id) => {
+    const copy = $(id).cloneNode(true);
+    copy.hidden = false;
+    for (const node of [copy, ...copy.children])
+      node.style.cssText = "display:block;opacity:0.01;transition:none;animation:none";
+    copy.style.position = "fixed";
+    return copy;
+  });
+  boot.append(...copies);
+  return () => copies.forEach((copy) => copy.remove());
+}
 await loading(5, "Initializing graphics…");
 let preview;
 $("download").hidden = !location.hostname.endsWith(".chatgpt.site");
@@ -5058,12 +5072,14 @@ const shadersReady = renderWorld.warm(effectScale());
 drawRegion($("region"), world.trees);
 await shadersReady;
 for (const b of squad) scene.remove(...b.nodes);
+const eraseMarks = drawMarksOnce();
 await loading(90, "Preparing first frame…");
 renderWorld(effectScale());
 await loading(97, "Loading lobby…");
 menu.draw(performance.now());
 lobbyReady();
 await loading(100, "Ready");
+eraseMarks();
 boot.close();
 $("deploy").disabled = false;
 requestAnimationFrame(animate);
