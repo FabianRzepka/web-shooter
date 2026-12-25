@@ -100,6 +100,9 @@ import {
   perk,
   quickRoom,
   magOf,
+  magFits,
+  gunMag,
+  gunCap,
   slotMags,
   room,
   capacity,
@@ -1152,13 +1155,13 @@ function resetSight() {
 }
 // Progress of the bolt, after a shot or at the end of a reload.
 function boltProgress() {
-  const time = arms[p.index]?.bolt && weapon(p.index, p.mods).bolt;
+  const time = arms[p.index]?.bolt && weapon(p.index, p.mods, p.loaded).bolt;
   if (!time) return 0;
   const left = reload > 0 ? reload : bolt;
   return left > 0 && left < time ? 1 - left / time : 0;
 }
 function magazineProgress() {
-  const gun = weapon(p.index, p.mods),
+  const gun = weapon(p.index, p.mods, p.loaded),
     tail = gun.bolt ?? 0;
   return reload > tail ? 1 - (reload - tail) / (gun.load - tail) : 0;
 }
@@ -1175,7 +1178,7 @@ function lensStep(dt) {
     wanted: hasLens() && ads > (sighting ? 0.3 : 0.8),
     yaw: -camera.rotation.y,
     pitch: camera.rotation.x,
-    zoom: weapon(p.index, p.mods).zoom,
+    zoom: weapon(p.index, p.mods, p.loaded).zoom,
   });
 }
 // Camera, muzzle convergence and obstruction checks use one centred sight line.
@@ -1215,7 +1218,7 @@ function cameraStep() {
     setting: prefs.fov,
     running,
     ads,
-    zoom: weapon(p.index, p.mods).zoom,
+    zoom: weapon(p.index, p.mods, p.loaded).zoom,
     lens: hasLens(),
   });
   camera.updateProjectionMatrix();
@@ -1444,7 +1447,7 @@ function hud() {
       parseFloat(document.documentElement.style.getPropertyValue("--s")));
   $("reticle").style.setProperty(
     "--gap",
-    Math.max(3, radius(weapon(p.index, p.mods)) * projection) + "px",
+    Math.max(3, radius(weapon(p.index, p.mods, p.loaded)) * projection) + "px",
   );
   $("stance").hidden = !stance.low;
   $("stance").textContent = stance.low ? "CROUCHED" : "";
@@ -1758,7 +1761,7 @@ function weaponChanged() {
   // Putting the rifle away does not chamber the next round.
   bolt =
     arms[p.index]?.bolt && !chambered && p.ammo[p.index] > 0
-      ? weapon(p.index, p.mods).bolt + 0.29 * swap
+      ? weapon(p.index, p.mods, p.loaded).bolt + 0.29 * swap
       : 0;
   cool = 0.21 * swap;
   fx.swap = 0.29 * swap;
@@ -1992,7 +1995,7 @@ function dropOnGround(dropped) {
 function recharge() {
   if (p.index === FISTS) return;
   if (reload > 0 || throwing() || !canReload(p)) return;
-  reload = weapon(p.index, p.mods).load;
+  reload = weapon(p.index, p.mods, p.loaded).load;
   bolt = 0;
   for (const b of bots)
     if (b.hp > 0 && b.root.position.distanceToSquared(pos) <= 225)
@@ -2001,7 +2004,7 @@ function recharge() {
 }
 function attack() {
   if (match?.downed || match?.phase === "intro") return;
-  const gun = weapon(p.index, p.mods);
+  const gun = weapon(p.index, p.mods, p.loaded);
   if (supply || throwing() || cool > 0 || reload > 0 || bolt > 0) return;
   if (p.index !== FISTS && gait.carry > 0) return;
   if (p.index === FISTS) {
@@ -2615,7 +2618,7 @@ function step(dt) {
   yaw += turned;
   // The body catches up with the camera, so the aim itself has not moved.
   lastYaw += turned;
-  const held = weapon(p.index, p.mods);
+  const held = weapon(p.index, p.mods, p.loaded);
   updateCarry(
     gait,
     dt,
@@ -2750,7 +2753,7 @@ function step(dt) {
     if (!bolt) chambered = true;
   }
   if (reload > 0) {
-    const { load, bolt: tail = 0 } = weapon(p.index, p.mods);
+    const { load, bolt: tail = 0 } = weapon(p.index, p.mods, p.loaded);
     const notch = tail + (load - tail) * (1 - latchTime),
       pace = dt / perk(p, "load");
     if (reload > notch && reload - pace <= notch)
@@ -2759,6 +2762,7 @@ function step(dt) {
     if (!reload) {
       const dropped = [];
       reloadMagazine(p, dropped);
+      actor.dress(p);
       if (dropped.length && !practice) {
         dropOnGround(dropped);
         notify("Backpack full · magazine dropped");
@@ -3613,20 +3617,23 @@ function inventoryAction(a, i, slot, owner) {
     if (a === "unloadGun") {
       if (!(p.ammo[g] > 0)) return notify("Weapon is empty");
       return startInvTask("Unloading " + arms[g].name, 1.5, () => {
-        if (!unloadGun(p, g)) notify("No room for the magazine");
+        if (!unloadGun(p, g)) return notify("No room for the magazine");
+        actor.dress(p);
       });
     }
     // `slot` is the magazine dragged onto the weapon, if any.
     const from = slot;
     const list = from ? listOf(from.act) : null;
-    if (from && magOf(from.item) !== magazines[ammoPool(g)])
+    if (from && !magFits(from.item, g))
       return notify("Wrong magazine for " + arms[g].name);
-    if (p.ammo[g] >= arms[g].capacity) return notify("Weapon is already loaded");
+    if (from ? magOf(from.item) === gunMag(p, g) && p.ammo[g] >= gunCap(p, g) : !canReload(p, g))
+      return notify(p.ammo[g] >= gunCap(p, g) ? "Weapon is already loaded" : "No magazine to load");
     return startInvTask("Loading " + arms[g].name, 1.5, () => {
       const j = list ? list.indexOf(from.item) : -1;
       const dropped = [];
       if (!loadGun(p, g, list && j >= 0 ? list : null, j, dropped))
         return notify("No magazine to load");
+      actor.dress(p);
       if (dropped.length && !practice) dropOnGround(dropped);
     });
   }
@@ -4647,7 +4654,7 @@ window.onkeydown = (e) => {
       return message(
         (next ? items[next].name : "Iron sights") +
           " · " +
-          weapon(p.index, p.mods).zoom +
+          weapon(p.index, p.mods, p.loaded).zoom +
           "×",
         0.8,
       );
@@ -4692,7 +4699,7 @@ window.onmousemove = (e) => {
     turnY = edgeTurn(e.clientY, innerHeight);
   }
   const factor =
-    (0.00235 * mouseSpeed()) / (1 + ads * (weapon(p.index, p.mods).zoom - 1));
+    (0.00235 * mouseSpeed()) / (1 + ads * (weapon(p.index, p.mods, p.loaded).zoom - 1));
   // Pointer recentering can deliver a full-window delta after locking.
   if (
     Math.abs(e.movementX) > innerWidth * 0.4 ||
@@ -4719,7 +4726,7 @@ canvas.onmousedown = (e) => {
       0.092 +
       (p.index === FISTS
         ? 0
-        : (gait.carry * raiseTime) / (weapon(p.index, p.mods).raise ?? 1));
+        : (gait.carry * raiseTime) / (weapon(p.index, p.mods, p.loaded).raise ?? 1));
     attack();
   }
   if (e.button === 2 && p.index !== FISTS) aim = true;

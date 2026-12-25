@@ -101,10 +101,11 @@ function supplies(id) {
     // Side profile with a bowed rifle body, straight pistol tube or short box.
     // The SMG mag is a longer, slimmer rifle mag.
     const smg = id === "badgerMag",
-      rifle = id === "energy" || smg,
+      big = id === "bigMag",
+      rifle = id === "energy" || big || smg,
       pistol = id === "pulse";
     const w = smg ? 0.44 : rifle ? 0.54 : pistol ? 0.34 : 0.78,
-      h = smg ? 1.5 : rifle ? 1.32 : pistol ? 1.1 : 0.7,
+      h = smg ? 1.5 : big ? 1.72 : rifle ? 1.32 : pistol ? 1.1 : 0.7,
       d = pistol ? 0.21 : smg ? 0.28 : 0.31;
     const finish = smg
       ? 0x5c5244
@@ -318,7 +319,7 @@ export function thumbnailModel(id, model, guns, mods) {
           : -0.49,
     gun != null
       ? -0.04
-      : ["pulse", "ridge", "energy", "badgerMag"].includes(id)
+      : ["pulse", "ridge", "energy", "badgerMag", "bigMag"].includes(id)
         ? -0.44
         : id === "knife"
           ? -0.82

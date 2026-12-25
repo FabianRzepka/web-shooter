@@ -19,6 +19,7 @@ import {
   magSlots,
   magOf,
   roundsIn,
+  canReload,
   loadPace,
   weightLimit,
   carried,
@@ -116,8 +117,7 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
       ? (p.ammo[items[source.item].gun] > 0
           ? '<button data-cmd="unloadGun">Unload weapon</button>'
           : "") +
-        (p.ammo[items[source.item].gun] <
-        arms[items[source.item].gun].capacity
+        (canReload(p, items[source.item].gun)
           ? '<button data-cmd="loadGun">Load magazine</button>'
           : "")
       : "") +
@@ -432,7 +432,7 @@ function showStats(p, element) {
   } else {
     const mods =
       element.dataset.act === "gun" ? p.mods : { [index]: item.mods ?? {} };
-    const gun = weapon(index, mods);
+    const gun = weapon(index, mods, element.dataset.act === "gun" ? p.loaded : null);
     const damage = [25, 60, 100]
       .map(
         (distance) =>

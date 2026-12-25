@@ -1,5 +1,5 @@
 import { $, icon } from "./hud.js";
-import { arms, plateHP, weapon } from "./rules.js";
+import { arms, gunCap, plateHP, weapon } from "./rules.js";
 
 const arc = $("ammoArc"),
   digits = $("arcLabel"),
@@ -37,15 +37,16 @@ export function showMagazine(p, reload) {
     previous = "";
     return;
   }
-  const n = p.ammo[p.index];
+  const n = p.ammo[p.index],
+    size = gunCap(p, p.index);
   if (reload > 0)
-    fill.style.strokeDashoffset = String(Math.min(1, reload / weapon(p.index, p.mods).load));
-  const key = [p.index, n, reload > 0].join();
+    fill.style.strokeDashoffset = String(Math.min(1, reload / weapon(p.index, p.mods, p.loaded).load));
+  const key = [p.index, n, size, reload > 0].join();
   if (previous === key) return;
   previous = key;
-  if (rounds.childElementCount !== g.capacity) setCapacity(g.capacity);
-  arc.className = reload > 0 ? "loading" : n <= g.capacity * 0.2 ? "low" : "";
-  for (let i = 0; i < g.capacity; i++)
+  if (rounds.childElementCount !== size) setCapacity(size);
+  arc.className = reload > 0 ? "loading" : n <= size * 0.2 ? "low" : "";
+  for (let i = 0; i < size; i++)
     rounds.children[i].classList.toggle("lit", i < n);
   digits.hidden = reload > 0;
   digits.textContent = reload > 0 ? "" : n;

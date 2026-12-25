@@ -239,6 +239,7 @@ export function rollSupply(type, rng = Math.random) {
     if (rng() < 0.23) out.push(choose(["reflex", "angle", "coin", "helmet"]));
   }
   addFind(out, type, rng);
+  if (type === "arms" && rng() < 0.12) out.push("bigMag");
   if (rng() < (fragChance[type] ?? 0)) out.push("frag");
   if (type !== "locker" && rng() < 0.004) out.push("goldKey");
   if (["locker", "arms", "field"].includes(type) && rng() < 0.08)

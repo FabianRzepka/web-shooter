@@ -48,6 +48,7 @@ export const recipes = {
     recipe("energyDrink", 2, { antibiotics: 1 }),
     recipe("repair", 1, { weaponParts: 1, wire: 1 }, 2),
     recipe("armor", 3, { weaponParts: 2, wire: 1 }, 2),
+    recipe("bigMag", 1, { weaponParts: 2 }, 2),
     recipe("frag", 2, { weaponParts: 2, wire: 1 }, 2),
     // No shop has it.
     recipe("surgicalKit", 1, { antibiotics: 2, blood: 2 }, 3),

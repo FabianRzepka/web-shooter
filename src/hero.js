@@ -527,6 +527,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     guns.forEach((g, i) => {
       g.root.visible = i === p.index;
       g.update(p.mods[i]);
+      g.extend(!!p.loaded?.[i]);
     });
     if (unarmed) return;
     const mods = p.mods[p.index];

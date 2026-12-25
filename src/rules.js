@@ -442,6 +442,12 @@ export const items = {
     icon: "ammo",
     grade: "grey",
   },
+  bigMag: {
+    name: "Extended mag",
+    effect: "Spark AR · Ember K7 · 45 rounds · Reload +20%, aim −10% while loaded",
+    icon: "ammo",
+    grade: "blue",
+  },
   ridge: {
     name: "Sniper mag",
     effect: "SRR-200",
@@ -727,7 +733,8 @@ export const alertRadius = (gun) => 32 * gun.noise;
 // What an attack without a gun does. A worn knife replaces the fists.
 export const fists = { power: 30, reach: 1.52, delay: 0.45 };
 export const melee = (p) => items[p.worn.melee]?.melee ?? fists;
-export function weapon(i, mods) {
+// `loaded` are the magazines in the guns, see gunMag.
+export function weapon(i, mods, loaded = null) {
   if (i === FISTS)
     return { name: "Fists", load: 1, spread: 0, zoom: 1, delay: fists.delay };
   const stats = { ...arms[i], noise: 1, sway: 1, reach: 1, zoom: i === 2 ? 3.5 : 1.25 };
@@ -736,6 +743,12 @@ export function weapon(i, mods) {
       if (k === "zoom") stats.zoom = v;
       else stats[k] *= v;
     }
+  }
+  const big = bigMags[loaded?.[i]];
+  if (big) {
+    stats.capacity = big.capacity;
+    stats.load *= big.load;
+    stats.adsSpeed *= big.adsSpeed;
   }
   return stats;
 }
@@ -774,6 +787,8 @@ export function fresh() {
   return {
     hp: 100,
     ammo: arms.map(() => 0),
+    // The magazine in each gun when it is not the standard one.
+    loaded: arms.map(() => null),
     issued: arms.map(() => false),
     primary: null,
     sidearm: null,
@@ -922,6 +937,7 @@ export function equipGun(p, list, i) {
   // One magazine with the first pickup, never refill by toggling slots.
   if (!p.issued[gun]) {
     p.ammo[gun] = arms[gun].capacity;
+    if (p.loaded) p.loaded[gun] = null;
     p.issued[gun] = true;
   }
   return true;
@@ -946,6 +962,12 @@ export function stowGun(p, slot, dst) {
   return true;
 }
 export const magazines = ["energy", "pulse", "ridge", "badgerMag"];
+// Larger magazines for the guns of a pool. They stack, empty and combine on
+// their own, and the gun remembers that it holds one.
+export const bigMags = {
+  bigMag: { pool: 0, capacity: 45, load: 1.2, adsSpeed: 0.9 },
+};
+export const allMagazines = [...magazines, ...Object.keys(bigMags)];
 export const stackLimit = 5;
 export const quickItems = ["med", "armor", "bandage", "frag"];
 // What bots pick up and use. They do not throw grenades.
@@ -963,7 +985,7 @@ export const quickRoom = (p, id) =>
 export const baseId = (id) => items[id]?.stackBase ?? id;
 export const count = (id) => items[id]?.count ?? 1;
 export const stackId = (id, n) => (n === 1 ? baseId(id) : baseId(id) + "~" + n);
-for (const id of [...magazines, ...quickItems]) {
+for (const id of [...allMagazines, ...quickItems]) {
   items[id].stackBase = id;
   for (let n = 2; n <= stackLimit; n++)
     items[stackId(id, n)] = { ...items[id], count: n };
@@ -972,12 +994,19 @@ for (const id of [...magazines, ...quickItems]) {
 // They never stack; drag one onto another or use "Combine magazines".
 export const partialId = (mag, n) => mag + "@" + n;
 export const magCap = (mag) =>
+  bigMags[mag]?.capacity ??
   arms.find((_, i) => ammoPool(i) === magazines.indexOf(mag))?.capacity ?? 1;
 export const magOf = (id) =>
-  items[id]?.magBase ?? (magazines.includes(baseId(id)) ? baseId(id) : null);
+  items[id]?.magBase ?? (allMagazines.includes(baseId(id)) ? baseId(id) : null);
+export const magPool = (mag) => bigMags[mag]?.pool ?? magazines.indexOf(mag);
+// Whether a magazine, full or not, goes into gun `i`.
+export const magFits = (id, i) => !!arms[i] && !!magOf(id) && magPool(magOf(id)) === ammoPool(i);
+// The magazine that sits in gun `i` and how many rounds it takes.
+export const gunMag = (p, i) => p.loaded?.[i] ?? magazines[ammoPool(i)];
+export const gunCap = (p, i) => bigMags[p.loaded?.[i]]?.capacity ?? arms[i]?.capacity ?? 0;
 export const roundsIn = (id) =>
   items[id]?.rounds ?? (magOf(id) ? count(id) * magCap(magOf(id)) : 0);
-for (const mag of magazines) {
+for (const mag of allMagazines) {
   const cap = magCap(mag);
   for (let n = 1; n < cap; n++)
     items[partialId(mag, n)] = {
@@ -1006,7 +1035,7 @@ export function mergeMags(to, from) {
 // Repack every partial magazine in a list into as many full ones as possible.
 export function combineMags(list, mag = null) {
   let changed = false;
-  for (const type of mag ? [mag] : magazines) {
+  for (const type of mag ? [mag] : allMagazines) {
     const parts = list.filter((x) => items[x]?.magBase === type);
     if (parts.length < 2) continue;
     const cap = magCap(type),
@@ -1022,11 +1051,11 @@ export function combineMags(list, mag = null) {
 // Rounds in every magazine for gun `i` outside of it, the fullest first.
 export const magRounds = (p, i = p.index) =>
   [...(p.mags ?? []), ...carried(p)]
-    .filter((x) => arms[i] && magOf(x) === magazines[ammoPool(i)])
+    .filter((x) => magFits(x, i))
     .flatMap((x) => Array(count(x)).fill(roundsIn(x)))
     .sort((a, b) => b - a);
 // The magazine types with at least two partial ones to pour together.
-export const pourable = (lists) => magazines.filter((mag) => partMags(lists, mag) > 1);
+export const pourable = (lists) => allMagazines.filter((mag) => partMags(lists, mag) > 1);
 export const partMags = (lists, mag) =>
   lists.flat().filter((x) => items[x]?.magBase === mag).length;
 // The same over several lists, such as the magazine slots and the backpack. Full
@@ -1096,18 +1125,10 @@ export function removeUnit(list, i) {
   else list.splice(i, 1);
 }
 export function spare(p, i = p.index) {
-  const pool = ammoPool(i),
-    id = magazines[pool];
   return (
-    p.reserve[pool] +
+    p.reserve[ammoPool(i)] +
     [...(p.mags ?? []), ...carried(p)].reduce(
-      (n, x) =>
-        n +
-        (baseId(x) === id
-          ? count(x) * arms[i].capacity
-          : items[x]?.magBase === id
-            ? items[x].rounds
-            : 0),
+      (n, x) => n + (magFits(x, i) ? roundsIn(x) : 0),
       0,
     )
   );
@@ -1116,7 +1137,7 @@ export function spare(p, i = p.index) {
 // Each slot holds a single magazine, full or partial, and only magazines.
 export const magSlots = (p) => items[p.worn?.pouch]?.mags ?? 1;
 export const isMag = (id) =>
-  !!items[id]?.magBase || (magazines.includes(baseId(id)) && count(id) === 1);
+  !!items[id]?.magBase || (allMagazines.includes(baseId(id)) && count(id) === 1);
 // Put single magazines from `list[i]` into free slots. Returns how many moved.
 export function slotMags(p, list, i) {
   const id = list[i];
@@ -1148,47 +1169,44 @@ function spillMags(p) {
   p.mags.length = magSlots(p);
   return true;
 }
-// The magazine a reload would take: a full one first (slots before backpack),
-// otherwise the fullest partial that holds more than the gun. null when none.
+// The magazine a reload would take: the one with the most rounds, slots before
+// the backpack. null when none holds more than the gun.
 function nextMag(p, i) {
-  const mag = magazines[ammoPool(i)],
-    sources = [p.mags ?? [], p.pockets ?? [], p.bag];
-  for (const list of sources) {
-    const j = list.findIndex((x) => baseId(x) === mag);
-    if (j >= 0) return { list, j };
-  }
+  const sources = [p.mags ?? [], p.pockets ?? [], p.bag];
   let best = p.ammo[i],
     pick = null;
   for (const list of sources)
     list.forEach((x, j) => {
-      if (items[x]?.magBase === mag && items[x].rounds > best) {
-        best = items[x].rounds;
+      if (!magFits(x, i)) return;
+      const rounds = roundsIn(x) / count(x);
+      if (rounds > best) {
+        best = rounds;
         pick = { list, j };
       }
     });
   return pick;
 }
 export function canReload(p, i = p.index) {
-  if (!arms[i] || p.ammo[i] >= arms[i].capacity) return false;
-  return p.reserve[ammoPool(i)] > 0 || !!nextMag(p, i);
+  if (!arms[i]) return false;
+  if (p.reserve[ammoPool(i)] > 0 && p.ammo[i] < gunCap(p, i)) return true;
+  return !!nextMag(p, i);
 }
 // Swap the magazine. The old one goes back to the backpack with whatever it
 // still holds; if there is no room it lands in `dropped` (the ground).
 export function reloadMagazine(p, dropped = null) {
   const i = p.index,
     pool = ammoPool(i),
-    mag = magazines[pool],
-    cap = arms[i].capacity,
+    cap = gunCap(p, i),
     have = p.ammo[i];
-  if (have >= cap) return false;
   // Range ammo is free: top up without touching the backpack.
   if (p.reserve[pool] === Infinity) {
+    if (have >= cap) return false;
     p.ammo[i] = cap;
     return true;
   }
   if (nextMag(p, i)) return loadGun(p, i, null, -1, dropped);
   // Leftover rounds from pre-magazine saves.
-  const n = Math.min(cap - have, p.reserve[pool]);
+  const n = Math.max(0, Math.min(cap - have, p.reserve[pool]));
   p.ammo[i] += n;
   p.reserve[pool] -= n;
   return n > 0;
@@ -1197,18 +1215,21 @@ export function reloadMagazine(p, dropped = null) {
 // a reload would pick. The magazine that was in the gun goes back to a free
 // slot, else the backpack, else `dropped`.
 export function loadGun(p, g, list = null, j = -1, dropped = null) {
-  const cap = arms[g]?.capacity,
-    mag = magazines[ammoPool(g)],
-    have = p.ammo[g];
-  if (!cap || have >= cap) return false;
-  const pick = list && j >= 0 ? { list, j } : nextMag(p, g);
-  if (!pick || magOf(pick.list[pick.j]) !== mag) return false;
-  const id = pick.list[pick.j];
-  if ((items[id].rounds ?? cap) <= have) return false;
+  if (!arms[g]) return false;
+  const have = p.ammo[g],
+    old = gunMag(p, g),
+    pick = list && j >= 0 ? { list, j } : nextMag(p, g);
+  if (!pick || !magFits(pick.list[pick.j], g)) return false;
+  const id = pick.list[pick.j],
+    mag = magOf(id),
+    rounds = items[id].rounds ?? magCap(mag);
+  // A magazine of the other size may go in with fewer rounds, on purpose.
+  if (rounds <= have && mag === old) return false;
   if (items[id].magBase) pick.list.splice(pick.j, 1);
   else removeUnit(pick.list, pick.j);
-  p.ammo[g] = items[id].rounds ?? cap;
-  if (have > 0) stowMag(p, partialId(mag, have), dropped);
+  p.ammo[g] = rounds;
+  (p.loaded ??= [])[g] = bigMags[mag] ? mag : null;
+  if (have > 0) stowMag(p, have >= magCap(old) ? old : partialId(old, have), dropped);
   return true;
 }
 function stowMag(p, id, dropped = null) {
@@ -1226,10 +1247,10 @@ export function unloadGun(p, g) {
   const n = p.ammo[g],
     pool = ammoPool(g);
   if (!arms[g] || !(n > 0) || p.reserve[pool] === Infinity) return false;
-  const mag = magazines[pool];
-  if (!stowMag(p, n >= arms[g].capacity ? mag : partialId(mag, n)))
-    return false;
+  const mag = gunMag(p, g);
+  if (!stowMag(p, n >= magCap(mag) ? mag : partialId(mag, n))) return false;
   p.ammo[g] = 0;
+  if (p.loaded) p.loaded[g] = null;
   return true;
 }
 export function assignQuick(p, id, target) {
@@ -1579,6 +1600,7 @@ const kg = {
   ridge: 0.15,
   pulse: 0.14,
   badgerMag: 0.4,
+  bigMag: 0.7,
 };
 // Up to here an operator moves at full speed. Every kilogram above takes its
 // share, down to the slowest pace.
@@ -1630,6 +1652,7 @@ const prices = {
   pulse: 1800,
   ridge: 2400,
   badgerMag: 4000,
+  bigMag: 9000,
 };
 export function itemInfo(id) {
   const data = items[id],

@@ -125,6 +125,7 @@ export function kitOf(p) {
     index,
     reserve,
     ammo,
+    loaded = [],
     issued,
     mags = [],
   } = p;
@@ -145,6 +146,7 @@ export function kitOf(p) {
       primary,
       sidearm,
       ammo,
+      loaded,
       issued,
       index,
       reserve,

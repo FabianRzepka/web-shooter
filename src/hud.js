@@ -2,6 +2,7 @@ import {
   FISTS,
   spare,
   magRounds,
+  gunCap,
   perk,
   staminaMax,
   plateHP,
@@ -209,23 +210,25 @@ export function gear(p, supply) {
   $("stock").textContent =
     p.index === FISTS ? "" : spare(p) === Infinity ? "∞" : spare(p);
   const gun = arms[p.index],
-    rounds = p.ammo[p.index];
+    rounds = p.ammo[p.index],
+    size = gunCap(p, p.index);
   // One mark per magazine, as high as it is full.
   const marks = spare(p) === Infinity ? [] : magRounds(p),
-    look = p.index + ":" + marks.join();
+    tallest = Math.max(size, ...marks),
+    look = p.index + ":" + size + ":" + marks.join();
   if ($("mags").dataset.look !== look) {
     $("mags").dataset.look = look;
     $("mags").innerHTML =
       marks
         .slice(0, 6)
-        .map((n) => '<i style="--full:' + n / gun.capacity + '"></i>')
+        .map((n) => '<i style="--full:' + n / tallest + '"></i>')
         .join("") + (marks.length > 6 ? "<b>+" + (marks.length - 6) + "</b>" : "");
   }
   $("ammo").dataset.level = !gun
     ? ""
     : rounds === 0
       ? "empty"
-      : rounds <= gun.capacity * 0.2
+      : rounds <= size * 0.2
         ? "low"
         : "";
   nameGun(gun?.name ?? items[p.worn.melee]?.name ?? "Fists");

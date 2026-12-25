@@ -10,7 +10,7 @@ import {
   count,
   itemInfo,
   items,
-  magazines,
+  allMagazines,
   quickItems,
   buyback,
 } from "./rules.js";
@@ -43,7 +43,7 @@ export const categories = {
     "heavyStock",
     "quickBolt",
   ],
-  Supplies: [...quickItems, "repair", ...magazines],
+  Supplies: [...quickItems, "repair", ...allMagazines],
   Valuables: ["goldKey", "coin", "gear", "core"],
 };
 // Modules of the base are not items, so they have their own shelf.
