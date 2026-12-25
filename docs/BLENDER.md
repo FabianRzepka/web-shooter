@@ -50,8 +50,8 @@ The [assembled hall](../assets/source/environment/freight-hall.blend) is an edit
 
 Regenerate after model, color, item, socket, attachment or compatibility edits. The exporter gathers full-detail meshes including procedural items, renders transparent orthographic images in Eevee and encodes WebP in Chrome. Keep the complete [image set and JSON](../assets/build/thumbnails/) together.
 
-- [Inventory](../previews/blender-thumbs-stash.png) uses a shared atlas for base items, stacks and worn equipment. [Custom previews](../src/thumbnails.js) are cached on demand for modified weapons and skins in the inventory and shop.
-- [HUD](../previews/blender-hud-attachments.png) uses five white base images, two empty-slot outlines and aligned cyan attachment layers. Check mounting and removing parts without switching weapons. Verify empty slots, changing weapons and offline decoding. HUD icons use images throughout.
+- Inventory uses a shared atlas for base items, stacks and worn equipment. [Custom previews](../src/thumbnails.js) are cached on demand for modified weapons and skins in the inventory and shop.
+- HUD uses five white base images, two empty-slot outlines and aligned cyan attachment layers. Check mounting and removing parts without switching weapons. Verify empty slots, changing weapons and offline decoding. HUD icons use images throughout.
 
 ## Verification
 

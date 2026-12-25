@@ -198,7 +198,7 @@ Daily: 3 missions (one hand-in, one combat, one simple), 250 XP and 10,000 cr ea
 | Barrel | reload takes 94% of the time |
 | Hound | 115 stamina (100) |
 
-Skills cost 1 point. The fork allows one of two. The last skill needs 4 points in its branch. A full reset costs 50,000 cr. Every skill has its own icon, drafted in [skill-icons.mjs](skill-icons.mjs).
+Skills cost 1 point. The fork allows one of two. The last skill needs 4 points in its branch. A full reset costs 50,000 cr. Every skill has its own icon, kept in [skillIcons.js](../../src/skillIcons.js).
 
 | Step | Survival | Mobility | Scavenger |
 |---|---|---|---|
