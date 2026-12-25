@@ -1,4 +1,4 @@
-import { BufferAttribute, Color } from "three";
+import { Color } from "three";
 import { maskPrints, printMask } from "./art.js";
 import {
   camoOf,
@@ -13,6 +13,7 @@ import {
   printColors,
   tones,
 } from "./dyes.js";
+import { camoPrint } from "./waist.js";
 import maskPrintsUrl from "./assets/mask-prints.webp";
 import {
   patchNames,
@@ -86,11 +87,7 @@ export function uniformDye(body) {
     }
     if (!groups.size) return;
     const original = color.clone();
-    // Per-vertex print: tint ratio from the dyed color to the second color.
-    const tint = new BufferAttribute(new Float32Array(color.count * 3), 3);
-    const print = new BufferAttribute(new Float32Array(color.count), 1);
-    geometry.setAttribute("camoTint", tint);
-    geometry.setAttribute("camoOn", print);
+    const [tint, print] = camoPrint(geometry);
     for (const [part, indices] of groups)
       batches.push({
         part,

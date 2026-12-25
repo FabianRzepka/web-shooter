@@ -635,6 +635,19 @@ export function bindSeat(mesh, pelvis, legs) {
   return seat;
 }
 
+// Per-vertex print: tint ratio from the dyed color to the second color. The
+// jacket under a vest is a second geometry that shares these, so they have to
+// exist before it is made.
+export function camoPrint(geometry) {
+  const { count } = geometry.attributes.color;
+  for (const [name, size] of [
+    ["camoTint", 3],
+    ["camoOn", 1],
+  ])
+    if (!geometry.hasAttribute(name))
+      geometry.setAttribute(name, new Float32BufferAttribute(new Float32Array(count * size), size));
+  return [geometry.attributes.camoTint, geometry.attributes.camoOn];
+}
 // A plate carrier presses the jacket flat and carries it along. The vest is
 // rigid, so cloth that bends at the waist would show through its lower edge.
 export function pressedJacket(geometry, sleeves = []) {

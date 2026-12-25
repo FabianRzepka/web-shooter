@@ -326,7 +326,7 @@ export function wardrobePanel({
               ? "Level " + state.level
               : state.kills < state.need
                 ? state.kills + " / " + state.need
-                : state.feat.have + " / " + state.feat.need + (state.feat.on === "heads" ? " heads" : " raiders"),
+                : state.feat.have + " / " + state.feat.need + "<em>" + (state.feat.on === "heads" ? " heads" : " raiders") + "</em>",
         {
           chosen: skin === current.name,
           worn: skin === worn.name,

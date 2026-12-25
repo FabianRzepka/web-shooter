@@ -1661,6 +1661,25 @@ body:not(.hub) #topbar {
 #lookTiles .locked i {
   opacity: 0.5;
 }
+#uniform.weapons #lookTiles small em {
+  font-style: normal;
+}
+/* Eleven narrow tiles: names take two lines and the words are left out. */
+@media (max-width: 1500px) and (min-width: 1101px) {
+  #uniform.weapons:not(.parts) #lookTiles b {
+    height: 2.3em;
+    font-size: 12px;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  #uniform.weapons:not(.parts) #lookTiles small {
+    padding: 0 0 0 7px;
+    font-size: 11px;
+  }
+  #uniform.weapons:not(.parts) #lookTiles small em {
+    display: none;
+  }
+}
 /* Kills on the way to a skin fill the lower edge of its picture. */
 #uniform.weapons #lookTiles i {
   position: relative;

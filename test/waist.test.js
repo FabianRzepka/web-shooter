@@ -13,6 +13,7 @@ import {
   collarRim,
   kneeWeights,
   plates,
+  camoPrint,
   pressedJacket,
   seatWeights,
   straps,
@@ -227,8 +228,13 @@ test("A worn vest presses the jacket flat and carries it rigidly", () => {
   jacket.geometry.setAttribute("position", positions);
   jacket.geometry.setAttribute("color", positions.clone());
   jacket.geometry.setIndex([0, 1, 2, 1, 2, 3]);
+  const [tint, print] = camoPrint(jacket.geometry);
   const pressed = pressedJacket(jacket.geometry);
   const { position, skinIndex, skinWeight, color } = pressed.attributes;
+  // So does the camouflage, also when the dye is made later.
+  assert.deepEqual(camoPrint(jacket.geometry), [tint, print]);
+  assert.equal(pressed.attributes.camoTint, tint);
+  assert.equal(pressed.attributes.camoOn, print);
   // The dye writes to one color buffer for both shapes.
   assert.equal(color, jacket.geometry.attributes.color);
   assert.equal(positions.getX(1), Math.fround(0.1));

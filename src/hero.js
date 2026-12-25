@@ -22,7 +22,7 @@ import { helmetBadge, packBadge, shoulderBadge } from "./patches.js";
 import { wornLens } from "./outfit.js";
 import { valuableModel } from "./valuables.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
-import { bindSeat, bindWaist, collarRim, plates, pressedJacket, straps, wearOver } from "./waist.js";
+import { bindSeat, bindWaist, camoPrint, collarRim, plates, pressedJacket, straps, wearOver } from "./waist.js";
 import { leapPose } from "./leap.js";
 import { lobPose, newLob } from "./lob.js";
 import { stepOnStairs } from "./stairs.js";
@@ -459,6 +459,7 @@ export function hero(world, isBot = false, botGuns = [0]) {
     );
     jacket = torso.geometry;
     fitHood(collarRim(jacket));
+    camoPrint(jacket);
     pressed = pressedJacket(jacket, arms.map(({ sleeve }) => sleeve));
     for (const carrier of [vest, basicVest, lightVest])
       wearOver(carrier, torso, pressed, plates);
