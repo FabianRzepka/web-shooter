@@ -74,7 +74,7 @@ Mouse lock allows continuous rotation. If the browser blocks it, move the cursor
 - Three or more hits costing at least 20 HP within four seconds cause bleeding. A Ridge hit to the torso or legs also triggers it. You lose 1 HP per second until you apply a bandage (2 seconds). Bandages also restore up to 20 HP, even without bleeding. Medkits only restore health. Look for bandages in the starter chest and medical crates.
 - Repair kits take two cells. Find one in a maintenance crate or buy one in the shop. During a raid, drag it onto your equipped helmet or right-click it and select **Use** to fully restore a damaged helmet in 6 seconds. Destroyed helmets are lost.
 - A combat knife goes into its own slot beside quick use and replaces the fists: 55 damage instead of 30, a reach of 1.75 m instead of 1.52 m and 0.6 seconds between attacks. Two hits to the torso stop a target without a vest. Buy it in the shop or look in lockers, armory crates and supply crates.
-- A medkit restores up to 50 health in 3 seconds. One plate fills one slot in 1.6 seconds. Movement slows to 25% while using supplies. Items are consumed only on completion. Cancel with X, the same shortcut, sprint, jump, aim, fire, reload, switching weapons or opening the inventory. Using an item directly from a chest requires staying near it.
+- A medkit restores up to 50 health in 3 seconds. One plate fills one slot in 2 seconds. Movement slows to 25% while using supplies. Items are consumed only on completion. Cancel with X, the same shortcut, sprint, jump, aim, fire, reload, switching weapons or opening the inventory. Using an item directly from a chest requires staying near it.
 
 ## Combat feedback
 
