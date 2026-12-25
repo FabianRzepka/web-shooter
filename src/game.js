@@ -995,7 +995,7 @@ function reset() {
   for (const wisp of smoke) wisp.age = 1;
   shots.length = 0;
   clearFrags();
-  for (const c of world.containers) if (c.ground) scene.remove(c.fx);
+  for (const c of world.containers) if (c.ground || c === airdrop?.crate) scene.remove(c.fx);
   const { start, rivals: insertions } = deployment(entry);
   insertion = start;
   way = drawExit(exitDraw);
@@ -1027,12 +1027,13 @@ function reset() {
   gaze = lookState();
   pos.set(start.x, 0, start.z);
   velocity.set(0, 0, 0);
-  yaw = start.yaw;
+  yaw = lastYaw = start.yaw;
   vy = reload = cool = ads = hit = red = feedback = 0;
   clearSuppression(pin);
   paintPin();
   resetSight();
-  pitch = -0.115;
+  pitch = lastPitch = -0.115;
+  turnRate = 0;
   for (const b of bots) {
     const entry = b.raider ? insertions[b.i - posts.length] : null;
     if (entry) {

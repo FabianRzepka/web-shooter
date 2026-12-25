@@ -7,7 +7,6 @@
     "assets:build": "node scripts/assets.mjs build",
     "assets:props": "node scripts/assets.mjs build --props-only",
     "assets:operator": "node scripts/assets.mjs build --operator-only",
-    "assets:loading": "node scripts/loading-art.mjs",
     "assets:thumbs": "node scripts/thumbs.mjs",
     "assets:skins": "node scripts/skin-maps.mjs",
     "assets:base": "node scripts/base-pictures.mjs",
