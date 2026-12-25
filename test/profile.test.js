@@ -60,3 +60,14 @@ test("A plain save has nothing set aside, and missing quick slots come back", ()
   account.kit.quickSlots = ["armor"];
   assert.deepEqual(load(account).kit.quickSlots, ["armor", ...quickItems.filter((id) => id !== "armor")]);
 });
+
+test("A sniper with a part from another build waits whole instead of stopping the loading", () => {
+  const account = starter();
+  account.stash.push("summit+futureSight+silencer", "coin");
+  account.kit.mods[2] = { optic: "futureSight", muzzle: "phantom" };
+  rememberStorage(account);
+  const read = load(account);
+  assert.deepEqual([...read.stash], ["coin"]);
+  assert.deepEqual(read.kit.mods[2], { muzzle: "phantom" });
+  assert.deepEqual([...read.aside].sort(), ["futureSight", "summit+futureSight+silencer"]);
+});
