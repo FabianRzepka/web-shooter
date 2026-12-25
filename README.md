@@ -175,7 +175,7 @@ Both `dist/` and the separate single-file `offline/` build are generated locally
 - `src/leap.js` holds the leg and body poses of a jump. `src/movement.js` handles jumps, gait, stance, spread and camera impulses. `src/view.js` sets the field of view, the place of the camera behind the player and free look.
 - `src/flight.js` simulates player projectiles. `src/profile.js` handles persistent gear and credits.
 - `src/region.js` draws the mission chart. `src/landscape.js` generates clouds, ridges and foliage.
-- `src/sound.js` generates audio clips and mixes them with Web Audio.
+- `src/sound.js` generates audio clips and mixes them with Web Audio. `src/shotRecordings.js` lists the recorded rifle shots. They are mixed from [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (CC0): takes C_28P and C_31P for the K7, D_32P and D_24P for the Spark, T_27P and T_17P for the Honey Badger. Their suppressed shots are the same takes, muffled and shortened.
 - `src/lobby.js`, `src/inspect.js`, `src/inventory.js`, `src/hud.js`, `src/index.html` and `src/style.css` provide the interface.
 
 ## Proposed roadmap

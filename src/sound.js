@@ -14,7 +14,12 @@ function plate(t) {
 
 const footsteps = ["step", "stepGrass", "stepConcrete", "stepMetal"];
 const lengths = { break: 0.14, ownBreak: 0.32, blast: 1.7, plane: 9 };
-const loudShots = new Set(["m4", "spark", "pulse", "pistol", "ridgeShot", "blast"]);
+const loudShots = new Set([
+  "akShot", "sparkShot", "badgerShot", "pulse", "pistol", "ridgeShot", "blast",
+]);
+const quietShots = new Set([
+  "akQuiet", "sparkQuiet", "badgerQuiet", "quiet", "ridgeQuiet",
+]);
 const db = (value) => 10 ** (value / 20);
 
 // Count distinct shooters, so one automatic rifle cannot crowd out distant cues.
@@ -32,6 +37,11 @@ export function createBotShotGain() {
   };
 }
 
+// How far the player's own shot steps back under a hit, a broken plate or a kill.
+// The recorded rifles carry more body than the generated ones did, so breaks
+// and kills, which live lower than plain hits, need the most room.
+const duckHit = -7, duckMajor = -11;
+
 // Overlapping cues use the strongest active reduction, never their sum.
 export function createShotDucker(loud, bots, quiet) {
   const active = new Map();
@@ -44,12 +54,10 @@ export function createShotDucker(loud, bots, quiet) {
     const major = Math.max(fracture, kill);
     const end = Math.max(major, active.get("hit") ?? 0);
     for (const level of [loud, bots, quiet]) level.cancelScheduledValues(now);
-    loud.setTargetAtTime(db(fracture > now ? -9 : kill > now ? -8 : -6), now, 0.001);
+    loud.setTargetAtTime(db(major > now ? duckMajor : duckHit), now, 0.001);
     bots.setTargetAtTime(db(major > now ? -4 : -2), now, 0.001);
-    if (fracture > now && kill > fracture)
-      loud.setTargetAtTime(db(-8), fracture, 0.01);
     if (major > now && end > major) {
-      loud.setTargetAtTime(db(-6), major, 0.01);
+      loud.setTargetAtTime(db(duckHit), major, 0.01);
       bots.setTargetAtTime(db(-2), major, 0.01);
     }
     loud.setTargetAtTime(1, end, 0.015);
@@ -79,9 +87,7 @@ export function confirmHit(play, { slot, broken }, head, kill) {
 export function synthesize(kind, rate = 44100, random = Math.random) {
   const heavy = kind === "pulse",
     soft = kind === "quiet",
-    rifle = kind === "m4",
-    shot =
-      rifle || heavy || kind === "pistol" || soft || kind === "spark" || kind === "bot";
+    shot = heavy || kind === "pistol" || soft || kind === "bot";
   const walking = footsteps.includes(kind);
   const duration = walking
     ? 0.24
@@ -131,14 +137,7 @@ export function synthesize(kind, rate = 44100, random = Math.random) {
         (body + low) *
         (0.24 * tick(0.054, heavy ? 8 : 13) + 0.14 * tick(0.107, 14)) *
         (soft ? 0.16 : 1);
-      // Keep the muzzle crack short and let a diffuse reflection bridge shots.
-      if (rifle) {
-        const reflection =
-          (body - 0.6 * low) * (1 - Math.exp(-t * 52)) * Math.exp(-t * 12);
-        sample =
-          0.36 * snap + 1.24 * attack + 0.94 * texture +
-          0.88 * thump + 0.18 * click + 0.98 * reflection + 0.62 * decay;
-      } else sample = snap + thump + texture + attack + click + decay;
+      sample = snap + thump + texture + attack + click + decay;
       if (kind === "pistol")
         sample = (sample * 0.75 + snap * 0.21) * tick(0, 12);
       if (kind === "bot") sample = sample * 0.51 + body * tick(0, 22) * 0.46;
@@ -313,8 +312,9 @@ export function mixer(ctx, recordings = {}) {
     source.onended = () => voices.delete(voice);
   }
   const clips = new Map();
+  const takes = new Map();
+  const lastTake = new Map();
   for (const name of [
-    "spark",
     "pulse",
     "pistol",
     "hurt",
@@ -337,7 +337,10 @@ export function mixer(ctx, recordings = {}) {
     const { pcm, rate } = readWav(url);
     const buffer = ctx.createBuffer(1, pcm.length, rate);
     buffer.copyToChannel(pcm, 0);
-    clips.set(name, buffer);
+    // "akShot#2" is the second take of "akShot".
+    const [shot, take] = name.split("#");
+    if (take) takes.set(shot, [...(takes.get(shot) ?? []), buffer]);
+    else clips.set(name, buffer);
   }
   function makeClip(name) {
     const data = synthesize(name, ctx.sampleRate);
@@ -351,8 +354,6 @@ export function mixer(ctx, recordings = {}) {
       Array.from({ length: 4 }, () => makeClip(name)),
     ]),
   );
-  const rifleShots = Array.from({ length: 5 }, () => makeClip("m4"));
-  let previousShot = 0;
   let foot = 0;
   return {
     master,
@@ -365,10 +366,12 @@ export function mixer(ctx, recordings = {}) {
       const source = ctx.createBufferSource(),
         gain = ctx.createGain();
       const variants = steps.get(name);
-      if (name === "m4") {
-        const offset = 1 + Math.floor(Math.random() * (rifleShots.length - 1));
-        previousShot = (previousShot + offset) % rifleShots.length;
-        source.buffer = rifleShots[previousShot];
+      const shots = takes.get(name);
+      if (shots) {
+        const offset = 1 + Math.floor(Math.random() * (shots.length - 1));
+        const take = ((lastTake.get(name) ?? 0) + offset) % shots.length;
+        lastTake.set(name, take);
+        source.buffer = shots[take];
       } else {
         source.buffer = variants
           ? variants[foot++ % variants.length]
@@ -379,7 +382,7 @@ export function mixer(ctx, recordings = {}) {
       if (loudShots.has(name)) {
         bus = loud;
         volume *= db(-2);
-      } else if (name === "quiet" || name === "ridgeQuiet") bus = quiet;
+      } else if (quietShots.has(name)) bus = quiet;
       else if (name === "bot") bus = bots;
       if (markers.has(name)) {
         source.playbackRate.value = rate * (0.96 + 0.08 * Math.random());

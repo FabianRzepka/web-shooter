@@ -301,6 +301,7 @@ import boltOpen from "./assets/bolt-open.wav?url";
 import boltClose from "./assets/bolt-close.wav?url";
 import ridgeShot from "./assets/ridge-shot.wav?url";
 import ridgeQuiet from "./assets/ridge-quiet.wav?url";
+import { shotRecordings } from "./shotRecordings.js";
 import { categories, shopView, trade } from "./shop.js";
 import { openedBetween, skinWonText } from "./unlocks.js";
 import { buyModule, finishBuilding, moduleLevel, modules, sizeStash, stashFits, storeAll } from "./base.js";
@@ -370,6 +371,7 @@ const scene = new T.Scene(),
 const recordings = {
   boltOpen, boltClose, ridgeShot, ridgeQuiet,
   vest: vestHit, helmet: helmetHit, flesh: fleshHit, head: headHit, clear: killHit,
+  ...shotRecordings,
 };
 async function loadRecordings() {
   await Promise.all(Object.entries(recordings).map(async ([name, url]) => {
@@ -3226,12 +3228,10 @@ function playShot(index, noise, pan = 0) {
     soundEffect("ridgeQuiet", 0.22 * gain, pan);
     return soundEffect("quiet", 0.4 * gain, pan, 0.79);
   }
-  soundEffect(
-    quiet ? "quiet" : ["m4", "pistol", "pulse", "spark", "spark"][index],
-    quiet ? 0.55 * gain : 0.87,
-    pan,
-    [1, 1.22, quiet ? 0.79 : 0.94, 0.83, 1.12][index],
-  );
+  const rifle = { 0: "spark", 3: "ak", 4: "badger" }[index];
+  if (rifle && quiet) return soundEffect(rifle + "Quiet", 0.45 * gain, pan);
+  if (rifle) return soundEffect(rifle + "Shot", 0.87, pan);
+  soundEffect(quiet ? "quiet" : "pistol", quiet ? 0.55 * gain : 0.87, pan, 1.22);
 }
 // Closing the inventory with Escape must not fall through to Pause: the lock
 // is retried once the key is released, and a lock lost meanwhile only frees
