@@ -268,6 +268,24 @@ const models = {
     block(0x161b1f, 0, 0.05, 0.43, 0.34, 0.26, 0.06);
     block(0x9a6cff, 0, 0.09, 0.465, 0.24, 0.09, 0.01);
   },
+  // Crates of the contacts, each with its own colour and a sign on the front.
+  techCrate(g, block) {
+    crate(block, 0x274258, 0x1b2f40, 0x7f97a6, 0x6fb8ff);
+    block(0x10202c, 0, 0.05, 0.43, 0.34, 0.3, 0.06);
+    block(0x6fb8ff, 0, 0.05, 0.465, 0.18, 0.16, 0.01);
+    for (const x of [-0.06, 0, 0.06]) for (const y of [-0.06, 0.16]) block(0x6fb8ff, x, y, 0.465, 0.025, 0.05, 0.01);
+  },
+  gunCrate(g, block) {
+    crate(block, 0x6b4a2c, 0x4d341f, 0xa98d6c, 0xff9d4d);
+    block(0x2b1d12, 0, 0.05, 0.43, 0.42, 0.26, 0.06);
+    for (const x of [-0.11, 0, 0.11]) block(0xffb36e, x, 0.04, 0.465, 0.05, 0.16, 0.01);
+  },
+  rareCrate(g, block) {
+    crate(block, 0x7a2f42, 0x57202f, 0xc9a04a, 0xffcb32);
+    for (const x of [-0.56, 0.56])
+      for (const z of [-0.4, 0.4]) block(0xd9a92c, x, 0, z, 0.12, 0.86, 0.12);
+    block(0xffcb32, 0, 0.05, 0.445, 0.22, 0.22, 0.05).rotation.z = Math.PI / 4;
+  },
   documents(g, block) {
     const page = block(0xf1ecdb, 0.05, 0.05, -0.03, 0.78, 1.0, 0.03);
     page.rotation.z = -0.08;

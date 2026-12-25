@@ -211,6 +211,7 @@ import {
 import { baseNeeds } from "./production.js";
 import { countEvent, countMatch, countRaid } from "./stats.js";
 import { needs, record, renew, spares, waiting } from "./missions.js";
+import { swapsAt } from "./swaps.js";
 import { missionList, missionReport, showDaily, showMissions } from "./missionView.js";
 import { contactPerks, freePoints, perksOf } from "./skills.js";
 import { showSkills } from "./skillView.js";
@@ -869,10 +870,14 @@ let page = null;
 function openMissions(reset) {
   state("missions");
   renew(account);
+  const { slot } = account.swaps ?? {};
+  // The offers are drawn once, so a new visit does not roll others.
+  if (swapsAt(account, Date.now()).slot !== slot) save();
   page = showMissions(modal, account, {
     paint: paintItems,
     reset,
-    changed(paid) {
+    changed(paid, got) {
+      if (got) notify("Swapped • " + [...new Set(got)].map((id) => items[id].name).join(", ") + " in your stash");
       if (paid) {
         refreshPerks();
         const before = account.xp - paid.xp;

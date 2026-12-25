@@ -11,7 +11,7 @@ export const decor = {
     text: "A fifth offer on the black market",
     level: 35,
     price: 300000,
-    from: { powerCell: 3, wire: 4 },
+    from: { powerCell: 3, wire: 4, gear: 5 },
     bonus: { offers: 1 },
   },
   gym: {
@@ -27,7 +27,7 @@ export const decor = {
     text: "The black market changes 30 minutes sooner",
     level: 41,
     price: 550000,
-    from: { weaponParts: 8, oil: 6 },
+    from: { weaponParts: 8, oil: 6, cpu: 5 },
     bonus: { marketMinutes: 30 },
   },
   statue: {

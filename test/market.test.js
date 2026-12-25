@@ -127,7 +127,7 @@ test("Nothing from the market can be sold on for a profit", () => {
   for (const id of [...Object.keys(lots), ...Object.keys(rares)])
     assert.ok(marketPrice(id) >= sellPrice(id) * lotOf(id), id);
   for (const id of wantedPool) assert.ok(!lots[id] && !rares[id] && !offer(starter(), id), id);
-  for (const id of Object.keys(crates)) {
+  for (const id of Object.keys(crates).filter((x) => rares[x])) {
     let sum = 0;
     for (let i = 0; i < 6000; i++) sum += rollCrate(id).reduce((n, x) => n + sellPrice(x), 0);
     assert.ok(sum / 6000 < rares[id] * 1.02, id + " " + sum / 6000);

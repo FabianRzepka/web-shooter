@@ -35,7 +35,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 
 ## Shop levels
 
-Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, Medkit, Plate, Bandage, Gold token, Microchip, Aurora core. After that a level opens one item at a time. The levels missing in this table open skins and clothes, listed [below](#skins-and-clothes). Rooms, base levels and decorations open beside these items, see [Base](#base).
+Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, Medkit, Plate, Bandage, Gold token, Aurora core. After that a level opens one item at a time. The levels missing in this table open skins and clothes, listed [below](#skins-and-clothes). Rooms, base levels and decorations open beside these items, see [Base](#base).
 
 | Level | Total XP | New in the shop |
 |---:|---:|---|
@@ -137,13 +137,13 @@ Handguard modules (Range chip `rangeChip`, Quick chip `quickChip`, Stable chip `
 |---|---|---:|---:|---:|---:|
 | Golden key | `goldKey` | 200,000 | 32 | 20,000 | 10,000 |
 | Gold token | `coin` | 5,000 | 1 | 5,000 | — |
-| Microchip | `gear` | 9,000 | 1 | 9,000 | — |
 | Aurora core | `core` | 40,000 | 1 | 40,000 | — |
 
 These valuables come only from raids. They replace part of the Gold tokens, Microchips and Aurora cores, see `finds`. A raider carries an Operator tag in a quarter of the raids. Hound asks for tags in the story, and one daily and one weekly mission do too (1 and 3 tags).
 
 | Item | ID | Value (cr) | Found in |
 |---|---|---:|---|
+| Microchip | `gear` | 9,000 | every maintenance crate, field containers, lockers, trunks |
 | Copper wire | `wire` | 2,000 | maintenance crates, field containers, trunks |
 | Gun oil | `oil` | 2,500 | armory crates, trunks |
 | Blood sample | `blood` | 3,000 | medical crates, lockers |
@@ -239,9 +239,13 @@ The firing range gives no XP. Reloading the page during a raid loses the XP of t
 
 ## Missions
 
-The story has 36 missions from six contacts and pays 200–1,800 XP each, about 620 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Hash power* from Volt is a side mission that opens nothing: extract with a graphics card found in that raid, which the player keeps. Five more side missions belong to one location each: *Ward round* (Hospital), *Stocktaking* (Depot), *Night shift* (Works), *Inspection* (Barracks) and *Going under* (Bunker). Searches and kills count only there (`goal.at`). They pay 500 to 700 XP and 20,000 to 60,000 cr, and *Stocktaking* from Broker also gives one Bunker keycard, the only mission that pays with an item (`gives`). Four of the ten simple daily missions name a location too. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. The golden operator in the base raises the credits of both to 11,000 and 55,000 cr. A finished mission that nobody collected is paid when the list changes.
+The story has 36 missions from six contacts and pays 200–1,800 XP each, about 620 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Hash power* from Volt is a side mission that opens nothing: extract with a graphics card found in that raid, which the player keeps. Five more side missions belong to one location each: *Ward round* (Hospital), *Stocktaking* (Depot), *Night shift* (Works), *Inspection* (Barracks) and *Going under* (Bunker). Searches and kills count only there (`goal.at`). They pay 500 to 700 XP and 20,000 to 60,000 cr, and *Stocktaking* from Broker also gives one Bunker keycard. Seventeen missions of the story pay with an item in all (`gives`), mostly a crate. Four of the ten simple daily missions name a location too. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. The golden operator in the base raises the credits of both to 11,000 and 55,000 cr. A finished mission that nobody collected is paid when the list changes.
 
-All open missions move on at once. Kills, first searches of containers, healing and extractions count in raids only, not in TDM or on the firing range, and stay after death. Items are handed in from the stash, a few at a time. The rewards wait until the player collects them. The profile keeps everything in `account.missions`.
+At most two story missions are in progress at once (`takenLimit`). The player takes them, and one put aside keeps its progress. A finished one frees its place before the reward is collected, and a lone available mission is taken without asking. Older saves keep the two that are the furthest. Daily and weekly missions need no choice.
+
+Every weekly mission also pays with a crate of its contact (`weeklyCrates`). The strip above the pages of the Missions tab lists the missions in progress, free places and everything that pays or takes items now.
+
+The missions in progress move on together. Kills, first searches of containers, healing and extractions count in raids only, not in TDM or on the firing range, and stay after death. Items are handed in from the stash, a few at a time. The rewards wait until the player collects them. The profile keeps everything in `account.missions`.
 
 ## Base
 
@@ -286,11 +290,11 @@ Work runs in real time, also while the game is closed. Jobs of one module wait f
 
 | Module | Time | Work |
 |---|---:|---|
-| Crate bench | 10 / 15 min | opens a Sealed crate (3 items) or a Military crate (4 items) |
+| Crate bench | 10 / 15 min | opens a Sealed crate (3 items), a Military crate (4 items) or a [crate of a contact](#swaps-and-crates) |
 | Workshop | 12 min | attachments from Weapon parts, Gun oil, Copper wire and Optical lenses, handguard modules after Masterpiece |
 | Production bench | 8 min | magazines, bandages, medkits, plates, repair kits and Energy drinks, at level 2 also Extended mags, at level 3 the Surgical kit (full health, stops bleeding, 5 s) |
 | Armor bench | 10 min | repairs a vest or helmet from the stash for 40% of the value it lost, strips a gun into 1 to 4 Weapon parts and gives its attachments back |
-| Credit rig | — | 1,000 / 1,750 / 2,500 cr per hour with 1 / 2 / 3 graphics cards, full after 8 hours |
+| Credit rig | — | 1,500 / 2,500 / 3,500 cr per hour with 1 / 2 / 3 graphics cards, full after 8 hours |
 
 Every recipe costs more than the things sell for and, apart from the handguard modules that no shop has, less than in the shop, so making gear is useful but never a way to earn. The table is `recipes`.
 
@@ -298,17 +302,29 @@ Levels 2 and 3 of a module cost 40,000 cr and 100,000 cr with parts of its own, 
 
 | Module | Level 2 | Level 3 |
 |---|---|---|
-| Crate bench | 3 Weapon parts, 2 Gun oil | Power cell, Silver case, Secret documents |
-| Workshop | 3 Weapon parts, 3 Gun oil | 2 Optical lenses, Power cell, Hard drive |
-| Production bench | 3 Copper wire, 3 Blood samples | Power cell, Surgical kit |
-| Armor bench | 3 Weapon parts, 3 Copper wire | 5 Weapon parts, 2 Operator tags |
-| Drone | 3 Copper wire, CPU | 2 CPUs, 2 Power cells |
+| Crate bench | 3 Weapon parts, 2 Gun oil, 2 Microchips | 3 Microchips, Silver case, Secret documents |
+| Workshop | 3 Weapon parts, 3 Gun oil, 2 Microchips | 2 Optical lenses, 4 Microchips, Hard drive |
+| Production bench | 3 Copper wire, 3 Blood samples | Power cell, 3 Microchips, Surgical kit |
+| Armor bench | 3 Weapon parts, 3 Copper wire | 5 Weapon parts, 3 Microchips, 2 Operator tags |
+| Drone | 3 Copper wire, 2 CPUs, 2 Microchips | 4 CPUs, 4 Microchips, 2 Power cells |
 
 Each level adds a place in the queue, up to three, and shortens the work to 90% and 80%. In the Workshop and the Production bench they also open recipes. Volt takes 20% off crates. The Credit rig has no levels.
 
 Credits and parts are paid at once, then the builders need 5 minutes for level 2, 10 minutes for level 3 and 5 minutes for every base level (`buildMinutes`, `stashMinutes`). The time runs in raids and while the game is closed. The module works at its old level meanwhile and cannot leave the base.
 
 An installed graphics card stays in the rig. Installing another one, or taking the rig out of its room, pays out what it has earned so far.
+
+### Swaps and crates
+
+Three contacts offer a swap each in the Missions tab ([swaps.js](../src/swaps.js)). The offers are random, change every 6 hours and work once. The first one can be paid from the stash where possible. Each takes a pack of common parts, mostly Microchips, CPUs and Copper wire, for one or two rarer things. What a swap gives is worth 45 to 90% of what it takes, also when the dealer pays 140% or a crate is opened, so no swap earns credits (`test/swaps.test.js`).
+
+Three crates come only from swaps and missions. Opening takes 15 minutes at the Crate bench (`crates` in [production.js](../src/production.js), weights in percent).
+
+| Crate | Sells for | Items | Contents | Average sale value of the contents |
+|---|---:|---:|---|---:|
+| Electronics crate `techCrate` | 28,000 | 3 | Power cell 34, Hard drive 32, Optical lens 28, Graphics card 5, Aurora core 1 | 33,000 |
+| Gunsmith crate `gunCrate` | 14,000 | 4 | Weapon parts 46, Optical lens 12, attachments 39, handguard modules 3 | 17,000 |
+| Collector crate `rareCrate` | 34,000 | 3 | Old watch 33, Silver case 26, Gold token 24, Secret documents 14, Aurora core 3 | 39,000 |
 
 ### Generator
 
@@ -340,9 +356,9 @@ The computer sells them in the tab *Decorations*. They stand in the hall and giv
 
 | Decoration | Player level | Price | Parts | Bonus |
 |---|---:|---:|---|---|
-| Neon sign | 35 | 300,000 | 3 Power cells, 4 Copper wires | A fifth offer on the black market |
+| Neon sign | 35 | 300,000 | 3 Power cells, 4 Copper wires, 5 Microchips | A fifth offer on the black market |
 | Gym corner | 38 | 400,000 | 6 Weapon parts | +2 kg without slowdown, +5 stamina |
-| Motorcycle | 41 | 550,000 | 8 Weapon parts, 6 Gun oil | The black market changes every 2 h 30 min instead of 3 h |
+| Motorcycle | 41 | 550,000 | 8 Weapon parts, 6 Gun oil, 5 CPUs | The black market changes every 2 h 30 min instead of 3 h |
 | Golden operator | 50 | 1,500,000 | 3 Gold bars | +10% credits from daily and weekly missions |
 
 They cost 2,750,000 cr together. The bonus of the gym adds to skills and contacts (`perksOf`): with Mule the limit is 24 kg instead of 22, with Hound the stamina is 120 instead of 115. TDM and the firing range use an operator without it.
@@ -520,4 +536,6 @@ Valuables of a location by the zone, without opponents and the sealed room:
 | Depot | 19,000 | 51,000 |
 | Bunker | 20,000 | 51,000 |
 
-After changing this system, run `node --test test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
+- **2026-12-25** — Fabian had piles of Microchips, CPUs and Copper wire at level 40 and no Hard drives. A full map holds 5.3 Microchips on average, while story, upgrades and decorations asked for 11 in total. Microchips left the shop and joined the upgrades and two decorations, random swaps with the contacts and three new crates arrived, and missions pay with items. The Credit rig earns 28,000 instead of 20,000 cr in 8 hours with three cards. The story went by too quickly, so only two of its missions are in progress at once. All numbers are first proposals.
+
+After changing this system, run `node --test test/swaps.test.js test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

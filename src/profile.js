@@ -55,6 +55,7 @@ import { readMarket } from "./market.js";
 import { progress } from "./ranks.js";
 import { firstLevels, keepEarned, keepWorn, renamePatches, secondLevels } from "./unlocks.js";
 import { newMissions, readMissions } from "./missions.js";
+import { readSwaps } from "./swaps.js";
 import { perksOf, readSkills } from "./skills.js";
 import { vaultCells } from "./vault.js";
 import { newBase, readBase, refundDecoder, sizeStash, storeAll } from "./base.js";
@@ -399,6 +400,7 @@ export function readProfile(storage) {
   result.outfits = readOutfits(result.outfits);
   // Missions and skills arrived later and start empty in older profiles.
   result.missions = readMissions(result.missions);
+  result.swaps = readSwaps(result.swaps);
   result.skills = readSkills(result.skills, result.xp);
   // Old saves had unlimited free weapons. Retain earned loot and release their attachments.
   if (!Object.hasOwn(result.kit, "sidearm")) {

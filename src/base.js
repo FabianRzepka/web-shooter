@@ -280,7 +280,7 @@ export function buyModule(account, id) {
 
 export const moduleLevel = ({ base }, id) => base.levels[id] ?? 1;
 // Credits per hour with 0 to 3 graphics cards. The rig stops when it is full.
-export const rigRates = [0, 1000, 1750, 2500];
+export const rigRates = [0, 1500, 2500, 3500];
 export const rigHours = 8;
 export function rigState({ base }, now) {
   const rate = base.modules.includes("rig") ? rigRates[base.cards] : 0,

@@ -46,7 +46,8 @@ export const categories = {
   ],
   // Grenades lie only in raids.
   Supplies: [...quickItems.filter((id) => id !== "frag"), "repair", ...allMagazines],
-  Valuables: ["goldKey", "coin", "gear", "core"],
+  // Microchips lie in every raid, so the shop sells none.
+  Valuables: ["goldKey", "coin", "core"],
 };
 // Modules of the base are not items, so they have their own shelf.
 export const shelves = [...Object.keys(categories), "Base"];

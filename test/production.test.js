@@ -140,7 +140,7 @@ test("Levels add places and speed, and jobs wait for each other", () => {
   assert.ok(first.active && !second.active);
   // A clock moved back a year leaves the length of the work.
   assert.equal(jobsOf(account, "production", T0 - 365 * 24 * hour)[1].left, 2 * time);
-  account.stash.push("powerCell", "surgicalKit");
+  account.stash.push("powerCell", "surgicalKit", "gear", "gear", "gear");
   assert.ok(upgradeModule(account, "production", T0));
   // A clock moved back a year leaves the length of the work.
   finishBuilding(account, T0 - 365 * 24 * hour);
@@ -152,9 +152,9 @@ test("Levels add places and speed, and jobs wait for each other", () => {
 test("Volt makes crates faster", () => {
   const account = base("crate");
   const time = () => choices(account, "crate").map((x) => x.time / minute);
-  assert.deepEqual(time(), [10, 15]);
+  assert.deepEqual(time(), [10, 15, 15, 15, 15]);
   account.missions.done.push("fullPower");
-  assert.deepEqual(time(), [8, 12]);
+  assert.deepEqual(time(), [8, 12, 12, 12, 12]);
 });
 
 test("Crates give items of every grade, the best one last", () => {
@@ -214,22 +214,22 @@ test("The Credit rig earns with cards and stops after eight hours", () => {
   assert.equal(rigState(account, T0 + hour).rate, 0);
   account.stash.push("gpu", "gpu", "gpu", "gpu");
   assert.ok(installCard(account, T0));
-  assert.equal(rigState(account, T0 + hour).earned, 1000);
-  assert.equal(rigState(account, T0 + 100 * hour).earned, 8000);
+  assert.equal(rigState(account, T0 + hour).earned, 1500);
+  assert.equal(rigState(account, T0 + 100 * hour).earned, 12000);
   // The second card pays out the time with one card first.
   assert.ok(installCard(account, T0 + 2 * hour));
-  assert.equal(account.credits - start, 2000);
-  assert.equal(rigState(account, T0 + 3 * hour).earned, 1750);
+  assert.equal(account.credits - start, 3000);
+  assert.equal(rigState(account, T0 + 3 * hour).earned, 2500);
   const back = load(account);
-  assert.equal(rigState(back, T0 + 3 * hour).earned, 1750);
+  assert.equal(rigState(back, T0 + 3 * hour).earned, 2500);
   assert.ok(installCard(account, T0 + 2 * hour));
   assert.equal(installCard(account, T0 + 2 * hour), false);
   assert.equal(rigState(account, T0 + 20 * hour).earned, rigRates[3] * rigHours);
-  assert.equal(cashRig(account, T0 + 20 * hour), 20000);
+  assert.equal(cashRig(account, T0 + 20 * hour), 28000);
   assert.equal(cashRig(account, T0 + 20 * hour), 0);
   // A clock moved back starts the count again.
   assert.equal(rigState(account, T0).earned, 0);
-  assert.equal(rigState(account, T0 + hour).earned, 2500);
+  assert.equal(rigState(account, T0 + hour).earned, 3500);
 });
 
 test("A rig that leaves pays out, a module with work stays", () => {
@@ -238,7 +238,7 @@ test("A rig that leaves pays out, a module with work stays", () => {
   installCard(account, T0);
   const before = account.credits;
   assert.ok(placeModule(account, 2, "crate", T0 + hour));
-  assert.equal(account.credits - before, 1000);
+  assert.equal(account.credits - before, 1500);
   assert.equal(account.base.cards, 1);
   assert.equal(rigState(account, T0 + 5 * hour).earned, 0);
   startJob(account, "workshop", "reflex", T0);
@@ -248,7 +248,7 @@ test("A rig that leaves pays out, a module with work stays", () => {
   assert.ok(placeModule(account, 2, "workshop", T0));
   assert.ok(takeJob(account, "workshop", 0, T0 + 30 * minute));
   assert.ok(placeModule(account, 2, "rig", T0 + 5 * hour));
-  assert.equal(rigState(account, T0 + 6 * hour).earned, 1000);
+  assert.equal(rigState(account, T0 + 6 * hour).earned, 1500);
 });
 
 test("A damaged save drops jobs it cannot read", () => {
@@ -270,6 +270,7 @@ test("Hash power counts a card found in that raid", () => {
   const account = base();
   assert.equal(story.filter((m) => m.side && !m.goals.some((goal) => goal.at)).length, 1);
   account.missions.done = ["radioCheck", "clearSignal", "wayOut", "signal", "deadCircuits", "spareParts"];
+  account.missions.taken = ["hashPower"];
   const state = () => missionAt(account, "story:hashPower").state;
   const out = (found) => record(account, { on: "extract", value: 0, found });
   assert.equal(state(), "open");

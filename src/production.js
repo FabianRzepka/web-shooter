@@ -67,6 +67,25 @@ export const crates = {
     odds: { green: 28, blue: 50, violet: 19, gold: 3 },
     best: { violet: 85, gold: 15 },
   },
+  // Crates of the contacts have a pool of their own, with a weight per item.
+  techCrate: {
+    minutes: 15,
+    items: 3,
+    pool: { powerCell: 34, lens: 28, drive: 32, gpu: 5, core: 1 },
+  },
+  gunCrate: {
+    minutes: 15,
+    items: 4,
+    pool: {
+      weaponParts: 46, lens: 12, silencer: 9, scope: 9, grip: 8, quickBolt: 5, greenDot: 3, heavyStock: 3, phantom: 2,
+      rangeChip: 1, quickChip: 1, stableChip: 1,
+    },
+  },
+  rareCrate: {
+    minutes: 15,
+    items: 3,
+    pool: { coin: 24, watch: 33, silverCase: 26, documents: 14, core: 3 },
+  },
 };
 export const cratePool = {
   grey: ["wire", "oil", "energy", "pulse", "badgerMag"],
@@ -82,8 +101,9 @@ const draw = (odds, rng) => {
 };
 // The contents of a crate, the best item last.
 export function rollCrate(id, rng = Math.random) {
-  const { items: n, odds, best } = crates[id];
+  const { items: n, odds, best, pool: own } = crates[id];
   return Array.from({ length: n }, (_, i) => {
+    if (own) return draw(own, rng);
     const pool = cratePool[draw(best && i === n - 1 ? best : odds, rng)];
     return pool[Math.floor(rng() * pool.length)];
   }).sort(
@@ -103,11 +123,11 @@ export const levelSpeed = [1, 0.9, 0.8];
 // Every module asks for other parts, so none of them holds up the whole base.
 export const upgradePrices = [40000, 100000];
 export const upgradeParts = {
-  drone: [{ wire: 3, cpu: 1 }, { cpu: 2, powerCell: 2 }],
-  crate: [{ weaponParts: 3, oil: 2 }, { powerCell: 1, silverCase: 1, documents: 1 }],
-  workshop: [{ weaponParts: 3, oil: 3 }, { lens: 2, powerCell: 1, drive: 1 }],
-  production: [{ wire: 3, blood: 3 }, { powerCell: 1, surgicalKit: 1 }],
-  armor: [{ weaponParts: 3, wire: 3 }, { weaponParts: 5, tag: 2 }],
+  drone: [{ wire: 3, cpu: 2, gear: 2 }, { cpu: 4, gear: 4, powerCell: 2 }],
+  crate: [{ weaponParts: 3, oil: 2, gear: 2 }, { gear: 3, silverCase: 1, documents: 1 }],
+  workshop: [{ weaponParts: 3, oil: 3, gear: 2 }, { lens: 2, gear: 4, drive: 1 }],
+  production: [{ wire: 3, blood: 3 }, { powerCell: 1, gear: 3, surgicalKit: 1 }],
+  armor: [{ weaponParts: 3, wire: 3 }, { weaponParts: 5, gear: 3, tag: 2 }],
 };
 export const places = (account, id) => moduleLevel(account, id);
 export function jobTime(account, id, key) {

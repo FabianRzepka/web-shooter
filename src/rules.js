@@ -334,7 +334,7 @@ export const items = {
     width: 2,
     exclusive: true,
   },
-  gear: { name: "Microchip", value: 9000, icon: "chip", grade: "blue" },
+  gear: { name: "Microchip", value: 9000, icon: "chip", grade: "blue", exclusive: true },
   coin: { name: "Gold token", value: 5000, icon: "coin", grade: "gold" },
   // Found only in raids. Contacts ask for them, and they sell at full
   // value.
@@ -384,6 +384,10 @@ export const items = {
   },
   sealedCrate: { name: "Sealed crate", value: 5000, icon: "crate", grade: "green", width: 2, height: 2, exclusive: true, forBase: true },
   militaryCrate: { name: "Military crate", value: 20000, icon: "crate", grade: "violet", width: 2, height: 2, exclusive: true, forBase: true },
+  // Only from missions and swaps, see missions.js and swaps.js.
+  techCrate: { name: "Electronics crate", value: 28000, icon: "crate", grade: "violet", width: 2, height: 2, exclusive: true, forBase: true },
+  gunCrate: { name: "Gunsmith crate", value: 14000, icon: "crate", grade: "violet", width: 2, height: 2, exclusive: true, forBase: true },
+  rareCrate: { name: "Collector crate", value: 34000, icon: "crate", grade: "gold", width: 2, height: 2, exclusive: true, forBase: true },
   // One swipe at the sealed room of the bunker. The bulk sale leaves it alone.
   keycard: {
     name: "Bunker keycard",
@@ -1689,6 +1693,9 @@ const kg = {
   gpu: 1.2,
   sealedCrate: 4,
   militaryCrate: 6,
+  techCrate: 5,
+  gunCrate: 6,
+  rareCrate: 5,
   fuel: 3.5,
   keycard: 0.02,
   scope: 0.46,

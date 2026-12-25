@@ -15,8 +15,14 @@ import {
   record,
   renew,
   spares,
+  callsOf,
+  freePlaces,
+  leaveMission,
   story,
   storyById,
+  takeMission,
+  takenNow,
+  weeklyCrates,
   tasksOf,
   turnEnds,
 } from "../src/missions.js";
@@ -27,10 +33,14 @@ const noon = new Date(2026, 11, 24, 12).getTime(),
   day = 24 * 3600 * 1000;
 const kill = { on: "kill", raider: false, head: false };
 const open = (account) =>
-  story.filter((m) => missionAt(account, "story:" + m.id).state === "open").map((m) => m.id);
+  story.filter((m) => missionAt(account, "story:" + m.id).state !== "locked" && missionAt(account, "story:" + m.id).state !== "done").map((m) => m.id);
 // Finish a story mission the way a player would.
 function finish(account, id) {
   const key = "story:" + id;
+  if (missionAt(account, key).state === "free") {
+    for (const other of takenNow(account)) leaveMission(account, other);
+    assert.ok(takeMission(account, id), id);
+  }
   assert.ok(["open", "ready"].includes(missionAt(account, key).state), id);
   for (const goal of storyById.get(id).goals) {
     if (goal.on === "hand") {
@@ -76,15 +86,15 @@ test("Both paths open the finale and the hubs count finished contacts", () => {
   finish(account, "firstAid");
   finish(account, "cleanSupplies");
   finish(account, "noManDown");
-  assert.equal(missionAt(account, "story:longNight").state, "open");
+  assert.equal(missionAt(account, "story:longNight").state, "free");
   // The other path stays available.
-  assert.equal(missionAt(account, "story:fieldHospital").state, "open");
+  assert.equal(missionAt(account, "story:fieldHospital").state, "free");
   assert.equal(missionAt(account, "story:signal").state, "locked");
   assert.equal(finish(account, "longNight").contact, "stitch");
   assert.deepEqual(finished(account), ["stitch"]);
-  assert.equal(missionAt(account, "story:signal").state, "open");
+  assert.equal(missionAt(account, "story:signal").state, "free");
   finish(account, "signal");
-  assert.equal(missionAt(account, "story:deadCircuits").state, "open");
+  assert.equal(missionAt(account, "story:deadCircuits").state, "free");
   assert.equal(missionAt(account, "story:blackBox").state, "locked");
 });
 
@@ -93,7 +103,7 @@ test("The whole story can be finished", () => {
   for (let i = 0; i < story.length; i++) {
     // Raids move every open mission on, so some are ready before their turn.
     const next = story.find((m) =>
-      ["open", "ready"].includes(missionAt(account, "story:" + m.id).state),
+      ["free", "open", "ready"].includes(missionAt(account, "story:" + m.id).state),
     );
     assert.ok(next, "stuck after " + i);
     finish(account, next.id);
@@ -107,6 +117,7 @@ test("The whole story can be finished", () => {
 test("Items are handed in from the stash a few at a time", () => {
   const account = starter();
   account.missions.done.push("radioCheck", "clearSignal", "wayOut");
+  account.missions.taken = ["openingOffer"];
   account.stash.push("coin", "coin", "gear");
   const key = "story:openingOffer";
   assert.deepEqual(offerOf(account, missionAt(account, key)), [2]);
@@ -127,11 +138,14 @@ test("Items are handed in from the stash a few at a time", () => {
 test("Only matching events count and a bulk sale keeps needed items", () => {
   const account = starter();
   account.missions.done.push("radioCheck");
+  account.missions.taken = ["clearSignal"];
   assert.ok(record(account, kill).some((m) => m.key === "story:clearSignal"));
   assert.ok(!record(account, { on: "heal" }).some((m) => m.key === "story:clearSignal"));
   account.missions.done.push("clearSignal", "wayOut", "firstAid", "cleanSupplies");
   account.missions.daily = account.missions.weekly = null;
-  const asked = needs(account);
+  const asked = needs(account, true);
+  // Nobody took the mission yet, so raids do not mark its items.
+  assert.equal(needs(account).antibiotics, undefined);
   assert.ok(asked.antibiotics > 0);
   for (let i = 0; i <= asked.antibiotics; i++) account.stash.push("antibiotics");
   account.stash.push("documents");
@@ -197,6 +211,7 @@ test("Progress survives saving, damaged saves and older profiles", () => {
   renew(account);
   record(account, { on: "search", box: "field" });
   account.missions.done.push("radioCheck");
+  account.missions.taken = ["clearSignal"];
   const load = (value) =>
     readProfile({ getItem: (k) => (k === profileKey ? JSON.stringify(value) : null) });
   const loaded = load(account);
@@ -222,6 +237,7 @@ test("Missions of a location count only what happens there", () => {
   const account = starter(),
     key = "story:stocktaking";
   account.missions.done.push("radioCheck", "clearSignal", "wayOut", "openingOffer", "goodHaul");
+  account.missions.taken = ["stocktaking"];
   record(account, { on: "search", box: "tools", at: "works" });
   record(account, { ...kill, at: undefined });
   assert.deepEqual(missionAt(account, key).n, [0, 0]);
@@ -232,7 +248,58 @@ test("Missions of a location count only what happens there", () => {
   while (addStack(account.stash, "coin"));
   collect(account, key);
   assert.equal(account.stash.filter((id) => id === "keycard").length, 1);
-  assert.equal(story.filter((m) => m.gives).length, 1);
+  for (const id of [...story.flatMap((m) => m.gives ?? []), ...Object.values(weeklyCrates)]) assert.ok(items[id], id);
   for (const goal of [...story.flatMap((m) => m.goals), ...pools.daily.flat().flatMap((m) => m.goals)])
     if (goal.at) assert.match(goalText(goal), / in the (Hospital|Works|Depot|Barracks|Bunker)$/);
+});
+
+test("At most two story missions are in progress and only they move on", () => {
+  const account = starter();
+  assert.deepEqual(takenNow(account), ["radioCheck"]);
+  for (const id of ["radioCheck", "clearSignal", "wayOut", "firstAid", "openingOffer"]) finish(account, id);
+  assert.deepEqual(open(account), ["cleanSupplies", "goodHaul"]);
+  account.missions.done.push("goodHaul");
+  assert.equal(freePlaces(account), 2);
+  assert.ok(takeMission(account, "bulkOrder"));
+  assert.ok(takeMission(account, "stocktaking"));
+  assert.equal(takeMission(account, "cleanSupplies"), false);
+  assert.equal(takeMission(account, "signal"), false);
+  record(account, { ...kill, at: "depot" });
+  assert.deepEqual(missionAt(account, "story:stocktaking").n, [0, 1]);
+  // Putting a mission aside keeps its progress and stops it.
+  assert.ok(leaveMission(account, "stocktaking"));
+  record(account, { ...kill, at: "depot" });
+  assert.deepEqual(missionAt(account, "story:stocktaking").n, [0, 1]);
+  account.stash.push("bandage", "med");
+  assert.equal(handIn(account, "story:cleanSupplies"), 0);
+  assert.ok(takeMission(account, "cleanSupplies"));
+  assert.deepEqual(callsOf(account).map((m) => m.key), ["story:cleanSupplies"]);
+  // A finished mission frees its place before anybody collects the reward.
+  record(account, { on: "extract", value: 200000 });
+  assert.equal(missionAt(account, "story:bulkOrder").state, "ready");
+  assert.deepEqual(takenNow(account), ["cleanSupplies"]);
+  assert.equal(freePlaces(account), 1);
+});
+
+test("Saves from before the limit keep the two missions that are the furthest", () => {
+  const done = ["radioCheck", "clearSignal", "wayOut"].concat(["firstAid", "cleanSupplies", "openingOffer", "goodHaul"]);
+  const n = { bulkOrder: [150000], stocktaking: [4, 0], noManDown: [1], collection: [2, 1] };
+  const missions = readMissions({ done, n });
+  assert.deepEqual([...missions.taken].sort(), ["bulkOrder", "noManDown"].sort());
+  const account = { ...starter(), missions };
+  assert.equal(missionAt(account, "story:collection").state, "ready");
+  assert.deepEqual(missionAt(account, "story:stocktaking").n, [4, 0]);
+  assert.deepEqual(readMissions(JSON.parse(JSON.stringify(missions))), missions);
+  // An empty choice stays empty, and locked or unknown names go.
+  assert.deepEqual(readMissions({ done, n, taken: [] }).taken, []);
+  assert.deepEqual(readMissions({ done, n, taken: ["theHunt", "nope", "stocktaking"] }).taken, ["stocktaking"]);
+});
+
+test("Weekly missions pay with a crate of their contact", () => {
+  const account = starter();
+  renew(account, noon);
+  const m = tasksOf(account, "weekly")[0];
+  account.missions.weekly.n[0] = m.goals.map((goal) => goal.n);
+  collect(account, m.key);
+  assert.equal(account.stash.filter((id) => id === weeklyCrates[m.contact]).length, 1);
 });

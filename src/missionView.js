@@ -1,18 +1,25 @@
 // The Missions tab: the story tree, the screen of a contact and the daily and
 // weekly missions. The rules live in missions.js, pictures come from `paint`.
 import {
+  callsOf,
   collect,
   contacts,
   finished,
+  freePlaces,
   goalText,
   handIn,
+  leaveMission,
   missionAt,
   offerOf,
   story,
   storyById,
+  takeMission,
+  takenLimit,
+  takenNow,
   tasksOf,
   turnEnds,
 } from "./missions.js";
+import { swapItems, swaps, swapsAt, swapsLeft, swapState, takeSwap } from "./swaps.js";
 import { contactPerks } from "./skills.js";
 import { waitText } from "./cards.js";
 import { credits } from "./money.js";
@@ -140,13 +147,14 @@ const at = ([x, y]) =>
 const stateText = {
   done: "Done",
   ready: "Reward ready",
-  open: "Available",
+  open: "In progress",
+  free: "Available",
   locked: "Locked",
 };
 const share = (m) =>
   m.goals.reduce((sum, goal, i) => sum + m.n[i] / goal.n, 0) / m.goals.length;
 const statusOf = (m) =>
-  m.state === "open" && share(m) > 0 ? "In progress" : stateText[m.state];
+  m.state === "free" && share(m) > 0 ? "Put aside" : stateText[m.state];
 // What opens a locked mission.
 function lockText(m) {
   if (m.hub) return m.hub;
@@ -178,7 +186,9 @@ function node(account, m) {
     m.title +
     ", " +
     statusOf(state) +
-    '"><i></i></button>' +
+    '"><i></i>' +
+    (calls(account, state) ? "<em>" + (state.state === "ready" ? "Collect" : "Hand in") + "</em>" : "") +
+    "</button>" +
     (m.hub
       ? '<span class="msHub ' +
         state.state +
@@ -374,8 +384,24 @@ function actionOf(account, m, primary = "primary") {
     );
   return "";
 }
+// Take a story mission or put it aside.
+function choice(account, m) {
+  if (m.kind !== "story") return "";
+  if (m.state === "open")
+    return '<button class="msLeave" data-leave="' + m.id + '" title="Your progress stays">Put aside</button>';
+  if (m.state !== "free") return "";
+  return freePlaces(account)
+    ? '<button class="primary" data-take="' + m.id + '">Take mission</button>'
+    : '<p class="msNote">' +
+        icon("lock") +
+        "You have " +
+        takenLimit +
+        " missions already. Finish one or put it aside: " +
+        takenNow(account).map((id) => storyById.get(id).title).join(", ") +
+        ".</p>";
+}
 function detail(account, m) {
-  const action = actionOf(account, m);
+  const action = actionOf(account, m) + choice(account, m);
   const asks = m.goals.some((goal, i) => goal.on === "hand" && m.n[i] < goal.n);
   return (
     '<section class="msDetail" aria-live="polite"><h2>' +
@@ -397,8 +423,9 @@ function detail(account, m) {
     (m.id === "masterpiece"
       ? '<p class="msBonus">Handguard modules: make them in the Workshop of the base</p>'
       : "") +
-    (action ||
-      '<p class="msNote ' +
+    (m.state === "free" || actionOf(account, m)
+      ? action
+      : '<p class="msNote ' +
         m.state +
         '">' +
         (m.state === "done"
@@ -408,7 +435,7 @@ function detail(account, m) {
             : asks
               ? "Nothing to hand in yet. Look for these items in raids."
               : "Progress counts in raids and stays after death.") +
-        "</p>") +
+        "</p>" + action) +
     "</section>"
   );
 }
@@ -542,6 +569,7 @@ function dailies(account, now) {
         (m) =>
           '<li class="' +
           m.state +
+          (calls(account, m) ? " calls" : "") +
           '" style="' +
           tone(m.contact) +
           '">' +
@@ -595,8 +623,103 @@ function weeklies(account, now) {
   );
 }
 
+// The strip above the pages: the story missions in progress, free places and
+// everything else that pays or takes items right now.
+function strip(account) {
+  const taken = takenNow(account).map((id) => missionAt(account, "story:" + id)),
+    others = callsOf(account).filter((m) => m.kind !== "daily" && !taken.some((x) => x.key === m.key)),
+    row = (m) =>
+      '<li class="' +
+      (calls(account, m) ? "calls" : "") +
+      '" style="' +
+      tone(m.contact) +
+      '"><button class="msGo" ' +
+      (m.kind === "story" ? 'data-open="' + m.contact + '" data-mission="' + m.id + '"' : 'data-page="weekly"') +
+      ">" +
+      portrait(m.contact) +
+      "<span><b>" +
+      m.title +
+      "</b><small>" +
+      (m.state === "ready"
+        ? "Reward ready"
+        : (m.kind === "weekly" ? "Weekly · " : "") +
+          m.goals.map((goal, i) => n(m.n[i]) + " / " + n(goal.n)).join(", ")) +
+      "</small></span></button>" +
+      actionOf(account, m, "msQuick") +
+      "</li>";
+  return (
+    '<section class="msNow"><h3>In progress<small>' +
+    taken.length +
+    " of " +
+    takenLimit +
+    " story missions</small></h3><ul>" +
+    [...others.filter((m) => m.state === "ready"), ...taken, ...others.filter((m) => m.state !== "ready")].map(row).join("") +
+    '<li class="empty">Free place. Choose a mission below.</li>'.repeat(freePlaces(account)) +
+    "</ul></section>"
+  );
+}
+// Swaps of the contacts, see swaps.js.
+function swapPage(account, now) {
+  const have = (id) => account.stash.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
+  const side = (list, own) =>
+    '<div class="msItems">' +
+    Object.entries(list)
+      .map(
+        ([id, amount]) =>
+          '<div class="' +
+          items[id].grade +
+          (own && have(id) >= amount ? " full" : "") +
+          '" data-product="' +
+          id +
+          '"><i></i><b>' +
+          items[id].name +
+          "</b><span>" +
+          (own ? have(id) + " / " + amount : "× " + amount) +
+          "</span></div>",
+      )
+      .join("") +
+    "</div>";
+  return (
+    '<div class="msWeekly msSwaps"><p>New offers in ' +
+    waitText(swapsLeft(now)) +
+    " · Each swap works once.</p>" +
+    swapsAt(account, now)
+      .offers.map((id) => {
+        const { contact, from, to } = swaps[id],
+          state = swapState(account, id);
+        return (
+          '<article class="' +
+          state +
+          '" style="' +
+          tone(contact) +
+          '"><header>' +
+          portrait(contact) +
+          "<div><h3>" +
+          contacts[contact].name +
+          "</h3><small>" +
+          contacts[contact].job +
+          "</small></div></header><h4>Takes from stash</h4>" +
+          side(from, true) +
+          "<h4>Gives you</h4>" +
+          side(to) +
+          "<footer>" +
+          (state === "done"
+            ? '<p class="msNote done">' + icon("check") + "Done</p>"
+            : '<button class="primary" data-swap="' +
+              id +
+              '"' +
+              (state === "open" ? ">Swap" : " disabled>" + (state === "full" ? "Stash full" : "Not enough items")) +
+              "</button>") +
+          "</footer></article>"
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
+
 // The last page stays open between visits. `changed` runs after a hand-in or a
-// reward and gets what was paid, null for a hand-in.
+// reward and gets what was paid, null for a hand-in, and the items of a swap.
 const seen = { page: "story", contact: null, mission: null };
 export function showMissions(root, account, { paint, changed, reset = false }) {
   if (reset) Object.assign(seen, { page: "story", contact: null });
@@ -608,6 +731,7 @@ export function showMissions(root, account, { paint, changed, reset = false }) {
       id ??
       (list.find((m) => calls(account, m)) ??
         list.find((m) => m.state === "open") ??
+        list.find((m) => m.state === "free") ??
         list.find((m) => m.state === "locked") ??
         list.at(-1)
       ).id;
@@ -619,7 +743,12 @@ export function showMissions(root, account, { paint, changed, reset = false }) {
     const tabs = [
       ["story", "Story"],
       ["weekly", "Weekly"],
+      ["swaps", "Swaps"],
     ];
+    const waits = {
+      weekly: tasksOf(account, "weekly").filter((m) => calls(account, m)).length,
+      swaps: swapsAt(account, now).offers.filter((id) => swapState(account, id) === "open").length,
+    };
     root.innerHTML =
       '<div class="missions">' +
       (seen.page === "contact"
@@ -636,26 +765,38 @@ export function showMissions(root, account, { paint, changed, reset = false }) {
                 (seen.page === id) +
                 '">' +
                 label +
+                (waits[id] ? "<em>" + waits[id] + "</em>" : "") +
                 "</button>",
             )
             .join("") +
           "</div></header>" +
-          (seen.page === "weekly" ? weeklies(account, now) : tree(account)) +
+          strip(account) +
+          (seen.page === "weekly"
+            ? weeklies(account, now)
+            : seen.page === "swaps"
+              ? swapPage(account, now)
+              : tree(account)) +
           dailies(account, now)) +
       "</div>";
     if (left) root.querySelector(".msTree")?.scrollTo(left, 0);
     paint(root);
   }
   function act(button) {
-    const { page, open, mission, hand, collect: take } = button.dataset;
+    const { page, open, mission, hand, collect: pick, take, leave, swap } = button.dataset;
     if (page) seen.page = page;
     else if (open) choose(open, mission);
     else if (mission) seen.mission = mission;
     else if (hand) {
       if (!handIn(account, hand)) return;
       changed(null);
-    } else if (take) {
-      const paid = collect(account, take);
+    } else if (take || leave) {
+      if (!(take ? takeMission(account, take) : leaveMission(account, leave))) return;
+      changed(null);
+    } else if (swap) {
+      const got = takeSwap(account, swap, Date.now());
+      if (got) changed(null, swapItems(swaps[swap].to));
+    } else if (pick) {
+      const paid = collect(account, pick);
       if (!paid) return;
       // The next open mission of the contact takes the place of this one.
       if (seen.page === "contact") choose(seen.contact);
