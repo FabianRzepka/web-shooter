@@ -16,6 +16,7 @@ export const supplyTypes = {
   trunk: ["Vehicle trunk · 3 slots", 0x5e6a51],
   cabin: ["Abandoned weapon case", 0x6a7263],
   safe: ["Barracks safe", 0xeac254],
+  vault: ["Sealed room case", 0xb08a3c],
   medical: ["Medical crate", 0xb74a3f],
   tools: ["Maintenance crate", 0x428386],
   arms: ["Armory crate", 0x68744b],
@@ -129,6 +130,15 @@ export function rollSupply(type, rng = Math.random) {
       "core",
       choose(["scope", "silencer", "heavyHelmet", "greenDot", "heavyStock", "quickBolt", "phantom"]),
     ];
+  // Behind the locked door of the bunker, about two fifths of the safe.
+  if (type === "vault") {
+    out.push("militaryCrate", choose(["drive", "watch", "surgicalKit", "silverCase"]));
+    out.push(...(rng() < 0.4 ? ["bullion"] : ["documents", "documents"]));
+    if (rng() < 0.5) out.push("core");
+    out.push(choose(["scope", "silencer", "greenDot", "quickBolt", "heavyStock"]));
+    if (rng() < 0.1) out.push("goldKey");
+    return out;
+  }
   if (type === "starter")
     return ["pulse", "med", "bandage", choose(["coin", "gear", "armor"])];
   if (type === "medical") {
@@ -214,6 +224,42 @@ export function rollSupply(type, rng = Math.random) {
 export const damagedKeyChance = 0.005;
 // Raiders carry the tags that Hound collects.
 export const tagChance = 0.25;
+// Guards of these locations may carry the card for the sealed room of the
+// bunker. Neither the bunker nor the barracks with the safe is among them, so
+// a card is always found away from what it leads to.
+export const cardChance = 0.04;
+export const cardLocations = ["hospital", "works", "depot"];
+export const dropsCard = (post, golden, rng = Math.random) =>
+  cardLocations.includes(post) &&
+  rng() < cardChance * (post === golden ? 2 : 1);
+// One location of every raid is the gold zone. Half of its containers hold one
+// more find, and a fifth a prize as well. Elsewhere a part of the valuables is
+// missing, so that a whole map is worth as much as before.
+export const goldZone = {
+  extra: 0.5,
+  prize: 0.2,
+  prizes: ["watch", "drive", "surgicalKit", "silverCase", "documents"],
+  missing: 0.3,
+};
+// What one place holds in a raid.
+export function stockPlace({ type, at }, golden, rng = Math.random) {
+  const list = rollSupply(type, rng);
+  // Remove in place, because a trunk keeps its size with the list.
+  const drop = (unwanted) => {
+    for (let i = list.length; i-- && list.length > 1; )
+      if (unwanted(list[i])) list.splice(i, 1);
+  };
+  // The key to the safe does not lie beside it.
+  if (at === "barracks") drop((id) => id === "goldKey" || id === "damagedKey");
+  // The entry crate, the weapon cases and the sealed room stay as they are.
+  if (!finds[type]) return list;
+  if (at === golden) {
+    if (rng() < goldZone.extra) list.push(extraFind(type, rng));
+    if (rng() < goldZone.prize) list.push(pick(rng, goldZone.prizes));
+  } else
+    drop((id) => items[id].value && !items[id].forBase && rng() < goldZone.missing);
+  return list;
+}
 export function patrolKit(index, raider, rng = Math.random) {
   const mods = {};
   if (index === 2) {

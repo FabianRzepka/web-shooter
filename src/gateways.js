@@ -1,14 +1,15 @@
 import * as T from "three";
-import { box, cyl, flat, glow, group, pi, shadeTexture } from "./art.js";
+import { bake, box, cyl, flat, glow, group, pi, shadeTexture } from "./art.js";
+import { setWall } from "./collision.js";
 import { finish } from "./surfaces.js";
 import { tunnels, limit } from "./sector.js";
-import { exit } from "./rules.js";
+import { exit, exits } from "./rules.js";
 
 export function gateways(scene, stat, { block, label }) {
   const lamps = flat(0xffe6c6),
     green = flat(0x84ffcc),
     smokeMap = shadeTexture();
-  // One light serves the nearer gate (they are 200 m apart). It always stays
+  // One light serves the open gate. It always stays
   // in the scene: a change in the number of visible lights recompiles every
   // lit material, which stalled the raid on the way to an exit.
   const pool = new T.PointLight(0x36ff99, 0, 5.8, 1.8);
@@ -16,7 +17,45 @@ export function gateways(scene, stat, { block, label }) {
   const metal = 0x303b3d,
     rust = 0x864939,
     plaster = 0x81847e;
-  const effects = tunnels.map(({ x, z, side, name }) => {
+  // A shutter with a red board seals the tunnel that stays closed.
+  function shutter({ z, side }) {
+    const root = group(scene),
+      panel = group(root),
+      X = side * (limit + 1.4);
+    const wall = block(X, z, 0.5, 10, 5.6);
+    box(panel, metal, X, 2.8, z, 0.24, 5.6, 10);
+    for (let i = 0; i < 18; i++)
+      box(panel, 0x6d3a31, X - side * 0.15, 0.2 + i * 0.31, z, 0.1, 0.2, 9.9);
+    for (const s of [-1, 1])
+      box(panel, 0x2a2f31, X - side * 0.2, 2.8, z + s * 4.8, 0.3, 5.6, 0.4);
+    for (let i = -7; i <= 7; i++)
+      box(panel, i % 2 ? 0xe2b23c : 0x23282a, X - side * 0.24, 0.9, z + i * 0.62, 0.1, 0.5, 0.62);
+    bake(panel, 1e4);
+    const board = label(
+      "CLOSED",
+      X - side * 0.32,
+      3,
+      z,
+      5.4,
+      1.7,
+      "#7d211b",
+      "#ffe9dc",
+    );
+    board.rotation.y = (-side * pi) / 2;
+    root.add(board);
+    const red = flat(0xff4a37);
+    for (const s of [-1, 1]) {
+      box(root, red, X - side * 0.34, 4.5, z + s * 2.4, 0.12, 0.26, 0.5);
+      glow(root, X - side * 0.5, 4.5, z + s * 2.4, 1.8, 0xff3524, 0.55);
+    }
+    return (closed) => {
+      root.visible = closed;
+      setWall(wall, closed);
+    };
+  }
+  const shutters = tunnels.map(shutter);
+  let opened = null;
+  const effects = tunnels.map(({ x, z, side, name }, index) => {
     const portal = side * limit,
       end = x + side * 13;
     // Each row of lights shares one mesh instead of a draw per fixture.
@@ -43,8 +82,8 @@ export function gateways(scene, stat, { block, label }) {
       box(stat, plaster, x, 2.8, wall + s * 0.4, 26, 5.6, 0.8).userData.finish =
         finish.concrete;
       block(x, wall + s * 0.4, 26, 0.8, 5.6, 0, "stone");
-      box(stat, metal, x, 0.9, wall, 26, 1.8, 0.06);
-      box(stat, rust, x, 1.85, wall, 26, 0.14, 0.08);
+      box(stat, metal, x, 0.9, wall, 25.96, 1.8, 0.06);
+      box(stat, rust, x, 1.85, wall, 25.96, 0.14, 0.08);
       box(stat, 0xa7a695, x - side * 3, 0.024, z + s * 4.2, 32, 0.012, 0.12);
       for (let i = -3; i <= 3; i++) {
         const X = x + i * 4.15;
@@ -75,7 +114,8 @@ export function gateways(scene, stat, { block, label }) {
         name + "   /   EVAC",
         x,
         3.35,
-        wall - s * 0.1,
+        // In front of the pillars, one of which stands behind the board.
+        wall - s * 0.18,
         4.7,
         1.12,
         "#214137",
@@ -146,7 +186,8 @@ export function gateways(scene, stat, { block, label }) {
       box(fx, green, 0, 0, 0, 0.016, 0.084, 0.016),
     );
     return (time, pos) => {
-      fx.visible = Math.hypot(pos.x - x, pos.z - z) < 65;
+      fx.visible =
+        exits[index] === opened && Math.hypot(pos.x - x, pos.z - z) < 65;
       if (!fx.visible) return;
       const f = 0.8 + 0.12 * Math.sin(time * 34) + 0.08 * Math.sin(time * 51);
       halo.material.opacity = f;
@@ -174,8 +215,14 @@ export function gateways(scene, stat, { block, label }) {
       });
     };
   });
-  return (time, pos) => {
-    pool.intensity = 0;
-    effects.forEach((update) => update(time, pos));
+  return {
+    animate(time, pos) {
+      pool.intensity = 0;
+      effects.forEach((update) => update(time, pos));
+    },
+    open(exit) {
+      opened = exit;
+      shutters.forEach((close, i) => close(exits[i] !== exit));
+    },
   };
 }

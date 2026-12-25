@@ -1,5 +1,5 @@
 import * as T from "three";
-import { elevation } from "./terrain.js";
+import { surface } from "./terrain.js";
 
 // Draw fine silhouettes once. Keep texture space local to each spray so
 // the branches turn with the tree and cast the same cutout into the shadows.
@@ -170,9 +170,11 @@ export function vegetation(scene) {
     );
   };
   function batch(x, z, material, shadow) {
+    // Grass is hidden batch by batch at a short distance, trees never are.
+    const size = material === pine ? 44 : 28;
     const key = [
-      Math.floor(x / 28),
-      Math.floor(z / 28),
+      Math.floor(x / size),
+      Math.floor(z / size),
       material.id,
       shadow,
     ].join();
@@ -251,7 +253,7 @@ export function vegetation(scene) {
           const offset = h * (0.16 + 0.27 * f);
           cell.position.push(
             x + u * w - v * offset,
-            elevation(x + u * w - v * offset, z + v * w + u * offset) + f * h - 0.036,
+            surface(x + u * w - v * offset, z + v * w + u * offset) + f * h - 0.036,
             z + v * w + u * offset,
           );
           const tile = flowers && j !== 1 ? 1 : 0;

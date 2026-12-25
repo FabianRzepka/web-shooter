@@ -6,8 +6,10 @@ import { fabricNormals, indexOperator } from "../src/operatorBuffers.js";
 import {
   detailLevel,
   operatorDetail,
+  restHidden,
   updateStaticDetail,
 } from "../src/detail.js";
+import { crateRows } from "../src/crates.js";
 
 test("Operator indexing preserves hard edges, tint seams, cloth masks and skin weights", () => {
   const mesh = new T.SphereGeometry(0.3, 24, 16).toNonIndexed();
@@ -211,4 +213,52 @@ test("Patrol detail shares indices while keeping each uniform independent", () =
     assert.equal(a.index, b.index);
     assert.notEqual(a.attributes.color, b.attributes.color);
   }
+});
+
+test("Hidden objects rest and catch up on the first visible frame", () => {
+  const scene = new T.Scene(),
+    root = new T.Group(),
+    child = new T.Group();
+  scene.add(root);
+  root.add(child);
+  child.position.x = 1;
+  restHidden(root);
+  scene.updateMatrixWorld();
+  assert.equal(child.matrixWorld.elements[12], 1);
+  root.visible = false;
+  root.position.x = 5;
+  scene.updateMatrixWorld();
+  assert.equal(child.matrixWorld.elements[12], 1);
+  root.visible = true;
+  scene.updateMatrixWorld();
+  assert.equal(child.matrixWorld.elements[12], 6);
+});
+
+test("Crates of one location share a mesh and keep their detail sections", () => {
+  // Four sections as bake() leaves them, marked in the red channel.
+  function crate(sections, x) {
+    const count = sections.reduce((a, b) => a + b);
+    const geometry = new T.BufferGeometry();
+    const color = sections.flatMap((n, k) => Array(n).fill([k, 0, 0]).flat());
+    geometry.setAttribute("position", new T.Float32BufferAttribute(Array(count).fill([x, 0, 0]).flat(), 3));
+    geometry.setAttribute("normal", new T.Float32BufferAttribute(new Float32Array(3 * count), 3));
+    geometry.setAttribute("color", new T.Float32BufferAttribute(color, 3));
+    geometry.setAttribute("finishId", new T.Uint8BufferAttribute(new Uint8Array(count), 1));
+    const [tiny, near, shared] = sections;
+    return {
+      mesh: new T.Mesh(geometry),
+      level: { tiny, nearOnly: tiny + near, nearCount: tiny + near + shared },
+    };
+  }
+  const parent = new T.Group(),
+    rows = crateRows(parent);
+  rows.show([[crate([3, 6, 9, 3], 1), crate([6, 3, 3, 6], 9)], [crate([3, 3, 3, 3], 40)]]);
+  assert.equal(parent.children.length, 2);
+  const { geometry, level, ...cut } = rows.levels[0];
+  const section = [...geometry.attributes.color.array].filter((_, i) => i % 3 === 0);
+  assert.deepEqual(section, [9, 9, 12, 9].flatMap((n, k) => Array(n).fill(k)));
+  assert.deepEqual([cut.tiny, cut.nearOnly, cut.nearCount, cut.farCount], [9, 18, 30, 21]);
+  rows.show([[crate([3, 3, 3, 3], 40)]]);
+  assert.equal(parent.children.length, 1);
+  assert.equal(rows.levels.length, 1);
 });

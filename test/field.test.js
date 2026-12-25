@@ -100,6 +100,8 @@ test("Bot packs contain one magazine and at most one other supply, even after sc
 });
 test("Golden keys roll only in regular crates, with a 0.4% threshold", () => {
   for (const type of Object.keys(supplyTypes)) {
+    // The case behind the locked door has a chance of its own.
+    if (type === "vault") continue;
     const eligible = ["arms", "tools", "medical", "field"].includes(type);
     assert.equal(rollSupply(type, () => 0.00399).includes("goldKey"), eligible);
     assert.ok(!rollSupply(type, () => 0.004).includes("goldKey"));

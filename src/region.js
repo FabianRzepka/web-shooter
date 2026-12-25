@@ -1,4 +1,11 @@
 import { buildings, roads } from "./world.js";
+import { locations } from "./locations.js";
+import { limit, north, south, tunnels } from "./sector.js";
+
+// Metres of the raid map in canvas pixels, and its centre on the chart.
+const scale = 2.9,
+  centerX = 600,
+  centerY = 485;
 
 // Render the regional chart once. The roads and buildings in the central area
 // use the same coordinates as the playable location.
@@ -84,8 +91,8 @@ export function drawRegion(canvas, trees) {
     c.stroke(river);
   }
   c.save();
-  c.translate(600, 485);
-  c.scale(3.1, 3.1);
+  c.translate(centerX, centerY);
+  c.scale(scale, scale);
   for (const [x, z] of trees) {
     c.fillStyle = "#193c37a8";
     c.beginPath();
@@ -136,17 +143,24 @@ export function drawRegion(canvas, trees) {
   c.setLineDash([12, 10]);
   c.lineWidth = 3;
   c.strokeStyle = "#ffde7da6";
-  c.strokeRect(327, 156, 546, 620);
+  c.strokeRect(
+    centerX - limit * scale,
+    centerY + north * scale,
+    2 * limit * scale,
+    (south - north) * scale,
+  );
   c.font = "bold 18px monospace";
   c.fillStyle = "#ffedac";
-  c.fillText("07", 337, 185);
+  c.fillText("07", centerX - limit * scale + 10, centerY + north * scale + 25);
   c.fillStyle = "#e1fffa99";
   c.font = "bold 19px monospace";
-  c.fillText("N O R T H   R I D G E", 460, 121);
-  c.fillText("S O U T H   B A S I N", 562, 837);
-  c.fillText("NORTH MILITARY BASE", 336, 298);
+  c.fillText("N O R T H   R I D G E", 460, 104);
+  c.fillText("S O U T H   B A S I N", 510, 878);
+  c.textAlign = "center";
+  for (const { name, x, z, d } of locations)
+    c.fillText(name, centerX + x * scale, centerY + (z - d / 2) * scale - 7);
   c.fillStyle = "#8fffd0";
-  c.fillText("WEST EXIT", 222, 487);
-  c.fillText("EAST EXIT", 892, 451);
+  for (const { name, x, z } of tunnels)
+    c.fillText(name, centerX + x * scale, centerY + z * scale - 24);
   canvas.dataset.ready = "1";
 }

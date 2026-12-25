@@ -773,6 +773,7 @@ try {
     await run(() => JSON.stringify(debugGame.state.account)),
     before,
   );
+  await run(() => debugGame.enter(0));
   for (const id of ["start", "outpost"]) await click("#" + id);
   assert.equal(await run(() => {
     const deploy = document.querySelector("#deploy");
@@ -795,12 +796,12 @@ try {
   await run(() => {
     const s = debugGame.state;
     for (const b of s.bots) b.wait = 12;
-    s.pos.set(56, 0, -19);
-    debugGame.look(0.27, 0.18);
+    s.pos.set(62, 0, -21);
+    debugGame.look(0.56, 0.18);
   });
   await snap("waterworks");
   await run(() => {
-    debugGame.state.pos.set(-62, 0, -40);
+    debugGame.state.pos.set(-97, 0, 14);
     debugGame.look(0.05, 0.02);
   });
   await snap("clinic");
@@ -855,7 +856,7 @@ try {
   await run(() => {
     const s = debugGame.state;
     debugGame.look(0, -0.115);
-    s.pos.set(2, 0, 61.5);
+    s.pos.set(13.8, 0, 118);
     debugGame.step(0.016);
   });
   await page.keyboard.press("e");
@@ -1069,7 +1070,7 @@ try {
   await page.keyboard.press("c");
   await run(() => {
     const s = debugGame.state;
-    s.pos.set(101, 0, -9);
+    s.pos.set(s.way.x, 0, s.way.z);
     s.p.escape = 3.999;
     debugGame.step(0.02);
   });

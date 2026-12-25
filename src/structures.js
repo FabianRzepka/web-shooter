@@ -1,7 +1,6 @@
 import { placeProp } from "./assets/props.js";
-import { box, cyl, rod, group, flat, pi } from "./art.js";
+import { bake, box, cyl, rod, group, flat, pi } from "./art.js";
 import { finish } from "./surfaces.js";
-import { start } from "./rules.js";
 import { barracks, safeSpot } from "./sector.js";
 
 const steel = 0x273c49,
@@ -25,16 +24,6 @@ export function structures(scene, stat, { block, label, shadow }) {
       material === "stone" ? finish.concrete : finish.siding;
     return block(x, z, w, d, top, bottom, material);
   }
-  // Protected insertion bay with two offset exits.
-  const screenZ = start.z - 7;
-  solid(0, screenZ, 9, 0.65, 0, 2.7);
-  for (const s of [-1, 1]) {
-    solid(s * 5.8, start.z, 0.64, 7, 0, 2.45);
-    box(stat, steel, s * 5.8, 2.5, start.z, 0.76, 0.14, 7.1);
-  }
-  box(stat, steel, 0, 2.7, screenZ, 9.2, 0.16, 0.8);
-  label("OUTPOST  07", start.x, 1.56, screenZ + 0.36, 4, 0.89);
-  shadow(0, screenZ, 13, 3);
 
   const light = flat(0xe4e2ca);
   const [x, z, w, d, tint] = barracks,
@@ -157,6 +146,7 @@ function buildSafe(scene, stat, block) {
     box(bars, yellow, s * 0.39, 0.32, 0.14, 0.62, 0.27, 0.55, 0.04);
   const door = group(scene, x - 0.76, y + 0.95, z + 0.59);
   placeProp(door, "safe", "Door");
+  bake(door);
   const lamp = box(door, flat(0xffcb49), 1.2, 0.32, 0.16, 0.22, 0.085, 0.05);
   return { door, lamp, bars };
 }

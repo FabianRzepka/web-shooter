@@ -2,7 +2,7 @@ import { orient, footprint } from "./collision.js";
 // Team deathmatch rules: classes, bot skill, scoring, spawns and the arena
 // layout. No DOM or rendering here, so the whole match can run in tests.
 import { arms, compatible, fresh, items, packedGun } from "./rules.js";
-import { cargo, cargoWalls, deck } from "./freight.js";
+import { cargo, cargoWalls, deck, sandbagStack } from "./freight.js";
 import { aimError } from "./botAim.js";
 
 export const teamSize = 8;
@@ -247,29 +247,10 @@ function crate(x, z, y = 0, deg = 0) {
     ),
   );
 }
-// Six courses shield a crouched head. Four courses leave a firing rest.
-function sandbags(x, z, angle, width = 2.16) {
-  freight.push({ x, z, y: deck, angle, model: "Sandbags", width });
-  for (const [offset, w, height] of [
-    [-1 / 6, 2 / 3, 1.47],
-    [1 / 3, 1 / 3, 0.98],
-  ]) {
-    layout.push(
-      orient(
-        {
-          x: x + width * offset * Math.cos(angle),
-          z: z - width * offset * Math.sin(angle),
-          w: width * w,
-          d: 0.6,
-          y: deck,
-          h: deck + height,
-          kind: "sandbag",
-          surface: "soil",
-        },
-        angle,
-      ),
-    );
-  }
+function sandbags(x, z, angle, width) {
+  const stack = sandbagStack(x, z, angle, width, deck);
+  freight.push(stack.item);
+  layout.push(...stack.walls);
 }
 function bridge(x1, z1, x2, z2) {
   const x = (x1 + x2) / 2,

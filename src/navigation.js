@@ -1,15 +1,14 @@
 import { footprint } from "./collision.js";
-import { limit, north, tunnels } from "./sector.js";
+import { limit, north, south, tunnels } from "./sector.js";
 
-// Patrols keep the southern approach to the cottages clear. Only the alarm
-// team uses the staircase, following its own three-dimensional route.
-export const patrolLimit = 44;
+// The grid covers the whole raid map. Only the alarm team uses the staircase,
+// following its own three-dimensional route.
 const scale = 2,
   margin = 0.53;
 const west = -limit - 27,
   top = north - 1;
 const width = -2 * west * scale + 1,
-  height = (patrolLimit - top) * scale + 2;
+  height = (south + 1 - top) * scale + 1;
 const count = width * height;
 const cell = (x, z) =>
   Math.round((z - top) * scale) * width + Math.round((x - west) * scale);
@@ -29,62 +28,90 @@ const directions = [
 ];
 
 export function navigation(walls) {
-  const blocked = new Uint8Array(count).fill(1);
-  for (let z = north + 0.5; z <= patrolLimit; z += 0.5) {
-    const lane = tunnels.find(
-      (t) => z > t.north + margin && z < t.south - margin,
-    );
-    const left = lane?.side < 0 ? lane.west + 1 : -limit + 0.5;
-    const right = lane?.side > 0 ? lane.east - 1 : limit - 0.5;
-    blocked.fill(0, cell(left, z), cell(right, z) + 1);
+  const blocked = new Uint8Array(count),
+    area = new Uint16Array(count),
+    queue = new Int32Array(count + 1),
+    cover = [];
+  // Read the walls again after some of them were moved, see setWall().
+  function refresh() {
+    blocked.fill(1);
+    for (let z = north + 0.5; z < south; z += 0.5) {
+      const lane = tunnels.find(
+        (t) => z > t.north + margin && z < t.south - margin,
+      );
+      const left = lane?.side < 0 ? lane.west + 1 : -limit + 0.5;
+      const right = lane?.side > 0 ? lane.east - 1 : limit - 0.5;
+      blocked.fill(0, cell(left, z), cell(right, z) + 1);
+    }
+    for (const w of walls) {
+      if (w.y > 1.91 || w.h <= 0) continue;
+      const dx = (w.rx ?? w.w / 2) + margin,
+        dz = (w.rz ?? w.d / 2) + margin;
+      const left = Math.max(west, Math.ceil((w.x - dx) * scale) / scale);
+      const right = Math.min(-west, Math.floor((w.x + dx) * scale) / scale);
+      if (right < left) continue;
+      for (
+        let z = Math.max(top, Math.ceil((w.z - dz) * scale) / scale);
+        z <= Math.min(w.z + dz, south);
+        z += 0.5
+      )
+        if (w.angle) {
+          for (let x = left; x <= right; x += 0.5)
+            if (footprint(w, x, z, margin)) blocked[cell(x, z)] = 1;
+        } else blocked.fill(1, cell(left, z), cell(right, z) + 1);
+    }
+    // Sample usable sides, including the ends of long walls. Visibility is
+    // checked separately against the current threat when a position is selected.
+    const sites = new Set();
+    for (const w of walls) {
+      if (w.y > 0 || w.h < 1.04 || w.stair || Math.max(w.w, w.d) < 0.48) continue;
+      for (const axis of [0, 1]) {
+        const length = axis ? w.d : w.w,
+          offset = (axis ? w.w : w.d) / 2 + 0.93;
+        const steps = Math.ceil(length / 2.5);
+        for (const side of [-1, 1])
+          for (let j = 0; j <= steps; j++) {
+            const along = (length - 0.4) * (j / steps - 0.5);
+            const u = axis ? side * offset : along, v = axis ? along : side * offset;
+            const x = w.x + (w.angle ? w.c * u + w.s * v : u),
+              z = w.z + (w.angle ? w.c * v - w.s * u : v);
+            if (open(x, z)) sites.add(cell(x, z));
+          }
+      }
+    }
+    cover.length = 0;
+    for (const i of sites) cover.push(point(i));
+    connect();
   }
-  const cover = [];
-  for (const w of walls) {
-    if (w.y > 1.91 || w.h <= 0) continue;
-    const dx = (w.rx ?? w.w / 2) + margin,
-      dz = (w.rz ?? w.d / 2) + margin;
-    const left = Math.max(west, Math.ceil((w.x - dx) * scale) / scale);
-    const right = Math.min(-west, Math.floor((w.x + dx) * scale) / scale);
-    if (right < left) continue;
-    for (
-      let z = Math.max(top, Math.ceil((w.z - dz) * scale) / scale);
-      z <= Math.min(w.z + dz, patrolLimit);
-      z += 0.5
-    )
-      if (w.angle) {
-        for (let x = left; x <= right; x += 0.5)
-          if (footprint(w, x, z, margin)) blocked[cell(x, z)] = 1;
-      } else blocked.fill(1, cell(left, z), cell(right, z) + 1);
+  // Number the connected areas, so an unreachable goal costs no search. A
+  // diagonal step needs both neighbours free, so four directions are enough.
+  function connect() {
+    area.fill(0);
+    let id = 0;
+    for (let first = 0; first < count; first++) {
+      if (blocked[first] || area[first]) continue;
+      area[first] = ++id;
+      let last = 0;
+      queue[last++] = first;
+      while (last) {
+        const i = queue[--last];
+        for (const n of [i + 1, i - 1, i + width, i - width])
+          if (!blocked[n] && !area[n]) {
+            area[n] = id;
+            queue[last++] = n;
+          }
+      }
+    }
   }
   function open(x, z) {
     return (
       x > west &&
       x < -west &&
       z > top &&
-      z <= patrolLimit &&
+      z < south &&
       !blocked[cell(x, z)]
     );
   }
-  // Sample usable sides, including the ends of long walls. Visibility is
-  // checked separately against the current threat when a position is selected.
-  const sites = new Set();
-  for (const w of walls) {
-    if (w.y > 0 || w.h < 1.04 || w.stair || Math.max(w.w, w.d) < 0.48) continue;
-    for (const axis of [0, 1]) {
-      const length = axis ? w.d : w.w,
-        offset = (axis ? w.w : w.d) / 2 + 0.93;
-      const steps = Math.ceil(length / 2.5);
-      for (const side of [-1, 1])
-        for (let j = 0; j <= steps; j++) {
-          const along = (length - 0.4) * (j / steps - 0.5);
-          const u = axis ? side * offset : along, v = axis ? along : side * offset;
-          const x = w.x + (w.angle ? w.c * u + w.s * v : u),
-            z = w.z + (w.angle ? w.c * v - w.s * u : v);
-          if (open(x, z)) sites.add(cell(x, z));
-        }
-    }
-  }
-  for (const i of sites) cover.push(point(i));
 
   function nearest(p, r) {
     const x = Math.round(p.x * scale) / scale,
@@ -135,7 +162,7 @@ export function navigation(walls) {
     priority = new Float64Array(count);
   const stamp = new Int32Array(count),
     parent = new Int32Array(count);
-  const heap = new Int32Array(count + 1),
+  const heap = queue,
     slot = new Int32Array(count);
   let generation = 0,
     size = 0;
@@ -166,10 +193,11 @@ export function navigation(walls) {
     }
     return i;
   }
-  function route(from, to) {
+  // Searches stop early once every way is longer than `max` metres.
+  function route(from, to, max = Infinity) {
     const start = nearest(from, 1.5),
       end = nearest(to, 2);
-    if (start < 0 || end < 0) return null;
+    if (start < 0 || end < 0 || area[start] !== area[end]) return null;
     if (clear(start, end)) return [point(end)];
     generation++;
     size = 0;
@@ -178,6 +206,8 @@ export function navigation(walls) {
     put(start, ++size);
     const ex = end % width,
       ez = Math.floor(end / width);
+    // Grid paths are up to 8% longer than the straightened result.
+    const furthest = (max * 1.09 + 3) * scale;
     while (size) {
       const i = take();
       if (i === end) {
@@ -205,17 +235,20 @@ export function navigation(walls) {
         const cost = distance[i] + (diagonal ? Math.SQRT2 : 1);
         const known = stamp[n] === generation;
         if (known && cost >= distance[n]) continue;
+        const dx = Math.abs(ex - (n % width)),
+          dz = Math.abs(ez - Math.floor(n / width));
+        const total =
+          cost + Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz);
+        if (total > furthest) continue;
         distance[n] = cost;
         parent[n] = i;
         stamp[n] = generation;
-        const dx = Math.abs(ex - (n % width)),
-          dz = Math.abs(ez - Math.floor(n / width));
-        priority[n] =
-          cost + Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz);
+        priority[n] = total;
         put(n, known ? slot[n] : ++size);
       }
     }
     return null;
   }
-  return { open, route, cover };
+  refresh();
+  return { open, route, cover, refresh };
 }

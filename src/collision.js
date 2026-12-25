@@ -53,6 +53,16 @@ export function pushOutside(w, v, r) {
   v.z += k * (w.angle ? w.c * t - w.s * u : t);
 }
 
+// Take a piece out of a raid, or put it back. It sinks far below the ground,
+// so bullets, bots, navigation and ragdolls all ignore it.
+export function setWall(w, on) {
+  const { y, h } = (w.home ??= { y: w.y, h: w.h });
+  w.y = on ? y : -100;
+  w.h = on ? h : -99;
+  w.bounds.min.y = w.y;
+  w.bounds.max.y = w.h;
+}
+
 // Include a margin in each bucket so movement and short rays only need
 // one lookup, including on seams. Preserve wall order for corner resolution.
 const cellSize = 8,

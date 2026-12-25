@@ -31,7 +31,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 - Everything a profile unlocked with the old fee stays on sale below its level (`account.unlocked`). The golden key never had a fee, so profiles from before `economyVersion` 3 keep it on sale too.
 - Valuables with a `value` field sell for full value. Equipment sells for 10% of its evaluated price, rounded to whole credits. Condition, remaining rounds and stack count can change that price. A found Spark sells for 5,200 cr and five full rifle magazines sell for 2,250 cr.
 - Stackable magazines, medkits, bandages and plates support purchases of 1, 5 or 10. Stash stacks hold up to five. Right-click Sell handles individual items. The bulk action sells valuables and leaves what open missions still ask for (`spares`).
-- The golden key has a 0.4% roll per eligible container. Lockers are excluded. The initial estimate was about 7% per fully searched raid.
+- The golden key has a 0.4% roll per eligible container. Lockers and the barracks are excluded. About 7.5% of fully searched raids hold a key, simulated over 30,000 raids without the safe and the sealed room.
 
 ## Shop levels
 
@@ -170,7 +170,7 @@ Storage is a grid filled row by row: six cells wide for the backpack and contain
 
 Pockets without a pack are one row (6×1), so rifles, SMGs, vests and helmets need a pack. The Scout pack has two rows (12 cells), the Field pack has four (24), and the Military pack has seven (42). Rarity controls the inventory glow. The black Field pack has a violet glow and the olive Military pack has a gold glow. The 1.8 kg Military pack costs more in the shop for its extra 18 cells over the Field pack.
 
-Lockers upgrade 12% of Field pack rolls to a Military pack. The base Field pack roll is 1 in 12, giving a 1% Military pack chance per locker. Searching all ten lockers on Outpost gives a 9.56% chance of at least one per raid (`1 − 0.99¹⁰`). This keeps the total backpack chance unchanged. Other containers and raiders do not drop the Military pack.
+Lockers upgrade 12% of Field pack rolls to a Military pack. The base Field pack roll is 1 in 12, giving a 1% Military pack chance per locker. A raid on Outpost has 6.5 lockers on average, and searching all containers gives about a 6.2% chance of at least one (30,000 simulated raids). This keeps the total backpack chance unchanged. Other containers and raiders do not drop the Military pack.
 
 Lockers, armory crates and supply crates each have an 8% chance of an extra Combat knife. It comes on top of the other rolls. The knife has its own slot beside quick use (`p.worn.melee`), so it takes no backpack cell while worn.
 
@@ -317,7 +317,9 @@ The bulk sale in the stash leaves enough parts for the biggest recipe and the ne
 | Graphics card | `gpu` | 30,000 | maintenance crates, 6% |
 | Sealed crate | `sealedCrate` | 5,000 | supply crates 8%, armory crates 5%, lockers 2% |
 | Military crate | `militaryCrate` | 20,000 | armory crates 2%, supply crates 0.5% |
-| Damaged golden key | `damagedKey` | 16,000 | 0.5% in armory, maintenance, medical and supply crates |
+| Damaged golden key | `damagedKey` | 16,000 | 0.5% in armory, maintenance, medical and supply crates outside the barracks |
+
+| Bunker keycard | `keycard` | 20,000 | guards of the Hospital, Works and Depot, 4%, or 8% in the gold zone |
 
 They sell at full value, but the bulk sale leaves them alone. Opened crates are worth more than sealed ones: about 7,300 cr and 24,000 cr when everything inside is sold. A Military crate always ends with something violet or gold.
 
@@ -411,5 +413,19 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Modules started to work. Crates, graphics cards and damaged keys joined the loot. The first drop chances (Sealed crates worth 7,000 cr, more Military crates) raised the valuables of a map by 18%, so both were cut.
 - **2026-12-24** — The base opened and gave the stash a size. Rooms and stash levels are the first large use for credits besides gear.
 - **2026-12-24** — Missions, skills and 14 new valuables arrived. The new items took the place of some tokens and microchips. Valuables of a whole map without the safe went from about 137,000 to 145,000 cr with tags included, computed from simulated averages per container.
+- **2026-12-24** — The bigger map draws 34 containers per raid instead of 41 fixed ones. Valuables of a full clear without the safe and without opponents went from about 139,000 to 136,000 cr, averaged over 20,000 raids with `rollSupply`. Prices and loot tables stayed the same.
+- **2026-12-24** — The bunker holds 6 containers instead of 2, so a raid draws 38 instead of 34. Valuables of a full clear, counted as above with the current loot tables, went from about 154,000 to 169,000 cr. The bunker holds 26,000 cr of them instead of 11,000. Prices and loot tables stayed the same.
+- **2026-12-25** — Fabian asked for a gold zone and for the earnings of the whole map to be balanced again. A raid draws 35 containers instead of 38 (one less in the Works, in the bunker and in the woods). In the gold zone half of the containers hold one more find of their own pool and 20% a prize worth 11,000 to 20,000 cr. In all other containers with finds each valuable is missing with a chance of 30%, except things for the base. A full clear is worth about 153,000 cr, counted as above over 20,000 raids: 154,000 before the bunker, 169,000 with it.
+- **2026-12-25** — The sealed room of the bunker opens with a keycard. Its case holds about 137,000 cr, two fifths of the barracks safe, and one golden key in ten cases. Killing all eight guards who may carry a card gives one in 28% of raids, or in 34 to 37% when the gold zone is at one of their locations. Keys and damaged keys no longer lie in the barracks beside the safe.
+
+Valuables of a location by the zone, without opponents and the sealed room:
+
+| Location | Usual (cr) | As the gold zone (cr) |
+|---|---:|---:|
+| Barracks | 10,000 | 48,000 |
+| Hospital | 12,000 | 52,000 |
+| Works | 41,000 | 95,000 |
+| Depot | 15,000 | 50,000 |
+| Bunker | 16,000 | 51,000 |
 
 After changing this system, run `node --test test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

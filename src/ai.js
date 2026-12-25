@@ -1,25 +1,26 @@
-import { navigation, patrolLimit } from "./navigation.js";
+import { navigation } from "./navigation.js";
+import { locations } from "./locations.js";
 import { scavenge, stocked } from "./loot.js";
-import { exits, spawnPoints, start } from "./rules.js";
+import { exits, raidTime, spawnPoints } from "./rules.js";
 
-export const posts = [
-  [3, 14],
-  [14, 2],
-  [-18, 1],
-  [25, -17],
-  [-29, -31],
-  [8, -39],
-  [-49, 25],
-  [63, -48],
-  [-63, -78],
-];
+// Guards stay around their post, so they never leave their location.
+export const posts = locations.flatMap((l) => l.posts);
+// Places on both sides of a doorway, so that guards walk through it.
+const rounds = locations.flatMap((l) => l.rounds ?? []);
 export const rivals = 3;
+// Rivals head for the exit after about a third of the raid.
+const leaving = Math.round(raidTime * 0.344);
+// One of the eight insertions for the player. Rivals enter well away from it.
 export function deployment(rng = Math.random) {
-  const available = spawnPoints.filter((p) => p !== start);
-  return Array.from(
-    { length: rivals },
-    () => available.splice(Math.floor(rng() * available.length), 1)[0],
-  );
+  const start = spawnPoints[Math.floor(rng() * spawnPoints.length)];
+  const available = spawnPoints.filter((p) => distance(p, start) > 50);
+  return {
+    start,
+    rivals: Array.from(
+      { length: rivals },
+      () => available.splice(Math.floor(rng() * available.length), 1)[0],
+    ),
+  };
 }
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const location = (b) => b.root.position;
@@ -106,10 +107,10 @@ export function tactics(
   move,
   rng = Math.random,
   goals = [],
+  gate = () => exits[0],
 ) {
   const nav = navigation(walls);
   const candidates = [player, ...bots];
-  const supplies = caches.filter((c) => c.z < 39 && c.type !== "trunk");
   const free = (b, at) =>
     !bots.some(
       (other) =>
@@ -170,7 +171,7 @@ export function tactics(
     }
   }
   function travel(b, order, dest, maxLength = Infinity) {
-    const path = nav.route(location(b), dest);
+    const path = nav.route(location(b), dest, maxLength);
     if (!path) return false;
     let last = location(b),
       length = 0;
@@ -292,7 +293,7 @@ export function tactics(
     if (b.coverDelay <= 0 && takeCover(b)) return;
     if (b.flankDelay <= 0 && flank(b)) return;
     if (!b.visible && distance(location(b), b.lastSeen) > 2) {
-      const at = { x: b.lastSeen.x, z: Math.min(patrolLimit, b.lastSeen.z) };
+      const at = { x: b.lastSeen.x, z: b.lastSeen.z };
       if (travel(b, "search", at)) return;
     }
     b.order = "aim";
@@ -305,6 +306,16 @@ export function tactics(
       b.order = "watch";
       b.pauseTime = 0.7 + rng() * 1.7;
       return;
+    }
+    const own = rounds.filter(([x, z]) => distance(b, { x, z }) < 11.5);
+    if (own.length && rng() < 0.5) {
+      const [x, z] = own[Math.floor(rng() * own.length)];
+      if (
+        distance({ x, z }, location(b)) > 3 &&
+        free(b, { x, z }) &&
+        travel(b, "patrol", { x, z }, 26)
+      )
+        return;
     }
     for (let j = 0; j < 6; j++) {
       const a = rng() * Math.PI * 2,
@@ -344,15 +355,18 @@ export function tactics(
       b.pauseTime = 0.7 + rng() * 1.4;
       return;
     }
-    if (b.elapsed > 165 + b.i * 3 && b.visited.length >= 3) {
-      const gate = exits[Number(q.x < 0)];
-      if (travel(b, "exit", gate)) {
-        b.goal = gate;
+    if (b.elapsed > leaving + b.i * 3 && b.visited.length >= 3) {
+      const exit = gate();
+      if (travel(b, "exit", exit)) {
+        b.goal = exit;
         return;
       }
     }
-    const choices = supplies.filter(
+    const choices = caches.filter(
       (c) =>
+        c.type !== "trunk" &&
+        !c.ground &&
+        !c.drop &&
         stocked(c) &&
         !b.visited.includes(c) &&
         !bots.some(
@@ -366,7 +380,8 @@ export function tactics(
     if (!choices.length) b.visited = [];
     const ranked = choices.map((c) => ({
       c,
-      score: distance(q, c) * (0.65 + rng()),
+      // The gold zone draws rivals from farther away.
+      score: distance(q, c) * (0.65 + rng()) * (c.golden ? 0.45 : 1),
     }));
     ranked.sort((a, b) => a.score - b.score);
     for (const { c } of ranked.slice(0, 5)) {

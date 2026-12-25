@@ -10,7 +10,7 @@ import {
   turnToward,
 } from "../src/ai.js";
 import { navigation } from "../src/navigation.js";
-import { spawnPoints, start } from "../src/rules.js";
+import { exits, spawnPoints } from "../src/rules.js";
 
 function soldier(x = 0, z = 0) {
   const b = {
@@ -61,11 +61,12 @@ test("an abrupt change of target does not reverse a full speed turn in one frame
   assert.ok(b.turnSpeed < 0);
 });
 
-test("nine mercenaries share a side, three independent rivals start away from the player", () => {
-  assert.equal(posts.length, 9);
+test("sixteen mercenaries share a side, three independent rivals start away from the player", () => {
+  assert.equal(posts.length, 16);
   assert.equal(spawnPoints.length, 8);
-  for (const seed of [0, 0.4, 0.99999]) {
-    const points = deployment(() => seed);
+  for (const seed of [0, 0.2, 0.4, 0.6, 0.8, 0.99999]) {
+    const { start, rivals: points } = deployment(() => seed);
+    assert.ok(spawnPoints.includes(start));
     assert.equal(new Set(points).size, 3);
     assert.ok(
       points.every(
@@ -154,12 +155,12 @@ test("a blocked patrol abandons a failed route and can move again", () => {
   assert.ok(b.root.position.x < -1);
 });
 
-test("a surviving rival can wait at a flare and leave without dying in combat", () => {
-  const b = soldier(-80, 3),
+test("a surviving rival waits at the open exit and leaves without dying in combat", () => {
+  const b = soldier(-110, 95),
     player = { ...soldier(0, 64), player: true };
   b.raider = true;
   b.i = 10;
-  b.elapsed = 210;
+  b.elapsed = 280;
   b.visited = [{}, {}, {}];
   b.shadow = { visible: true };
   const ai = tactics(
@@ -170,6 +171,8 @@ test("a surviving rival can wait at a flare and leave without dying in combat", 
     () => true,
     step,
     () => 0.5,
+    [],
+    () => exits[1],
   );
   for (let i = 0; i < 360; i++) {
     ai.update(b, 1 / 60);

@@ -1,10 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  start,
   spawnPoints,
   exits,
-  nearestExit,
   tick,
   fresh,
   value,
@@ -76,14 +74,13 @@ test("Only a matching golden key starts the single 30 second alarm", () => {
   assert.equal(newSafe().phase, "locked");
 });
 test("Both tunnels extract, have sealed ends and lead back to the main area", () => {
-  for (const t of tunnels) {
+  for (const [i, t] of tunnels.entries()) {
     const v = { x: t.side * limit, z: t.z + 10 };
     withinSector(v, t.side * 0.1, 0, 0.33);
     assert.equal(v.x, t.side * limit);
     v.z = t.z;
     for (let i = 0; i < 130; i++) withinSector(v, t.side * 0.1, 0, 0.33);
-    const exit = nearestExit(v);
-    assert.ok(exits.includes(exit));
+    const exit = exits[i];
     assert.ok(Math.abs(v.x - exit.x) < 1e-6);
     assert.equal(
       tick(fresh(), 4, Math.hypot(v.x - exit.x, v.z - exit.z)),
@@ -97,7 +94,6 @@ test("Both tunnels extract, have sealed ends and lead back to the main area", ()
   }
 });
 test("Spawn slots are spaced apart and alarm teams start outside the barracks", () => {
-  assert.equal(start, spawnPoints[0]);
   for (const a of spawnPoints)
     for (const b of spawnPoints)
       if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1);

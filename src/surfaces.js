@@ -118,6 +118,9 @@ function applySurface(material, code, ground = false) {
         vec3 reflection=inverseTransformDirection(reflect(-viewDir,normal),viewMatrix);
         float fresnel=pow(1.-saturate(dot(viewDir,normal)),3.);
         float sky=smoothstep(-.16,.65,reflection.y);
+        #ifdef OUTPOST_DAY
+          sky*=outpostDay;
+        #endif
         outgoingLight+=shine*(.025+.26*fresnel)*sky*vec3(.69,.85,1.);
         if(surface==5.){
           float horizon=smoothstep(.06,.17,reflection.y+.32*(texture2D(grainMap,reflection.xz*3.).r-.5));

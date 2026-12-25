@@ -1,4 +1,5 @@
 import * as T from "three";
+import { bunkerLight } from "./bunkerLight.js";
 
 // Two parallel shadow cameras. The second covers the character and nearby
 // scenery. Blend in light space so walking across its border leaves no seam.
@@ -11,8 +12,25 @@ const lighting = T.ShaderChunk.lights_fragment_begin.replace(
       float nearWeight = 1. - smoothstep(.34, .49, max(uv.x, uv.y));
       directLight.color *= UNROLLED_LOOP_INDEX == 1 ? nearWeight : 1. - nearWeight;
     }
-  #endif`,
-);
+  #endif
+  directLight.color *= outpostDay;`,
+)
+  .replace(
+    "IncidentLight directLight;",
+    `IncidentLight directLight;
+  vec3 outpostAt = cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz;
+  float outpostDay = bunkerDay(outpostAt);`,
+  )
+  .replace(
+    "#if defined( RE_IndirectSpecular )",
+    `#if defined( RE_IndirectDiffuse )
+    if (outpostDay < 1.) {
+      vec3 outward = (vec4(geometryNormal, 0.) * viewMatrix).xyz;
+      irradiance = mix(bunkerLamps(outpostAt, outward), irradiance, outpostDay);
+    }
+  #endif
+  #if defined( RE_IndirectSpecular )`,
+  );
 const prepared = new WeakSet();
 function prepare(material) {
   if (
@@ -26,10 +44,12 @@ function prepare(material) {
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = function (shader, renderer) {
     original.call(this, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <lights_fragment_begin>",
-      lighting,
-    );
+    // A copied material can run this twice.
+    if (!shader.fragmentShader.includes("#include <lights_fragment_begin>")) return;
+    shader.fragmentShader =
+      "#define OUTPOST_DAY\n" +
+      bunkerLight +
+      shader.fragmentShader.replace("#include <lights_fragment_begin>", lighting);
   };
 }
 function resolution(light, size) {
