@@ -312,7 +312,7 @@ export function wardrobePanel({
   function skinTray() {
     const current = tried ?? skins[gun],
       worn = skins[gun];
-    // Skins that also need a level stand last.
+    // In the order in which they open.
     for (const skin of ["Default", ...Object.keys(skinKills)]) {
       const state = skinState(account, skin, gun);
       const holder = tile(

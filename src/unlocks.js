@@ -55,11 +55,10 @@ const main = [
   item(23, "grip", "zoomScope"),
   look(23, "goggles", "Blue"),
   look(24, "patch", "Dead Smile"),
-  look(25, "skin", "Forest Grid"),
+  look(25, "patch", "Visitor"),
   item(26, "heavyHelmet"),
   look(27, "outfit", "Dust"),
   item(28, "greenDot"),
-  look(28, "patch", "Visitor"),
   look(29, "patch", "Hazard"),
   item(30, "militaryPack"),
   look(31, "outfit", "Blackout"),
@@ -138,18 +137,18 @@ export const outfitColors = (name) => opened.get(name) ?? [];
 
 // Kills with one gun that open a skin for that gun: rifles and the SMG first,
 // then the Kite P9 and the SRR-200.
-// Forest Grid and Gold Prestige also need their level. Kills count towards them
-// from the first one.
+// Easiest first, which is also the order of the list in the Weapons tab. Gold
+// Prestige also needs its level. Kills count towards it from the first one.
 export const skinKills = {
   "Desert Dune": [100, 50],
   "Sunset Tiger": [150, 75],
   "Urban Shard": [200, 100],
+  "Forest Grid": [225, 110],
   "Matte Black": [250, 125],
   "Jungle Tiger": [300, 150],
   "Arctic White": [350, 175],
   "Amber Fade": [400, 200],
   "Frost Circuit": [500, 250],
-  "Forest Grid": [300, 150],
   "Gold Prestige": [600, 300],
 };
 // The later skins also ask how the kills were made, with the same gun: the

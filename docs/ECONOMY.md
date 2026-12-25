@@ -434,23 +434,23 @@ Skins and clothes cost nothing. A level or kills open them, and a locked one can
 | Desert Dune | 100 kills | 50 kills |
 | Sunset Tiger | 150 kills | 75 kills |
 | Urban Shard | 200 kills | 100 kills |
+| Forest Grid | 225 kills | 110 kills |
 | Matte Black | 250 kills | 125 kills |
 | Jungle Tiger | 300 kills, 50 headshot kills | 150 kills, 25 headshot kills |
 | Arctic White | 350 kills, 25 raider kills | 175 kills, 12 raider kills |
 | Amber Fade | 400 kills, 100 headshot kills | 200 kills, 50 headshot kills |
 | Frost Circuit | 500 kills, 50 raider kills | 250 kills, 25 raider kills |
-| Forest Grid | level 25 and 300 kills | level 25 and 150 kills |
 | Gold Prestige | level 45, 600 kills, 150 headshot kills | level 45, 300 kills, 75 headshot kills |
 
-Kills count per gun, so each gun earns its own skins. Headshots and raiders are counted with the same gun (`skinFeats` in [unlocks.js](../src/unlocks.js), counters in `account.feats`). Headshots also count in a finished TDM match, raiders only exist in raids. These counters started on 2026-12-25; a skin that kills alone had opened before stays open. For Forest Grid and Gold Prestige kills count from the first one, also below the level.
+Kills count per gun, so each gun earns its own skins. Headshots and raiders are counted with the same gun (`skinFeats` in [unlocks.js](../src/unlocks.js), counters in `account.feats`). Headshots also count in a finished TDM match, raiders only exist in raids. These counters started on 2026-12-25; a skin that kills alone had opened before stays open. The list in the Weapons tab has the order of this table. Only Gold Prestige needs a level, and its kills count from the first one, also below that level.
 
 | Look | Levels |
 |---|---|
 | Recruit outfit, and Default, Black, Olive and Tan for own outfits | 1 |
 | Outfits: Night Watch, Timber, Concrete, Rust Belt, Dust | 5, 11, 17, 22, 27 |
 | Outfits: Blackout, Whiteout, Wasteland, Crimson, Night Raid, Deep Woods | 31, 35, 38, 40, 44, 48 |
-| Dead Smile, Hazard, Star, Cobra, Wolf, Skull, Ace, Reaper patches | 24, 29, 36, 39, 42, 46, 47, 49 |
-| Combat Duck, Black Cat, Gas Mask, Night Owl, Visitor, Oni, Phoenix patches, next to another unlock | 6, 10, 14, 19, 28, 37, 43 |
+| Dead Smile, Visitor, Hazard, Star, Cobra, Wolf, Skull, Ace, Reaper patches | 24, 25, 29, 36, 39, 42, 46, 47, 49 |
+| Combat Duck, Black Cat, Gas Mask, Night Owl, Oni, Phoenix patches, next to another unlock | 6, 10, 14, 19, 37, 43 |
 | Goggles: Blue, Green, Silver, next to another unlock | 23, 32, 48 |
 | Balaclava prints: Stitched Smile, Fangs, Skull | 19, 33, 43 |
 | All colours of the prints | with the first print |
@@ -495,7 +495,8 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-25** — The level of the stash became the level of the base. It asks for rooms and changes the hall, which followed the player level before. The gym and the motorcycle, for a few hours a free part of stash levels 4 and 5, are for sale again with a neon sign and a golden statue, because nothing big was left to buy after level 30.
 - **2026-12-25** — The black market, statistics and stash rows per room arrived. Upgrades of modules ask for different parts, handguard modules for one Microchip instead of two, and guns, drives and documents got a use in the base. Rounds without a magazine from old saves, which the HUD counted but no slot showed, become magazines in the stash.
 - **2026-12-24** — Three skills were replaced after a play test: Mission sense by Scrounger, Appraiser by Mag work and Night shift by Big pockets. Saved trees keep the new ones in the same places. Raids no longer mark containers with mission items; the items carry a dot in the inventory.
-- **2026-12-25** — Fabian wanted a second condition on the later weapon skins and a level on only a few. Jungle Tiger, Amber Fade and Gold Prestige ask for headshot kills, Arctic White and Frost Circuit for raider kills. Forest Grid and Gold Prestige stay the only ones with a level. The numbers are first proposals.
+- **2026-12-25** — Forest Grid came too late for Fabian, so it became the fourth weapon skin with 225 kills instead of level 25 and 300 kills. No other skin changed, so nobody loses one. The skins now stand in the order in which they open. The Visitor patch moved from level 28 to 25, which would have opened nothing.
+- **2026-12-25** — Fabian wanted a second condition on the later weapon skins and a level on only a few. Jungle Tiger, Amber Fade and Gold Prestige ask for headshot kills, Arctic White and Frost Circuit for raider kills. Forest Grid and Gold Prestige stayed the only ones with a level. The numbers are first proposals.
 - **2026-12-25** — Sunset Tiger, muted orange stripes on worn black, replaced Night Topo at the same number of kills. Guns that wore or had opened Night Topo now have Sunset Tiger.
 - **2026-12-25** — Arctic White, eight patches, four colours of goggles and a patch on the backpack arrived. Every level up to 49 already opened something, so the patches and goggles share a level with a bigger unlock, at most one per level, 4 to 6 levels apart and never on a level of the base. Fabian asked for some looks without a level, so the Red goggles count extractions and the Kraken patch is found in a raid. The first patch now comes at level 6 instead of 24.
 - **2026-12-25** — Fabian wanted more TDM kills for skins. Every kill of a finished match counts now, with or without a card; before, the first 20 with a card did. XP keeps its card and its limit of 20 kills.
