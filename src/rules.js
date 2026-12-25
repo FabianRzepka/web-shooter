@@ -1244,9 +1244,8 @@ function stowMag(p, id, dropped = null) {
 }
 // Take the magazine out of gun `g`, keeping its rounds. Fails without room.
 export function unloadGun(p, g) {
-  const n = p.ammo[g],
-    pool = ammoPool(g);
-  if (!arms[g] || !(n > 0) || p.reserve[pool] === Infinity) return false;
+  const n = p.ammo[g];
+  if (!arms[g] || !(n > 0)) return false;
   const mag = gunMag(p, g);
   if (!stowMag(p, n >= magCap(mag) ? mag : partialId(mag, n))) return false;
   p.ammo[g] = 0;

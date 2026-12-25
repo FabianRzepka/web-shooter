@@ -76,3 +76,11 @@ test("The magazine in the gun survives the save, and older saves start with the 
   delete account.kit.loaded;
   assert.equal(gunCap(operator(account), 0), 30);
 });
+test("The firing range with its endless ammunition lets a gun be unloaded too", () => {
+  const p = armed();
+  p.reserve.fill(Infinity);
+  p.ammo[0] = 30;
+  assert.ok(unloadGun(p, 0));
+  assert.equal(p.ammo[0], 0);
+  assert.deepEqual(p.mags, ["energy"]);
+});

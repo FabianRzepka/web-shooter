@@ -9,6 +9,7 @@ import {
   protection,
   takeOff,
   equip,
+  weapon,
   weight,
 } from "../src/rules.js";
 import {
@@ -220,4 +221,16 @@ test("Calm single shots settle before the reset pause, bursts do not", () => {
   const bloom = fx.bloom;
   recover(fx, g.reset);
   assert.ok(Math.abs(fx.bloom - bloom) < 1e-9);
+});
+
+test("The spread is a number from the first frame, before any shot", () => {
+  const fx = impulseState();
+  for (let i = 0; i < 30; i++) recover(fx, 1 / 60);
+  // A gun change sets `since` like this, too.
+  fx.since = Infinity;
+  recover(fx, 1 / 60);
+  assert.equal(fx.bloom, 0);
+  assert.ok(Object.values(fx).every((v) => !Number.isNaN(v)));
+  const gun = weapon(0, fresh().mods);
+  assert.ok(spreadRadius(gun, fx, 0, 1, 0, false) > 0);
 });

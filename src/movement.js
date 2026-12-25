@@ -113,6 +113,8 @@ export function impulseState() {
     // Seconds since the last shot, and whether that one stood alone.
     since: Infinity,
     single: false,
+    // Speed at which that spread settles, set by every shot.
+    settle: 0,
   };
 }
 // A shot this many cycles after the last one counts as a single shot. Its
