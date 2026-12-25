@@ -2464,6 +2464,37 @@ body:not(.hub) #topbar {
 .lensBreath.spent i {
   background: #ff786c;
 }
+/* Two steps of the zoom optic, opposite the breath. */
+.lensPower {
+  position: absolute;
+  right: calc(50% + 24px);
+  top: calc(50% + var(--r) * 0.68);
+  font: 700 12px barlow;
+  color: #fff;
+  text-align: right;
+  white-space: nowrap;
+}
+.lensPower kbd {
+  font-size: 10px;
+}
+.lensPower div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+}
+.lensPower b {
+  padding: 1px 6px;
+  color: #ffffffb0;
+  background: #0a101899;
+}
+.lensPower b.on {
+  color: #10161c;
+  background: #fff;
+}
+.stepped .markRing,
+#lens:not(.stepped) .lensPower,
+.compact .lensPower,
 .compact .lensBreath,
 .compact .lensRing:before,
 .compact .fixedMark,

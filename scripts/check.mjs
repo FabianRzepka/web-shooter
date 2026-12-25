@@ -907,6 +907,31 @@ try {
       const { actor, p } = debugGame.state;
       actor.guns[p.index].setSkin("Default");
     });
+    if (n !== 3) continue;
+    // The zoom optic goes onto the scope of the SRR-200 and the wheel switches it.
+    const aimWith = (type) => page.evaluate((type) =>
+      (type === "mousedown" ? document.querySelector("#game") : window)
+        .dispatchEvent(new MouseEvent(type, { button: 2 })), type);
+    const fovNear = (fov) => page.waitForFunction((fov) =>
+      debugGame.state.ads > 0.99 && Math.abs(debugGame.state.camera.fov - fov) < 0.1, fov);
+    const ring = () => run(() => getComputedStyle(document.querySelector(".markRing")).display);
+    await aimWith("mousedown");
+    await fovNear(16);
+    assert.notEqual(await ring(), "none");
+    assert.ok(await page.isHidden(".lensPower"));
+    await page.keyboard.press("t");
+    await fovNear(16);
+    assert.ok(await run(() => debugGame.state.actor.guns[2].parts.zoomScope.visible));
+    assert.equal(await ring(), "none");
+    await page.mouse.wheel(0, -100);
+    await fovNear(10);
+    assert.equal(await page.textContent(".lensPower .on"), "5.6×");
+    await page.mouse.wheel(0, 100);
+    await fovNear(16);
+    assert.equal(await page.textContent(".lensPower .on"), "3.5×");
+    await page.keyboard.press("t");
+    await aimWith("mouseup");
+    await page.waitForFunction(() => debugGame.state.ads < 0.01);
   }
   // The grenade is drawn, shows its way, goes back unused or flies along it.
   const hand = () => run(() => {

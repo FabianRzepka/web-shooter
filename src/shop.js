@@ -34,6 +34,7 @@ export const categories = {
     "reflex",
     "greenDot",
     "scope",
+    "zoomScope",
     "grip",
     "angle",
     "silencer",

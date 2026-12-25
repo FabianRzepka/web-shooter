@@ -551,6 +551,17 @@ export const items = {
     effect: "Zoom ×2.0 · Aim −15% · Sprint to fire −10%",
     bonus: { zoom: 2.0, adsSpeed: 0.85, raise: 0.9 },
   },
+  // Clips onto the scope the sniper already has. The wheel switches between
+  // the two steps while aiming, `zoom` is the stronger one.
+  zoomScope: {
+    name: "Zoom optic ×5.6",
+    icon: "zoomScope",
+    grade: "violet",
+    slot: "optic",
+    effect: "SRR-200 · Zoom ×3.5 / ×5.6 · Aim −10%",
+    steps: [3.5, 5.6],
+    bonus: { zoom: 5.6, adsSpeed: 0.9 },
+  },
   silencer: {
     name: "Echo suppressor",
     icon: "silencer",
@@ -702,8 +713,10 @@ export function compatible(index, id) {
   if (slot === "stock") return !!arms[index]?.auto;
   if (slot === "bolt") return index === 2;
   if (slot === "module") return index !== 1;
+  if (id === "zoomScope") return index === 2;
   if (index === 1) return slot !== "grip" && id !== "scope" && id !== "comp";
   // The sniper keeps its own scope and stock, and takes no grip or brake.
+  // Only the zoom optic fits on that scope.
   if (index === 2) return id === "silencer" || id === "phantom" || !mounts.includes(slot);
   return true;
 }
@@ -715,6 +728,9 @@ export function mountsFor(index) {
     ),
   );
 }
+// What a mount without an attachment already holds.
+export const builtIn = (index, slot) =>
+  index === 2 && slot === "optic" ? "Built-in 3.5×" : null;
 export const clothing = ["helmet", "vest", "pack", "pouch", "melee"];
 export const mounts = ["optic", "grip", "muzzle", "stock", "bolt", "module"];
 export const slotNames = {
@@ -1590,6 +1606,7 @@ const kg = {
   fuel: 3.5,
   keycard: 0.02,
   scope: 0.46,
+  zoomScope: 0.38,
   lightStock: 0.35,
   heavyStock: 0.62,
   quickBolt: 0.3,
@@ -1647,6 +1664,7 @@ const prices = {
   grip: 24000,
   angle: 14000,
   scope: 28000,
+  zoomScope: 36000,
   silencer: 34000,
   phantom: 62000,
   energy: 4500,

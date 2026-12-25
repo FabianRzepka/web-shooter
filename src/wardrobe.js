@@ -9,6 +9,7 @@ import {
   items,
   mounts,
   mountsFor,
+  builtIn,
   slotNames,
   weapon,
 } from "./rules.js";
@@ -363,11 +364,11 @@ export function wardrobePanel({
         if (id) box.dataset.product = id;
         box.innerHTML =
           "<i>" +
-          (id ? "" : icon("plus")) +
+          (id ? "" : icon(builtIn(gun, slot) ? "scope" : "plus")) +
           "</i><small>" +
           slotNames[slot] +
           "</small><b>" +
-          (id ? items[id].name : "Empty") +
+          (id ? items[id].name : (builtIn(gun, slot) ?? "Empty")) +
           "</b><em>" +
           fits +
           (fits === 1 ? " part" : " parts") +
@@ -426,10 +427,12 @@ export function wardrobePanel({
       made(id) || (itemLevel(id) > level() && !account.unlocked.includes(id));
     if (!mountsFor(gun).includes(mount)) mount = mountsFor(gun)[0];
     slotBoxes(worn, list);
-    tile("", "None", fitted[mount] ? "" : "Fitted", {
+    const bare = tile("", builtIn(gun, mount) ?? "None", fitted[mount] ? "" : "Fitted", {
       chosen: !worn[mount],
       worn: !fitted[mount],
-    }).className = "look none";
+    });
+    if (builtIn(gun, mount)) bare.innerHTML = icon("scope");
+    else bare.className = "look none";
     for (const item of list) {
       if (items[item.id].slot !== mount) continue;
       const locked = !item.fitted && !item.stored && closed(item.id);

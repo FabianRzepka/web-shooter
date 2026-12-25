@@ -66,6 +66,7 @@ import {
   slotNames,
   mounts,
   mountsFor,
+  builtIn,
   capacity,
   value,
   weapon,
@@ -376,7 +377,7 @@ function attachmentRow(p, index) {
         const id = p.mods[index][k];
         const label =
           slotNames[k] +
-          (id ? " · " + items[id].name + " · Remove" : " · Drop attachment");
+          (id ? " · " + items[id].name + " · Remove" : builtIn(index, k) ? " · " + builtIn(index, k) + " · Drop attachment" : " · Drop attachment");
         return `<button class="socket mount ${id ? items[id].grade : "vacant"}" data-owner="${index}" data-slot="${k}" data-act="remove" aria-label="${label}"  ${id ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id]?.icon ?? ({ muzzle: "silencer", bolt: "boltPart", module: "chip" }[k] ?? k))}</i></button>`;
       })
       .join("") +

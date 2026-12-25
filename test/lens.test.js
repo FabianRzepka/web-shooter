@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lensState, stepLens, lensLook } from "../src/lens.js";
+import { lensState, stepLens, lensLook, turnZoom } from "../src/lens.js";
+import { builtIn, compatible, fresh, gunIds, items, weapon } from "../src/rules.js";
+import { togglePart } from "../src/fitting.js";
+import { profileKey, readProfile, starter } from "../src/profile.js";
 
 const view = { yaw: 0, pitch: 0, zoom: 3.5 };
 function raise(s, seconds, fps, wanted = true) {
@@ -37,4 +40,43 @@ test("The housing trails a turn within bounds and crossing north is smooth", () 
   assert.ok(Math.hypot(s.x, s.y) < 0.04);
   raise(s, 1, 60);
   assert.ok(Math.hypot(s.x, s.y) < 1e-4);
+});
+
+test("The wheel moves between the steps of the zoom optic and stops at both ends", () => {
+  const { steps } = items.zoomScope;
+  assert.deepEqual(steps, [3.5, 5.6]);
+  assert.equal(turnZoom(steps, 0, -100), 1);
+  assert.equal(turnZoom(steps, 1, -100), 1);
+  assert.equal(turnZoom(steps, 1, 3), 0);
+  assert.equal(turnZoom(steps, 0, 100), 0);
+  assert.equal(turnZoom(steps, 1, 0), 1);
+});
+
+test("Only the SRR-200 takes the zoom optic and keeps its own scope without it", () => {
+  for (const gun of gunIds.keys()) assert.equal(compatible(gun, "zoomScope"), gun === 2);
+  assert.equal(builtIn(2, "optic"), "Built-in 3.5×");
+  assert.equal(builtIn(0, "optic"), null);
+  const p = fresh(),
+    plain = weapon(2, p.mods);
+  p.mods[2].optic = "zoomScope";
+  const zoomed = weapon(2, p.mods);
+  assert.equal(plain.zoom, items.zoomScope.steps[0]);
+  assert.equal(zoomed.zoom, items.zoomScope.steps[1]);
+  assert.ok(zoomed.adsSpeed < plain.adsSpeed);
+});
+
+test("A fitted zoom optic survives saving, and goes back to the stash when taken off", () => {
+  const save = starter();
+  save.stash = ["summit+zoomScope+silencer", "zoomScope"];
+  save.kit.mods[2] = { optic: "zoomScope" };
+  const text = JSON.stringify(save);
+  const read = readProfile({ getItem: (key) => (key === profileKey ? text : null) });
+  assert.deepEqual(read.kit.mods[2], { optic: "zoomScope" });
+  assert.ok(read.stash.includes("summit+zoomScope+silencer") && read.stash.includes("zoomScope"));
+  const p = fresh(),
+    stash = ["summit+zoomScope"];
+  assert.ok(togglePart(p, stash, 2, "zoomScope"));
+  assert.deepEqual([...stash].sort(), ["summit", "zoomScope"]);
+  assert.ok(togglePart(p, stash, 2, "zoomScope"));
+  assert.deepEqual([...stash], ["summit+zoomScope"]);
 });

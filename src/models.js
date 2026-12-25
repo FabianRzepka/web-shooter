@@ -90,6 +90,36 @@ export function stockModel(id) {
     if (node.isMesh && node.material.vertexColors) node.material = coat;
   return root;
 }
+// Zoom optic of the SRR-200. It sits on the scope that is part of the gun,
+// whose tube runs at a height of 0.171.
+function zoomParts(root) {
+  const y = 0.171;
+  rod(root, ink, [0, y, -0.45], [0, y, -0.545], 0.0575, 0.0575, 32);
+  rod(root, brass, [0, y, -0.462], [0, y, -0.47], 0.0585, 0.0585, 32);
+  rod(root, 0x39aabd, [0, y, -0.52], [0, y, -0.5455], 0.047, 0.047, 28);
+  // Prism housing on top, held by two rings.
+  for (const z of [-0.205, -0.292]) rod(root, slate, [0, y, z - 0.009], [0, y, z + 0.009], 0.031, 0.031, 24);
+  box(root, ink, 0, 0.217, -0.249, 0.042, 0.036, 0.118, 0.006);
+  box(root, slate, 0, 0.2375, -0.249, 0.026, 0.006, 0.09, 0.002);
+  box(root, 0x39aabd, 0, 0.219, -0.3085, 0.026, 0.02, 0.003);
+  // Zoom ring with its lever, right in front of the eyepiece.
+  rod(root, slate, [0, y, -0.084], [0, y, -0.012], 0.033, 0.033, 28);
+  for (const z of [-0.074, -0.058, -0.042, -0.026]) rod(root, ink, [0, y, z - 0.004], [0, y, z + 0.004], 0.0355, 0.0355, 28);
+  box(root, ink, 0, y + 0.047, -0.049, 0.013, 0.03, 0.022, 0.003);
+  box(root, brass, 0, y + 0.0625, -0.049, 0.0135, 0.004, 0.0225, 0.001);
+}
+// The item icon adds the tube that otherwise belongs to the gun.
+export function zoomModel() {
+  const root = new T.Group();
+  zoomParts(root);
+  rod(root, slate, [0, 0.171, -0.45], [0, 0.171, -0.03], 0.023, 0.023, 24);
+  rod(root, ink, [0, 0.171, -0.45], [0, 0.171, -0.36], 0.054, 0.03, 32);
+  rod(root, ink, [0, 0.171, -0.02], [0, 0.171, 0.05], 0.04, 0.04, 28);
+  bake(root);
+  for (const node of root.children)
+    if (node.isMesh && node.material.vertexColors) node.material = coat;
+  return root;
+}
 // Handguard modules: one small box for every gun, clipped to the top of the
 // handguard behind the front sight. The supporting hand holds the sides. The
 // lamp shows which one it is.
@@ -190,6 +220,7 @@ export function rifle(parent, variant) {
     "reflex",
     "greenDot",
     "scope",
+    "zoomScope",
     "grip",
     "angle",
     "silencer",
@@ -228,6 +259,8 @@ export function rifle(parent, variant) {
         }
         box(part, brass, 0, 0.212, -0.142, 0.052, 0.044, 0.04);
       }
+    } else if (id === "zoomScope") {
+      zoomParts(part);
     } else if (id === "lightStock" || id === "heavyStock") {
       const { back, low, top } = butt,
         tall = top - low,

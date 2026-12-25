@@ -90,6 +90,8 @@ const shapes = {
     '<path fill-rule="evenodd" d="M5 23V12Q5 3 16 3T27 12V23ZM9 20H23V12Q23 7 16 7T9 12ZM3 25H29V30H3Z"/><circle cx="16" cy="14" r="2"/>',
   scope:
     '<path d="M1 9H8V11H14V8H19V11H23L30 7V22L23 18H19V23H23V26H10V23H14V18H8V20H1Z"/>',
+  zoomScope:
+    '<path d="M1 13H8V15H14V12H19V15H23L30 11V26L23 22H19V26H23V29H10V26H14V22H8V24H1ZM11 2H14V5H17V8H14V11H11V8H8V5H11Z"/>',
   phantom:
     '<g transform="rotate(-32 16 16)"><path d="M0 12H32V20H0Z"/></g>',
   silencer:

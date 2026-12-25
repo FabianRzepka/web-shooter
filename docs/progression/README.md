@@ -85,7 +85,7 @@ Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit
 | 20 | SRR-200, base level 4 | 45 | Gold Prestige skin (with kills) |
 | 21 | Heavy vest | 46 | Skull patch |
 | 22 | Rust Belt outfit | 47 | Ace patch |
-| 23 | Vertical grip | 48 | Deep Woods outfit |
+| 23 | Vertical grip, Zoom optic ×5.6 | 48 | Deep Woods outfit |
 | 24 | Dead Smile patch | 49 | Reaper patch |
 | 25 | Forest Grid skin (with kills) | 50 | Golden operator for the base |
 | 26 | K-3 helmet, room 6 | | |

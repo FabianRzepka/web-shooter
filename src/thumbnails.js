@@ -6,7 +6,7 @@ import { isValuable, valuableModel } from "./valuables.js";
 import * as T from "three";
 import { box, cyl, ball, bake } from "./art.js";
 import { items } from "./rules.js";
-import { chipModel, stockModel } from "./models.js";
+import { chipModel, stockModel, zoomModel } from "./models.js";
 
 // Warm the shared image alongside the GLBs. A short URL also keeps a large
 // base64 string out of the computed style of every inventory cell.
@@ -302,7 +302,9 @@ export function thumbnailModel(id, model, guns, mods) {
       ? stockModel(id)
       : items[id].slot === "module"
         ? chipModel(id)
-        : guns[0].parts[id]);
+        : id === "zoomScope"
+          ? zoomModel()
+          : guns[0].parts[id]);
   const mesh = source ? source.clone() : supplies(id);
   mesh.visible = true;
 

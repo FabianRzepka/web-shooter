@@ -47,7 +47,7 @@ const main = [
   item(20, "summit", "ridge"),
   item(21, "vest"),
   look(22, "outfit", "Rust Belt"),
-  item(23, "grip"),
+  item(23, "grip", "zoomScope"),
   look(24, "patch", "Dead Smile"),
   look(25, "skin", "Forest Grid"),
   item(26, "heavyHelmet"),

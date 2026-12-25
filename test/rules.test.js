@@ -175,7 +175,7 @@ test("Single-shot and pistol profiles reject incompatible items without losing t
   assert.deepEqual(p.bag, ["scope", "grip", "comp"]);
   assert.equal(p.mods[1].optic, "reflex");
   assert.deepEqual(p.mods[2], { muzzle: "silencer", bolt: "quickBolt" });
-  assert.deepEqual(mountsFor(2), ["muzzle", "bolt", "module"]);
+  assert.deepEqual(mountsFor(2), ["optic", "muzzle", "bolt", "module"]);
   for (const i of [0, 1, 3]) assert.ok(!mountsFor(i).includes("bolt"));
 });
 

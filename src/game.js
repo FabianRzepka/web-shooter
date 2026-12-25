@@ -279,7 +279,7 @@ import {
   extractionXP,
   xpRewards,
 } from "./rules.js";
-import { lensState, stepLens, showLens } from "./lens.js";
+import { lensState, stepLens, showLens, turnZoom } from "./lens.js";
 import { boom, hipFov, lookState, stepLook, turnLook, viewFov } from "./view.js";
 import { breathState, stepBreath } from "./breath.js";
 import { $, gear, resizeHud, mapDraw, icon, useSlotArt } from "./hud.js";
@@ -541,6 +541,10 @@ let reload = 0,
   ads = 0,
   lens = lensState(),
   lensFixed = true,
+  lensSteps = null,
+  // Chosen step of the zoom optic and the magnification on its way there.
+  zoomStep = 0,
+  magnified = 0,
   breath = breathState(),
   // Time left on the bolt, and whether a round is ready to fire.
   bolt = 0,
@@ -1199,6 +1203,7 @@ function move(v, dx, dz, r) {
   }
 }
 function resetSight() {
+  zoomStep = magnified = 0;
   lens = lensState();
   breath = breathState();
   bolt = 0;
@@ -1219,17 +1224,36 @@ function magazineProgress() {
 function hasLens() {
   return p.index === 2 || p.mods[p.index]?.optic === "scope";
 }
+function zoomSteps() {
+  return items[p.mods[p.index]?.optic]?.steps ?? null;
+}
+// Magnification of the sight right now. Only the zoom optic changes it.
+function sightZoom() {
+  const steps = zoomSteps();
+  if (steps) return magnified || steps[zoomStep];
+  return weapon(p.index, p.mods, p.loaded).zoom;
+}
+function zoomBy(delta) {
+  const steps = zoomSteps();
+  if (!steps || !usingLens()) return;
+  const next = turnZoom(steps, zoomStep, delta);
+  if (next === zoomStep) return;
+  zoomStep = next;
+  soundEffect("latch", 0.22, 0, 1.7);
+}
 function usingLens() {
   return ads > 0.69 && hasLens();
 }
 // The sight starts rising before the camera reaches the eyepiece, which
 // hides the moment the operator leaves the picture.
 function lensStep(dt) {
+  const steps = zoomSteps();
+  magnified = steps ? T.MathUtils.damp(sightZoom(), steps[zoomStep], 16, dt) : 0;
   stepLens(lens, dt, {
     wanted: hasLens() && ads > (sighting ? 0.3 : 0.8),
     yaw: -camera.rotation.y,
     pitch: camera.rotation.x,
-    zoom: weapon(p.index, p.mods, p.loaded).zoom,
+    zoom: sightZoom(),
   });
 }
 // Camera, muzzle convergence and obstruction checks use one centred sight line.
@@ -1269,7 +1293,7 @@ function cameraStep() {
     setting: prefs.fov,
     running,
     ads,
-    zoom: weapon(p.index, p.mods, p.loaded).zoom,
+    zoom: sightZoom(),
     lens: hasLens(),
   });
   camera.updateProjectionMatrix();
@@ -1474,11 +1498,16 @@ function hud() {
   $("blocked").hidden = !blocked;
   showMagazine(p, reload, fragOut());
   // Keep the last sight while it lowers, also after a weapon swap.
-  if (hasLens()) lensFixed = p.index === 2;
+  if (hasLens()) {
+    lensFixed = p.index === 2;
+    lensSteps = zoomSteps();
+  }
   showLens($("lens"), lens, {
     fixed: lensFixed,
     flat: quality < 0.9,
     breath,
+    steps: lensSteps,
+    step: zoomStep,
   });
   $("reticle").hidden = prefs.cross === "Off" || scoped || blocked || !!supply;
   if (supply) {
@@ -3516,6 +3545,7 @@ function guide() {
         ["Look around freely", "Hold left Alt"],
         ["Crouch · switch shoulder", "C · V"],
         ["Fire · aim", "LMB · RMB"],
+        ["Zoom optic of the SRR-200", "Mouse wheel while aiming"],
 
         ["Primary · pistol · reload", "1 · 2 · R"],
         ["Fists or knife / back to weapon", "3"],
@@ -4836,10 +4866,9 @@ window.onkeydown = (e) => {
     if (k === "Digit6") return changeGun(toggleHands(p, lastGun));
     if (k === "KeyX") return resetPractice();
     if (k === "KeyT" && p.index !== FISTS && !fragOut()) {
-      if (!compatible(p.index, "reflex")) return message("Fixed scope", 0.8);
       // Cycle iron sights, red dot, green dot and, where it fits, the scope.
       const mod = p.mods[p.index];
-      const sights = [undefined, "reflex", "greenDot", "scope"].filter(
+      const sights = [undefined, "reflex", "greenDot", "scope", "zoomScope"].filter(
         (id) => !id || compatible(p.index, id),
       );
       const next = sights[(sights.indexOf(mod.optic) + 1) % sights.length];
@@ -4847,7 +4876,7 @@ window.onkeydown = (e) => {
       else delete mod.optic;
       wearKit();
       return message(
-        (next ? items[next].name : "Iron sights") +
+        (next ? items[next].name : p.index === 2 ? "Built-in scope" : "Iron sights") +
           " · " +
           weapon(p.index, p.mods, p.loaded).zoom +
           "×",
@@ -4894,7 +4923,7 @@ window.onmousemove = (e) => {
     turnY = edgeTurn(e.clientY, innerHeight);
   }
   const factor =
-    (0.00235 * mouseSpeed()) / (1 + ads * (weapon(p.index, p.mods, p.loaded).zoom - 1));
+    (0.00235 * mouseSpeed()) / (1 + ads * (sightZoom() - 1));
   // Pointer recentering can deliver a full-window delta after locking.
   if (
     Math.abs(e.movementX) > innerWidth * 0.4 ||
@@ -4904,6 +4933,9 @@ window.onmousemove = (e) => {
   turnView(clamp(e.movementX, -120, 120) * factor);
   pitch = clamp(pitch - clamp(e.movementY, -105, 105) * factor * (prefs.invert ? -1 : 1), -1.05, 0.894);
 };
+window.addEventListener("wheel", (e) => {
+  if (mode === "play") zoomBy(e.deltaY);
+}, { passive: true });
 canvas.onmousedown = (e) => {
   if (mode !== "play") return;
   if (e.button === 1) {

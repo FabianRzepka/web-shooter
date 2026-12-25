@@ -32,6 +32,10 @@ export function stepLens(s, dt, { wanted, yaw, pitch, zoom = 1 }) {
   return s;
 }
 
+// Turning the wheel up picks the next stronger step of a zoom optic.
+export const turnZoom = (steps, step, delta) =>
+  Math.min(steps.length - 1, Math.max(0, step - Math.sign(delta)));
+
 // Map the spring to what is drawn. `clear` is the eye finding the exit pupil:
 // the glass starts dark and opens up from the middle.
 export function lensLook(s, still = false) {
@@ -52,16 +56,17 @@ export function lensLook(s, still = false) {
 }
 
 const still = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
-export function showLens(root, s, { fixed, flat, breath }) {
+export function showLens(root, s, { fixed, flat, breath, steps = null, step = 0 }) {
   root.hidden = s.open <= 0;
   if (root.hidden) return;
   root.classList.toggle("compact", !fixed);
   root.classList.toggle("flat", flat);
+  root.classList.toggle("stepped", !!steps);
   const look = lensLook(s, still?.matches);
   const unit = "vmin / var(--s))";
   const move = (x, y, scale) =>
     `translate(calc(${x.toFixed(3)}${unit}, calc(${y.toFixed(3)}${unit}) scale(${scale.toFixed(4)})`;
-  const [around, tube, mark, air] = root.children;
+  const [around, tube, mark, air, power] = root.children;
   around.style.opacity = tube.style.opacity = look.fade;
   around.style.transform = tube.style.transform = move(look.x, look.y, look.scale);
   // The shadow at the rim moves further than the housing, like real parallax.
@@ -71,7 +76,13 @@ export function showLens(root, s, { fixed, flat, breath }) {
     0.16 + 0.84 * look.clear,
   );
   mark.style.opacity = look.mark;
-  air.style.opacity = look.mark;
+  air.style.opacity = power.style.opacity = look.mark;
+  if (steps)
+    [...power.lastElementChild.children].forEach((node, i) => {
+      const text = steps[i] + "×";
+      if (node.textContent !== text) node.textContent = text;
+      node.classList.toggle("on", i === step);
+    });
   air.classList.toggle("spent", breath.spent);
   air.lastElementChild.style.transform = `scaleX(${breath.air.toFixed(3)})`;
 }
