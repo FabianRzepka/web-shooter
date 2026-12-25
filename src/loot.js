@@ -13,7 +13,7 @@ import {
 
 export const supplyTypes = {
   starter: ["Entry supplies", 0x997356],
-  trunk: ["Vehicle trunk · 3 slots", 0x5e6a51],
+  trunk: ["Vehicle trunk", 0x5e6a51],
   cabin: ["Abandoned weapon case", 0x6a7263],
   safe: ["Barracks safe", 0xeac254],
   vault: ["Sealed room case", 0xb08a3c],

@@ -413,7 +413,7 @@ export const items = {
   },
   armor: {
     name: "Plate",
-    effect: "Blocks one regular torso hit · Requires a vest",
+    effect: "Blocks two regular torso hits · Requires a vest",
     icon: "plate",
     grade: "grey",
   },
