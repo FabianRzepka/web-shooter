@@ -3,7 +3,7 @@
 // another kind, and so are the rooms, levels and decorations of the base.
 import { arms, gunIds, items } from "./rules.js";
 import { maxLevel, progress } from "./ranks.js";
-import { skinChoice } from "./skins.js";
+import { formerNames, skinChoice } from "./skins.js";
 import { camoOf, camoTone, garments, outfits } from "./dyes.js";
 import { rooms, stashLevels } from "./base.js";
 import { decor } from "./decor.js";
@@ -11,6 +11,7 @@ import { decor } from "./decor.js";
 // Extra ids open together with the entry and are not listed on their own.
 const item = (level, id, ...extra) => ({ level, kind: "item", id, extra });
 const look = (level, kind, id) => ({ level, kind, id, extra: [] });
+// The second entry of a level is always a small look, a patch or goggles.
 const main = [
   item(1, "kite", "pulse"),
   ...[
@@ -31,48 +32,58 @@ const main = [
   item(4, "repair"),
   look(5, "outfit", "Night Watch"),
   item(6, "angle"),
+  look(6, "patch", "Combat Duck"),
   item(7, "spark", "energy"),
   item(8, "lightVest"),
   item(9, "lightStock"),
   item(10, "helmet"),
+  look(10, "patch", "Black Cat"),
   look(11, "outfit", "Timber"),
   item(12, "scope"),
   item(13, "comp"),
   item(14, "chestRig"),
+  look(14, "patch", "Gas Mask"),
   item(15, "ak", "bigMag"),
   item(16, "pack"),
   look(17, "outfit", "Concrete"),
   item(18, "silencer"),
   look(19, "print", "Stitched Smile"),
+  look(19, "patch", "Night Owl"),
   item(20, "summit", "ridge"),
   item(21, "vest"),
   look(22, "outfit", "Rust Belt"),
   item(23, "grip", "zoomScope"),
+  look(23, "goggles", "Blue"),
   look(24, "patch", "Dead Smile"),
   look(25, "skin", "Forest Grid"),
   item(26, "heavyHelmet"),
   look(27, "outfit", "Dust"),
   item(28, "greenDot"),
+  look(28, "patch", "Visitor"),
   look(29, "patch", "Hazard"),
   item(30, "militaryPack"),
   look(31, "outfit", "Blackout"),
   item(32, "goldKey"),
+  look(32, "goggles", "Green"),
   look(33, "print", "Fangs"),
   item(34, "heavyStock"),
   look(35, "outfit", "Whiteout"),
   look(36, "patch", "Star"),
   item(37, "quickBolt"),
+  look(37, "patch", "Oni"),
   look(38, "outfit", "Wasteland"),
   look(39, "patch", "Cobra"),
   look(40, "outfit", "Crimson"),
   item(41, "phantom"),
   look(42, "patch", "Wolf"),
   look(43, "print", "Skull"),
+  look(43, "patch", "Phoenix"),
   look(44, "outfit", "Night Raid"),
   look(45, "skin", "Gold Prestige"),
   look(46, "patch", "Skull"),
   look(47, "patch", "Ace"),
   look(48, "outfit", "Deep Woods"),
+  look(48, "goggles", "Silver"),
   look(49, "patch", "Reaper"),
   // Level 50 opens the golden operator of the base, see decor.js.
 ];
@@ -131,44 +142,104 @@ export const outfitColors = (name) => opened.get(name) ?? [];
 // from the first one.
 export const skinKills = {
   "Desert Dune": [100, 50],
-  "Night Topo": [150, 75],
+  "Sunset Tiger": [150, 75],
   "Urban Shard": [200, 100],
   "Matte Black": [250, 125],
   "Jungle Tiger": [300, 150],
+  "Arctic White": [350, 175],
   "Amber Fade": [400, 200],
   "Frost Circuit": [500, 250],
   "Forest Grid": [300, 150],
   "Gold Prestige": [600, 300],
 };
+// The later skins also ask how the kills were made, with the same gun: the
+// counter in `account.feats`, then the number for both groups of guns.
+export const skinFeats = {
+  "Jungle Tiger": ["heads", 50, 25],
+  "Arctic White": ["raiders", 25, 12],
+  "Amber Fade": ["heads", 100, 50],
+  "Frost Circuit": ["raiders", 50, 25],
+  "Gold Prestige": ["heads", 150, 75],
+};
+export const featNames = { heads: "headshot kills", raiders: "raider kills" };
 const fewer = ["kite", "summit"];
 export function skinState(account, name, gun) {
   const id = gunIds[gun],
     key = "skin:" + name,
     level = looks.get(key) ?? 1,
-    need = skinKills[name]?.[Number(fewer.includes(id))] ?? 0,
+    group = Number(fewer.includes(id)),
+    need = skinKills[name]?.[group] ?? 0,
     kills = account.kills?.[id] ?? 0;
+  const [on, ...needs] = skinFeats[name] ?? [];
+  const feat = on
+    ? { on, need: needs[group], have: account.feats?.[on]?.[id] ?? 0 }
+    : null;
   return {
     level,
     need,
     kills,
+    feat,
     open:
       name === "Default" ||
-      account.unlocked.includes(key + ":" + id) ||
-      (progress(account.xp).level >= level && kills >= need),
+      [name, ...formerNames(name)].some((x) => account.unlocked.includes("skin:" + x + ":" + id)) ||
+      (progress(account.xp).level >= level &&
+        kills >= need &&
+        (!feat || feat.have >= feat.need)),
   };
 }
-// Skins of this gun that its last kill has just opened.
-export const skinsWon = (account, gun) =>
-  Object.keys(skinKills).filter((name) => {
-    const { open, need, kills } = skinState(account, name, gun);
-    return open && need === kills;
+export const openSkins = (account, gun) =>
+  Object.keys(skinKills).filter((name) => skinState(account, name, gun).open);
+// Kills alone opened these skins before the second condition. Whatever a
+// profile had earned by then stays open. Arctic White is newer than that.
+export function keepEarned(account) {
+  const { level: reached } = progress(account.xp);
+  gunIds.forEach((id, gun) => {
+    for (const name of Object.keys(skinFeats)) {
+      const { open, level, need, kills } = skinState(account, name, gun);
+      if (name !== "Arctic White" && !open && reached >= level && kills >= need)
+        account.unlocked.push("skin:" + name + ":" + id);
+    }
   });
+}
+// Looks that no level opens. One counts extractions, the other lies in the
+// sealed room of the bunker. `note` is short enough for a tile.
+export const deeds = {
+  "goggles:Red": {
+    name: "Red goggles",
+    hint: "Extract 20 times",
+    need: 20,
+    have: ({ stats }) => stats?.extracted ?? 0,
+    note: (have) => have + " / 20",
+  },
+  "patch:Kraken": {
+    name: "Kraken patch",
+    hint: "Search the case in the sealed room of the bunker",
+    box: "vault",
+    note: () => "In raids",
+  },
+};
+const done = (account, { need, have }) => !!need && have(account) >= need;
+// Opens what an event of a raid or the counters have just earned. A find stays
+// open also when the raid is lost.
+export function deedsWon(account, event) {
+  const won = [];
+  for (const [key, deed] of Object.entries(deeds)) {
+    if (account.unlocked.includes(key)) continue;
+    const found = !!deed.box && event?.on === "search" && event.box === deed.box;
+    if (!found && !done(account, deed)) continue;
+    account.unlocked.push(key);
+    won.push({ name: deed.name });
+  }
+  return won;
+}
 const lookKinds = {
   "Balaclava print": "print",
   // Every colour comes with the first print.
   "Print color": "ink",
   Patch: "patch",
   "Helmet patch": "patch",
+  "Backpack patch": "patch",
+  Goggles: "goggles",
   "Shirt camo": "camo",
   "Pants camo": "camo",
   Outfit: "outfit",
@@ -176,7 +247,15 @@ const lookKinds = {
 const lookKey = (part, name) => (lookKinds[part] ?? "dye") + ":" + name;
 export function lookState(account, part, name) {
   const key = lookKey(part, name),
-    level = name === "Default" ? 1 : (looks.get(key) ?? 1);
+    deed = deeds[key];
+  if (deed)
+    return {
+      level: 1,
+      open: account.unlocked.includes(key) || done(account, deed),
+      hint: deed.hint,
+      note: deed.note(deed.have?.(account) ?? 0),
+    };
+  const level = name === "Default" ? 1 : (looks.get(key) ?? 1);
   return {
     level,
     open:
@@ -271,6 +350,7 @@ const lookTypes = {
   outfit: ["Outfit", "blue", "In the Operator tab"],
   patch: ["Patch", "green", "In the Operator tab"],
   print: ["Balaclava print", "gold", "In the Operator tab"],
+  goggles: ["Goggles", "blue", "In the Operator tab"],
 };
 // Name, kind of thing and rarity for the menu and the level-up screen.
 export function describe(entry) {
@@ -298,10 +378,10 @@ export function describe(entry) {
   if (kind !== "item") {
     const [type, grade, note] = lookTypes[kind],
       legendary = id === "Gold Prestige",
-      epic = id === "Crimson";
+      epic = id === "Crimson" || (kind === "goggles" && id === "Silver");
     return {
       name:
-        id + (kind === "patch" ? " patch" : ""),
+        id + ({ patch: " patch", goggles: " goggles" }[kind] ?? ""),
       type,
       grade: legendary ? "gold" : epic ? "violet" : grade,
       note,
@@ -322,7 +402,9 @@ export function describe(entry) {
     star: gun != null || grade === "gold",
   };
 }
-export const skinWonText = ({ name, gun }) => name + " for " + arms[gun].name;
+// Skins belong to one gun, patches and goggles do not.
+export const skinWonText = ({ name, gun }) =>
+  gun === undefined ? name : name + " for " + arms[gun].name;
 
 // The first test build with levels opened these items earlier. Profiles from
 // that build keep what their level had already opened.

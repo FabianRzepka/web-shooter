@@ -1,4 +1,4 @@
-import { BufferAttribute, Color } from "three";
+import { Color } from "three";
 import { maskPrints, printMask } from "./art.js";
 import {
   camoOf,
@@ -13,13 +13,16 @@ import {
   printColors,
   tones,
 } from "./dyes.js";
+import { camoPrint } from "./waist.js";
 import maskPrintsUrl from "./assets/mask-prints.webp";
 import {
   patchNames,
   patchSwatch,
   shoulderPatch,
   helmetPatch,
+  packPatch,
 } from "./patches.js";
+import { goggles, goggleSwatches, wearGoggles } from "./outfit.js";
 
 export const fleece = {
   base: cloth.Shirt,
@@ -53,6 +56,8 @@ const rows = [
   ["Pants", { Default: hex(canvas.base), ...map(palette) }],
   ["Patch", badges(), "patch"],
   ["Helmet patch", badges(), "patch"],
+  ["Backpack patch", badges(), "patch"],
+  ["Goggles", { Default: "", ...Object.fromEntries(Object.keys(goggles).map((n) => [n, n])) }, "goggles"],
 ];
 function badges() {
   return { Default: "", ...Object.fromEntries(patchNames.map((n) => [n, n])) };
@@ -82,11 +87,7 @@ export function uniformDye(body) {
     }
     if (!groups.size) return;
     const original = color.clone();
-    // Per-vertex print: tint ratio from the dyed color to the second color.
-    const tint = new BufferAttribute(new Float32Array(color.count * 3), 3);
-    const print = new BufferAttribute(new Float32Array(color.count), 1);
-    geometry.setAttribute("camoTint", tint);
-    geometry.setAttribute("camoOn", print);
+    const [tint, print] = camoPrint(geometry);
     for (const [part, indices] of groups)
       batches.push({
         part,
@@ -147,10 +148,12 @@ export function readLook(saved) {
     look[camoOf[part]] = camoTone(part, saved);
   return look;
 }
-// Patches and the balaclava print live in shared materials.
+// Patches, goggles and the balaclava print live in shared materials.
 export function wearBadges(look, ready) {
   shoulderPatch.set(look.Patch);
   helmetPatch.set(look["Helmet patch"]);
+  packPatch.set(look["Backpack patch"]);
+  wearGoggles(look.Goggles);
   printMask(
     look["Balaclava print"],
     printColor(look[inkKey], look.Balaclava),
@@ -162,9 +165,11 @@ export function sampleLook(kind, name, own) {
   const look = readLook(own ?? (kind === "outfit" ? outfits[name] : {}));
   if (kind === "print") look["Balaclava print"] = name;
   else if (kind === "patch") look.Patch = name;
-  return { look, view: { print: "head", patch: "shoulder" }[kind] ?? "body" };
+  else if (kind === "goggles") look.Goggles = name;
+  const views = { print: "head", patch: "shoulder", goggles: "goggles" };
+  return { look, view: views[kind] ?? "body" };
 }
-// Draw a color, patch or print into a picture holder.
+// Draw a color, patch, print or goggles into a picture holder.
 export function lookSwatch(holder, kind, name) {
   holder.className = "look " + kind;
   const { style } = holder;
@@ -172,7 +177,10 @@ export function lookSwatch(holder, kind, name) {
   else if (kind === "print") {
     style.backgroundImage = "url(" + maskPrintsUrl + ")";
     style.backgroundPosition = 50 * maskPrints.indexOf(name) + "% 50%";
-  }   else style.backgroundColor = hex(
+  } else if (kind === "goggles") {
+    const [ground, sky, band] = goggleSwatches[name];
+    style.backgroundImage = `linear-gradient(115deg, transparent 34%, ${band} 44% 50%, transparent 60%), linear-gradient(${sky}, ${ground})`;
+  } else style.backgroundColor = hex(
     { ...palette, ...extra.Balaclava, ...tones }[name],
   );
 }

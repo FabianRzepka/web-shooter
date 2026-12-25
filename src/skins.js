@@ -5,8 +5,11 @@ export const patterns = {
   "Forest Grid": ["#222a21", "#444c36", "#6a704b", "#938666"],
   "Jungle Tiger": ["#20271f", "#414430", "#70724b", "#af9e74"],
   "Urban Shard": ["#252b2e", "#434b50", "#687070", "#92958c"],
-  "Night Topo": ["#171e20", "#2d3837", "#58625a", "#92917b"],
+  // Muted orange, its shade, its light, worn black.
+  "Sunset Tiger": ["#8e4c28", "#733b1f", "#a1623c", "#141517"],
   "Matte Black": ["#101113", "#131416", "#16171a", "#1a1b1e"],
+  // Snow, drifts, thin ice, deep shade.
+  "Arctic White": ["#e8ebec", "#b7bdc1", "#d2d7d9", "#9aa1a6"],
   // Body, then the handguard fade from deep to light amber.
   "Amber Fade": ["#383a42", "#7a3309", "#b45a12", "#d48a26"],
   // Smoked shell, fine lines, warm grey, ice blue.
@@ -16,7 +19,9 @@ export const patterns = {
 };
 // Finishes that hide the camouflage webbing.
 export const plainSkins = [
+  "Sunset Tiger",
   "Matte Black",
+  "Arctic White",
   "Amber Fade",
   "Frost Circuit",
   "Gold Prestige",
@@ -30,8 +35,10 @@ const presets = {
   "Forest Grid": 11,
   "Jungle Tiger": 7,
   "Urban Shard": 12,
-  "Night Topo": 6,
+  // The magazine stays dark on these two.
+  "Sunset Tiger": 7,
   "Matte Black": 15,
+  "Arctic White": 7,
   "Amber Fade": 15,
   "Frost Circuit": 15,
   "Gold Prestige": 15,
@@ -39,9 +46,13 @@ const presets = {
 const legacy = new Map([
   ["Ember Tiger", "Jungle Tiger"],
   ["Ice Shard", "Urban Shard"],
-  ["Gold Contour", "Night Topo"],
+  ["Gold Contour", "Sunset Tiger"],
+  ["Night Topo", "Sunset Tiger"],
   ["Amber Truss", "Amber Fade"],
 ]);
+// What a skin was called before, because saves may still hold those keys.
+export const formerNames = (name) =>
+  [...legacy].filter(([, next]) => next === name).map(([old]) => old);
 export function skinChoice(saved) {
   const raw = typeof saved === "string" ? saved : saved?.name;
   const name = legacy.get(raw) ?? raw;
@@ -103,6 +114,109 @@ function circuit(ctx, size, colors, random) {
       else if (i % 3 === 1) for (let j = 0; j < 12; j++) ctx.fillRect(x + j * 7, y, 2.5, 18);
       else for (let j = 0; j < 28; j++) ctx.fillRect(x + (j % 7) * 8, y + Math.floor(j / 7) * 8, 4, 4);
     });
+  }
+  ctx.globalAlpha = 1;
+}
+// Large snow camouflage with crisp edges, seamless in both directions.
+function drifts(ctx, size, colors, random) {
+  const cells = 10,
+    layers = [0, 1, 2, 3].map(() =>
+      Array.from({ length: cells * cells }, () => random()),
+    );
+  const smooth = (t) => t * t * (3 - 2 * t);
+  // Value noise that repeats after the tile.
+  const noise = (layer, u, v) => {
+    const x = Math.floor(u),
+      y = Math.floor(v),
+      s = smooth(u - x),
+      t = smooth(v - y);
+    const at = (i, j) =>
+      layers[layer][
+        ((((y + j) % cells) + cells) % cells) * cells +
+          ((((x + i) % cells) + cells) % cells)
+      ];
+    return (
+      (at(0, 0) * (1 - s) + at(1, 0) * s) * (1 - t) +
+      (at(0, 1) * (1 - s) + at(1, 1) * s) * t
+    );
+  };
+  const rgb = colors.map((hex) =>
+    [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+  );
+  const pixels = ctx.createImageData(size, size),
+    edge = (value, at) => Math.min(1, Math.max(0, (value - at) / 0.012 + 0.5));
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = (x * cells) / size,
+        v = (y * cells) / size;
+      const du = 1.5 * (noise(1, u, v) - 0.5),
+        dv = 1.5 * (noise(2, u, v) - 0.5);
+      const drift = edge(noise(0, u + du, v + dv), 0.53),
+        ice = edge(noise(3, u + dv, v - du), 0.66);
+      for (let c = 0; c < 3; c++) {
+        const snow = rgb[0][c] + (rgb[2][c] - rgb[0][c]) * ice;
+        pixels.data[(y * size + x) * 4 + c] = snow + (rgb[1][c] - snow) * drift;
+      }
+      pixels.data[(y * size + x) * 4 + 3] = 255;
+    }
+  ctx.putImageData(pixels, 0, 0);
+}
+// Orange tongues on worn black: they fork, lean both ways and run out into
+// points. Seamless in both directions.
+function stripes(ctx, size, colors, random) {
+  const rgb = colors.map((hex) =>
+    [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+  );
+  const { sin, cos, PI } = Math;
+  // Waves of nearly one length whose sum breaks the stripes into forks. Whole
+  // numbers keep the tile seamless.
+  const waves = [
+    [9, 3, 1, 0.4],
+    [9, -4, 0.9, 2.1],
+    [8, 6, 0.55, 4.4],
+    [10, 0, 0.5, 5.3],
+    [7, -6, 0.45, 1.2],
+  ];
+  const pixels = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = (x * 2 * PI) / size,
+        v = (y * 2 * PI) / size;
+      const bent = u + 0.09 * sin(3 * v + sin(u)) + 0.025 * sin(11 * v + 2 * u),
+        risen = v + 0.07 * sin(4 * u + cos(2 * v));
+      let sum = 0;
+      for (const [across, up, weight, start] of waves)
+        sum += weight * cos(across * bent + up * risen + start);
+      const orange = Math.min(1, Math.max(0, (sum - 0.12) / 0.16 + 0.5)),
+        tint = sin(2 * u + 3 * v + 1.5 * sin(3 * u - v));
+      const other = tint < 0 ? rgb[1] : rgb[2],
+        i = (y * size + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const coat = rgb[0][c] + (other[c] - rgb[0][c]) * 0.5 * Math.abs(tint);
+        pixels.data[i + c] = rgb[3][c] + (coat - rgb[3][c]) * orange;
+      }
+      pixels.data[i + 3] = 255;
+    }
+  ctx.putImageData(pixels, 0, 0);
+  // Dust and short scratches.
+  for (let i = 0; i < 2600; i++) {
+    ctx.globalAlpha = 0.08 + 0.16 * random();
+    ctx.fillStyle = colors[i % 3 ? 3 : 1];
+    const grain = 1 + 2 * random();
+    ctx.fillRect(random() * (size - 3), random() * (size - 3), grain, grain);
+  }
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 90; i++) {
+    const x = 16 + random() * (size - 32),
+      y = 16 + random() * (size - 32),
+      turn = random() * PI,
+      long = 4 + 10 * random();
+    ctx.globalAlpha = 0.2 + 0.25 * random();
+    ctx.strokeStyle = colors[i % 2 ? 3 : 1];
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + long * cos(turn), y + long * sin(turn));
+    ctx.stroke();
   }
   ctx.globalAlpha = 1;
 }
@@ -273,6 +387,10 @@ export function skinTile(name) {
     ctx.fillRect(size * 0.2, 0, size, size);
     ctx.fillStyle = colors[2];
     for (const y of [60, 231, 402]) ctx.fillRect(22, y, 58, 14);
+  } else if (name === "Arctic White") {
+    drifts(ctx, size, colors, random);
+  } else if (name === "Sunset Tiger") {
+    stripes(ctx, size, colors, random);
   } else if (name === "Frost Circuit") {
     circuit(ctx, size, colors, random);
   } else if (name === "Gold Prestige") {
@@ -311,39 +429,29 @@ export function skinTile(name) {
           Math.sin(2 * u + Math.cos(v)) +
           Math.cos(3 * v + Math.sin(2 * u)) +
           0.35 * Math.sin(5 * u + 4 * v);
-        const phase = tiger
-          ? (7 * u + 3 * v + 1.6 * field + 0.27 * Math.sin(13 * v + u)) /
-            (2 * Math.PI)
-          : field * 2.7;
+        const phase =
+          (7 * u + 3 * v + 1.6 * field + 0.27 * Math.sin(13 * v + u)) /
+          (2 * Math.PI);
         const f = phase - Math.floor(phase);
         const dune =
           field +
           0.12 * Math.sin(17 * u + 13 * v) +
           0.05 * Math.sin(29 * v - 19 * u);
-        const band =
-          name === "Desert Dune"
-            ? dune < -1.32
-              ? 0
-              : dune < -0.25
-                ? 1
-                : dune < 1.18
-                  ? 2
-                  : 3
-            : tiger
-              ? f < 0.47
-                ? 0
-                : f < 0.62
-                  ? 1
-                  : f < 0.91
-                    ? 2
-                    : 3
-              : f < 0.08
-                ? 3
-                : f < 0.15
-                  ? 2
-                  : f < 0.61
-                    ? 0
-                    : 1;
+        const band = tiger
+          ? f < 0.47
+            ? 0
+            : f < 0.62
+              ? 1
+              : f < 0.91
+                ? 2
+                : 3
+          : dune < -1.32
+            ? 0
+            : dune < -0.25
+              ? 1
+              : dune < 1.18
+                ? 2
+                : 3;
         const i = (y * size + x) * 4;
         pixels.data.set(rgb[band], i);
         pixels.data[i + 3] = 255;

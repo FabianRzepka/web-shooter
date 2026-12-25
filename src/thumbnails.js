@@ -307,6 +307,10 @@ export function thumbnailModel(id, model, guns, mods) {
           : guns[0].parts[id]);
   const mesh = source ? source.clone() : supplies(id);
   mesh.visible = true;
+  // Pictures of items are kept, so they leave out the patch of the player.
+  mesh.traverse((node) => {
+    if (node.userData.badge) node.visible = false;
+  });
 
   mesh.rotation.set(
     0.31,

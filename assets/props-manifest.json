@@ -35,8 +35,8 @@
     "source": "assets/source/equipment/militaryPack.blend",
     "output": "assets/build/equipment/militaryPack.glb",
     "groups": {
-      "Player": 7620,
-      "Bot": 810
+      "Player": 7524,
+      "Bot": 798
     }
   },
   "scout": {

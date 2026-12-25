@@ -46,11 +46,11 @@ import {
   magCap,
   partialId,
 } from "./rules.js";
-import { newCards, readCards } from "./cards.js";
+import { newCards, newFeats, readCards, readCounts, readFeats } from "./cards.js";
 import { newStats, readStats } from "./stats.js";
 import { readMarket } from "./market.js";
 import { progress } from "./ranks.js";
-import { firstLevels, keepWorn, renamePatches, secondLevels } from "./unlocks.js";
+import { firstLevels, keepEarned, keepWorn, renamePatches, secondLevels } from "./unlocks.js";
 import { newMissions, readMissions } from "./missions.js";
 import { perksOf, readSkills } from "./skills.js";
 import { vaultCells } from "./vault.js";
@@ -77,6 +77,7 @@ export function starter(credits = 0) {
     xp: 0,
     cards: newCards(),
     kills: {},
+    feats: newFeats(),
     stats: newStats(),
     market: null,
     outfits: readOutfits(),
@@ -340,11 +341,10 @@ export function readProfile(storage) {
   }
   // TDM cards and kills per weapon arrived later. Skins read these counters.
   result.cards = readCards(result.cards);
-  result.kills = Object.fromEntries(
-    gunIds
-      .map((id) => [id, result.kills?.[id]])
-      .filter(([, n]) => Number.isInteger(n) && n > 0),
-  );
+  result.kills = readCounts(result.kills);
+  // Headshots and raiders per gun came last, with the second condition.
+  const counted = !!result.feats;
+  result.feats = readFeats(result.feats);
   result.stats = readStats(result.stats);
   result.market = readMarket(result.market);
   renamePatches(result);
@@ -358,6 +358,7 @@ export function readProfile(storage) {
     keepWorn(result);
     result.economyVersion = 7;
   }
+  if (!counted) keepEarned(result);
   result.outfits = readOutfits(result.outfits);
   // Missions and skills arrived later and start empty in older profiles.
   result.missions = readMissions(result.missions);

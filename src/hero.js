@@ -18,10 +18,11 @@ import {
   supportGrip,
   triggerGrip,
 } from "./grasp.js";
-import { helmetBadge, shoulderBadge } from "./patches.js";
+import { helmetBadge, packBadge, shoulderBadge } from "./patches.js";
+import { wornLens } from "./outfit.js";
 import { valuableModel } from "./valuables.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
-import { bindSeat, bindWaist, collarRim, plates, pressedJacket, straps, wearOver } from "./waist.js";
+import { bindSeat, bindWaist, camoPrint, collarRim, plates, pressedJacket, straps, wearOver } from "./waist.js";
 import { leapPose } from "./leap.js";
 import { lobPose, newLob } from "./lob.js";
 import { stepOnStairs } from "./stairs.js";
@@ -234,7 +235,10 @@ function neckJoint(chest, head) {
 }
 function helmetModel(head, tier, isBot) {
   const helmet = equipment(head, tier);
-  if (!isBot) helmetBadge(helmet);
+  if (!isBot) {
+    helmetBadge(helmet);
+    wornLens(helmet, tier);
+  }
   helmet.visible = false;
   return helmet;
 }
@@ -438,6 +442,7 @@ export function hero(world, isBot = false, botGuns = [0]) {
     scout: equipment(chest, "scout"),
     militaryPack: equipment(chest, "militaryPack"),
   };
+  if (!isBot) for (const id of ["pack", "militaryPack"]) packBadge(packs[id], id);
   let bag = pack;
   const supplies = isBot ? null : supplyModels(chest);
   const legs = sides.map((s) => legModel(pelvis, s)),
@@ -454,6 +459,7 @@ export function hero(world, isBot = false, botGuns = [0]) {
     );
     jacket = torso.geometry;
     fitHood(collarRim(jacket));
+    camoPrint(jacket);
     pressed = pressedJacket(jacket, arms.map(({ sleeve }) => sleeve));
     for (const carrier of [vest, basicVest, lightVest])
       wearOver(carrier, torso, pressed, plates);

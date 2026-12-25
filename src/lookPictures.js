@@ -1,4 +1,4 @@
-// Pictures of outfits, prints, patches and weapon skins for the unlock lists,
+// Pictures of outfits, prints, patches, goggles and weapon skins for the unlock lists,
 // made by scripts/look-pictures.mjs. Clothes that the player put together are
 // not in here and are drawn live.
 import atlasUrl from "./assets/looks/looks.webp";

@@ -217,6 +217,7 @@ export function createMatch(classIndex = 0, kind = "respawn") {
     lines: roster.map((r) => line(r.name, r.team)),
     // The weapon of each kill by the player, for the TDM cards.
     guns: [],
+    heads: [],
     downed: false,
     wait: 0,
     winner: null,

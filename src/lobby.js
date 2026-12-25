@@ -94,9 +94,10 @@ export function lobby(renderer, previewSound, previewEffect) {
   let equipped = fresh();
   // Receives the places of the mounts after every picture of a gun.
   let mounted = null;
-  // The Operator tab moves the camera to the head.
+  // The Operator tab moves the camera to the head or the backpack.
   let portrait = false;
-  const headHeight = 0.62;
+  const headHeight = 0.62,
+    packHeight = 0.38;
   const main = new T.DirectionalLight(0xffffff, 1);
   main.castShadow = true;
   Object.assign(main.shadow.camera, {
@@ -592,7 +593,7 @@ export function lobby(renderer, previewSound, previewEffect) {
     camera.bottom = camera.top - height;
     camera.left = -cx * aspect * height;
     camera.right = camera.left + height * aspect;
-    camera.position.set(0, head ? headHeight : -pan, 6);
+    camera.position.set(0, head ? (portrait === "pack" ? packHeight : headHeight) : -pan, 6);
     camera.updateProjectionMatrix();
     // Off-centre view through the same window, so the character keeps its
     // place in the layout and the depot's lane converges behind it.
@@ -650,8 +651,11 @@ export function lobby(renderer, previewSound, previewEffect) {
         body: h > 300 ? [0, 0.02, 1.5, 0] : [0, 0.3, 0.84, 0],
         legs: [0, -0.4, 1.12, 0],
         shoulder: [-0.13, 0.32, 0.19, 1.15],
+        goggles: [0, 0.63, 0.3, 0],
       }[view];
-      operator.dress({ ...fresh(), index: FISTS });
+      const plain = fresh();
+      if (view === "goggles") plain.worn.helmet = "heavyHelmet";
+      operator.dress({ ...plain, index: FISTS });
       // A new frame, or three.js keeps the bones and colours of the last picture.
       renderer.info.render.frame++;
       // The arms and the patch on them only move with the pose.
@@ -717,16 +721,21 @@ export function lobby(renderer, previewSound, previewEffect) {
       if (!same) defaults();
       refresh();
     },
-    // Show the head, from behind for the patch on the helmet.
-    closeUp(on, back) {
-      portrait = on;
-      // The patch sits on the back of a helmet, so show one even when the
-      // operator wears none.
-      const bare = { ...equipped.worn };
-      kit.worn = on && back && !bare.helmet ? { ...bare, helmet: "helmet" } : bare;
+    // Move to the "head" or to the place of a look: the back of the "helmet",
+    // the "goggles" or the "pack". False shows the whole operator again.
+    closeUp(place) {
+      portrait = place;
+      // Show gear that can carry the look, also when the operator wears none.
+      const worn = { ...equipped.worn };
+      if (place === "helmet") worn.helmet ||= "helmet";
+      if (place === "goggles" && !["helmet", "heavyHelmet"].includes(items[worn.helmet]?.base))
+        worn.helmet = "heavyHelmet";
+      if (place === "pack" && !["pack", "militaryPack"].includes(worn.pack))
+        worn.pack = "militaryPack";
+      kit.worn = worn;
       refresh();
       defaults();
-      if (on && back) angle += Math.PI;
+      if (place === "helmet" || place === "pack") angle += Math.PI;
     },
     equip(p) {
       equipped = JSON.parse(JSON.stringify(p));
