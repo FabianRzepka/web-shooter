@@ -266,7 +266,7 @@ Rooms and stash sizes cost 2,080,000 cr together, all five modules 185,000 cr mo
 
 - **Full stash.** The shop, transfers and "Store all" stop when the grid has no place for an item. After a raid the largest items go in first, and what does not fit stays in the backpack. Nothing is lost. A stash can hold more than its limit after a skill reset, when an attachment or a gun comes back in an exchange, or when supplies leave a shrunken quick slot. It then shows every item, gives them out and takes in nothing new.
 - **Older profiles** had an endless stash. They start with the smallest size that holds everything they own, at no cost. A profile with more than 243 cells of items keeps that space in `account.base.kept`.
-- **Modules.** Rooms 2 to 6 hold one module each and there are five kinds: Crate bench, Workshop, Production bench, Armor bench and Credit rig. The shop sells each of them once, under *Base*, as soon as the player owns room 2. A module that a player used while they were still free stays theirs. Placing and swapping is free, and a module keeps its level or graphics cards. A module with work in its queue cannot leave the base until everything is collected.
+- **Modules.** Rooms 2 to 6 hold one module each and there are five kinds: Crate bench, Workshop, Production bench, Armor bench and Credit rig. The shop sells each of them once, under *Base*, as soon as the player owns room 2. A module that a player used while they were still free stays theirs. Placing and swapping is free, and a module keeps its level or graphics cards. A module with work in its queue or under upgrade cannot leave the base until everything is collected.
 
 ### Work
 
@@ -286,12 +286,15 @@ Levels 2 and 3 of a module cost 40,000 cr and 100,000 cr with parts of its own, 
 
 | Module | Level 2 | Level 3 |
 |---|---|---|
-| Crate bench | 3 Weapon parts, 2 Gun oil | Power cell, Silver case |
+| Crate bench | 3 Weapon parts, 2 Gun oil | Power cell, Silver case, Secret documents |
 | Workshop | 3 Weapon parts, 3 Gun oil | 2 Optical lenses, Power cell, Hard drive |
 | Production bench | 3 Copper wire, 3 Blood samples | Power cell, Surgical kit |
 | Armor bench | 3 Weapon parts, 3 Copper wire | 5 Weapon parts, 2 Operator tags |
+| Drone | 3 Copper wire, CPU | 2 CPUs, 2 Power cells |
 
 Each level adds a place in the queue, up to three, and shortens the work to 90% and 80%. In the Workshop and the Production bench they also open recipes. Volt takes 20% off crates. The Credit rig has no levels.
+
+Credits and parts are paid at once, then the builders need 5 minutes for level 2, 10 minutes for level 3 and 5 minutes for every stash size (`buildMinutes`, `stashMinutes`). The time runs in raids and while the game is closed. The module works at its old level meanwhile and cannot leave the base.
 
 An installed graphics card stays in the rig. Installing another one, or taking the rig out of its room, pays out what it has earned so far.
 
@@ -319,22 +322,32 @@ The case under the pockets (`p.vault`, [vault.js](../src/vault.js)) survives dea
 
 The case is rented for 15,000 cr per 24 hours of real time, at most two days ahead, and the price is the same for every size (`rentVault`). A bought size stays. The computer rents it out in the tab *Safe case*, and the inventory only says where to go. Rent that runs out during a raid still counts until the raid ends. After that the things in the case move to the stash (`closeVault`).
 
+### Drone
+
+Stash level 3 brings a drone on a pad behind the back wall ([drone.js](../src/drone.js)). The player sends it out, it comes back with a load and waits until somebody opens it. The battery charges for 2 hours after the last flight, counted from the landing. Time runs in raids and while the game is closed. It costs nothing but attention, because nobody sends it out while the player is away.
+
+| Level | Flight | Flights per battery | Items | Sale value per flight | Per hour, if every flight starts at once |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 60 min | 3 | 3 | 7,200 | 4,300 |
+| 2 | 50 min | 4 | 3 | 7,200 | 5,400 |
+| 3 | 40 min | 5 | 4 | 9,700 | 9,100 |
+
+Every level has the same odds: 62% grey, 30% green, 7% blue, 0.9% violet and 0.1% gold (`droneOdds`), and an item sells for about 2,400 cr on average. A whole battery of level 3 brings about 48,000 cr in 5 hours 20 minutes, which is less than one average raid. The per hour column is a ceiling that needs a click every 40 minutes.
+
 ### Decorations
 
-The computer sells them in the tab *Decorations* from level 35. They stand in the hall around the rooms and change nothing in a raid. They give credits, Hard drives, documents and gold bars a use after level 30, when every room and stash size is bought. The rules are in [decor.js](../src/decor.js).
+The computer sells them in the tab *Decorations*. They stand in the hall around the rooms and change no rule. They give credits and parts a use when every room and stash size is bought. The rules are in [decor.js](../src/decor.js).
 
 | Decoration | Player level | Price | Parts |
 |---|---:|---:|---|
-| Neon sign | 35 | 300,000 | 3 Power cells, 4 Copper wires |
 | Gym corner | 38 | 400,000 | 6 Weapon parts |
 | Motorcycle | 41 | 550,000 | 8 Weapon parts, 6 Gun oil |
-| Aquarium | 45 | 700,000 | 4 Optical lenses, 3 Power cells |
-| Holo table | 48 | 900,000 | 6 CPUs, 4 Hard drives, 2 Secret documents |
-| Golden operator | 50 | 1,500,000 | 3 Gold bars |
 
 ### Look of the bunker
 
 The bunker changes with the player level at 10 (lamps and cables), 20 (painted walls), 30 (new furniture) and 40 (trophies). It costs nothing and changes no rule (`looks` in [baseScene.js](../src/baseScene.js)).
+
+Every room also wears the color of its module (`tones`). Level 1 is raw concrete, level 2 has painted bands and a painted floor, level 3 has whole painted walls, golden edges and a glowing strip. The Credit rig follows its graphics cards. The first room follows the stash: size 2 brings the bands, size 3 the drone and size 4 the full color.
 
 ### The Decoder is gone
 

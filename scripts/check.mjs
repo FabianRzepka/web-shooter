@@ -262,6 +262,10 @@ try {
   await snap("base");
   await page.click(".bsLabel[data-pick=stash]");
   await page.click("[data-buy=stash]");
+  // The builders need five minutes. The panel notices on its own when they are done.
+  assert.match(await page.textContent("[data-build=text]"), /^(5:00|4:5\d)$/);
+  await run(() => (debugGame.state.account.base.building.stash = 1));
+  await page.waitForFunction(() => JSON.parse(localStorage["outpost.profile.v1"]).base.stash === 2);
   assert.deepEqual(
     await run(() => {
       const { base, credits } = JSON.parse(localStorage["outpost.profile.v1"]);
@@ -308,13 +312,38 @@ try {
   const purse = await funds();
   await run(() => (debugGame.state.account.base.rigSince -= 9 * 36e5));
   await page.click("[data-cash]");
-  assert.equal((await funds()) - purse, 16000);
+  assert.equal((await funds()) - purse, 8000);
   assert.ok(
     await run(() => {
       const { stash, base } = JSON.parse(localStorage["outpost.profile.v1"]);
       return stash.includes("reflex") && !stash.includes("gpu") && base.cards === 1;
     }),
   );
+  // The drone flies, brings its load into the stash and takes an upgrade.
+  await run(() => {
+    const { account } = debugGame.state;
+    account.base.stash = 3;
+    account.credits += 40000;
+    account.stash.push("wire", "wire", "wire", "cpu");
+  });
+  await page.click("[data-tab=play]");
+  await page.click("[data-tab=base]");
+  await page.click(".bsLabel[data-pick=drone]");
+  await page.click("[data-fly]");
+  assert.match(await page.textContent("[data-drone=text]"), /^(1 h|59:5\d)$/);
+  await page.click("[data-upgrade=drone]");
+  await run(() => {
+    const { base } = debugGame.state.account;
+    base.drone.back = 1;
+    base.building.drone = 1;
+  });
+  await page.click("[data-load]");
+  assert.equal(await page.locator("#crateOpen .find").count(), 3);
+  await page.click("#crateOpen");
+  await page.click("#crateOpen");
+  await page.waitForFunction(() => JSON.parse(localStorage["outpost.profile.v1"]).base.levels.drone === 2);
+  assert.ok(await page.isVisible("[data-fly]"));
+  await run(() => (debugGame.state.account.base.stash = 2));
   // The computer: statistics, the black market of room 4 and back with Escape.
   await page.click(".bsLabel[data-pick=computer]");
   assert.equal(await page.locator(".dkRooms .mine").count(), 4);
@@ -374,7 +403,7 @@ try {
   await page.click("[data-rent]");
   assert.ok(await run(() => debugGame.state.account.base.rent > Date.now()));
   await page.click(".dkTabs [data-app=decor]");
-  assert.equal(await page.locator(".dkDecor article").count(), 6);
+  assert.equal(await page.locator(".dkDecor article").count(), 2);
   await page.click("[data-power]");
   await page.click("#topbar [data-tab=stash]");
   // Something small goes into it, and the profile keeps it there.
