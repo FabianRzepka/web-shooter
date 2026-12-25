@@ -20,13 +20,19 @@ The target has 100 HP and a full kit for the stated tier. Time-to-kill cells sho
 | K-2 helmet | 75 | 65% | 32000 | Light vest | 2 | 28000 |
 | K-3 helmet | 100 | 95% | 68000 | Heavy vest | 3 | 58000 |
 
-Spark climbs vertically, then drifts right with a slight sway. Ember climbs sharply, kicks left and then zigzags right. Kite climbs with alternating small kicks. Honey Badger climbs hard for ten shots with extra unpredictable lateral movement. Patterns include 15% randomness. Rifles and SMGs reset after 0.32 s and Kite after 0.25 s. Test on the SPRAY 25 M wall.
+Spark climbs vertically, then drifts right with a slight sway. Ember climbs sharply, kicks left and then zigzags right. Kite climbs with alternating small kicks. Honey Badger climbs hard for ten shots with extra unpredictable lateral movement. Patterns include 15% randomness. Rifles and SMGs reset after 0.32 s and Kite after 0.25 s. The spread of a single shot, one that comes more than 1.5 firing cycles after the last, starts to settle after 0.16 s, at 2° per second and at 3° for Kite. Four calm shots a second therefore stay accurate, while bursts wait for the full reset. Test on the SPRAY 25 M wall.
 
-Higher attachment tiers generally cost more and can slow aiming. Red dot gives 1.35× zoom and +8% aim time. Green dot gives 1.4×, +15% aim time and −6% spread. The 2× scope reduces spread by 15%. Angled grip reduces drift by 15% and vertical grip reduces climb by 15%. The brake reduces drift by 25% and climb by 8% but increases noise. Echo reduces climb by 5% and Phantom by 7%. Echo reduces shot alert radius by 24% (24.32 m) and aim speed by 6%. Phantom also reduces side drift by 5%. It reduces alert radius by 44% (17.92 m) and aim speed by 10%. Skeleton stock speeds recovery by 12%. Tactical stock speeds recovery by 30% and reduces climb by 12% and drift by 10%. Recoil control also reduces random burst spread. Hip fire is less accurate while running, jumping or turning quickly.
+Higher attachment tiers generally cost more and can slow aiming. Red dot gives 1.35× zoom, 15% faster aiming and a 12% faster shot after a sprint. Green dot gives 1.4× zoom and −6% spread without the speed. Angled grip reduces drift by 15% and vertical grip reduces climb by 15%. The brake reduces drift by 25% and climb by 8% but increases noise. Echo reduces climb by 5% and Phantom by 7%. Echo reduces shot alert radius by 24% (24.32 m) and aim speed by 6%. Phantom also reduces side drift by 5%. It reduces alert radius by 44% (17.92 m) and aim speed by 10%. Skeleton stock speeds recovery by 12%. Tactical stock speeds recovery by 30% and reduces climb by 12% and drift by 10%. Recoil control also reduces random burst spread. Hip fire is less accurate while running, jumping or turning quickly.
 
 Honey Badger deals full damage to 15 m, 50% at 60 m and 35% from 100 m. It uses a dedicated 35-round magazine, aims and exits sprint 15% faster, and has 25% less moving hip-fire spread. Spark retains full damage to 35 m and Ember to 40 m. Both retain 85% at 60 m and 65% from 100 m.
 
-Handguard modules fit every gun except Kite. Range chip gives +20% range and +15% bullet speed but 12% slower aiming. Quick chip gives 12% faster aiming but −20% range. Stable chip reduces recoil by 12% and aim speed by 8%. Range stretches every distance of the damage falloff, so Spark with Range chip keeps full damage to 42 m and 85% at 72 m. Projectiles still end at 170 m. SRR-200 has no falloff within that distance. With Quick chip it keeps full damage to 136 m and deals 79% at 170 m. The tables below use guns without attachments.
+Handguard modules fit every gun except Kite. Range chip gives +20% range (+10% on Honey Badger) and +15% bullet speed but 25% slower aiming. Quick chip gives 25% faster aiming and a 15% faster shot after a sprint but −20% range and +8% recoil. Stable chip reduces recoil by 15%, slows aiming by 20% and adds 25% to the spread penalty of moving. Range stretches every distance of the damage falloff, so Spark with Range chip keeps full damage to 42 m and 85% at 72 m. Projectiles still end at 170 m. SRR-200 has no falloff within that distance. With Quick chip it keeps full damage to 136 m and deals 79% at 170 m. The tables below use guns without attachments.
+
+The Extended mag holds 45 rounds for Spark and Ember. While it is in the gun, reloads take 20% longer and aiming is 10% slower. A reload takes the magazine with the most rounds.
+
+A frag grenade explodes 2.6 s after the throw. It deals 130 damage within 1.5 m and loses strength evenly up to 7 m. A vest with a plate takes 40% of it and loses half a plate, or a whole one from 60 damage. The thrower is hurt too. Bots run from it but never throw one, and it does not count for weapon skins.
+
+Guards on alert look for the player up to 50 m away, and those with an SRR-200 up to 90 m. Calm ones notice at 22 m and raiders at 26 m.
 
 A plate stops two ordinary torso hits. Each still deals 30% blunt damage without bleeding and costs three percentage points of vest condition. SRR-200 destroys all plates and deals 64 damage through one or 63 through two or three. Only a K-3 helmet above 50% condition lets a 100 HP target survive an SRR-200 headshot.
 
@@ -149,3 +155,4 @@ Torso hit rate for a skilled shooter firing three-shot bursts and pausing until 
 | Honey Badger | Stock | 47% | 23% | 13% |
 | Honey Badger | Mid (red dot, angled grip, brake, skeleton stock) | 62% | 31% | 17% |
 | Honey Badger | Full (green dot, vertical grip, brake, tactical stock) | 70% | 36% | 20% |
+

@@ -22,7 +22,7 @@ You enter at one of eight points along the edge of the map, drawn for each raid.
 
 Each raid draws 35 containers from 74 places, so a crate you found last time may be missing. Most stand inside the locations: medical supplies in the Hospital, tools in the Works, weapons in the Barracks. The rest are caches in the woods and between the hills. One location of every raid, drawn at random, is the gold zone. The map shows it in gold, its containers hold more, and rivals like to go there.
 
-In the Bunker one of three back rooms, a different one each raid, stays behind a sealed door. A **Bunker keycard** opens it once. Guards of the Hospital, the Works and the Depot rarely carry one (4% each, 8% in the gold zone), and a card you extract with works in any later raid. Swiping it starts a 20-second alarm: the guards who are left come to the door and three more run in from outside. The room holds a case with valuables worth about 137,000 credits on average.
+In the Bunker one of three back rooms, a different one each raid, stays behind a sealed door. A **Bunker keycard** opens it once. Guards of the Hospital, the Works and the Depot rarely carry one (4% each, 8% in the gold zone), and a card you extract with works in any later raid. Swiping it starts a 20-second alarm: the guards who are left come to the door and five more run in from outside. The room holds a case with valuables worth about 137,000 credits on average.
 
 Two abandoned cabins stand away from the locations, one south-west and one north-east of the Depot. Enter them from the south. Each weapon case holds a primary rifle with matching ammunition. Patrols do not visit the cabins. Use the concrete barriers and parked vehicles for cover when crossing the outpost. Approach the back of a Humvee and press **E** to search its three-cell trunk.
 
@@ -56,6 +56,7 @@ Your profile is local to this browser and origin. Credits from earlier builds ar
 | 2 | Select the pistol, or fists when no pistol is equipped |
 | 3 | Put the weapon away and fight with fists, or with the combat knife when one is equipped. Press again to bring the same weapon back. |
 | 4, 5, 6 | Use medkit, plate or bandage. Drag supplies to rearrange these slots. Press X to cancel. |
+| G, 7 | Throw a frag grenade |
 | R | Reload |
 | M | Open or close the raid map. The raid pauses while the map is open. |
 | E, Tab | Search a container, open or close inventory |
@@ -75,6 +76,11 @@ Mouse lock allows continuous rotation. If the browser blocks it, move the cursor
 - Repair kits take two cells. Find one in a maintenance crate or buy one in the shop. During a raid, drag it onto your equipped helmet or right-click it and select **Use** to fully restore a damaged helmet in 6 seconds. Destroyed helmets are lost.
 - A combat knife goes into its own slot beside quick use and replaces the fists: 55 damage instead of 30, a reach of 1.75 m instead of 1.52 m and 0.6 seconds between attacks. Two hits to the torso stop a target without a vest. Buy it in the shop or look in lockers, armory crates and supply crates.
 - A medkit restores up to 50 health in 3 seconds. One plate fills one slot in 2 seconds. Movement slows to 25% while using supplies. Items are consumed only on completion. Cancel with X, the same shortcut, sprint, jump, aim, fire, reload, switching weapons or opening the inventory. Using an item directly from a chest requires staying near it.
+
+- A frag grenade explodes 2.6 seconds after the throw, kills within about 3 m and hurts up to 7 m away, the thrower too. A quick slot holds two. Bots run from it. The firing range has no limit on grenades.
+- An energy drink takes 1.6 seconds and gives 40 more stamina with 50% faster recovery for 90 seconds. Find one in most containers or make two from Antibiotics in the base.
+- The Extended mag holds 45 rounds for the Spark and the Ember, with 20% longer reloads and 10% slower aiming while it is loaded. R takes the magazine with the most rounds. Click another magazine in the inventory to choose it. **Unload** on the weapon card takes the magazine out.
+- One raid in five has a supply drop about halfway through. Violet smoke and the map show where the crate lands.
 
 ## Combat feedback
 

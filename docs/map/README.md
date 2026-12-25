@@ -165,7 +165,7 @@ The floor plan is data in [bunkerPlan.js](../../src/bunkerPlan.js). Walls, light
 Decisions of Fabian on 2026-12-25: a random tunnel is open instead of the one farther from the start, the exit for an Operator tag (stage B) is off for now, and the keycard is meant for a later raid, so it drops away from the bunker and from the safe.
 
 - **Card:** `keycard`, single use, from guards of the Hospital, Works and Depot (`dropsCard` in [loot.js](../../src/loot.js)). It opens whichever room is sealed. No damaged card so far.
-- **Alarm:** 20 seconds (`swipeCard` in [sector.js](../../src/sector.js)). Three more operators wait hidden at `backupPosts`, find their own route and arrive after about 13 seconds. They guard the corridor afterwards.
+- **Alarm:** 20 seconds (`swipeCard` in [sector.js](../../src/sector.js)). Five more operators wait hidden at `backupPosts`, find their own route and arrive after about 13 seconds. They guard the corridor afterwards.
 - **Sealed room:** its crate and a case of the type `vault` stand there from the start but join the containers of the raid when the door opens (`openRoom` in [world.js](../../src/world.js)).
 - **Gold zone:** one of the five locations per raid, `golden` of the world. `stockPlace` in [loot.js](../../src/loot.js) fills its containers, `goldZone` holds the numbers, and the [economy](../ECONOMY.md) the result. Rivals weigh the distance to its containers at 45%.
 - **Exits:** from the starts at (61, −118) and (−50, 118) the open tunnel can be only 74 and 86 m away. All other pairs are at least 109 m apart.
