@@ -55,7 +55,7 @@ export function hospitalLamps(scene, stat) {
   for (const s of [-1, 1])
     bulbs.push([[clinic.x + s * (clinic.w / 2 + 0.281), 3.18, clinic.z], [0.012, 0.78, 2.06]]);
 
-  const lights = new T.InstancedMesh(new T.BoxGeometry(), flat(bulb), bulbs.length);
+  const lights = new T.InstancedMesh(new T.BoxGeometry(), flat(new T.Color(bulb).multiplyScalar(2.2)), bulbs.length);
   const still = new T.Quaternion();
   bulbs.forEach(([at, size], i) =>
     lights.setMatrixAt(i, new T.Matrix4().compose(new T.Vector3(...at), still, new T.Vector3(...size))),

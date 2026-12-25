@@ -507,7 +507,7 @@ for (const b of [...guards, ...squad]) {
   b.cache.scale.setScalar(1.25);
   scene.add(b.cache);
 }
-const sunlight = daylight(scene, world.sun);
+const sunlight = daylight(scene, world.sun, renderer);
 // Raids play at dusk. The range and the TDM hall keep their neutral light.
 const relight = (name) => sunlight.aim(setMood(name, scene, raid.lights));
 relight("dusk");
@@ -515,6 +515,9 @@ relight("dusk");
 // characters in it (see daylight.js).
 const raidMovers = [actor.root, ...guards.flatMap((b) => [b.root, b.loose, b.cache])];
 const shadowMovers = () => (match ? null : raidMovers);
+// The range and the TDM hall are small enough for the ordinary sun maps.
+const castFar = (all) =>
+  sunlight.cast(!match && !practice && prefs.farShadows === "Far" ? raidMovers : null, pos, all);
 for (const b of squad) scene.remove(...b.nodes);
 const renderWorld = contactPass(renderer, scene, camera);
 let lastShadow = -Infinity;
@@ -719,6 +722,7 @@ function resize() {
   renderer.setPixelRatio(Math.min(scale, (2240 / innerWidth) * quality));
   renderer.setSize(innerWidth, innerHeight, false);
   sunlight.quality(shadowScale());
+  renderWorld.look(prefs);
   renderer.shadowMap.needsUpdate = true;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -1131,6 +1135,10 @@ function placeShadow(shadow, v, airborne = false) {
     slope.z = elevation(v.x, v.z - 0.5) - elevation(v.x, v.z + 0.5);
   }
   shadow.quaternion.setFromUnitVectors(shadowAxis, slope.normalize());
+  // In the shade of the dusk this is all that ties a person to the ground.
+  const outdoors = world === raid;
+  shadow.material.opacity = outdoors ? 0.82 : 0.6;
+  shadow.scale.setScalar(outdoors ? 1.2 : 1);
   return slope;
 }
 function wallDistance(a, d, max, pad = 0) {
@@ -1631,6 +1639,7 @@ function animate(ms) {
     if (ms - lastShadow >= (shadowScale() < 0.9 ? 60 : 0)) {
       renderer.shadowMap.needsUpdate = true;
       sunlight.update(pos, ms, shadowMovers());
+      castFar();
       lastShadow = ms;
     }
     renderWorld(effectScale());
@@ -1773,6 +1782,7 @@ function animate(ms) {
     if (ms - lastShadow >= (shadowScale() < 0.9 ? 60 : 0)) {
       renderer.shadowMap.needsUpdate = true;
       sunlight.update(pos, ms, shadowMovers());
+      castFar();
       lastShadow = ms;
     }
     renderWorld(effectScale());
@@ -3523,7 +3533,7 @@ function syncPreferences() {
 }
 function applyPreference(id) {
   syncPreferences();
-  if (["quality", "shadows", "effects", "defaults"].includes(id)) {
+  if (["quality", "shadows", "farShadows", "effects", "film", "glow", "brightness", "defaults"].includes(id)) {
     quality = prefs.quality;
     resize();
     renderWorld.warm(effectScale());
@@ -4647,6 +4657,8 @@ $("deploy").onclick = async () => {
     cameraStep();
     world.updateDetail(camera, 1);
     renderer.shadowMap.needsUpdate = true;
+    castFar(true);
+    castFar();
     sunlight.update(pos, performance.now(), shadowMovers());
     renderWorld(effectScale());
     sunlight.restore();

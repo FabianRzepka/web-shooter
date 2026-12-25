@@ -1,10 +1,12 @@
 import * as T from "three";
 import { haze, hazeFor } from "./mood.js";
+import { glowPass } from "./glow.js";
 
 // Compare opposite samples at matching distances. On a continuous plane
 // their slopes cancel. A nearby surface on just one side darkens the joint.
 const fragmentShader = `
-  uniform sampler2D frame, depthMap;
+  uniform sampler2D frame, depthMap, glowMap;
+  uniform float glow, film, brightness, tick;
   uniform vec2 pixel, clip;
   uniform float focus, dusk;
   // Suppression: soft corner blur, colour drain and a one-sided smear.
@@ -89,6 +91,7 @@ const fragmentShader = `
     float z=distanceAt(coord);
     if(z<40.)color*=1.-contact(z)*vec3(1.,.92,.8);
     if(dusk>0.&&z<46.)color*=1.-dusk*corner(z)*vec3(1.,.94,.84);
+    if(glow>0.)color+=glow*texture2D(glowMap,coord).rgb;
     // Warm highlights, blue skylight in the shadows, gentle corner falloff.
     float luma=dot(color,vec3(.2126,.7152,.0722));
     color=mix(vec3(luma),color,1.08);
@@ -101,19 +104,39 @@ const fragmentShader = `
       color*=mix(vec3(1.),mix(vec3(.93,1.,1.1),vec3(1.06,1.,.92),smoothstep(.02,.4,luma)),dusk);
     }
     vec2 q=coord-.5;
-    color*=1.045-.41*dot(q,q);
-    gl_FragColor=vec4(max(color,vec3(0.)),1.);
+    color*=1.045-(.41+.2*film)*dot(q,q);
+    color=max(color*brightness,vec3(0.));
+    if(film>0.){
+      // Highlights roll off like on film instead of clipping. The contrast
+      // curve keeps the dark end, where people hide, almost untouched.
+      const float knee=.6;
+      vec3 over=max(color-knee,vec3(0.));
+      color=min(color,vec3(knee))+(1.-knee)*(1.-exp(-over/(1.-knee)));
+      vec3 g=sqrt(color);
+      g=mix(g,g*g*(3.-2.*g),.26*smoothstep(.12,.4,g));
+      color=g*g;
+    }
+    gl_FragColor=vec4(color,1.);
     #include <colorspace_fragment>
+    if(film>0.)gl_FragColor.rgb+=.022*film*(fract(52.983*fract(dot(gl_FragCoord.xy+5.588*tick,vec2(.06711,.005837))))-.5);
   }
 `;
 
 export function contactPass(renderer, scene, camera) {
   const size = new T.Vector2();
-  const target = new T.WebGLRenderTarget(1, 1, {
-    depthTexture: new T.DepthTexture(1, 1),
-    colorSpace: T.SRGBColorSpace,
-    samples: Math.min(4, renderer.capabilities.maxSamples),
-  });
+  const frame = (options) =>
+    new T.WebGLRenderTarget(1, 1, {
+      depthTexture: new T.DepthTexture(1, 1),
+      samples: Math.min(4, renderer.capabilities.maxSamples),
+      ...options,
+    });
+  // Glow and film need light brighter than white, the plain frame does not.
+  const plain = frame({ colorSpace: T.SRGBColorSpace }),
+    bright = frame({ type: T.HalfFloatType });
+  const deep = renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float");
+  let target = plain,
+    look = {};
+  const spill = glowPass(renderer, camera, haze.sun);
   const uniforms = {
     frame: { value: target.texture },
     depthMap: { value: target.depthTexture },
@@ -121,6 +144,11 @@ export function contactPass(renderer, scene, camera) {
     pixel: { value: new T.Vector2() },
     focus: { value: 1 },
     dusk: { value: 0 },
+    glowMap: { value: null },
+    glow: { value: 0 },
+    film: { value: 0 },
+    brightness: { value: 1 },
+    tick: { value: 0 },
     fringe: { value: 0 },
     smear: { value: 0 },
     drain: { value: 0 },
@@ -139,9 +167,24 @@ export function contactPass(renderer, scene, camera) {
   );
   screen.frustumCulled = false;
   const ortho = new T.OrthographicCamera();
+  // Only raids get the cinematic treatment.
+  const raid = () => deep && haze.amount > 0;
+  function choose(quality) {
+    const next = quality >= 1 && raid() && (look.film || look.glow) ? bright : plain;
+    if (next === target) return;
+    target.setSize(1, 1);
+    target = next;
+  }
   function render(quality) {
     hazeFor(quality < 1);
     uniforms.dusk.value = haze.amount;
+    const level = (look.brightness ?? 100) / 100;
+    // Without screen effects the browser brightens the finished picture.
+    const filter = quality < 1 && level !== 1 ? `brightness(${level})` : "";
+    if (renderer.domElement.style.filter !== filter) renderer.domElement.style.filter = filter;
+    const film = raid() && look.film,
+      glow = raid() && look.glow;
+    choose(quality);
     if (quality < 1) {
       target.setSize(1, 1);
       renderer.render(scene, camera);
@@ -153,9 +196,16 @@ export function contactPass(renderer, scene, camera) {
     uniforms.focus.value = size.y * 0.5 * camera.projectionMatrix.elements[5];
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
-    renderer.setRenderTarget(null);
-    // Include both passes in the development counters.
+    // Include every pass in the development counters.
     renderer.info.autoReset = false;
+    uniforms.frame.value = target.texture;
+    uniforms.depthMap.value = target.depthTexture;
+    uniforms.film.value = Number(film);
+    uniforms.brightness.value = level;
+    uniforms.tick.value = (uniforms.tick.value + 1) % 64;
+    uniforms.glow.value = glow ? 0.3 : 0;
+    if (glow) uniforms.glowMap.value = spill(target, size.x, size.y);
+    renderer.setRenderTarget(null);
     renderer.render(screen, ortho);
     renderer.info.autoReset = true;
   }
@@ -164,6 +214,7 @@ export function contactPass(renderer, scene, camera) {
   // program is built the first time its object is seen: the first kill,
   // spark or turn towards a new building stalls a frame for tens of ms.
   render.warm = (quality) => {
+    choose(quality);
     renderer.setRenderTarget(quality < 1 ? null : target);
     const ready = renderer.compileAsync(scene, camera);
     renderer.setRenderTarget(null);
@@ -185,6 +236,8 @@ export function contactPass(renderer, scene, camera) {
       new Promise((resolve) => setTimeout(resolve, 6000)),
     ]);
   };
+  // The settings that change the picture: film, glow and brightness.
+  render.look = (prefs) => (look = prefs);
   // Screen-space suppression treatment, set each frame by the game.
   render.suppress = (fringe, smear, dx, dy, drain = 0) => {
     uniforms.drain.value = drain;
