@@ -1656,6 +1656,7 @@ body:not(.hub) #topbar {
 }
 #lookTiles b {
   font-size: clamp(12px, 0.95vw, 14px);
+  padding-right: 5px;
 }
 #lookTiles .locked i {
   opacity: 0.5;
