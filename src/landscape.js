@@ -47,21 +47,26 @@ export function cloudTexture() {
 }
 export const skyShader = `varying vec3 v;
 uniform sampler2D clouds;
+uniform vec3 sunDir, low, mid, top, lit, shade, edge, flare, hazeLow, hazeGlow;
+uniform float amount;
 void main(){
  vec3 d=normalize(v);
  float h=max(.0,d.y);
- vec3 sun=normalize(vec3(-.395,.315,-.92));
- float glow=max(.0,dot(d,sun));
- vec3 sky=mix(vec3(.86,.74,.57),vec3(.17,.295,.375),smoothstep(.0,.41,h));
- sky=mix(sky,vec3(.079,.143,.19),smoothstep(.36,1.,h));
+ float glow=max(.0,dot(d,sunDir));
+ vec3 sky=mix(low,mid,smoothstep(.0,.41,h));
+ sky=mix(sky,top,smoothstep(.36,1.,h));
  vec2 uv=d.xz/(h+.105)*.16+vec2(.31,.77);
  vec2 density=texture2D(clouds,uv).rg*.77+texture2D(clouds,uv*2.35).rg*.23;
- float edge=smoothstep(.26,.65,density.r);
- vec3 cloud=mix(vec3(1.,.945,.84),vec3(.36,.45,.59),smoothstep(.39,.91,density.g));
- cloud+=vec3(.75,.55,.31)*max(.0,density.r-density.g);
- sky=mix(sky,cloud,edge*.92);
- sky+=vec3(1.,.61,.28)*(.32*pow(glow,9.)+.68*pow(glow,54.)+1.04*pow(glow,490.));
- sky=mix(sky,vec3(2.,1.62,1.31),smoothstep(.9992,.9996,glow));
+ float cover=smoothstep(.26,.65,density.r);
+ vec3 bright=mix(lit,mix(lit*vec3(.42,.5,.66),lit,.12+.88*glow*glow),amount);
+ vec3 cloud=mix(bright,shade,smoothstep(.39,.91,density.g));
+ cloud+=edge*max(.0,density.r-density.g);
+ sky=mix(sky,cloud,cover*mix(.92,.8,amount));
+ // The haze over the ground hides the horizon in the same colour as the map.
+ float toward=max(.0,dot(d,sunDir));
+ sky=mix(sky,mix(hazeLow,hazeGlow,toward*toward),amount*.9*(1.-smoothstep(.02,.24,h)));
+ sky+=flare*(.32*pow(glow,9.)+.68*pow(glow,54.)+1.04*pow(glow,490.));
+ sky=mix(sky,mix(vec3(2.,1.62,1.31),vec3(1.5,1.12,.74),amount),smoothstep(mix(.9992,.9984,amount),mix(.9996,.9998,amount),glow));
  gl_FragColor=vec4(sky,1.);
  #include <colorspace_fragment>
 }`;

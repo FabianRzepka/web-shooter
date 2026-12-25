@@ -122,6 +122,7 @@ import {
 } from "./rules.js";
 import { contactPass } from "./contact.js";
 import { daylight } from "./daylight.js";
+import { setMood } from "./mood.js";
 import { operatorDetail, restHidden } from "./detail.js";
 import { wallIndex, footprint, setWall, localRay, localPoint, pushOutside } from "./collision.js";
 import { createFalls } from "./falls.js";
@@ -507,6 +508,9 @@ for (const b of [...guards, ...squad]) {
   scene.add(b.cache);
 }
 const sunlight = daylight(scene, world.sun);
+// Raids play at dusk. The range and the TDM hall keep their neutral light.
+const relight = (name) => sunlight.aim(setMood(name, scene, raid.lights));
+relight("dusk");
 // The raid's wide sun map is static. The arena is small enough to keep
 // characters in it (see daylight.js).
 const raidMovers = [actor.root, ...guards.flatMap((b) => [b.root, b.loose, b.cache])];
@@ -4271,9 +4275,8 @@ function setPractice(on) {
   world = on
     ? { ...raid, walls: rangeRoom.walls, containers: [rangeRoom.chest] }
     : raid;
-  sunlight.refresh();
+  relight(on ? "day" : "dusk");
 }
-const sunBounds = { ...raid.sun.shadow.camera };
 function setMatch(next) {
   const on = !!next;
   if (on !== !!match) {
@@ -4294,16 +4297,12 @@ function setMatch(next) {
     bots = on ? squad : guards;
     world = on ? { ...raid, walls: arena.walls, containers: [] } : raid;
     // The arena is small: spend the whole shadow map on it.
-    const { left, right, top, bottom } = sunBounds;
-    const shadow = raid.sun.shadow;
-    Object.assign(
-      shadow.camera,
-      on
-        ? { left: -56, right: 56, top: 56, bottom: -56 }
-        : { left, right, top, bottom },
-    );
-    shadow.camera.updateProjectionMatrix();
-    sunlight.refresh();
+    relight(on ? "day" : "dusk");
+    if (on) {
+      const { camera } = raid.sun.shadow;
+      Object.assign(camera, { left: -56, right: 56, top: 56, bottom: -56 });
+      camera.updateProjectionMatrix();
+    }
   }
   match = next;
   document.body.classList.remove("downed");

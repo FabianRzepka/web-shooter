@@ -1,5 +1,6 @@
 import * as T from "three";
 import { bunkerLight } from "./bunkerLight.js";
+import { hospitalLight } from "./hospitalLight.js";
 
 // Two parallel shadow cameras. The second covers the character and nearby
 // scenery. Blend in light space so walking across its border leaves no seam.
@@ -28,6 +29,9 @@ const lighting = T.ShaderChunk.lights_fragment_begin.replace(
       vec3 outward = (vec4(geometryNormal, 0.) * viewMatrix).xyz;
       irradiance = mix(bunkerLamps(outpostAt, outward), irradiance, outpostDay);
     }
+    #ifdef USE_FOG
+      if (haze.amount > 0.) irradiance = hospitalLamps(outpostAt, geometryNormal, irradiance);
+    #endif
   #endif
   #if defined( RE_IndirectSpecular )`,
   );
@@ -49,6 +53,7 @@ function prepare(material) {
     shader.fragmentShader =
       "#define OUTPOST_DAY\n" +
       bunkerLight +
+      hospitalLight +
       shader.fragmentShader.replace("#include <lights_fragment_begin>", lighting);
   };
 }
@@ -77,18 +82,29 @@ export function daylight(scene, sun) {
     far: 90,
   });
   close.shadow.camera.updateProjectionMatrix();
-  close.shadow.normalBias = 0.007;
   close.shadow.bias = -0.000055;
   close.shadow.radius = 1.38;
   scene.add(close, close.target);
   sun.shadow.autoUpdate = false;
-  const axis = sun.position.clone().normalize();
-  const across = new T.Vector3().crossVectors(close.up, axis).normalize();
-  const up = new T.Vector3().crossVectors(axis, across);
+  const axis = new T.Vector3(),
+    across = new T.Vector3(),
+    up = new T.Vector3();
   let previous = -Infinity,
     pending = true;
   const hidden = [];
+  // Follow the sun after its mood changed.
+  function aim({ shadow }) {
+    axis.copy(sun.position).normalize();
+    across.crossVectors(close.up, axis).normalize();
+    up.crossVectors(axis, across);
+    close.color.copy(sun.color);
+    close.intensity = sun.intensity;
+    close.shadow.normalBias = shadow.closeNormalBias;
+    previous = -Infinity;
+    pending = true;
+  }
   return {
+    aim,
     quality(q) {
       close.visible = q >= 1;
       resolution(close, q > 1 ? 2048 : 1024);

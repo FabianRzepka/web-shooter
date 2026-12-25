@@ -1,11 +1,12 @@
 import * as T from "three";
+import { haze, hazeFor } from "./mood.js";
 
 // Compare opposite samples at matching distances. On a continuous plane
 // their slopes cancel. A nearby surface on just one side darkens the joint.
 const fragmentShader = `
   uniform sampler2D frame, depthMap;
   uniform vec2 pixel, clip;
-  uniform float focus;
+  uniform float focus, dusk;
   // Suppression: soft corner blur, colour drain and a one-sided smear.
   uniform float fringe, smear, drain;
   uniform vec2 smearDir;
@@ -34,6 +35,27 @@ const fragmentShader = `
       dir=mat2(.362,.932,-.932,.362)*dir;
     }
     return min(.53,sum*.105)*(1.-smoothstep(20.,40.,z));
+  }
+
+  // The same comparison over about a metre. It rounds off corners, the feet of
+  // walls and the ground under crates and vehicles.
+  float corner(float z){
+    float scale=focus/z;
+    float radius=clamp(.95*scale,5.,95.);
+    float turn=6.283*fract(52.983*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+    vec2 dir=vec2(cos(turn),sin(turn));
+    float sum=0.;
+    for(int i=0;i<6;i++){
+      vec2 offset=dir*(float(i)+.7)*.16*radius;
+      float span=length(offset)/scale;
+      float left=z-distanceAt(coord-offset*pixel);
+      float right=z-distanceAt(coord+offset*pixel);
+      float rise=left*inversesqrt(left*left+span*span)*(1.-smoothstep(.6,1.7,abs(left)))
+        +right*inversesqrt(right*right+span*span)*(1.-smoothstep(.6,1.7,abs(right)));
+      sum+=max(0.,rise-.12);
+      dir=mat2(.362,.932,-.932,.362)*dir;
+    }
+    return min(.42,sum*.1)*(1.-smoothstep(24.,46.,z));
   }
 
   void main(){
@@ -66,10 +88,18 @@ const fragmentShader = `
     if(drain>.005)color=mix(color,vec3(dot(color,vec3(.2126,.7152,.0722))),drain);
     float z=distanceAt(coord);
     if(z<40.)color*=1.-contact(z)*vec3(1.,.92,.8);
+    if(dusk>0.&&z<46.)color*=1.-dusk*corner(z)*vec3(1.,.94,.84);
     // Warm highlights, blue skylight in the shadows, gentle corner falloff.
     float luma=dot(color,vec3(.2126,.7152,.0722));
     color=mix(vec3(luma),color,1.08);
     color*=mix(vec3(.97,1.015,1.06),vec3(1.09,1.04,.97),smoothstep(.04,.52,luma));
+    if(dusk>0.){
+      // One palette: teal grey shade, amber light and less poisonous greens.
+      float green=max(0.,color.g-max(color.r,color.b));
+      color.g-=.42*dusk*green;
+      color.r+=.16*dusk*green;
+      color*=mix(vec3(1.),mix(vec3(.93,1.,1.1),vec3(1.06,1.,.92),smoothstep(.02,.4,luma)),dusk);
+    }
     vec2 q=coord-.5;
     color*=1.045-.41*dot(q,q);
     gl_FragColor=vec4(max(color,vec3(0.)),1.);
@@ -90,6 +120,7 @@ export function contactPass(renderer, scene, camera) {
     clip: { value: new T.Vector2(camera.near, camera.far) },
     pixel: { value: new T.Vector2() },
     focus: { value: 1 },
+    dusk: { value: 0 },
     fringe: { value: 0 },
     smear: { value: 0 },
     drain: { value: 0 },
@@ -109,6 +140,8 @@ export function contactPass(renderer, scene, camera) {
   screen.frustumCulled = false;
   const ortho = new T.OrthographicCamera();
   function render(quality) {
+    hazeFor(quality < 1);
+    uniforms.dusk.value = haze.amount;
     if (quality < 1) {
       target.setSize(1, 1);
       renderer.render(scene, camera);
