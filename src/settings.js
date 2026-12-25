@@ -6,7 +6,7 @@ const sections = {
     ["farShadows", "Character shadows", "Far", ["Far", "Near"]],
     ["effects", "Screen effects", "Auto", ["Auto", "On", "Off"]],
     ["film", "Cinematic look", true],
-    ["glow", "Glow and sun rays", true],
+    ["glow", "Lamp glow", true],
     ["brightness", "Brightness", 100, 80, 140, 5, "%"],
   ],
   Controls: [

@@ -64,7 +64,7 @@ void main(){
  sky=mix(sky,cloud,cover*mix(.92,.8,amount));
  // The haze over the ground hides the horizon in the same colour as the map.
  float toward=max(.0,dot(d,sunDir));
- sky=mix(sky,mix(hazeLow,hazeGlow,toward*toward),amount*.9*(1.-smoothstep(.02,.24,h)));
+ sky=mix(sky,mix(hazeLow,hazeGlow,.45*toward*toward),amount*.9*(1.-smoothstep(.02,.24,h)));
  sky+=flare*(.32*pow(glow,9.)+.68*pow(glow,54.)+1.04*pow(glow,490.));
  sky=mix(sky,mix(vec3(2.,1.62,1.31),vec3(1.5,1.12,.74),amount),smoothstep(mix(.9992,.9984,amount),mix(.9996,.9998,amount),glow));
  gl_FragColor=vec4(sky,1.);

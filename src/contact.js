@@ -143,7 +143,7 @@ export function contactPass(renderer, scene, camera) {
   const deep = renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float");
   let target = plain,
     look = {};
-  const spill = glowPass(renderer, camera, haze.sun);
+  const spill = glowPass(renderer);
   const uniforms = {
     frame: { value: target.texture },
     depthMap: { value: target.depthTexture },

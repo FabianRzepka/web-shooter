@@ -41,8 +41,8 @@ export const moods = {
       top: [0.062, 0.1, 0.175],
       lit: [0.95, 0.68, 0.49],
       shade: [0.21, 0.23, 0.33],
-      edge: [0.85, 0.45, 0.2],
-      flare: [0.85, 0.37, 0.11],
+      edge: [0.68, 0.38, 0.19],
+      flare: [0.4, 0.18, 0.06],
     },
   },
 };
@@ -75,7 +75,7 @@ chunk.fog_fragment = chunk.fog_fragment.replace(
   `vec3 hazeTone = fogColor;
 	if ( haze.amount > 0. ) {
 		float toward = max( 0., dot( normalize( vFogWay ), haze.sun ) );
-		hazeTone = mix( fogColor, haze.glow, haze.amount * toward * toward );
+		hazeTone = mix( fogColor, haze.glow, .45 * haze.amount * toward * toward );
 		fogFactor *= mix( 1., .74, haze.amount * smoothstep( 4., 26., cameraPosition.y + vFogWay.y ) );
 	}
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, hazeTone, fogFactor );`,

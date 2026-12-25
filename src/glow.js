@@ -1,8 +1,8 @@
 import * as T from "three";
 
-// Light that spills over bright lamps, signs and the sun, and rays of the low
-// sun between trees and roofs. Everything runs at a quarter of the resolution
-// or less.
+// Light that spills over bright lamps and signs. The sky and the sun stay out
+// of it, because a glare hides the people below. Everything runs at a quarter
+// of the resolution or less.
 const steps = 4;
 const pass = (uniforms, fragmentShader) =>
   new T.ShaderMaterial({
@@ -13,39 +13,22 @@ const pass = (uniforms, fragmentShader) =>
     fragmentShader,
   });
 
-export function glowPass(renderer, camera, sun) {
+export function glowPass(renderer) {
   const make = () => new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
   const down = Array.from({ length: steps }, make),
     up = Array.from({ length: steps - 1 }, make);
   const bright = pass(
-    { frame: { value: null }, depthMap: { value: null }, pixel: { value: new T.Vector2() }, sunAt: { value: new T.Vector3() }, aspect: { value: 1 } },
-    `uniform sampler2D frame, depthMap; uniform vec2 pixel; uniform vec3 sunAt; uniform float aspect;
+    { frame: { value: null }, depthMap: { value: null }, pixel: { value: new T.Vector2() } },
+    `uniform sampler2D frame, depthMap; uniform vec2 pixel;
 varying vec2 coord;
 vec3 over(vec2 uv){
   vec3 c=min(texture2D(frame,uv).rgb,vec3(6.));
   float l=max(c.r,max(c.g,c.b));
   float k=smoothstep(.9,1.6,l);
-  return c*k/(1.+.35*l);
+  return c*k*step(texture2D(depthMap,uv).r,.99999)/(1.+.35*l);
 }
 void main(){
   vec3 sum=.25*(over(coord+pixel)+over(coord-pixel)+over(coord+vec2(pixel.x,-pixel.y))+over(coord+vec2(-pixel.x,pixel.y)));
-  if(sunAt.z>.005){
-    // Follow the way to the sun and count how much open sky lies on it.
-    vec2 way=(sunAt.xy-coord)/22.;
-    vec2 at=coord+way*fract(52.983*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-    vec3 rays=vec3(0.);
-    float fade=1.;
-    for(int i=0;i<22;i++){
-      vec2 inside=step(vec2(0.),at)*step(at,vec2(1.));
-      vec2 off=(at-sunAt.xy)*vec2(aspect,1.);
-      float open=step(.99999,texture2D(depthMap,at).r)*inside.x*inside.y;
-      rays+=open*fade*exp(-9.*dot(off,off))*vec3(1.,.63,.34);
-      fade*=.955;
-      at+=way;
-    }
-    vec2 far=(coord-sunAt.xy)*vec2(aspect,1.);
-    sum+=rays*sunAt.z*.05*exp(-1.6*dot(far,far));
-  }
   gl_FragColor=vec4(sum,1.);
 }`,
   );
@@ -78,8 +61,6 @@ void main(){
     renderer.setRenderTarget(target);
     renderer.render(quad, ortho);
   };
-  const ahead = new T.Vector3(),
-    at = new T.Vector3();
   return (source, width, height) => {
     down.forEach((t, i) => {
       const w = Math.max(1, width >> (i + 2)),
@@ -91,10 +72,6 @@ void main(){
     u.frame.value = source.texture;
     u.depthMap.value = source.depthTexture;
     u.pixel.value.set(1 / width, 1 / height);
-    u.aspect.value = width / height;
-    const facing = camera.getWorldDirection(ahead).dot(sun);
-    at.copy(camera.position).addScaledVector(sun, 100).project(camera);
-    u.sunAt.value.set(at.x / 2 + 0.5, at.y / 2 + 0.5, T.MathUtils.smoothstep(facing, 0.35, 0.8));
     draw(bright, down[0]);
     for (let i = 1; i < steps; i++) {
       shrink.uniforms.frame.value = down[i - 1].texture;
