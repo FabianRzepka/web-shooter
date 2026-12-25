@@ -2965,6 +2965,23 @@ body:not(.hub) #topbar {
   color: white;
   background: #854535;
 }
+#modal .weaponRow .unload {
+  position: absolute;
+  right: 92px;
+  bottom: 5px;
+  height: 24px;
+  min-height: 0;
+  padding: 0 8px;
+  font: 700 13px barlow-condensed;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #d1d7da;
+  background: #242c31;
+}
+#modal .weaponRow .unload:hover {
+  color: #101416;
+  background: var(--gold);
+}
 .bare {
   text-align: center;
   margin: 52px auto;

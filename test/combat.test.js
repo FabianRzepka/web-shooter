@@ -195,3 +195,29 @@ test("K7 keeps full damage further than the Spark", () => {
   assert.ok(zoneDamage(arms[0].power, "body", 40, 0) < arms[0].power);
   assert.ok(arms[0].spread < arms[3].spread);
 });
+test("Calm single shots settle before the reset pause, bursts do not", () => {
+  const after = (g, gap, rounds) => {
+    const fx = impulseState();
+    for (let i = 0; i < rounds; i++) {
+      if (i) for (let t = 0; t < gap - 1e-9; t += 1 / 120) recover(fx, Math.min(1 / 120, gap - t));
+      impulse(fx, g.kick, 1, 0, 0.5, g);
+    }
+    return fx.bloom / g.bloom;
+  };
+  for (const i of [0, 1, 3, 4]) {
+    // Four aimed shots a second keep most of the accuracy of the first one.
+    assert.ok(after(arms[i], 0.25, 12) < 4.2, arms[i].name);
+    // Full fire still adds up round by round.
+    assert.ok(Math.abs(after(arms[i], arms[i].delay, 5) - 5) < 1e-6, arms[i].name);
+  }
+  // A burst that starts after a pause waits for the full reset.
+  const fx = impulseState(),
+    g = arms[0];
+  for (let i = 0; i < 3; i++) {
+    if (i) recover(fx, g.delay);
+    impulse(fx, g.kick, 1, 0, 0.5, g);
+  }
+  const bloom = fx.bloom;
+  recover(fx, g.reset);
+  assert.ok(Math.abs(fx.bloom - bloom) < 1e-9);
+});

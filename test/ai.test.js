@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  alertSight,
   deployment,
   hostile,
   notice,
@@ -228,4 +229,10 @@ test("a mercenary flanks in the open and does not track a hidden player forever"
   for (let i = 0; i < 420; i++) ai.update(b, 1 / 60);
   assert.equal(b.target, null);
   assert.ok(!b.alert);
+});
+
+test("alerted guards look 50 m out, the marksman 90 m, team matches keep 33 m", () => {
+  assert.equal(alertSight({ weaponIndex: 0 }), 50);
+  assert.equal(alertSight({ weaponIndex: 2 }), 90);
+  assert.equal(alertSight({ weaponIndex: 2, team: "red" }), 33);
 });

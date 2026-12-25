@@ -54,6 +54,9 @@ function profile(
     // Pause that restarts the recoil pattern. Rifles need a real break, so
     // quick bursts keep climbing instead of resetting to a perfect first shot.
     reset: kind === "Rifle" || kind === "SMG" ? 0.32 : 0.25,
+    // How fast the spread of a single shot settles before that pause, per
+    // second. Four calm shots a second stay accurate, see movement.js.
+    settle: (kind === "Pistol" ? 3 : 2) * rad,
     // Distance with full damage before falloff, and the damage share left at
     // 60 m and from 100 m on.
     fullRange: 25,
@@ -67,6 +70,8 @@ function profile(
     raise: 1,
     // Spread penalty for firing on the move without aiming.
     hipMove: 1,
+    // Spread penalty for walking, aimed or not.
+    steady: 1,
   };
 }
 export const arms = [

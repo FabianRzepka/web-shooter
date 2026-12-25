@@ -417,7 +417,9 @@ const guards = Array.from(
       start = backupPosts[i - alarmCount];
     const raider = i >= posts.length && i < patrolCount;
     const [x, z] = route?.[0] ?? start ?? posts[i] ?? [0, 0];
-    return { ...enemy(scene, i, raider), x, z, i, route, raider, start };
+    // Close quarters: every second guard of the bunker carries the SMG.
+    const look = locationAt(x, z)?.id === "bunker" && i % 2 ? { gun: 4 } : {};
+    return { ...enemy(scene, i, raider, look), x, z, i, route, raider, start };
   },
 );
 let bots = guards;
@@ -1732,6 +1734,7 @@ function weaponChanged() {
   aim = false;
   fx.lag = fx.recoil = fx.rise = fx.tap = fx.yaw = fx.hold = 0;
   fx.bloom = fx.series = fx.wait = fx.side = fx.step = 0;
+  fx.since = Infinity;
   fx.flash = 0;
   flashPending = false;
   reload = 0;
@@ -4269,6 +4272,8 @@ modal.onclick = (e) => {
   if (mode === "bag" && a === "sort") return inventoryAction(a, b.dataset.dest);
   if (mode === "bag" && e.ctrlKey && b.dataset.item)
     return inventoryAction("fast", { ...b.dataset });
+  if (mode === "bag" && a === "unloadGun")
+    return inventoryAction(a, { item: b.dataset.gun });
   if (a === "play") return loot?.global && mode === "bag" ? stepBack() : mode === "bag" ? leaveBag() : play();
   if (a === "leaveRange" && practice) {
     setPractice(false);

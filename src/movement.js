@@ -110,8 +110,15 @@ export function impulseState() {
     series: 0,
     side: 0,
     step: 0,
+    // Seconds since the last shot, and whether that one stood alone.
+    since: Infinity,
+    single: false,
   };
 }
+// A shot this many cycles after the last one counts as a single shot. Its
+// spread starts to settle at once, while a burst waits for the reset pause.
+export const singleGap = 1.5;
+export const singleCalm = 0.16;
 // Random share added to each round of a recoil pattern.
 export const patternJitter = 0.6;
 // A brief impulse with a smooth, frame-independent return.
@@ -152,6 +159,9 @@ export function impulse(
     );
   }
   fx.step++;
+  fx.single = fx.since > singleGap * (gun.delay ?? 0);
+  fx.settle = gun.settle ?? 0;
+  fx.since = 0;
   // Ease the camera into each new angle without displacing the HUD.
   fx.lag = fx.rise - fx.recoil;
   // Let part of each kick relax immediately, even at the sustained climb limit.
@@ -182,11 +192,16 @@ export function recover(fx, dt) {
   fx.lag *= Math.exp(-50 * dt);
   fx.recoil = fx.rise - fx.lag;
   const settle = Math.max(0, dt - fx.wait);
+  // Only the part of this step past the calm, and before the full reset.
+  const calm = fx.single
+    ? Math.max(0, Math.min(dt, fx.wait) - Math.max(0, singleCalm - fx.since))
+    : 0;
+  fx.since += dt;
   fx.wait = Math.max(0, fx.wait - dt);
   // A pause in fire starts the pattern again from the first round.
   if (!fx.wait) fx.step = 0;
   if (!fx.bloom) fx.series = 0;
-  fx.bloom = Math.max(0, fx.bloom - (settle * Math.PI) / 30);
+  fx.bloom = Math.max(0, fx.bloom - (settle * Math.PI) / 30 - calm * fx.settle);
   for (const k of ["ready", "flash", "swap"]) fx[k] = Math.max(0, fx[k] - dt);
 }
 
@@ -532,7 +547,7 @@ export function spreadRadius(gun, fx, speed, ads, crouch, air, turn = 0) {
       (1 - 0.45 * ads);
   return (
     base *
-    (1 + (0.8 + 1.4 * hip * (gun.hipMove ?? 1)) * Math.min(speed / 7, 1)) *
+    (1 + (0.8 * (gun.steady ?? 1) + 1.4 * hip * (gun.hipMove ?? 1)) * Math.min(speed / 7, 1)) *
     (1 + 0.9 * hip * Math.min(turn / 6, 1)) *
     (1 - 0.3 * crouch) *
     (air ? 2.5 + 1.5 * hip : 1)

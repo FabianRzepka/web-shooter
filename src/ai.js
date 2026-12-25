@@ -22,6 +22,9 @@ export function deployment(rng = Math.random) {
     ),
   };
 }
+// How far a fighter on alert looks for the opponent. The rifle with a scope
+// reaches across the open ground. Team matches keep their own distance.
+export const alertSight = (b) => (b.team ? 33 : b.weaponIndex === 2 ? 90 : 50);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const location = (b) => b.root.position;
 export function hostile(a, b) {
@@ -136,7 +139,7 @@ export function tactics(
       if (t.hp <= 0 || !hostile(b, t)) continue;
       if (b.target && b.lock > 0 && b.target !== t) continue;
       const at = location(t);
-      const range = b.alert ? 33 : b.raider ? 26 : 22;
+      const range = b.alert ? alertSight(b) : b.raider ? 26 : 22;
       const d = (at.x - q.x) ** 2 + (at.z - q.z) ** 2 + (at.y - q.y) ** 2;
       // A distant, silent opponent behind a patrol is not instantly spotted.
       if (!b.alert && d > 8 * 8) {

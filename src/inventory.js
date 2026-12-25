@@ -477,6 +477,7 @@ function equippedSlot(p, name) {
  ${dots(p.mods[i])}
  ${id ? "<b>" + p.ammo[i] + " / " + spare(p, i) + "</b>" : ""}</button>
  ${attachmentRow(p, i)}
+ ${id && p.ammo[i] > 0 && Number.isFinite(p.ammo[i]) ? '<button class="unload" data-act="unloadGun" data-gun="' + id + '" title="Take the magazine out. It goes to a free magazine slot, else to the backpack">Unload</button>' : ""}
  ${id ? '<button class="unstrap" data-act="unstrap" data-slot="' + name + '" title="Move to pack">×</button>' : ""}</div>`;
 }
 // The operator and the items that missions ask for, for the tiles below.
