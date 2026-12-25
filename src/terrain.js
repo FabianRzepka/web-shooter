@@ -140,6 +140,66 @@ export function elevation(x, z) {
     : heights[k + stride + 1] * (u + v - 1) + b * (1 - v) + c * (1 - u);
 }
 
+// Rise per metre of the terrain triangle under a point, uphill along x and z.
+export function gradient(x, z, out) {
+  x += groundWidth / 2;
+  z += groundDepth / 2;
+  out.x = out.z = 0;
+  if (x < 0 || z < 0 || x >= groundWidth || z >= groundDepth) return out;
+  const i = Math.floor(x),
+    j = Math.floor(z);
+  const k = j * stride + i;
+  const b = heights[k + 1],
+    c = heights[k + stride];
+  if (x - i + z - j <= 1) {
+    out.x = b - heights[k];
+    out.z = c - heights[k];
+  } else {
+    out.x = heights[k + stride + 1] - c;
+    out.z = heights[k + stride + 1] - b;
+  }
+  return out;
+}
+// Nobody walks up ground steeper than this, 45 degrees.
+export const steepest = 1;
+const incline = { x: 0, z: 0 };
+export function tooSteep(x, z) {
+  gradient(x, z, incline);
+  return Math.hypot(incline.x, incline.z) > steepest;
+}
+// Turn a step that leads up a steep face along its foot. `v.y` is the height of
+// the boots, so a jump cannot land higher on the face than it reaches.
+export function climb(v, dx, dz, out) {
+  // The grass on the bunker lies a centimetre above the edge of its roof.
+  const ease = v.y > elevation(v.x, v.z) + 0.001 ? 0.02 : 0.0001;
+  for (let i = 0; i < 3; i++) {
+    const x = v.x + dx,
+      z = v.z + dz;
+    if (elevation(x, z) <= v.y + ease || !tooSteep(x, z)) {
+      out.x = dx;
+      out.z = dz;
+      return out;
+    }
+    const uphill =
+      Math.max(0, dx * incline.x + dz * incline.z) /
+      (incline.x ** 2 + incline.z ** 2);
+    dx -= uphill * incline.x;
+    dz -= uphill * incline.z;
+  }
+  out.x = out.z = 0;
+  return out;
+}
+const slideSpeed = 3.6;
+// Boots on a steep face slip down it. Returns the step for this tick or null.
+export function slip(v, dt, out) {
+  if (Math.abs(v.y - elevation(v.x, v.z)) > 0.001 || !tooSteep(v.x, v.z))
+    return null;
+  const k = (-slideSpeed * dt) / Math.hypot(incline.x, incline.z);
+  out.x = k * incline.x;
+  out.z = k * incline.z;
+  return out;
+}
+
 // The height that carries plants, which also grow on the roof of the bunker.
 export const surface = (x, z) => (onRoof(x, z) ? top : elevation(x, z));
 
