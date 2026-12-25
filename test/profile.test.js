@@ -25,7 +25,7 @@ const newer = () => {
 
 test("A save with things from another build loads and keeps everything this one knows", () => {
   const account = load(newer());
-  assert.deepEqual(account.kit.quickSlots, ["bandage", "med", "armor"]);
+  assert.deepEqual(account.kit.quickSlots, ["bandage", ...quickItems.filter((id) => id !== "bandage")]);
   assert.deepEqual(account.kit.bag, ["coin"]);
   assert.deepEqual(account.kit.pockets, []);
   assert.deepEqual(account.kit.mags, []);
