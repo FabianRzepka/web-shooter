@@ -395,7 +395,7 @@ They sell at full value, but the bulk sale leaves them alone. Opened crates are 
 | Sealed / Military crates | — | 1.13 / 0.18 |
 | Golden keys | 0.09 | 0.09 |
 
-The 13% more is mostly the graphics card, and it gets spent in the base. The current map draws 35 containers and has a gold zone. A full clear holds about 154,000 cr of valuables, 0.36 graphics cards and 1.13 Sealed and 0.15 Military crates (30,000 raids, without the safe, opponents and the sealed room). A successful average raid takes only a part of the map. The CPU chance in supply crates went from 13% to 10% to make room.
+The 13% more is mostly the graphics card, and it gets spent in the base. The current map draws 35 containers and has a gold zone in 35% of the raids. A full clear holds about 151,000 cr of valuables, 0.34 graphics cards and 1.02 Sealed and 0.13 Military crates (30,000 raids, without the safe, opponents and the sealed room). A successful average raid takes only a part of the map. The CPU chance in supply crates went from 13% to 10% to make room.
 
 ## Skills and perks
 

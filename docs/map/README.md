@@ -29,7 +29,7 @@ Fabian found the old raid too easy: everything is close together, containers sta
 - A raid draws 35 containers from 74 places and lasts 720 seconds. The sealed room adds a crate and its case when the door opens.
 - There are 16 guards and three rivals. Rivals head for the exit after about 248 seconds.
 - The player enters at one of eight points. One of the two tunnels is open, drawn at random and independent of the start.
-- One of the three back rooms of the bunker is sealed and opens with a keycard. One location is the gold zone.
+- One of the three back rooms of the bunker is sealed and opens with a keycard. In 35% of the raids one location is the gold zone.
 - Nobody can climb ground steeper than 45 degrees (`steepest` in [terrain.js](../../src/terrain.js)).
 
 Loot values are in the [economy](../ECONOMY.md).
