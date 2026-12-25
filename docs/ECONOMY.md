@@ -55,7 +55,7 @@ Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, M
 | 18 | 12,580 | Echo suppressor |
 | 20 | 15,105 | SRR-200 |
 | 21 | 16,450 | Heavy vest |
-| 23 | 19,305 | Vertical grip, Zoom optic ×5.6 |
+| 23 | 19,305 | Vertical grip, Zoom optic ×6 |
 | 26 | 24,000 | K-3 helmet |
 | 28 | 27,405 | Green dot |
 | 30 | 31,030 | Military pack |
@@ -104,7 +104,7 @@ The tables cover each entry in `categories`. Shop level is the account level tha
 | Red dot | `reflex` | 12,000 | 1 | 1,200 | 165 |
 | Green dot | `greenDot` | 45,000 | 28 | 4,500 | — |
 | Scope ×2.0 | `scope` | 28,000 | 12 | 2,800 | 230 |
-| Zoom optic ×5.6 (SRR-200) | `zoomScope` | 36,000 | 23 | 3,600 | — |
+| Zoom optic ×6 (SRR-200) | `zoomScope` | 36,000 | 23 | 3,600 | — |
 | Vertical grip | `grip` | 24,000 | 23 | 2,400 | 90 |
 | Angled grip | `angle` | 14,000 | 6 | 1,400 | 95 |
 | Echo suppressor | `silencer` | 34,000 | 18 | 3,400 | 195 |

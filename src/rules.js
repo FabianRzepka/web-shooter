@@ -554,13 +554,13 @@ export const items = {
   // Clips onto the scope the sniper already has. The wheel switches between
   // the two steps while aiming, `zoom` is the stronger one.
   zoomScope: {
-    name: "Zoom optic ×5.6",
+    name: "Zoom optic ×6",
     icon: "zoomScope",
     grade: "violet",
     slot: "optic",
-    effect: "SRR-200 · Zoom ×3.5 / ×5.6 · Aim −10%",
-    steps: [3.5, 5.6],
-    bonus: { zoom: 5.6, adsSpeed: 0.9 },
+    effect: "SRR-200 · Zoom ×3.5 / ×6 · Aim −10%",
+    steps: [3.5, 6],
+    bonus: { zoom: 6, adsSpeed: 0.9 },
   },
   silencer: {
     name: "Echo suppressor",

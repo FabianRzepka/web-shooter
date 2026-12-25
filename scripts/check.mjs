@@ -927,9 +927,12 @@ try {
     assert.ok(await run(() => debugGame.state.actor.guns[2].parts.zoomScope.visible));
     // The HUD follows with the next frame.
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".fixedMark")).display === "none");
+    assert.equal(await page.locator(".steppedMark > g").count(), 4);
+    assert.ok(await page.locator(".steppedMark .crossing").isVisible());
+    assert.equal(await page.locator(".steppedMark circle").count(), 0);
     await page.mouse.wheel(0, -100);
-    await fovNear(10);
-    await powerShown("5.6×");
+    await fovNear(56 / 6);
+    await powerShown("6×");
     await page.mouse.wheel(0, 100);
     await fovNear(16);
     await powerShown("3.5×");
