@@ -116,7 +116,14 @@ import { daylight } from "./daylight.js";
 import { operatorDetail, restHidden } from "./detail.js";
 import { wallIndex, footprint, localRay, localPoint, pushOutside } from "./collision.js";
 import { createFalls } from "./falls.js";
-import { elevation, terrainDistance, terrainCollider } from "./terrain.js";
+import {
+  climb,
+  elevation,
+  slip,
+  terrainDistance,
+  terrainCollider,
+  tooSteep,
+} from "./terrain.js";
 import { createBlood } from "./blood.js";
 import {
   swapMod,
@@ -527,6 +534,7 @@ const ai = tactics(
   Math.random,
   [],
   () => way,
+  tooSteep,
 );
 raid.bunker.doors.watch(ai.nav.refresh);
 const teamAI = tactics(
@@ -1079,12 +1087,16 @@ function wallDistance(a, d, max, pad = 0) {
   }
   return max;
 }
+const footing = { x: 0, z: 0 };
 function move(v, dx, dz, r) {
-  const previousGround = groundAt(v);
+  const previousGround = groundAt(v),
+    startX = v.x,
+    startZ = v.z;
   if (practice) {
     v.x = clamp(v.x + dx, -8, 8);
     v.z = clamp(v.z + dz, 17.8, 24);
   } else {
+    if (world === raid) ({ x: dx, z: dz } = climb(v, dx, dz, footing));
     withinSector(v, dx, dz, r);
     if (match && (v !== pos || jump.grounded)) {
       v.y = arenaStep(v, r, nearby(v));
@@ -1118,6 +1130,12 @@ function move(v, dx, dz, r) {
   // crate and airborne heights independent of the slope underneath.
   if (world === raid) {
     let y = groundAt(v);
+    // A wall beside a steep face must not push anybody up the face.
+    if (y > Math.max(v.y, previousGround) + 0.001 && tooSteep(v.x, v.z)) {
+      v.x = startX;
+      v.z = startZ;
+      y = previousGround;
+    }
     // The ground drops to the floor right behind the edge of the bunker roof.
     if (y < v.y - 0.02)
       for (const w of nearby(v))
@@ -1560,7 +1578,7 @@ function animate(ms) {
       actor.animate(time, gait, {
         slope: playerSlope,
         air: !jump.grounded,
-        runningJump: jump.runningJump,
+        flight: jump.flight,
         reload: magazineProgress(),
         bolt: boltProgress(),
         pitch: pitch + fx.recoil,
@@ -2352,6 +2370,8 @@ function searchStep(dt) {
   if (loot.fx) loot.fx.visible = stocked(loot);
   renderBag();
 }
+// Whether the last step on a steep face went anywhere, see slip().
+let slipped = true;
 const pressed = keys,
   noKeys = new Set();
 function step(dt) {
@@ -2436,7 +2456,7 @@ function step(dt) {
     .normalize()
     .multiplyScalar(speed * (supply ? perk(p, "careWalk") : 1) * (account.inRaid ? loadPace(p) : 1));
   if (jump.grounded && gait.stairs)
-    target.multiplyScalar(stairPace(gait, target, !!match));
+    target.multiplyScalar(stairPace(gait, target));
   velocity.lerp(
     target,
     1 -
@@ -2457,6 +2477,12 @@ function step(dt) {
   if (jump.grounded)
     running = T.MathUtils.damp(running, sprint && (dz || dx) ? 1 : 0, 11, dt);
   const oldY = pos.y;
+  const slide =
+    world === raid && !practice && jump.grounded
+      ? slip(pos, dt, { x: 0, z: 0 })
+      : null;
+  // No chain of jumps up a face. Wedged against a wall the operator can jump.
+  if (slide && slipped) jump.pending = 0;
   if (jump.grounded) jump.takeoffSpeed = velocity.length();
   let floor = groundAt(pos),
     support = null;
@@ -2495,7 +2521,13 @@ function step(dt) {
     }
   const oldX = pos.x,
     oldZ = pos.z;
-  move(pos, velocity.x * dt, velocity.z * dt, 0.328);
+  if (slide && jump.grounded) {
+    move(pos, velocity.x * dt + slide.x, velocity.z * dt + slide.z, 0.328);
+    slipped = Math.hypot(pos.x - oldX, pos.z - oldZ) > 0.01 * dt * 60;
+  } else {
+    move(pos, velocity.x * dt, velocity.z * dt, 0.328);
+    slipped = true;
+  }
   trackStairs(gait, flightAt(pos), pos, jump.grounded, dt);
   const stepped = advanceGait(
     gait,

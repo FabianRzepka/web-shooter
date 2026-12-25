@@ -11,9 +11,10 @@ export function jumpState() {
     liftTime: 0,
     takeoffY: null,
     recovery: 0,
-    runningJump: false,
     takeoffSpeed: 0,
     cameraLag: 0,
+    airTime: 0,
+    flight: 0,
   };
 }
 export function queueJump(j) {
@@ -36,7 +37,6 @@ export function vertical(
     // add speed during the ascent.
     v = 6.92;
     j.takeoffY = y;
-    j.runningJump = moving;
     j.liftTime = moving ? 0.19 : 0;
     j.grace = j.pending = 0;
     j.grounded = false;
@@ -68,8 +68,19 @@ export function vertical(
     v = 0;
     j.grace = 0.12;
     j.grounded = true;
-    j.runningJump = false;
-  } else j.grounded = false;
+    j.airTime = j.flight = 0;
+  } else {
+    // Share of the flight behind the operator, from the time left until the
+    // boots touch the floor below. A crate or a ledge underneath shifts it.
+    const first = j.grounded || !j.airTime;
+    j.grounded = false;
+    j.airTime = (first ? 0 : j.airTime) + dt;
+    const left = (v + Math.sqrt(v * v + 36 * Math.max(0, y - floor))) / 18;
+    const share = j.airTime / (j.airTime + left);
+    j.flight = first
+      ? share
+      : j.flight + (share - j.flight) * (1 - Math.exp(-22 * dt));
+  }
   // Let the operator rise in the frame before the camera catches up.
   j.cameraLag = Math.max(
     -0.09,

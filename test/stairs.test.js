@@ -10,19 +10,19 @@ test("Both flight orientations ease into climbing and preserve lateral speed", (
       const up = { x: 0, z: -speed * sign };
       const down = { x: 0, z: speed * sign };
       const factor = stairPace(gait, up);
-      assert.ok(factor > 0.47 && factor < stairPace(gait, down));
-      assert.ok(speed * stairPace(gait, down) < 3.5);
+      assert.ok(factor > 0.75 && factor < 0.9);
+      assert.equal(stairPace(gait, down), factor);
       assert.equal(stairPace(gait, { x: speed, z: 0 }), 1);
       assert.equal(stairPace({ ...gait, stairs: 0.5 }, up), (1 + factor) / 2);
     }
   }
 });
 
-test("Freight stairs preserve a distinct sprint without excessive cadence", () => {
+test("Every flight preserves a distinct sprint without excessive cadence", () => {
   for (const sign of [-1, 1]) {
     const gait = { flight: { sign }, stairs: 1 };
     const pace = (speed) =>
-      speed * stairPace(gait, { x: 0, z: -speed * sign }, true);
+      speed * stairPace(gait, { x: 0, z: -speed * sign });
     const walk = pace(4.13), sprint = pace(6.45);
     assert.ok(walk > 3 && walk < 4.13);
     assert.ok(sprint > 5 && sprint < 6.45 && sprint > 1.6 * walk);
