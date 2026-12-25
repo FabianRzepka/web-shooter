@@ -91,7 +91,7 @@ test("The menu and the level-up screen list what a level opens", () => {
     "Night Watch",
   ]);
   assert.deepEqual(ids(openedBetween(starter(), 2, 3)), ["badger"]);
-  assert.deepEqual(ids(openedBetween(starter(), 44, 45)), []);
+  assert.deepEqual(ids(openedBetween(starter(), 44, 45)), ["Gold Prestige"]);
   assert.deepEqual(ids(openedBetween(starter(), 6, 9)), [
     "spark",
     "lightVest",

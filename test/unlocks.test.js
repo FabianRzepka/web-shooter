@@ -43,7 +43,7 @@ const load = (saved) =>
 const [spark, kite, summit, ak, badger] = [0, 1, 2, 3, 4];
 
 const inBase = ({ kind }) => ["room", "stash", "decor"].includes(kind);
-test("Apart from the base no level opens two things and the gaps are known", () => {
+test("Apart from the base no level opens two things and the only gap is the last level", () => {
   const levels = unlocks
     .filter((entry) => !inBase(entry))
     .map(({ level }) => level)
@@ -52,7 +52,8 @@ test("Apart from the base no level opens two things and the gaps are known", () 
   const empty = [];
   for (let level = 2; level <= 50; level++)
     if (!levels.includes(level)) empty.push(level);
-  assert.deepEqual(empty, [45]);
+  // The base fills it with the golden operator.
+  assert.deepEqual(empty, [50]);
   assert.deepEqual(
     unlocks.filter(inBase).map((entry) => entry.level + " " + unlockKey(entry)),
     [
@@ -109,7 +110,7 @@ test("Skins count kills per gun and the pistol and sniper need fewer", () => {
 test("Forest Grid and Gold Prestige need a level and the kills of that gun", () => {
   for (const [name, level, many, few] of [
     ["Forest Grid", 25, 300, 150],
-    ["Gold Prestige", 50, 600, 300],
+    ["Gold Prestige", 45, 600, 300],
   ]) {
     const open = (level, kills, gun) => skinState(atLevel(level, kills), name, gun).open;
     assert.equal(open(level, { spark: many - 1 }, spark), false);
@@ -293,9 +294,13 @@ test("Next unlocks mix items with skins and clothes", () => {
     "patch:Wolf",
     "print:Skull",
     "outfit:Night Raid",
+    "skin:Gold Prestige",
     "patch:Skull",
-    "patch:Ace",
   ]);
+  assert.deepEqual(nextUnlocks(atLevel(49)).map(unlockKey), ["decor:statue"]);
+  // The last level still ends the level-up screen with a golden card.
+  const [last] = nextUnlocks(atLevel(49));
+  assert.deepEqual([describe(last).grade, describe(last).star], ["gold", true]);
   for (const { kind, id } of unlocks)
     if (kind === "skin") assert.ok(Object.hasOwn(patterns, id), id);
 });
@@ -307,10 +312,13 @@ test("The timeline marks every level as open, next or ahead", () => {
   assert.ok(now.slice(0, 19).every((state) => state === "open"));
   assert.equal(now[19], "next");
   assert.ok(now.slice(20).every((state) => state === "ahead"));
-  // Level 45 has no entry, so level 46 is the next one.
   const before = trackLevels(atLevel(44));
-  assert.deepEqual(before[44], { level: 45, entries: [], state: "ahead" });
-  assert.equal(before[45].state, "next");
+  assert.deepEqual(before[44].entries.map(unlockKey), ["skin:Gold Prestige"]);
+  assert.equal(before[44].state, "next");
+  assert.equal(before[45].state, "ahead");
+  assert.ok(before.every(({ entries }) => entries.length > 0));
+  assert.deepEqual(before[49].entries.map(unlockKey), ["decor:statue"]);
+  assert.equal(trackLevels(atLevel(49))[49].state, "next");
   assert.equal(before[0].entries.length > 1, true);
   // What a profile already owns counts as open.
   const owner = atLevel(19);
