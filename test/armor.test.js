@@ -64,7 +64,7 @@ for (const [id, n] of [
       const mass = weight(next);
       for (let i = 1; i <= n; i++) {
         const action = beginSupply(next, "armor");
-        assert.equal(tickSupply(next, action, 1.59), "active");
+        assert.equal(tickSupply(next, action, 1.99), "active");
         assert.equal(protection(next), (i - 1) * 26);
         assert.equal(tickSupply(next, action, 0.01), "complete");
         assert.equal(tickSupply(next, action, 3), "cancelled");

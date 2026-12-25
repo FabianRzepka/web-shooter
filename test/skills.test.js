@@ -41,6 +41,17 @@ import { classes, classKit } from "../src/tdm.js";
 const at = (level) => Object.assign(starter(100000), { xp: levelStart(level) });
 const withPerks = (perks) => Object.assign(fresh(), { perks });
 
+test("A plate takes 2 s and 1.7 s with Plate carrier", () => {
+  const time = (perks) => {
+    const p = Object.assign(withPerks(perks), { armor: 1, worn: { vest: "vestHP26" } });
+    const action = beginSupply(p, "armor");
+    assert.equal(action.error, undefined);
+    return action.duration;
+  };
+  assert.equal(time({}), 2);
+  assert.ok(Math.abs(time(perksOf({ ...at(20), skills: ["Plate carrier"] })) - 1.7) < 1e-9);
+});
+
 test("Points follow the level and the tree opens step by step", () => {
   const account = at(4);
   assert.equal(skills.length, 18);

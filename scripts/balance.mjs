@@ -181,7 +181,7 @@ function botTrial(n, kit, raider) {
 }
 line("## Reaction window\n");
 line(
-  "At 10 m against a full heavy vest, Spark takes 900 ms and Ember 960 ms. An illustrative 250 ms reaction leaves 650 or 710 ms, enough to sprint about 3.5–3.8 m from rest on flat ground. A plate takes 1.6 s and a medkit takes 3 s. Reach cover first.\n",
+  "At 10 m against a full heavy vest, Spark takes 900 ms and Ember 960 ms. An illustrative 250 ms reaction leaves 650 or 710 ms, enough to sprint about 3.5–3.8 m from rest on flat ground. A plate takes 2 s and a medkit takes 3 s. Reach cover first.\n",
 );
 line(
   "Leg hits deal 40% for rifles, 50% for Kite and 80% for SRR-200. At 10 m Spark needs 15 leg hits and Ember 12, compared with 10 and 9 torso hits through three plates. In the 0–100 m sweep at 10 cm intervals, leg shots never beat heavy-vest torso shots.\n",

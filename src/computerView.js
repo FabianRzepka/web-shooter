@@ -252,10 +252,10 @@ function decorations(account, held) {
   return (
     '<p class="dkHint">They stand in the hall beside your rooms and take no place for a module.</p><div class="dkOffers dkDecor">' +
     Object.entries(decor)
-      .map(([id, { name, text, level, price, from, bonus }]) => {
+      .map(([id, { name, text, level, price, from }]) => {
         const state = decorState(account, id);
         return (
-          '<article class="violet" data-look="decor:' + id + '"><i></i><b>' + name + "</b><p" + (bonus ? ' class="bonus"' : "") + ">" + text + "</p>" +
+          '<article class="violet" data-look="decor:' + id + '"><i></i><b>' + name + '</b><p class="bonus">' + text + "</p>" +
           (state === "owned" ? "" : partList(from, held)) +
           (state === "owned"
             ? "<button disabled>" + icon("check") + "In your base</button>"
@@ -282,7 +282,7 @@ function market(account, now, held) {
   const { wanted, left } = offers,
     have = held(wanted);
   return (
-    '<div class="dkMarket"><div class="dkOffers">' +
+    '<div class="dkMarket"><div class="dkOffers" style="--n:' + offers.items.length + '">' +
     offers.items
       .map((id, i) => {
         const state = marketState(account, i, now),
@@ -332,7 +332,7 @@ function market(account, now, held) {
     ">" +
     (!left ? "Done" : have ? "Sell one · " + have + " in stash" : "None in stash") +
     "</button></div></div><footer><p>New offers in <b data-market-left>" +
-    waitText(marketLeft(now)) +
+    waitText(marketLeft(account, now)) +
     "</b></p></footer>"
   );
 }
@@ -373,5 +373,5 @@ export function tickDesktop(root, now, account) {
   if (rent) rent.textContent = waitText(rentLeft(account, now));
   root.querySelector("[data-clock]").textContent = time(now);
   const left = root.querySelector("[data-market-left]");
-  if (left) left.textContent = waitText(marketLeft(now));
+  if (left) left.textContent = waitText(marketLeft(account, now));
 }

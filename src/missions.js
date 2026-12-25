@@ -3,6 +3,7 @@
 // clock. The perks of finished contacts live in skills.js.
 import { addStack, baseId, count, items, removeUnit } from "./rules.js";
 import { locations } from "./locations.js";
+import { decorBonus } from "./decor.js";
 
 export const contacts = {
   relay: { name: "Relay", job: "Radio operator", color: "#7fe3cf" },
@@ -275,7 +276,9 @@ export function missionAt(account, key) {
     n = counters(tasks.n[id], m.goals);
   return {
     ...m,
-    ...taskPay[kind],
+    xp: taskPay[kind].xp,
+    // The golden operator in the base raises the credits.
+    credits: Math.round(taskPay[kind].credits * (1 + decorBonus(account, "taskPay"))),
     title: taskTitle(m),
     key,
     kind,

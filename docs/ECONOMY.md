@@ -229,7 +229,7 @@ The firing range gives no XP. Reloading the page during a raid loses the XP of t
 
 ## Missions
 
-The story has 36 missions from six contacts and pays 200–1,800 XP each, about 630 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Hash power* from Volt is a side mission that opens nothing: extract with a graphics card found in that raid, which the player keeps. Five more side missions belong to one location each: *Ward round* (Hospital), *Stocktaking* (Depot), *Night shift* (Works), *Inspection* (Barracks) and *Going under* (Bunker). Searches and kills count only there (`goal.at`). They pay 500 to 700 XP and 20,000 to 60,000 cr, and *Stocktaking* from Broker also gives one Bunker keycard, the only mission that pays with an item (`gives`). Four of the ten simple daily missions name a location too. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. A finished mission that nobody collected is paid when the list changes.
+The story has 36 missions from six contacts and pays 200–1,800 XP each, about 630 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Hash power* from Volt is a side mission that opens nothing: extract with a graphics card found in that raid, which the player keeps. Five more side missions belong to one location each: *Ward round* (Hospital), *Stocktaking* (Depot), *Night shift* (Works), *Inspection* (Barracks) and *Going under* (Bunker). Searches and kills count only there (`goal.at`). They pay 500 to 700 XP and 20,000 to 60,000 cr, and *Stocktaking* from Broker also gives one Bunker keycard, the only mission that pays with an item (`gives`). Four of the ten simple daily missions name a location too. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. The golden operator in the base raises the credits of both to 11,000 and 55,000 cr. A finished mission that nobody collected is paid when the list changes.
 
 All open missions move on at once. Kills, first searches of containers, healing and extractions count in raids only, not in TDM or on the firing range, and stay after death. Items are handed in from the stash, a few at a time. The rewards wait until the player collects them. The profile keeps everything in `account.missions`.
 
@@ -330,12 +330,14 @@ The computer sells them in the tab *Decorations*. They stand in the hall and giv
 
 | Decoration | Player level | Price | Parts | Bonus |
 |---|---:|---:|---|---|
-| Neon sign | 35 | 300,000 | 3 Power cells, 4 Copper wires | — |
+| Neon sign | 35 | 300,000 | 3 Power cells, 4 Copper wires | A fifth offer on the black market |
 | Gym corner | 38 | 400,000 | 6 Weapon parts | +2 kg without slowdown, +5 stamina |
-| Motorcycle | 41 | 550,000 | 8 Weapon parts, 6 Gun oil | — |
-| Golden operator | 50 | 1,500,000 | 3 Gold bars | — |
+| Motorcycle | 41 | 550,000 | 8 Weapon parts, 6 Gun oil | The black market changes every 2 h 30 min instead of 3 h |
+| Golden operator | 50 | 1,500,000 | 3 Gold bars | +10% credits from daily and weekly missions |
 
 They cost 2,750,000 cr together. The bonus of the gym adds to skills and contacts (`perksOf`): with Mule the limit is 24 kg instead of 22, with Hound the stamina is 120 instead of 115. TDM and the firing range use an operator without it.
+
+The other three bonuses never reach a raid (`decorBonus`). The motorcycle turns 8 rounds of the market a day into 9.6. The golden operator adds 1,000 cr to a daily and 5,000 cr to a weekly mission. With every one of them done that is 3,000 cr a day and 15,000 cr a week, 36,000 cr a week in total, so its credits alone pay back in about 42 weeks. Story missions and all XP stay the same.
 
 ### Drone
 
@@ -351,7 +353,7 @@ Every level has the same odds: 62% grey, 30% green, 7% blue, 0.9% violet and 0.1
 
 ### Look of the bunker
 
-The hall and the lamps follow the base level (`styles` in [baseScene.js](../src/baseScene.js)). Level 1 has bare bulbs and a dim hall, level 2 proper lamps and cables, level 3 bright tubes, fresh floor lines and the drone, level 4 clean panels on the walls and a clean floor. Level 5 clears the container and the crates behind the rooms for the golden rifle in its glass case, hangs banners on the hall walls and adds golden edges. The look changes no rule.
+The hall and the lamps follow the base level (`styles` in [baseScene.js](../src/baseScene.js)). Level 1 has bare bulbs and a dim hall, level 2 proper lamps and cables, level 3 bright tubes, fresh floor lines and the drone, level 4 a renewed hall: an even, light grey epoxy floor with its own light at the front (`front`, `edge`), light wall panels under a mint line of light, and no loose crates in front of the rooms or by the left wall. Level 5 keeps all of that, clears the container and the crates behind the rooms for the golden rifle in its glass case, hangs banners on the hall walls and adds golden edges. The look changes no rule.
 
 The paint of a room follows only its module (`tones`). Level 1 is raw concrete, level 2 has painted bands and a painted floor, level 3 has whole painted walls, golden edges and a glowing strip. The Credit rig follows its graphics cards. The first room has no module, so it follows the base level: raw at 1, bands at 2 and 3, the full color at 4 and 5. Benches and furniture are the same at every level.
 
@@ -361,11 +363,12 @@ The Decoder and damaged golden keys left the game on 25 December 2026. An older 
 
 ### Computer and black market
 
-The computer in room 1 has tabs with an overview of the base, the lifetime statistics (`account.stats`, counted since 25 December 2026), the safe case and the black market. Buying room 4 opens the market. It shows four offers for three hours, each sold once (`src/market.js`):
+The computer in room 1 has tabs with an overview of the base, the lifetime statistics (`account.stats`, counted since 25 December 2026), the safe case and the black market. Buying room 4 opens the market. It shows four offers for three hours, each sold once (`src/market.js`). The motorcycle shortens the round to 2 h 30 min (`marketEvery`), which brings new offers once at its purchase:
 
 - one lot of parts at their plain value: 3 Weapon parts, 3 Gun oil, 4 Copper wire, 3 Blood samples, 2 Antibiotics, 2 CPUs, 2 Optical lenses or a Power cell
 - two pieces of gear, weapons or attachments that the level has opened, 25% below the shop
 - one rare thing: Sealed crate 8,000 cr, Military crate 27,000 cr, Surgical kit 17,000 cr or Graphics card 38,000 cr
+- with the neon sign a second, different lot of parts. Bought during a round, the sign adds it at once and leaves the other offers as they are
 
 Keys and keycards never turn up, so raids keep them. The dealer also buys up to three pieces of one thing at 140% of its value: Old watch, Silver case, Secret documents, Operator tag or Hard drive. The market sells none of these, and nothing it sells brings a profit when sold on. A test checks both, crates included.
 
@@ -426,7 +429,7 @@ Skins and clothes cost nothing. A level or kills open them, and a locked one can
 | Amber Fade | 400 kills | 200 kills |
 | Frost Circuit | 500 kills | 250 kills |
 | Forest Grid | level 25 and 300 kills | level 25 and 150 kills |
-| Gold Prestige | level 50 and 600 kills | level 50 and 300 kills |
+| Gold Prestige | level 45 and 600 kills | level 45 and 300 kills |
 
 Kills count per gun, so each gun earns its own skins. For Forest Grid and Gold Prestige kills count from the first one, also below the level.
 
@@ -469,6 +472,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Fabian found the grouped unlocks too crowded, so each level after the first now opens one item, from the Combat knife at level 2 to the Golden key at level 32. TDM gives a little XP and weapon kills through cards that refill over time, so it cannot replace raids as the main source of XP.
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
+- **2026-12-25** — The neon sign, the motorcycle and the golden operator got a bonus: a fifth offer on the black market, rounds of 2 h 30 min instead of 3 h, and 11,000 / 55,000 cr instead of 10,000 / 50,000 cr for daily and weekly missions. Gold Prestige moved from level 50 to 45 with the same kills, because the last level left too little time to enjoy it. Level 50 keeps the golden operator. Level 4 of the base got a light floor and walls, since it looked almost like level 3.
 - **2026-12-25** — The level of the stash became the level of the base. It asks for rooms and changes the hall, which followed the player level before. The gym and the motorcycle, for a few hours a free part of stash levels 4 and 5, are for sale again with a neon sign and a golden statue, because nothing big was left to buy after level 30.
 - **2026-12-25** — The black market, statistics and stash rows per room arrived. Upgrades of modules ask for different parts, handguard modules for one Microchip instead of two, and guns, drives and documents got a use in the base. Rounds without a magazine from old saves, which the HUD counted but no slot showed, become magazines in the stash.
 - **2026-12-24** — Three skills were replaced after a play test: Mission sense by Scrounger, Appraiser by Mag work and Night shift by Big pockets. Saved trees keep the new ones in the same places. Raids no longer mark containers with mission items; the items carry a dot in the inventory.

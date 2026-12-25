@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buyDecor, decor, decorState } from "../src/decor.js";
+import { buyDecor, decor, decorBonus, decorState } from "../src/decor.js";
 import { newBase, readBase } from "../src/base.js";
 import { baseNeeds } from "../src/production.js";
 import { perksOf } from "../src/skills.js";
@@ -28,7 +28,7 @@ test("A decoration needs its level, its parts and credits", () => {
   assert.deepEqual(readBase({ ...newBase(), decor: ["sofa"] }, []).decor, []);
 });
 
-test("The gym adds to the plain operator, to Mule and to Hound, the rest only looks good", () => {
+test("The gym adds to the plain operator, to Mule and to Hound, the rest never reaches raids", () => {
   const account = Object.assign(starter(), { xp: levelStart(50) });
   const values = () => {
     const p = { perks: perksOf(account) };
@@ -45,6 +45,17 @@ test("The gym adds to the plain operator, to Mule and to Hound, the rest only lo
   account.missions.done.push(...story.filter(({ contact }) => contact === "hound").map(({ id }) => id));
   assert.deepEqual(values(), [24, 120]);
   assert.deepEqual(values(), [24, 120], "asking twice adds once");
+});
+
+test("Bonuses add up over the owned decorations only", () => {
+  const account = starter(),
+    all = () => ["offers", "marketMinutes", "taskPay"].map((name) => decorBonus(account, name));
+  assert.deepEqual(all(), [0, 0, 0]);
+  account.base.decor = ["neon"];
+  assert.deepEqual(all(), [1, 0, 0]);
+  account.base.decor = Object.keys(decor);
+  assert.deepEqual(all(), [1, 30, 0.1]);
+  assert.equal(decorBonus({}, "offers"), 0);
 });
 
 test("Decorations ask for things that exist", () => {

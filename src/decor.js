@@ -1,11 +1,19 @@
 // Decorations that the computer sells once the rooms are bought. They stand in
-// the hall, see baseScene.js. Only the gym also helps in raids: perksOf in
-// skills.js adds its `bonus`. No DOM here.
+// the hall, see baseScene.js. Each one has a small `bonus`: market.js reads `offers`
+// and `marketMinutes`, missions.js `taskPay`. Only the gym helps in raids, perksOf
+// in skills.js adds its values and never those of the others. No DOM here.
 import { progress } from "./ranks.js";
 import { missing, spend } from "./vault.js";
 
 export const decor = {
-  neon: { name: "Neon sign", text: "Outpost 07 in lights on the back wall", level: 35, price: 300000, from: { powerCell: 3, wire: 4 } },
+  neon: {
+    name: "Neon sign",
+    text: "A fifth offer on the black market",
+    level: 35,
+    price: 300000,
+    from: { powerCell: 3, wire: 4 },
+    bonus: { offers: 1 },
+  },
   gym: {
     name: "Gym corner",
     text: "+2 kg without slowdown and +5 stamina",
@@ -14,9 +22,26 @@ export const decor = {
     from: { weaponParts: 6 },
     bonus: { kg: 2, stamina: 5 },
   },
-  bike: { name: "Motorcycle", text: "A road bike on its own stand", level: 41, price: 550000, from: { weaponParts: 8, oil: 6 } },
-  statue: { name: "Golden operator", text: "You, twice as shiny", level: 50, price: 1500000, from: { bullion: 3 } },
+  bike: {
+    name: "Motorcycle",
+    text: "The black market changes 30 minutes sooner",
+    level: 41,
+    price: 550000,
+    from: { weaponParts: 8, oil: 6 },
+    bonus: { marketMinutes: 30 },
+  },
+  statue: {
+    name: "Golden operator",
+    text: "+10% credits from daily and weekly missions",
+    level: 50,
+    price: 1500000,
+    from: { bullion: 3 },
+    bonus: { taskPay: 0.1 },
+  },
 };
+// Sum of one bonus over the decorations of this base.
+export const decorBonus = ({ base }, name) =>
+  (base?.decor ?? []).reduce((sum, id) => sum + (decor[id].bonus[name] ?? 0), 0);
 export const readDecor = (saved) =>
   Object.keys(decor).filter((id) => Array.isArray(saved) && saved.includes(id));
 // "owned", "level", "items", "credits" or "open".
