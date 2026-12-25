@@ -319,6 +319,7 @@ import {
   settle as settlePin,
   clearSuppression,
   look,
+  woundDrain,
 } from "./suppression.js";
 const boot = $("boot");
 const tips = [
@@ -650,11 +651,13 @@ let audio,
   volume = prefs.loudness / 100;
 const pin = suppressionState();
 let pinShown = "";
-// Vignette, colour fringe, side smear and muffled hearing while pinned.
+// Vignette, corner blur, faint fringe, side smear and muffled hearing while
+// pinned; the colour drain follows low health instead.
 // Touches the DOM and audio only when the rounded values change.
 function paintPin() {
   const v = look(pin);
-  renderWorld.suppress(v.fringe, v.smear, v.dx, v.dy, v.drain);
+  const drain = mode === "play" || mode === "bag" ? woundDrain(p?.hp ?? 100) : 0;
+  renderWorld.suppress(v.fringe, v.smear, v.dx, v.dy, drain, v.chroma);
   const key = Math.round(v.vignette * 40) + ":" + Math.round(v.muffle * 20);
   if (key === pinShown) return;
   pinShown = key;
