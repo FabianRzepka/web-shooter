@@ -1215,6 +1215,8 @@ try {
       q = b.root.position;
     b.worn.helmet = "helmetHP15";
     q.set(1, 0, 23);
+    // A crouched guard would duck under the bullet.
+    b.duck = b.duckTime = 0;
     b.wait = 10;
     state.shots.push({
       position: q.clone().add({ x: 0, y: 1.62, z: 0.7 }),
@@ -1435,6 +1437,11 @@ try {
   await page.keyboard.press("Escape");
   await snap("classes");
   await click('[data-act="pickClass"][data-i="4"]');
+  // The first visit goes through the loading screen.
+  assert.ok(await page.isVisible("#boot"));
+  await page.waitForFunction(() =>
+    debugGame.state.mode === "play" && !document.querySelector("#boot").open,
+  );
   const own = await run(() => {
     const { p, bots } = debugGame.state;
     return { gun: p.index, bolt: p.mods[2].bolt, bots: bots.map((b) => b.weaponIndex) };
