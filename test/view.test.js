@@ -20,6 +20,14 @@ test("The field of view setting is horizontal on a 16:9 screen", () => {
   assert.equal(preferences({ fov: 90 }).fov, 90);
   assert.equal(preferences({ fov: 140 }).fov, 80);
 });
+test("Settings saved before the picture options existed keep their values", () => {
+  const old = { fov: 90, shadows: "Low", effects: "Off" };
+  const now = preferences(old);
+  for (const [id, value] of Object.entries(old)) assert.equal(now[id], value);
+  assert.deepEqual([now.farShadows, now.film, now.glow, now.rays, now.brightness], ["Far", true, true, "Soft", 100]);
+  assert.equal(preferences({ brightness: 300 }).brightness, 100);
+  assert.equal(preferences({ farShadows: "Off" }).farShadows, "Far");
+});
 test("A sight shows the same picture for every setting", () => {
   for (const [zoom, lens] of [
     [1.25, false],

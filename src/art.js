@@ -113,11 +113,12 @@ export const fabric = new T.MeshStandardMaterial({
   bumpScale: 0.0026,
   roughness: 0.8,
 });
-// Soft cool rim keeps the character readable against shaded scenery.
+// Soft cool rim keeps the character readable against shaded scenery. It is
+// twice as strong in the dusk of a raid, see mood.js.
 fabric.onBeforeCompile = (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace(
     "#include <opaque_fragment>",
-    "float rim = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0); outgoingLight += vec3(.059,.088,.106)*rim;\n#include <opaque_fragment>",
+    "float rim = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),3.0);\n#ifdef USE_FOG\nrim *= 1.+haze.amount;\n#endif\noutgoingLight += vec3(.059,.088,.106)*rim;\n#include <opaque_fragment>",
   );
   printCamo(shader);
 };
