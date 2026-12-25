@@ -229,6 +229,8 @@ Rooms open at levels 1, 4, 8, 12, 18 and 26 for 0, 50,000, 100,000, 170,000, 250
 
 Modules (one per room, 3 levels except the Credit rig): Crate bench (10 or 15 min), Workshop (12 min), Production bench (magazines and medical supplies, 8 min), Armor bench, Decoder, Credit rig. The first room holds the stash and the computer, so six modules compete for five rooms. On Fabian's wish (24 December) modules are bought in the shop first, for 20,000 to 80,000 cr, and then placed in a room. Prices are in `docs/ECONOMY.md`. A module can be swapped for another and keeps its level or cards. The Production bench joins the former Ammo press and Medical station, because they worked almost the same. The Decoder replaced the Comms room, so the fourth daily mission and the mission swap are gone. Time also passes while the game is closed.
 
+**Computer.** Since 25 December it is a desktop with the overview of the base, statistics and, from room 4, the black market. Numbers are in `docs/ECONOMY.md`.
+
 **Decoder.** One damaged key or keycard and one microchip become a working one in 30 minutes. Damaged ones drop more often than working ones, cannot open anything and stay useful without giving away where a card door or safe is. Start with a damaged golden key. Damaged keycards follow with the bunker and its doors. The drop chance is not set yet: check in `docs/ECONOMY.md` how many extra safes it opens before choosing it.
 
 **Credit rig.** Passive income that the player collects in the base. It needs graphics cards, which are found only in raids. Cards take the place of paid levels, so this module has none:

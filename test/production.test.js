@@ -7,6 +7,8 @@ import {
   crates,
   gradeOrder,
   installCard,
+  baseNeeds,
+  gunParts,
   jobsOf,
   nextUpgrade,
   readyModules,
@@ -55,6 +57,12 @@ test("Making things pays off for using them, never for selling them", () => {
         assert.ok(value(from) + price > sellPrice(id, 0.12), id);
         continue;
       }
+      // Data turns into experience, and no shop has a Surgical kit.
+      if (!out.length) continue;
+      if (!offer(starter(), id)) {
+        assert.ok(value(from) > sellPrice(id), id);
+        continue;
+      }
       const cost = value(from),
         shop = out.reduce((sum, x) => sum + offer(starter(), x).price, 0),
         sale = out.reduce((sum, x) => sum + sellPrice(x, 0.12), 0);
@@ -84,7 +92,7 @@ test("A job takes its materials, runs in real time and fills the stash", () => {
 
 test("Handguard modules wait for the last mission of Barrel", () => {
   const account = base("workshop");
-  account.stash.push(...Array(6).fill("weaponParts"), "gear", "gear");
+  account.stash.push(...Array(4).fill("weaponParts"), "gear", "lens", "lens");
   const state = () => choices(account, "workshop").find((x) => x.key === "rangeChip").state;
   assert.equal(state(), "mission");
   assert.equal(startJob(account, "workshop", "rangeChip", T0), false);
@@ -103,7 +111,7 @@ test("Handguard modules wait for the last mission of Barrel", () => {
 test("Levels add places and speed, and jobs wait for each other", () => {
   const account = base("production");
   assert.equal(nextUpgrade(account, "production").state, "items");
-  account.stash.push("weaponParts", "weaponParts", "weaponParts", "cpu", "cpu");
+  account.stash.push(..."wire wire wire blood blood blood".split(" "));
   const before = account.credits;
   assert.ok(upgradeModule(account, "production"));
   assert.equal(before - account.credits, 40000);
@@ -119,7 +127,7 @@ test("Levels add places and speed, and jobs wait for each other", () => {
   assert.ok(first.active && !second.active);
   // A clock moved back a year leaves the length of the work.
   assert.equal(jobsOf(account, "production", T0 - 365 * 24 * hour)[1].left, 2 * time);
-  account.stash.push("powerCell", "powerCell", "drive");
+  account.stash.push("powerCell", "surgicalKit");
   assert.ok(upgradeModule(account, "production"));
   assert.equal(nextUpgrade(account, "production"), null);
 });
@@ -271,4 +279,39 @@ test("Bulk sale leaves things for the base", () => {
   account.stash.push("gpu", "damagedKey", "sealedCrate", "militaryCrate", "coin");
   assert.deepEqual(spares(account).map(({ id }) => id), ["coin"]);
   assert.equal(finds.tools.gpu, 0.06);
+});
+
+test("The Armor bench strips guns and gives their attachments back", () => {
+  const account = base("armor");
+  account.stash.push("ak+scope+silencer", "knife");
+  const [choice, ...rest] = choices(account, "armor");
+  assert.equal(rest.length, 0);
+  assert.ok(choice.strip);
+  assert.ok(startJob(account, "armor", choice.key, T0));
+  assert.deepEqual(
+    takeJob(load(account), "armor", 0, T0 + 10 * minute).sort(),
+    ["scope", "silencer", "weaponParts", "weaponParts", "weaponParts"],
+  );
+  // A gun from the shop is worth far more than its parts.
+  for (const [id, n] of Object.entries(gunParts))
+    assert.ok(n * itemInfo("weaponParts").price < itemInfo(id).price / 4, id);
+});
+
+test("The Decoder turns drives into experience", () => {
+  const account = base("decoder");
+  account.stash.push("drive", "documents");
+  assert.equal(choices(account, "decoder").at(-1).state, "level");
+  assert.ok(startJob(account, "decoder", "drive", T0));
+  const back = load(account),
+    { xp } = back;
+  assert.equal(back.base.jobs.decoder[0].xp, 150);
+  assert.deepEqual(takeJob(back, "decoder", 0, T0 + hour), []);
+  assert.equal(back.xp, xp + 150);
+});
+
+test("The bulk sale leaves what the modules can use", () => {
+  const account = base("decoder");
+  account.base.owned = ["decoder"];
+  account.stash.push("cpu", "cpu", "cpu", "watch");
+  assert.deepEqual(spares(account, baseNeeds(account)).map(({ id }) => id), ["cpu", "watch"]);
 });

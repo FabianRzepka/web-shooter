@@ -184,3 +184,13 @@ test("Antibiotics heal and stop bleeding from the backpack", () => {
   assert.equal(beginSupply(p, "antibiotics", p.bag, 0).error, "Health full");
   assert.equal(sellPrice("antibiotics"), 5000);
 });
+test("A surgical kit restores full health and stops bleeding", () => {
+  const p = fresh();
+  Object.assign(p, { hp: 12, bleeding: true });
+  p.bag.push("surgicalKit");
+  const action = beginSupply(p, "surgicalKit", p.bag, 0);
+  assert.equal(action.duration, 5);
+  assert.equal(tickSupply(p, action, 4.9), "active");
+  assert.equal(tickSupply(p, action, 0.2), "complete");
+  assert.deepEqual([p.hp, p.bleeding, p.bag.length], [100, false, 0]);
+});

@@ -21,12 +21,14 @@ export const stashLevels = [
   { level: 30, price: 600000, cells: 243 },
 ];
 export const shelfCells = 18;
+// Every bought room adds a row to the stash.
+export const roomCells = STASH_COLUMNS;
 export const modules = {
   crate: { name: "Crate bench", text: "Opens sealed crates from raids", price: 20000 },
   workshop: { name: "Workshop", text: "Makes weapon attachments", price: 35000 },
-  production: { name: "Production bench", text: "Makes magazines and medical supplies", price: 25000 },
-  armor: { name: "Armor bench", text: "Repairs vests and helmets", price: 25000 },
-  decoder: { name: "Decoder", text: "Turns a damaged key into a working one", price: 60000 },
+  production: { name: "Production bench", text: "Makes magazines, medical supplies and surgical kits", price: 25000 },
+  armor: { name: "Armor bench", text: "Repairs vests and helmets, strips guns for parts", price: 25000 },
+  decoder: { name: "Decoder", text: "Repairs keys, turns drives and documents into XP", price: 60000 },
   // Runs on graphics cards instead of levels.
   rig: { name: "Credit rig", text: "Earns credits with graphics cards", price: 80000, cards: true },
 };
@@ -60,7 +62,8 @@ const goodJob = (job) =>
   between(job.time, 1, hour) &&
   Number.isFinite(job.ends) &&
   Array.isArray(job.out) &&
-  between(job.out.length, 1, 8) &&
+  between(job.out.length, job.xp ? 0 : 1, 8) &&
+  (job.xp === undefined || between(job.xp, 1, 1e4)) &&
   job.out.every((id) => typeof id === "string" && Object.hasOwn(items, id));
 const between = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
 
@@ -91,7 +94,7 @@ export function readBase(saved, stash) {
       base.jobs[id] = saved.jobs[id]
         .filter(goodJob)
         .slice(0, moduleLimit)
-        .map(({ key, time, ends, out }) => ({ key, time, ends, out }));
+        .map(({ key, time, ends, out, xp }) => ({ key, time, ends, out, ...(xp && { xp }) }));
   if (Number.isFinite(saved.rigSince)) base.rigSince = saved.rigSince;
   // Modules were free at first. What a player already used stays theirs.
   base.owned = Object.keys(modules).filter((id) =>
@@ -116,6 +119,7 @@ export function readBase(saved, stash) {
 
 export const stashCells = ({ base, skills }) =>
   Math.max(stashLevels[base.stash - 1].cells, base.kept) +
+  (base.rooms - 1) * roomCells +
   (skills?.includes("Extra shelf") ? shelfCells : 0);
 // The stash list carries its own limit, which drags and transfers respect.
 export const sizeStash = (account) =>
@@ -154,6 +158,7 @@ export function buyRoom(account) {
   if (state !== "open" || account.inRaid) return false;
   account.credits -= price;
   account.base.rooms++;
+  sizeStash(account);
   return true;
 }
 export function buyStash(account) {

@@ -6,6 +6,7 @@ import {
   packedGun,
   plateHP,
   spare,
+  pourable,
   itemInfo,
   baseId,
   count,
@@ -551,6 +552,14 @@ function magTiles(p) {
     return `<button class="pocket magSlot ${items[id].grade}" data-act="mag" data-mag="${k}" data-i="${k}" data-item="${id}" draggable="true"><i>${icon(items[id].icon)}</i><b class="qty rounds">${roundsIn(id)}</b></button>`;
   }).join("");
 }
+// Where the Combine button looks for magazines: on the operator, in the menu
+// also in the stash.
+export const magLists = (p, loot) => [
+  p.mags ?? [],
+  p.pockets ?? [],
+  p.bag,
+  ...(loot?.global ? [loot.loot] : []),
+];
 // Single cells for small things, next to the backpack and apart from it.
 function pocketTiles(p) {
   const most = 6;
@@ -590,7 +599,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0 } 
  <section class="kitPanel"><div class="equipmentRail"><h3>Equipment <small class="mass">${mass.toFixed(1)} / ${weightLimit(p)} kg ${meter(mass, weightLimit(p))}</small></h3>
  <div class="pair">${equippedSlot(p, "primary")}${equippedSlot(p, "sidearm")}</div>
  <div class="sockets">${["helmet", "pack", "vest"].map((k) => slot(p, k)).join("")}</div>
- <div class="hotbar magBar"><h3>Magazines <small>${(p.mags ?? []).length} / ${magSlots(p)}</small></h3>${slot(p, "pouch")}${magTiles(p)}</div>
+ <div class="hotbar magBar"><h3>Magazines <small>${(p.mags ?? []).length} / ${magSlots(p)}</small>${pourable(magLists(p, loot)).length ? '<button class="tidy" data-act="combineMags" title="Pour partial magazines together">Combine</button>' : ""}</h3>${slot(p, "pouch")}${magTiles(p)}</div>
  <div class="hotbar"><h3>Quick use</h3>${slot(p, "melee")}${quick}</div>
  </div><div class="packRail"><h3>Backpack <small>${used(p.bag)} / ${capacity(p)}</small>${sort("bag")}</h3>
  <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem")}</div>

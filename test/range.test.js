@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
-import { arms, compatible, FISTS, fresh, weapon } from "../src/rules.js";
+import { arms, compatible, FISTS, fresh, magOf, partialId, roundsIn, weapon } from "../src/rules.js";
 import { readProfile, starter } from "../src/profile.js";
 import { impulse, impulseState, recover } from "../src/movement.js";
 import { traceBoards } from "../src/targets.js";
@@ -103,7 +103,7 @@ test("v0.10 rifles migrate without losing optics, duplicated items or magazine a
   old.kit.worn.pack = "scout";
   const load = (obj) => readProfile({ getItem: () => JSON.stringify(obj) });
   const updated = load(old);
-  assert.deepEqual(updated.stash, ["spark", "spark+reflex+grip", "spark"]);
+  assert.deepEqual(updated.stash, ["spark", "spark+reflex+grip", "spark", "energy", partialId("energy", 11)]);
   assert.equal(updated.stashCells[3], updated.stash[1]);
   assert.deepEqual(updated.kit.bag, ["spark+silencer"]);
   assert.deepEqual(updated.kit.cells, updated.kit.bag);
@@ -111,16 +111,16 @@ test("v0.10 rifles migrate without losing optics, duplicated items or magazine a
   assert.equal(updated.kit.index, 0);
   assert.equal(updated.kit.mods[0].optic, "scope");
   assert.deepEqual(updated.kit.ammo, [17, 0, 0, 0, 0]);
-  assert.equal(updated.kit.reserve[0], 41);
+  assert.equal(updated.kit.reserve[0], 0);
   assert.deepEqual(load(updated), updated);
   old.kit.index = 5;
   old.kit.primary = 0;
   old.kit.mods[0] = { optic: "reflex" };
   old.kit.mods[4] = {};
-  const other = load(old).kit;
+  const { kit: other, stash } = load(old);
   assert.equal(other.index, FISTS);
   assert.equal(other.ammo[0], 11);
-  assert.equal(other.reserve[0], 47);
+  assert.equal(stash.reduce((n, id) => n + (magOf(id) ? roundsIn(id) : 0), 0), 47);
   assert.equal(other.mods[0].optic, "reflex");
 });
 test("Rifle recoil follows a fixed pattern and restarts after a pause", () => {

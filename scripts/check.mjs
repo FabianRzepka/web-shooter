@@ -164,6 +164,7 @@ try {
   await page.click("#career");
   await page.click(".tlPick button");
   assert.equal(await tab(), "shop");
+  await page.click("[data-tab=play]");
   await page.click("#career");
   await page.keyboard.press("Escape");
   assert.equal(await tab(), "play");
@@ -171,6 +172,18 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(await tab(), "play");
   assert.ok(await page.isVisible("#start"));
+  // Escape and the cross lead back through the windows, one at a time.
+  for (const id of ["base", "shop", "stash"]) await page.click("[data-tab=" + id + "]");
+  await click("#options");
+  await page.keyboard.press("Escape");
+  assert.equal(await tab(), "stash");
+  await page.click("#closeWindow");
+  assert.equal(await tab(), "shop");
+  await page.keyboard.press("Escape");
+  assert.equal(await tab(), "base");
+  await page.click("#closeWindow");
+  assert.equal(await tab(), "play");
+  assert.ok(await page.isHidden("#closeWindow"));
   // Missions: hand in from the stash, take the reward and see it in the profile.
   assert.equal(await page.locator("#daily button").count(), 3);
   const kept = await run(() => {
@@ -296,13 +309,27 @@ try {
       return stash.includes("goldKey") && !stash.includes("gpu") && base.cards === 1;
     }),
   );
+  // The computer: statistics, the black market of room 4 and back with Escape.
+  await page.click(".bsLabel[data-pick=computer]");
+  assert.equal(await page.locator(".dkRooms .mine").count(), 4);
+  await page.click(".dkIcons [data-app=stats]");
+  assert.equal(await page.locator(".dkGuns > div").count(), 5);
+  await run(() => (debugGame.state.account.credits += 1e5));
+  await page.click(".dkIcons [data-app=market]");
+  assert.equal(await page.locator(".dkOffers article").count(), 4);
+  await page.locator("[data-offer]").first().click();
+  assert.equal(await page.locator(".dkOffers .sold").count(), 1);
+  assert.ok(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).market.sold.length === 1));
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".desk").count(), 0);
+  assert.equal(await tab(), "base");
   // Handguard modules wait for the last mission of Barrel.
   await run(() => {
     const { account } = debugGame.state;
     account.base.rooms = 5;
     account.base.owned.push("workshop");
     account.base.modules[3] = "workshop";
-    account.stash.push(...Array(6).fill("weaponParts"), "gear", "gear");
+    account.stash.push(...Array(4).fill("weaponParts"), "gear", "lens", "lens");
   });
   await page.click("[data-tab=play]");
   await page.click("[data-tab=base]");
@@ -338,7 +365,7 @@ try {
   ), true);
   await run(() => {
     const { stash } = debugGame.state.account;
-    for (let i = 0; i < 108; i++) stash.push("coin");
+    for (let i = 0; i < 144; i++) stash.push("coin");
   });
   await page.click("[data-tab=shop]");
   await page.click("[data-category=Supplies]");

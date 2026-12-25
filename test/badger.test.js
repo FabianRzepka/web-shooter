@@ -75,7 +75,8 @@ test("Four-weapon saves keep empty hands and gain an SMG reserve pool", () => {
   const updated = load(old);
   assert.equal(updated.kit.index, FISTS);
   assert.deepEqual(updated.kit.ammo, [5, 12, 0, 7, 0]);
-  assert.deepEqual(updated.kit.reserve, [3, 0, 0, 0]);
+  assert.deepEqual(updated.kit.reserve, [0, 0, 0, 0]);
+  assert.deepEqual(updated.stash.map((id) => [items[id].magBase, items[id].rounds]), [["energy", 3]]);
   assert.equal(updated.kit.mods.length, arms.length);
   assert.equal(updated.kit.mods[0].optic, "reflex");
   assert.deepEqual(load(updated), updated);

@@ -354,7 +354,16 @@ export const items = {
   powerCell: { name: "Power cell", value: 9000, icon: "bolt", grade: "blue", width: 2, exclusive: true },
   watch: { name: "Old watch", value: 11000, icon: "clock", grade: "violet", exclusive: true },
   drive: { name: "Hard drive", value: 12000, icon: "chip", grade: "violet", exclusive: true },
-  surgicalKit: { name: "Surgical kit", value: 14000, icon: "med", grade: "violet", width: 2, exclusive: true },
+  surgicalKit: {
+    name: "Surgical kit",
+    value: 14000,
+    effect: "Full health, stops bleeding · Right-click to use",
+    heal: 100,
+    icon: "med",
+    grade: "violet",
+    width: 2,
+    exclusive: true,
+  },
   silverCase: { name: "Silver case", value: 16000, icon: "gem", grade: "violet", exclusive: true },
   documents: { name: "Secret documents", value: 20000, icon: "badge", grade: "gold", exclusive: true },
   // For the modules of the base.
@@ -700,6 +709,7 @@ const plainPerks = {
   bandage: 20,
   med: 50,
   antibiotics: 35,
+  surgicalKit: 100,
   bleed: 1,
   stopBleed: false,
   stamina: 100,
@@ -961,6 +971,14 @@ export function combineMags(list, mag = null) {
   }
   return changed;
 }
+// Rounds in every magazine for gun `i` outside of it, the fullest first.
+export const magRounds = (p, i = p.index) =>
+  [...(p.mags ?? []), ...carried(p)]
+    .filter((x) => arms[i] && magOf(x) === magazines[ammoPool(i)])
+    .flatMap((x) => Array(count(x)).fill(roundsIn(x)))
+    .sort((a, b) => b - a);
+// The magazine types with at least two partial ones to pour together.
+export const pourable = (lists) => magazines.filter((mag) => partMags(lists, mag) > 1);
 export const partMags = (lists, mag) =>
   lists.flat().filter((x) => items[x]?.magBase === mag).length;
 // The same over several lists, such as the magazine slots and the backpack. Full
@@ -1343,10 +1361,11 @@ export function tick(p, dt, distance) {
   return "play";
 }
 // Supplies that are used from the backpack or a container, not from a key.
-export const looseSupplies = ["repair", "antibiotics"];
+export const looseSupplies = ["repair", "antibiotics", "surgicalKit"];
 const stopsBleeding = (p, id) =>
   id === "bandage" ||
   id === "antibiotics" ||
+  id === "surgicalKit" ||
   (id === "med" && perk(p, "stopBleed"));
 export function supplyError(p, id, list, index) {
   if (id === "repair") {

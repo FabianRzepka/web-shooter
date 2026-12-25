@@ -18,8 +18,13 @@ export const recipes = {
     recipe("grip", 1, { weaponParts: 2, oil: 2 }, 2),
     recipe("scope", 1, { lens: 1, weaponParts: 2 }, 2),
     recipe("silencer", 1, { weaponParts: 3, oil: 3 }, 2),
-    ...["rangeChip", "quickChip", "stableChip"].map((id) => ({
-      ...recipe(id, 1, { weaponParts: 6, gear: 2 }),
+    // One Microchip each, and a second part that no other chip needs.
+    ...Object.entries({
+      rangeChip: { lens: 2 },
+      quickChip: { cpu: 2 },
+      stableChip: { powerCell: 2 },
+    }).map(([id, extra]) => ({
+      ...recipe(id, 1, { weaponParts: 4, gear: 1, ...extra }),
       price: 20000,
       mission: "masterpiece",
     })),
@@ -37,8 +42,15 @@ export const recipes = {
     recipe("ridge", 4, { weaponParts: 1 }),
     recipe("repair", 1, { weaponParts: 1, wire: 1 }, 2),
     recipe("armor", 3, { weaponParts: 2, wire: 1 }, 2),
+    // No shop has it.
+    recipe("surgicalKit", 1, { antibiotics: 2, blood: 2 }, 3),
   ],
-  decoder: [recipe("goldKey", 1, { damagedKey: 1, gear: 1 })],
+  // Data has no item at the end of the work: it pays out experience.
+  decoder: [
+    recipe("goldKey", 1, { damagedKey: 1, gear: 1 }),
+    { id: "drive", out: [], xp: 150, from: { drive: 1 } },
+    { id: "documents", out: [], xp: 300, from: { documents: 1 }, level: 2 },
+  ],
 };
 // Every crate holds one roll of the pool per item. `best` replaces the last
 // roll, so a Military crate always has something violet or gold.
@@ -87,10 +99,15 @@ export const recipeMission = (id) =>
 const minutes = { workshop: 12, production: 8, armor: 10, decoder: 30 };
 // Every level adds a place in the queue and makes the module faster.
 export const levelSpeed = [1, 0.9, 0.8];
-export const upgrades = [
-  { price: 40000, from: { weaponParts: 3, cpu: 2 } },
-  { price: 100000, from: { powerCell: 2, drive: 1 } },
-];
+// Every module asks for other parts, so none of them holds up the whole base.
+export const upgradePrices = [40000, 100000];
+export const upgradeParts = {
+  crate: [{ weaponParts: 3, oil: 2 }, { powerCell: 1, silverCase: 1 }],
+  workshop: [{ weaponParts: 3, oil: 3 }, { lens: 2, powerCell: 1 }],
+  production: [{ wire: 3, blood: 3 }, { powerCell: 1, surgicalKit: 1 }],
+  armor: [{ weaponParts: 3, wire: 3 }, { weaponParts: 5, tag: 2 }],
+  decoder: [{ cpu: 2, wire: 3 }, { cpu: 2, drive: 2 }],
+};
 export const places = (account, id) => moduleLevel(account, id);
 export function jobTime(account, id, key) {
   const p = { perks: perksOf(account) };
@@ -122,6 +139,12 @@ export function repairPrice(id) {
   const lost = itemInfo(intact(id)).price - itemInfo(id).price;
   return lost > 0 ? Math.max(500, Math.round((lost * repairShare) / 100) * 100) : 0;
 }
+// A stripped gun gives back its attachments too.
+export const gunParts = { kite: 1, badger: 2, spark: 2, ak: 3, summit: 4 };
+export function strip(id) {
+  const n = gunParts[items[id].base ?? id];
+  return n ? [...times(n, "weaponParts"), ...Object.values(items[id].mods ?? {})] : null;
+}
 // Everything a module could start: what it takes, how long it runs and why it
 // cannot start yet ("mission", "level", "items", "credits" or "queue").
 export function choices(account, id) {
@@ -130,8 +153,15 @@ export function choices(account, id) {
       ? Object.keys(crates).map((key) => ({ key, from: { [key]: 1 } }))
       : id === "armor"
         ? [...new Set(account.stash)]
-            .filter((key) => repairPrice(key))
-            .map((key) => ({ key, out: [intact(key)], from: { [key]: 1 }, price: repairPrice(key) }))
+            .filter((key) => repairPrice(key) || strip(key))
+            .map((key) => ({
+              key,
+              out: strip(key) ?? [intact(key)],
+              from: { [key]: 1 },
+              price: repairPrice(key),
+              strip: !!strip(key),
+            }))
+            .sort((a, b) => a.strip - b.strip)
         : (recipes[id] ?? []).map(({ id: key, ...rest }) => ({ key, ...rest }));
   return list.map(({ level = 1, price = 0, ...rest }) => ({
     ...rest,
@@ -167,7 +197,7 @@ export function jobsOf(account, id, now) {
 export function startJob(account, id, key, now, rng = Math.random) {
   const choice = choices(account, id).find((x) => x.key === key);
   if (account.inRaid || !running(account, id) || choice?.state !== "open") return false;
-  const { time, from, price, out } = choice,
+  const { time, from, price, out, xp } = choice,
     last = jobsOf(account, id, now).at(-1);
   pay(account, { from, price });
   account.base.jobs[id].push({
@@ -175,6 +205,7 @@ export function startJob(account, id, key, now, rng = Math.random) {
     time,
     ends: Math.max(now, last?.ends ?? 0) + time,
     out: out ?? rollCrate(key, rng),
+    ...(xp && { xp }),
   });
   return true;
 }
@@ -185,13 +216,15 @@ export function takeJob(account, id, index, now) {
   if (account.inRaid || !job?.ready || !stashFits(account, ...job.out)) return null;
   account.base.jobs[id].splice(index, 1);
   storeAll(account, job.out);
+  account.xp += job.xp ?? 0;
   return job.out;
 }
 
 export function nextUpgrade(account, id) {
   const level = moduleLevel(account, id),
-    next = modules[id].cards ? null : upgrades[level - 1];
-  if (!next || level >= moduleLimit) return null;
+    from = upgradeParts[id]?.[level - 1];
+  if (!from || level >= moduleLimit) return null;
+  const next = { price: upgradePrices[level - 1], from };
   return {
     ...next,
     level: level + 1,
@@ -224,6 +257,16 @@ export function installCard(account, now) {
   base.cards++;
   base.rigSince = now;
   return true;
+}
+// What the modules of the player may still use: enough for the biggest recipe or
+// the next level. The bulk sale leaves it alone.
+export function baseNeeds(account) {
+  const keep = {};
+  for (const id of account.base.owned)
+    for (const { from, mission } of [...(recipes[id] ?? []), nextUpgrade(account, id) ?? { from: {} }])
+      if (!mission || account.missions.done.includes(mission))
+        for (const [item, n] of Object.entries(from)) keep[item] = Math.max(keep[item] ?? 0, n);
+  return keep;
 }
 // Modules with something to collect.
 export const readyModules = (account, now) =>

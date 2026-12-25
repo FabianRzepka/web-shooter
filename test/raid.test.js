@@ -183,7 +183,7 @@ test("Long items occupy a full lane and cannot overflow a pack", () => {
   assert.ok(take("coin", 1, 6));
   assert.deepEqual(list, ["spark"]);
 });
-test("Stash lanes and reserve supplies survive a reload", async () => {
+test("Stash lanes survive a reload and loose rounds become magazines", async () => {
   const { storageGrid, rememberStorage } = await import("../src/profile.js");
   const account = starter();
   account.stash = ["summit", "gear"];
@@ -201,7 +201,8 @@ test("Stash lanes and reserve supplies survive a reload", async () => {
   rememberStorage(account);
   const loaded = readProfile({ getItem: () => JSON.stringify(account) });
   assert.deepEqual(storageGrid(loaded.stash).slice(9, 12), [0, 0, 0]);
-  assert.equal(operator(loaded).reserve[2], 4);
+  assert.equal(operator(loaded).reserve[2], 0);
+  assert.equal(loaded.stash.filter((id) => id === "ridge" || id.startsWith("ridge~")).length, 1);
 });
 
 test("The sight stays centred from either camera shoulder", () => {

@@ -113,7 +113,7 @@ The tables cover each entry in `categories`. Shop level is the account level tha
 | Tactical stock | `heavyStock` | 40,000 | 24 | 4,000 | — |
 | Light bolt | `quickBolt` | 40,000 | 28 | 4,000 | — |
 
-Handguard modules (Range chip `rangeChip`, Quick chip `quickChip`, Stable chip `stableChip`) are not for sale and never drop. The Workshop makes them after Barrel's mission Masterpiece (50 kills) for 6 Weapon parts, 2 Microchips and 20,000 cr. Their value of 70,000 cr only sets what they sell for, 7,000 cr.
+Handguard modules (Range chip `rangeChip`, Quick chip `quickChip`, Stable chip `stableChip`) are not for sale and never drop. The Workshop makes them after Barrel's mission Masterpiece (50 kills) for 4 Weapon parts, 1 Microchip, 20,000 cr and two more parts: Optical lenses for the Range chip, CPUs for the Quick chip and Power cells for the Stable chip. Their value of 70,000 cr only sets what they sell for, 7,000 cr.
 
 ### Supplies
 
@@ -263,7 +263,7 @@ Rooms and stash sizes open by level and are bought one after another in the Base
 | Decoder | 60,000 cr |
 | Credit rig | 80,000 cr |
 
-Rooms and stash sizes cost 2,080,000 cr together, all six modules 245,000 cr more. The module prices are a first proposal. The Extra shelf skill adds 18 cells to any stash.
+Rooms and stash sizes cost 2,080,000 cr together, all six modules 245,000 cr more. The module prices are a first proposal. Every bought room adds a row of 9 cells to the stash, 45 with all rooms. The Extra shelf skill adds 18 cells to any stash.
 
 - **Full stash.** The shop, transfers and "Store all" stop when the grid has no place for an item. After a raid the largest items go in first, and what does not fit stays in the backpack. Nothing is lost. A stash can hold more than its limit after a skill reset, when an attachment or a gun comes back in an exchange, or when supplies leave a shrunken quick slot. It then shows every item, gives them out and takes in nothing new.
 - **Older profiles** had an endless stash. They start with the smallest size that holds everything they own, at no cost. A profile with more than 243 cells of items keeps that space in `account.base.kept`.
@@ -277,16 +277,38 @@ Work runs in real time, also while the game is closed. Jobs of one module wait f
 |---|---:|---|
 | Crate bench | 10 / 15 min | opens a Sealed crate (3 items) or a Military crate (4 items) |
 | Workshop | 12 min | attachments from Weapon parts, Gun oil, Copper wire and Optical lenses, handguard modules after Masterpiece |
-| Production bench | 8 min | magazines, bandages, medkits, plates and repair kits |
-| Armor bench | 10 min | repairs a vest or helmet from the stash for 40% of the value it lost |
-| Decoder | 30 min | Damaged golden key + Microchip → Golden key |
+| Production bench | 8 min | magazines, bandages, medkits, plates and repair kits, at level 3 the Surgical kit (full health, stops bleeding, 5 s) |
+| Armor bench | 10 min | repairs a vest or helmet from the stash for 40% of the value it lost, strips a gun into 1 to 4 Weapon parts and gives its attachments back |
+| Decoder | 30 min | Damaged golden key + Microchip → Golden key; Hard drive → 150 XP; Secret documents → 300 XP from level 2 |
 | Credit rig | — | 2,000 / 3,500 / 5,000 cr per hour with 1 / 2 / 3 graphics cards, full after 8 hours |
 
 Every recipe costs more than the things sell for and, apart from the handguard modules that no shop has, less than in the shop, so making gear is useful but never a way to earn. The table is `recipes`.
 
-Levels 2 and 3 of a module cost 40,000 cr, 3 Weapon parts and 2 CPUs, then 100,000 cr, 2 Power cells and a Hard drive. Each adds a place in the queue, up to three, and shortens the work to 90% and 80%. In the Workshop and the Production bench they also open recipes. Volt takes 20% off crates. The Credit rig has no levels.
+Levels 2 and 3 of a module cost 40,000 cr and 100,000 cr with parts of its own, so no single part holds up the whole base (`upgradeParts`):
+
+| Module | Level 2 | Level 3 |
+|---|---|---|
+| Crate bench | 3 Weapon parts, 2 Gun oil | Power cell, Silver case |
+| Workshop | 3 Weapon parts, 3 Gun oil | 2 Optical lenses, Power cell |
+| Production bench | 3 Copper wire, 3 Blood samples | Power cell, Surgical kit |
+| Armor bench | 3 Weapon parts, 3 Copper wire | 5 Weapon parts, 2 Operator tags |
+| Decoder | 2 CPUs, 3 Copper wire | 2 CPUs, 2 Hard drives |
+
+Each level adds a place in the queue, up to three, and shortens the work to 90% and 80%. In the Workshop and the Production bench they also open recipes. Volt takes 20% off crates. The Credit rig has no levels.
 
 An installed graphics card stays in the rig. Installing another one, or taking the rig out of its room, pays out what it has earned so far.
+
+### Computer and black market
+
+The computer in room 1 opens a desktop with an overview of the base, the lifetime statistics (`account.stats`, counted since 25 December 2026) and the black market. Buying room 4 opens the market. It shows four offers for three hours, each sold once (`src/market.js`):
+
+- one lot of parts at their plain value: 3 Weapon parts, 3 Gun oil, 4 Copper wire, 3 Blood samples, 2 Antibiotics, 2 CPUs, 2 Optical lenses or a Power cell
+- two pieces of gear, weapons or attachments that the level has opened, 25% below the shop
+- one rare thing: Sealed crate 8,000 cr, Military crate 27,000 cr, Surgical kit 17,000 cr or Graphics card 38,000 cr
+
+Keys and keycards never turn up, so raids keep them. The dealer also buys up to three pieces of one thing at 140% of its value: Old watch, Silver case, Secret documents, Operator tag or Hard drive. The market sells none of these, and nothing it sells brings a profit when sold on. A test checks both, crates included.
+
+The bulk sale in the stash leaves enough parts for the biggest recipe and the next level of every owned module.
 
 ### Things for the base
 
@@ -383,10 +405,11 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Fabian found the grouped unlocks too crowded, so each level after the first now opens one item, from the Combat knife at level 2 to the Golden key at level 32. TDM gives a little XP and weapon kills through cards that refill over time, so it cannot replace raids as the main source of XP.
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
+- **2026-12-25** — The black market, statistics and stash rows per room arrived. Upgrades of modules ask for different parts, handguard modules for one Microchip instead of two, and guns, drives and documents got a use in the base. Rounds without a magazine from old saves, which the HUD counted but no slot showed, become magazines in the stash.
 - **2026-12-24** — Three skills were replaced after a play test: Mission sense by Scrounger, Appraiser by Mag work and Night shift by Big pockets. Saved trees keep the new ones in the same places. Raids no longer mark containers with mission items; the items carry a dot in the inventory.
 - **2026-12-24** — Handguard modules gave Weapon parts and Microchips a late use. They stay out of random loot, so Barrel's story is the only way to them.
 - **2026-12-24** — Modules started to work. Crates, graphics cards and damaged keys joined the loot. The first drop chances (Sealed crates worth 7,000 cr, more Military crates) raised the valuables of a map by 18%, so both were cut.
 - **2026-12-24** — The base opened and gave the stash a size. Rooms and stash levels are the first large use for credits besides gear.
 - **2026-12-24** — Missions, skills and 14 new valuables arrived. The new items took the place of some tokens and microchips. Valuables of a whole map without the safe went from about 137,000 to 145,000 cr with tags included, computed from simulated averages per container.
 
-After changing this system, run `node --test test/base.test.js test/production.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
+After changing this system, run `node --test test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

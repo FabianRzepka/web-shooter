@@ -1,6 +1,7 @@
 import {
   FISTS,
   spare,
+  magRounds,
   perk,
   plateHP,
   items,
@@ -203,6 +204,17 @@ export function gear(p, supply) {
     p.index === FISTS ? "" : spare(p) === Infinity ? "∞" : spare(p);
   const gun = arms[p.index],
     rounds = p.ammo[p.index];
+  // One mark per magazine, as high as it is full.
+  const marks = spare(p) === Infinity ? [] : magRounds(p),
+    look = p.index + ":" + marks.join();
+  if ($("mags").dataset.look !== look) {
+    $("mags").dataset.look = look;
+    $("mags").innerHTML =
+      marks
+        .slice(0, 6)
+        .map((n) => '<i style="--full:' + n / gun.capacity + '"></i>')
+        .join("") + (marks.length > 6 ? "<b>+" + (marks.length - 6) + "</b>" : "");
+  }
   $("ammo").dataset.level = !gun
     ? ""
     : rounds === 0

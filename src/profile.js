@@ -42,8 +42,13 @@ import {
   pocketAdd,
   pocketFits,
   pocketSlots,
+  magazines,
+  magCap,
+  partialId,
 } from "./rules.js";
 import { newCards, readCards } from "./cards.js";
+import { newStats, readStats } from "./stats.js";
+import { readMarket } from "./market.js";
 import { progress } from "./ranks.js";
 import { firstLevels, keepWorn, renamePatches, secondLevels } from "./unlocks.js";
 import { newMissions, readMissions } from "./missions.js";
@@ -71,6 +76,8 @@ export function starter(credits = 0) {
     xp: 0,
     cards: newCards(),
     kills: {},
+    stats: newStats(),
+    market: null,
     outfits: readOutfits(),
     missions: newMissions(),
     skills: [],
@@ -285,6 +292,8 @@ export function readProfile(storage) {
       .map((id) => [id, result.kills?.[id]])
       .filter(([, n]) => Number.isInteger(n) && n > 0),
   );
+  result.stats = readStats(result.stats);
+  result.market = readMarket(result.market);
   renamePatches(result);
   // Version 5 put conditions on skins and clothes, version 6 replaced single
   // colors with outfits and version 7 moved the clothes to earlier levels and
@@ -324,6 +333,17 @@ export function readProfile(storage) {
   // One reserve pool per magazine type; the SMG mag came later.
   if (kit.reserve) kit.reserve = Object.assign(fresh().reserve, kit.reserve);
   result.weaponsVersion = 2;
+  // Loose rounds from the time before magazines raised the number on the HUD but
+  // lay in no slot. They become magazines in the stash.
+  if (kit.reserve)
+    kit.reserve = kit.reserve.map((n, pool) => {
+      const mag = magazines[pool],
+        cap = magCap(mag);
+      let left = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+      for (; left >= cap; left -= cap) result.stash.push(mag);
+      if (left) result.stash.push(partialId(mag, left));
+      return 0;
+    });
   // Upgrade a previously unissued operator once. Stowing a pistol must not mint another.
   if (
     kit.primary == null &&

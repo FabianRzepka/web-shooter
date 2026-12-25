@@ -16,6 +16,7 @@ import {
   rigHours,
   rigRates,
   rigState,
+  roomCells,
   rooms,
   stashCells,
   stashLevels,
@@ -31,6 +32,9 @@ import {
   takeJob,
   upgradeModule,
 } from "./production.js";
+import { desktop, tickDesktop } from "./computerView.js";
+import { buyMarket, marketAt, marketLeft, marketOpen, marketRoom, nameOf as goodsName, sellWanted } from "./market.js";
+import { waitText } from "./cards.js";
 import { contacts, storyById } from "./missions.js";
 import { roomCentre } from "./baseScene.js";
 import { baseId, count, items, used } from "./rules.js";
@@ -39,7 +43,9 @@ import { icon } from "./hud.js";
 
 const n = (value) => value.toLocaleString("en-US");
 const floor = 2.42;
-let picked = "computer";
+let picked = "computer",
+  // The window on the desktop: null while the computer is off, "" with none open.
+  app = null;
 // 3:20 below an hour, 1 h 5 min above.
 export function clock(ms) {
   const s = Math.ceil(ms / 1000),
@@ -175,7 +181,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       '></button><svg aria-hidden="true"><path/></svg>' +
       (number === 1
         ? label("stash", "-1 3 -1.4", "Stash", used(account.stash) + " of " + stashCells(account) + " cells") +
-          label("computer", "1.9 2.6 0.6", "Computer", next.state === "done" ? "All rooms bought" : "Buy rooms", "mint")
+          label("computer", "1.9 2.6 0.6", "Computer", marketOpen(account) ? "Market · " + waitText(marketLeft(Date.now())) : "Turn on", "mint")
         : state === "mine"
           ? id
             ? moduleLabel(number, id)
@@ -221,12 +227,12 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
     const offer = nextRoom(account);
     return offer.state === "done"
       ? '<p class="bsNote">All six rooms are yours.</p>'
-      : deal(offer, "Room " + offer.number, "Space for one more module.", "room");
+      : deal(offer, "Room " + offer.number, "Space for one more module" + (offer.number === marketRoom ? ", the black market" : "") + " and " + roomCells + " more stash cells.", "room");
   };
   function computer() {
     const { rooms: owned } = account.base;
     return (
-      "<h3>Computer</h3><p>Buy rooms for the base. Each one holds a module.</p>" +
+      '<h3>Computer</h3><p>Statistics, the state of the base and the black market.</p><button class="primary" data-app="base">Turn on</button>' +
       '<ol class="bsRooms">' +
       rooms
         .map(({ level, price }, i) => {
@@ -281,7 +287,9 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       '<p class="bsNote">Raid loot that does not fit stays in your backpack.</p>'
     );
   }
-  const tile = (id) => '<span class="bsTile ' + items[id].grade + '" data-product="' + id + '"><i></i></span>';
+  // A gun with attachments shows its plain picture.
+  const tile = (id) =>
+    '<span class="bsTile ' + items[id].grade + '" data-product="' + (items[id].gun == null ? id : (items[id].base ?? id)) + '"><i></i></span>';
   const held = (id) =>
     account.stash.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
   const needs = (from) =>
@@ -305,9 +313,9 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
             '<div class="' +
             (job.ready ? "ready" : "") +
             '">' +
-            tile(crate ? job.key : job.out[0]) +
+            tile(jobTile(id, job)) +
             "<b>" +
-            (crate ? nameOf(job.key) : madeText(job.out)) +
+            madeOf(id, job) +
             '</b><small data-job="' +
             i +
             '">' +
@@ -325,6 +333,9 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
     );
   }
   const jobShare = (job) => (job.ready || job.active ? 1 - job.left / job.time : 0);
+  const jobTile = (id, job) => (id === "crate" || !job.out.length ? job.key : job.out[0]);
+  const madeOf = (id, { key, out, xp }) =>
+    id === "crate" ? nameOf(key) : xp ? nameOf(key) + " · " + xp + " XP" : madeText(out);
   const jobText = (id, job) =>
     job.ready
       ? id === "crate" ? "Ready to open" : "Ready"
@@ -335,15 +346,16 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
   function menu(id) {
     const list = choices(account, id);
     if (!list.length)
-      return '<p class="bsNote">Nothing to repair. Put damaged vests and helmets in the stash first.</p>';
+      return '<p class="bsNote">Nothing to do. Put damaged vests and helmets or spare guns in the stash.</p>';
     const crate = id === "crate";
     return (
       "<h4>" +
-      ({ crate: "Crates", armor: "Repair" }[id] ?? "Make") +
+      ({ crate: "Crates", armor: "Repair and strip", decoder: "Decode" }[id] ?? "Make") +
       (places(account, id) > account.base.jobs[id].length ? "" : "<em>Queue full</em>") +
       '</h4><div class="bsMenu">' +
       list
-        .map(({ key, out, from, price, level, time, state, mission }) => {
+        .map(({ key, out, from, price, level, time, state, mission, xp, strip }) => {
+          const verb = strip ? "Strip" : id === "armor" ? "Repair" : crate ? "Unlock" : xp ? "Decode" : "Make";
           const shown = out?.[0] ?? key,
             closed = state === "level" || state === "mission";
           return (
@@ -352,14 +364,16 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
             '">' +
             tile(id === "armor" ? key : shown) +
             "<b>" +
-            (id === "armor" ? items[key].name : crate ? nameOf(key) : madeText(out)) +
+            (id === "armor" ? items[key].name : crate ? nameOf(key) : madeOf(id, { key, out, xp })) +
             '</b><small>' +
             (closed
               ? icon("lock") +
                 (mission && state === "mission"
                   ? contacts[storyById.get(mission).contact].name + ": " + storyById.get(mission).title
                   : "Module level " + level)
-              : (id === "armor" ? "" : crate ? "<span>" + held(key) + " in stash</span>" : needs(from)) +
+              : (strip
+                  ? "<span>" + out.filter((x) => x === "weaponParts").length + " × Weapon parts</span>" + (out.at(-1) === "weaponParts" ? "" : "<span>+ attachments</span>")
+                  : id === "armor" ? "" : crate ? "<span>" + held(key) + " in stash</span>" : needs(from)) +
                 (price ? '<span class="' + (state === "credits" ? "short" : "") + '">' + credits(price) + "</span>" : "") +
                 "<span>" + minutesOf(time) + "</span>") +
             "</small>" +
@@ -369,8 +383,8 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
                 key +
                 '"' +
                 (state === "open" ? "" : " disabled") +
-                ' aria-label="' + (crate ? "Unlock " : id === "armor" ? "Repair " : "Make ") + nameOf(shown) + '">' +
-                ({ crate: "Unlock", armor: "Repair" }[id] ?? "Make") +
+                ' aria-label="' + verb + " " + nameOf(id === "armor" ? key : shown) + '">' +
+                verb +
                 "</button>") +
             "</div>"
           );
@@ -523,10 +537,11 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
           ? !!rigState(account, Date.now()).earned
           : id && jobsOf(account, id, Date.now()).map((job) => [job.ready, job.active]).join(),
       )
-      .join("|");
+      .join("|") + marketAt(account, Date.now())?.slot;
   let shownPhase, ticked;
   function tick() {
     if (phase() !== shownPhase) return draw();
+    if (app !== null) tickDesktop(root, Date.now());
     account.base.modules.forEach((id, i) => {
       const tag = id && root.querySelector('.bsLabel[data-pick="' + (i + 2) + '"]');
       if (!tag) return;
@@ -552,9 +567,10 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       });
   }
 
-  let shown;
+  let shown, shownApp;
   function draw() {
-    const scroll = root.querySelector(".bsPanel")?.scrollTop ?? 0;
+    const scroll = root.querySelector(".bsPanel")?.scrollTop ?? 0,
+      read = root.querySelector(".dkBody")?.scrollTop ?? 0;
     shownPhase = phase();
     const id = !choosing && moduleIn(picked);
     root.innerHTML =
@@ -564,15 +580,27 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       (picked === "computer" ? computer() : picked === "stash" ? stash() : moduleRoom(picked)) +
       "</aside>" +
       (id ? upgrade(id) : "") +
+      (app === null ? "" : desktop(account, app, Date.now(), { held, status: statusOf, roomDeal, deal })) +
       "</div>";
     fresh = null;
     paint(root.querySelector(".base"));
     if (shown === picked + "" + choosing) root.querySelector(".bsPanel").scrollTop = scroll;
     shown = picked + "" + choosing;
+    if (app && shownApp === app) root.querySelector(".dkBody").scrollTop = read;
+    shownApp = app;
     place();
   }
+  app = null;
   draw();
   return {
+    // Escape turns the computer off first, then leaves the list of modules.
+    back() {
+      if (app === null && !choosing) return false;
+      if (app === null) choosing = false;
+      app = null;
+      draw();
+      return true;
+    },
     // A module from the shop looks for its room: an empty one if there is any.
     offer(id) {
       const empty = account.base.modules.indexOf(null);
@@ -582,17 +610,34 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       root.querySelector('[data-module="' + id + '"]')?.focus({ preventScroll: true });
     },
     act(button) {
-      const { pick, buy, module, shop, stash: open, start, take, upgrade: raise, cash, card } = button.dataset,
+      const { pick, buy, module, shop, stash: open, start, take, upgrade: raise, cash, card, app: program, power, offer, wanted } = button.dataset,
         now = Date.now(),
         id = moduleIn(picked);
       if (open !== undefined) return openStash();
       if (shop) return openShop(shop);
-      if (pick) {
+      if (program !== undefined || power !== undefined) {
+        app = power === undefined ? program : null;
+        draw();
+        return root
+          .querySelector(app === null ? '.bsLabel[data-pick="computer"]' : app ? ".dkBody button:not(:disabled), .dkWindow header button" : ".dkIcons button")
+          ?.focus({ preventScroll: true });
+      }
+      if (offer !== undefined) {
+        const bought = buyMarket(account, +offer, now);
+        if (!bought) return;
+        changed("take", goodsName(bought));
+      } else if (wanted !== undefined) {
+        const paid = sellWanted(account, now);
+        if (!paid) return;
+        changed("cash", credits(paid));
+      } else if (pick) {
         choosing = false;
+        app = pick === "computer" && button.closest(".bsRoom") ? "base" : null;
         picked = isNaN(pick) ? pick : +pick;
       } else if (buy === "room") {
         if (!buyRoom(account)) return;
-        picked = fresh = account.base.rooms;
+        fresh = account.base.rooms;
+        if (app === null) picked = fresh;
         changed("buy");
       } else if (buy === "stash") {
         if (!buyStash(account)) return;
@@ -608,10 +653,11 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         if (!startJob(account, id, start, now)) return;
         changed("start");
       } else if (take !== undefined) {
-        const { key } = account.base.jobs[id][take] ?? {},
+        const { key, xp } = account.base.jobs[id][take] ?? {},
           out = takeJob(account, id, +take, now);
         if (!out) return changed("full");
-        changed(id === "crate" ? "open" : "take", madeText(out));
+        if (xp) changed("xp", xp);
+        else changed(id === "crate" ? "open" : "take", madeText(out));
         if (id === "crate") reveal(nameOf(key), out);
       } else if (raise) {
         if (!upgradeModule(account, raise)) return;
@@ -630,7 +676,9 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       draw();
       root
         .querySelector(
-          pick
+          app !== null
+            ? ".dkBody button:not(:disabled), .dkBar button"
+            : pick
             ? '.bsLabel[data-pick="' + pick + '"]'
             : focus[0] === "choose"
               ? "[data-module], [data-shop]"

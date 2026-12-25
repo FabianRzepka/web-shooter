@@ -1,7 +1,7 @@
 import { perk, supplyError, use } from "./rules.js";
 
 // No inventory changes until the final simulation step. Dropping this action cancels it.
-const paces = { med: "care", bandage: "care", antibiotics: "care", armor: "plate" };
+const paces = { med: "care", bandage: "care", antibiotics: "care", surgicalKit: "care", armor: "plate" };
 export function beginSupply(p, id, list = null, index = -1, container = null) {
   const error = supplyError(p, id, list, index);
   if (error) return { error };
@@ -12,7 +12,7 @@ export function beginSupply(p, id, list = null, index = -1, container = null) {
     container,
     elapsed: 0,
     duration:
-      { med: 3, armor: 1.6, bandage: 2, antibiotics: 2.5, repair: 6 }[id] *
+      { med: 3, armor: 1.6, bandage: 2, antibiotics: 2.5, surgicalKit: 5, repair: 6 }[id] *
       (paces[id] ? perk(p, paces[id]) : 1),
   };
 }

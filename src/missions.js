@@ -385,9 +385,10 @@ export function needs(account) {
   return list;
 }
 // Valuables the bulk sale may take. It leaves what missions still ask for and
-// what the base can use.
-export function spares(account) {
+// what the base can use, which callers pass as `base` (see baseNeeds).
+export function spares(account, base = {}) {
   const keep = needs(account);
+  for (const [id, n] of Object.entries(base)) keep[id] = Math.max(keep[id] ?? 0, n);
   return account.stash
     .map((id, i) => ({ id, i }))
     .filter(({ id }) => {

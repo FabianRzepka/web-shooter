@@ -86,6 +86,7 @@ import {
   carried,
   pocketFits,
   partMags,
+  pourable,
   addStack,
   baseId,
   quickItems,
@@ -150,6 +151,8 @@ import {
   showUnlocks,
   xpReport,
 } from "./career.js";
+import { baseNeeds } from "./production.js";
+import { countEvent, countMatch, countRaid } from "./stats.js";
 import { needs, record, renew, spares, waiting } from "./missions.js";
 import { missionList, missionReport, showDaily, showMissions } from "./missionView.js";
 import { contactPerks, freePoints, perksOf } from "./skills.js";
@@ -228,7 +231,7 @@ import { boom, hipFov, lookState, stepLook, turnLook, viewFov } from "./view.js"
 import { breathState, stepBreath } from "./breath.js";
 import { $, gear, resizeHud, mapDraw, icon, useSlotArt } from "./hud.js";
 
-import { inventory, bindInventory } from "./inventory.js";
+import { inventory, bindInventory, magLists } from "./inventory.js";
 import { studio } from "./inspect.js";
 import { prepareAtlas } from "./thumbnails.js";
 import { loadWeapons } from "./assets/weapons.js";
@@ -630,6 +633,7 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 window.onresize = () => {
+  placeClose();
   resize();
   if (mode === "base") page.resize();
 };
@@ -686,6 +690,7 @@ setInterval(() => {
 // Tell open missions what happened. Practice and team deathmatch do not count.
 function missionEvent(event) {
   if (practice || match) return;
+  countEvent(account, event);
   let ready = false;
   for (const m of record(account, event)) {
     stats.missions.add(m.key);
@@ -763,8 +768,22 @@ function openBase() {
         notify("Not enough space in the stash");
         return beep(150, 0.16, 0.05, "triangle", 110);
       }
+      if (what === "xp") {
+        const before = account.xp - text;
+        const party = cheer(
+          $("veil"),
+          before,
+          text,
+          openedBetween(account, progress(before).level, progress(account.xp).level),
+          { paint: paintItems, sound: levelSounds },
+        );
+        if (party) stopCount = party;
+        else levelSounds.prize();
+        notify("+" + text + " XP");
+      }
       save();
       displayKit();
+      if (what === "xp") return;
       if (what === "buy") levelSounds.prize();
       else if (what === "take" || what === "cash") {
         notify((what === "cash" ? "+" + text : text + " • In your stash"));
@@ -2621,7 +2640,80 @@ function markTab() {
   for (const button of document.querySelectorAll("#topbar [data-tab]"))
     if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
+  queueMicrotask(track);
 }
+// The windows of the menu that led to the current one. Going back shows them
+// again one by one. Raids have no trail: every window there leads to the raid.
+const visited = [];
+let screen = "play";
+const menuScreen = () =>
+  mode === "menu"
+    ? (wardrobe?.view ?? "play")
+    : mode === "bag"
+      ? loot?.global && "stash"
+      : mode === "options" || mode === "guide"
+        ? menuOrigin === "menu" && "options"
+        : mode === "classes"
+          ? !match && mode
+          : ["map", "shop", "ranks", "missions", "skills", "base"].includes(mode) && mode;
+function track() {
+  placeClose();
+  const now = menuScreen();
+  if (now === screen) return;
+  const seen = visited.indexOf(now);
+  if (!now || now === "play") visited.length = 0;
+  else if (seen >= 0) visited.length = seen;
+  else if (screen && screen !== "play") visited.push(screen);
+  screen = now;
+}
+function stepBack() {
+  if (page?.back?.()) return;
+  const to = visited.at(-1);
+  if (mode === "bag") leaveBag();
+  if (to === "options") return settings();
+  if (to === "skills") return openSkills();
+  if (to === "ranks") return openRanks();
+  if (to === "missions") return openMissions();
+  if (to) return openTab(to);
+  wardrobe.show(null);
+  state("menu");
+}
+// Closes the top window. Escape and the cross do the same thing.
+function closeWindow(escape = false) {
+  if ($("partsMenu")) return $("partsMenu").remove();
+  if (mode === "menu" && menu.debug) return menu.close();
+  if ($("levelUp")) return $("levelUp").click();
+  if ($("crateOpen")) return $("crateOpen").click();
+  if (mode === "guide" || mode === "options") return back();
+  if (mode === "lock" || mode === "tactical") return play();
+  if (menuScreen()) return screen !== "play" && stepBack();
+  if (mode === "classes") return match.winner ? leaveMatch() : pause();
+  if (mode === "play" || mode === "quit") return pause();
+  if (mode === "bag") leaveBag(escape);
+}
+// The cross stands on the corner of a dialog, or in the top bar for a page that
+// fills the screen.
+function placeClose() {
+  const button = $("closeWindow"),
+    dialog = !$("veil").hidden && !modal.matches(".fullPage, .ranks"),
+    shown =
+      dialog || (mode === "menu" ? !!wardrobe?.view && !menu.debug : mode !== "map" && !!menuScreen());
+  // The raid inventory and map carry a button of their own.
+  button.hidden =
+    !shown ||
+    ["end", "dead", "pause", "tactical"].includes(mode) ||
+    (mode === "bag" && !loot?.global);
+  document.body.classList.toggle("closable", !button.hidden && !dialog);
+  if (button.hidden || !dialog) return button.removeAttribute("style");
+  const box = modal.getBoundingClientRect(),
+    size = button.offsetWidth,
+    top = document.body.classList.contains("hub") ? $("topbar").offsetHeight : 0;
+  const above = box.top - top >= size + 2;
+  const beside = !above && innerWidth - box.right >= size + 2;
+  button.style.left = box.right - (beside ? -2 : size) + "px";
+  button.style.top = (above ? box.top - size - 2 : box.top) + "px";
+}
+new ResizeObserver(placeClose).observe(modal);
 function openTab(tab) {
   if (boot.open || !document.body.classList.contains("hub")) return;
   if (mode === "bag") {
@@ -2914,7 +3006,7 @@ function guide() {
 function back() {
   if (menuOrigin === "pause") pause();
   else if (mode === "guide") settings();
-  else state("menu");
+  else stepBack();
 }
 
 let shopCategory = "Weapons";
@@ -2982,7 +3074,7 @@ function renderBag() {
   modal.innerHTML = inventory(p, loot, account.credits, {
     needs: raiding ? needs(account) : {},
     spare: loot?.global
-      ? spares(account).reduce((sum, { id }) => sum + sellPrice(id), 0)
+      ? spares(account, baseNeeds(account)).reduce((sum, { id }) => sum + sellPrice(id), 0)
       : 0,
   });
   if (invTask) {
@@ -3089,6 +3181,17 @@ function inventoryAction(a, i, slot, owner) {
     if (!mag || !lists[0] || partMags(lists, mag) < 2) return;
     return startInvTask("Combining magazines", 2.5, () => combineAll(lists, mag));
   }
+  if (a === "combineMags") {
+    const lists = magLists(p, loot),
+      types = pourable(lists);
+    if (!types.length) return;
+    const pour = () => types.forEach((mag) => combineAll(lists, mag));
+    if (loot?.global) {
+      pour();
+      return renderBag();
+    }
+    return startInvTask("Combining magazines", 2.5 * types.length, pour);
+  }
   // Dropping a partial magazine on another pours its rounds over, slowly. The
   // raid goes on meanwhile, so both are looked up again at the end.
   if (a === "mergeMag") {
@@ -3159,7 +3262,7 @@ function inventoryAction(a, i, slot, owner) {
     notify(items[id].name.split(" •")[0] + " sold · " + credits(paid));
   } else if (a === "sell" && loot?.global) {
     // Items that missions still ask for stay in the stash.
-    for (const { id, i } of spares(account).reverse()) {
+    for (const { id, i } of spares(account, baseNeeds(account)).reverse()) {
       account.credits += sellPrice(id);
       account.stash.splice(i, 1);
     }
@@ -3270,6 +3373,7 @@ function consume(id, list = null, index = -1, container = null) {
     armor: "Inserting plate",
     bandage: "Bandaging wound",
     antibiotics: "Taking antibiotics",
+    surgicalKit: "Treating wounds",
     repair: "Repairing helmet",
   }[id];
   $("supplyIcon").innerHTML = icon(items[id].icon);
@@ -3298,6 +3402,7 @@ function finish(result) {
   const before = account.xp ?? 0,
     gained = p.xp,
     kept = !win && perk(p, "pocket") ? pocketed(carried(p)) : null;
+  countRaid(account, win, { ...stats, seconds: raidStart - p.time, worth });
   settle(account, p, win);
   const bank = account.credits,
     saved = save();
@@ -3807,7 +3912,8 @@ function matchStep(dt) {
   );
   const before = account.xp ?? 0,
     result = settleMatch(account, match.guns, match.winner === home);
-  if (result) save();
+  countMatch(account, match.winner === home, match.guns.length);
+  save();
   modal.innerHTML = matchReport(
     match,
     result && xpReport(result.earned, before, result.gained),
@@ -3913,10 +4019,13 @@ $("options").onclick = () => {
   menuOrigin = "menu";
   settings();
 };
-$("career").onclick = () => {
+function openRanks() {
+  if (mode === "bag") leaveBag();
   state("ranks");
   showTimeline(modal, account, { go: showUnlock, paint: paintItems });
-};
+}
+$("career").onclick = openRanks;
+$("closeWindow").onclick = () => closeWindow();
 syncPreferences();
 $("sound").onclick = toggleSound;
 modal.onclick = (e) => {
@@ -3976,7 +4085,7 @@ modal.onclick = (e) => {
   if (mode === "bag" && a === "sort") return inventoryAction(a, b.dataset.dest);
   if (mode === "bag" && e.ctrlKey && b.dataset.item)
     return inventoryAction("fast", { ...b.dataset });
-  if (a === "play") return mode === "bag" ? leaveBag() : play();
+  if (a === "play") return loot?.global && mode === "bag" ? stepBack() : mode === "bag" ? leaveBag() : play();
   if (a === "leaveRange" && practice) {
     setPractice(false);
     reset();
@@ -3992,6 +4101,7 @@ modal.onclick = (e) => {
     return !match ? state("menu") : match.winner ? leaveMatch() : pause();
   if (a === "home" || a === "retry") {
     if (mode === "quit") {
+      countRaid(account, false, { ...stats, seconds: raidStart - p.time });
       settle(account, p, false);
       save();
     }
@@ -4054,27 +4164,11 @@ window.onkeydown = (e) => {
     return;
   }
   if (k === "Escape") {
-    if ($("partsMenu")) return $("partsMenu").remove();
-    if (mode === "menu" && menu.debug) {
-      menu.close();
-      return;
-    }
-    if (mode === "menu" && wardrobe.view) return openTab("play");
-    if (mode === "classes")
-      return !match ? state("menu") : match.winner ? leaveMatch() : pause();
-    if ($("levelUp")) return $("levelUp").click();
-    if ($("crateOpen")) return $("crateOpen").click();
-    if (mode === "missions" && page.back()) return;
-    if (["map", "shop", "ranks", "missions", "skills", "base"].includes(mode))
-      state("menu");
-    else if (mode === "play") pause();
-    else if (mode === "bag") leaveBag(true);
-    else if (mode === "options" || mode === "guide") back();
-    else if (mode === "quit") pause();
+    closeWindow(true);
     return;
   }
   if (mode === "bag") {
-    if (k === "Tab" || k === "KeyE") return leaveBag();
+    if (k === "Tab" || k === "KeyE") return loot?.global ? stepBack() : leaveBag();
     if (practice) return;
     if (k === "Digit1" || k === "Digit2") {
       changeGun(k === "Digit1" ? p.primary : (p.sidearm ?? FISTS));
@@ -4229,6 +4323,7 @@ setInterval(() => {
 try {
   account = readProfile(localStorage);
   if (account.inRaid) {
+    countRaid(account, false);
     account.inRaid = false;
     save();
     notify("Previous raid interrupted • Stored items are safe");

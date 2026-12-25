@@ -9103,3 +9103,571 @@ input:focus-visible {
 .skills .msHead .skReset {
   margin-left: 22px;
 }
+
+/* The cross of the top window. */
+#closeWindow {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  right: clamp(16px, 2.3vw, 56px);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: #13181bf2;
+  border: 1px solid #e4e7e93d;
+}
+#closeWindow[hidden] {
+  display: none;
+}
+#closeWindow[style] {
+  right: auto;
+}
+.closable #closeWindow {
+  top: calc((min(var(--bar), 72px) - 40px) / 2);
+}
+#closeWindow svg {
+  width: 20px;
+  height: 20px;
+  stroke: #eef1f2;
+  stroke-width: 2.6;
+}
+#closeWindow:hover {
+  background: var(--gold);
+}
+#closeWindow:hover svg {
+  stroke: #13181b;
+}
+.closable #tools {
+  margin-right: 50px;
+}
+@media (max-width: 900px) {
+  .closable #closeWindow {
+    top: 6px;
+  }
+}
+/* Magazines left for the gun in hand, one mark each. */
+#mags {
+  align-self: center;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  margin-left: 10px;
+}
+#mags:empty {
+  display: none;
+}
+#mags i {
+  width: 7px;
+  height: 22px;
+  border: 1px solid #ffffffb0;
+  background: linear-gradient(to top, #fff calc(var(--full) * 100%), #0006 0);
+}
+#mags b {
+  font: 700 15px/1 barlow-condensed;
+}
+/* The computer of the base: a desktop with one window. */
+.desk {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: #04070799;
+  backdrop-filter: blur(3px);
+}
+.dkScreen {
+  position: relative;
+  width: min(1240px, 96%);
+  height: min(760px, 95%);
+  display: grid;
+  grid-template: minmax(0, 1fr) 44px / 124px minmax(0, 1fr);
+  border: 10px solid #15191a;
+  outline: 1px solid #ffffff26;
+  box-shadow: 0 24px 70px #000c;
+  background:
+    repeating-linear-gradient(0deg, #ffffff05 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 44px),
+    radial-gradient(ellipse at 62% 40%, #1d4b45, #0a1a1a 72%);
+}
+.dkIcons {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 18px 10px;
+}
+.dkIcons button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 4px;
+  background: none;
+  border: 1px solid transparent;
+  color: #dff5ef;
+  font: 600 14px/1.15 barlow, sans-serif;
+  text-align: center;
+  text-transform: none;
+}
+.dkIcons button:hover {
+  background: #ffffff14;
+}
+.dkIcons [aria-pressed="true"] {
+  background: #53ffcf1f;
+  border-color: #53ffcf59;
+}
+.dkIcons svg {
+  width: 44px;
+  height: 44px;
+  color: var(--mint);
+}
+.dkIcons em {
+  position: absolute;
+  top: 8px;
+  right: 18px;
+  padding: 4px;
+  background: #0a1212;
+}
+.dkIcons em svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  color: var(--gold);
+}
+.dkMark {
+  place-self: center;
+  font: 700 clamp(40px, 7vw, 92px) / 1 barlow-condensed, sans-serif;
+  color: #ffffff1f;
+}
+.dkMark span {
+  color: #ffcc3247;
+}
+.dkWindow {
+  min-width: 0;
+  min-height: 0;
+  margin: 16px 18px 16px 6px;
+  display: grid;
+  grid-template-rows: 42px minmax(0, 1fr);
+  background: #0c1214f7;
+  border: 1px solid #ffffff38;
+  box-shadow: 0 14px 40px #0009;
+}
+.dkWindow > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 13px;
+  background: #1b2528;
+  border-bottom: 1px solid #ffffff24;
+}
+.dkWindow > header svg {
+  width: 20px;
+  height: 20px;
+  color: var(--mint);
+}
+#modal .dkWindow > header h3 {
+  margin: 0;
+  font: 700 19px/1 barlow-condensed, sans-serif;
+}
+.dkWindow > header button {
+  margin-left: auto;
+  width: 48px;
+  height: 41px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #eef1f1;
+  font: 600 17px/1 barlow, sans-serif;
+}
+.dkWindow > header button:hover {
+  background: #c8402f;
+}
+.dkBody {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #6c777d transparent;
+  padding: 18px;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 16px;
+}
+.dkBody h4 {
+  margin: 0 0 10px;
+  color: var(--mint);
+  font: 700 18px/1 barlow-condensed, sans-serif;
+  text-transform: uppercase;
+}
+.dkBody footer {
+  margin: 0;
+  color: #aab5b8;
+  font: 500 14px/1 barlow, sans-serif;
+}
+.dkBody button {
+  padding: 11px 13px;
+  font: 700 17px/1 barlow-condensed, sans-serif;
+}
+.dkBar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-right: 16px;
+  background: #0a0f10f2;
+  border-top: 1px solid #ffffff26;
+  color: #dbe2e3;
+  font: 600 14px/1 barlow, sans-serif;
+}
+.dkBar button {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 16px;
+  background: #ffffff14;
+  border: 0;
+  font: 700 16px/1 barlow-condensed, sans-serif;
+}
+.dkBar button:hover {
+  background: var(--gold);
+  color: #13181b;
+}
+.dkBar svg {
+  width: 18px;
+  height: 18px;
+}
+.dkBar b {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  box-shadow: inset 0 -3px var(--mint);
+}
+.dkBar span {
+  margin-left: auto;
+  color: var(--gold);
+}
+.dkStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 20px 26px;
+}
+.dkBig {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.dkBig div {
+  padding: 16px;
+  background: #ffffff0b;
+  border-left: 3px solid var(--mint);
+}
+.dkBig b {
+  display: block;
+  font: 700 38px/1 barlow-condensed, sans-serif;
+}
+.dkBig span {
+  display: block;
+  margin-top: 6px;
+  color: #aab5b8;
+  font: 500 14px/1 barlow, sans-serif;
+}
+.dkStats dl {
+  margin: 0 0 20px;
+}
+.dkStats dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid #ffffff17;
+  font: 500 14px/1.2 barlow, sans-serif;
+}
+.dkStats dt {
+  color: #b9c3c5;
+}
+.dkStats dd {
+  margin: 0;
+  font-weight: 700;
+}
+.dkGuns {
+  display: grid;
+  gap: 9px;
+}
+.dkGuns > div {
+  display: grid;
+  grid-template: 1fr auto / 78px 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+.dkGuns .bsTile {
+  grid-row: 1 / span 2;
+  width: 78px;
+  height: 44px;
+}
+.dkGuns b {
+  font: 600 15px/1 barlow, sans-serif;
+}
+.dkGuns em {
+  font: 700 18px/1 barlow-condensed, sans-serif;
+}
+.dkGuns .xpBar {
+  grid-column: 2 / -1;
+}
+.dkBase {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-content: start;
+  gap: 20px 24px;
+}
+.dkRooms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.dkRooms :is(button, div) {
+  width: 100%;
+  height: 100%;
+  min-height: 98px;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 8px;
+  padding: 13px;
+  text-align: left;
+  text-transform: none;
+  background: #ffffff0b;
+  border: 1px solid #ffffff1f;
+  border-left: 3px solid #55656a;
+}
+.dkRooms .mine button {
+  border-left-color: var(--mint);
+}
+.dkRooms .mine.ready button {
+  border-left-color: var(--gold);
+}
+.dkRooms .mine.stuck button {
+  border-left-color: #ff7a66;
+}
+.dkRooms button:hover {
+  background: #ffffff1c;
+}
+.dkRooms b {
+  font: 700 21px/1 barlow-condensed, sans-serif;
+}
+.dkRooms :is(small, span) {
+  color: #aab5b8;
+  font: 500 13px/1.1 barlow, sans-serif;
+}
+.dkRooms .ready span {
+  color: var(--gold);
+}
+.dkRooms svg {
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+}
+.dkParts {
+  display: grid;
+  gap: 6px;
+}
+.dkParts > div {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 11px;
+  font: 600 14px/1.1 barlow, sans-serif;
+}
+.dkParts .bsTile {
+  width: 40px;
+  height: 36px;
+}
+.dkParts em {
+  color: var(--mint);
+  font-style: normal;
+}
+.dkParts .short em {
+  color: #ff9c8a;
+}
+.dkDeals {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dkDeals h4 {
+  margin: 0;
+  color: #eef1f1;
+}
+#modal .dkDeals p {
+  margin: 0;
+  font: 500 14px/1.35 barlow, sans-serif;
+}
+#modal .dkDeals .bsMissing {
+  color: #ff9c8a;
+}
+.dkMarket {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.dkOffers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.dkOffers article {
+  display: grid;
+  grid-template-rows: auto 104px auto 1fr auto auto;
+  gap: 9px;
+  padding: 13px;
+  background: #ffffff0b;
+  border-top: 3px solid #909a9e;
+}
+.dkOffers .green {
+  --rarity: #64c98a;
+}
+.dkOffers article.green {
+  border-top-color: #64c98a;
+}
+.dkOffers article.blue {
+  border-top-color: #5a9cf0;
+}
+.dkOffers article.violet {
+  border-top-color: #a57bf0;
+}
+.dkOffers article.gold {
+  border-top-color: #ffcc32;
+}
+.dkOffers .sold {
+  opacity: 0.45;
+}
+.dkOffers small {
+  justify-self: start;
+  padding: 5px 8px;
+  background: #53ffcf24;
+  color: var(--mint);
+  font: 700 13px/1 barlow, sans-serif;
+}
+.dkOffers .bsTile {
+  width: 100%;
+  height: 104px;
+}
+.dkOffers b,
+.dkWanted b {
+  font: 700 20px/1.05 barlow-condensed, sans-serif;
+}
+#modal .dkOffers p {
+  margin: 0;
+  color: #aab5b8;
+  font: 500 13px/1.35 barlow, sans-serif;
+}
+.dkOffers s {
+  color: #909b9e;
+  font: 500 14px/1 barlow, sans-serif;
+}
+.dkWanted {
+  display: grid;
+  grid-template-columns: 84px 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid #ffcc3259;
+  background: #ffcc320d;
+}
+.dkWanted .bsTile {
+  width: 84px;
+  height: 62px;
+}
+.dkWanted div {
+  display: grid;
+  gap: 6px;
+}
+.dkWanted small {
+  color: var(--gold);
+  font: 600 13px/1 barlow, sans-serif;
+}
+.dkWanted div span {
+  color: #b9c3c5;
+  font: 500 14px/1.2 barlow, sans-serif;
+}
+.dkClosed {
+  place-self: center;
+  max-width: 340px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.dkClosed svg {
+  width: 74px;
+  height: 74px;
+  color: #6b7b7e;
+}
+.dkClosed b {
+  font: 700 30px/1 barlow-condensed, sans-serif;
+}
+@media (max-width: 980px) {
+  .dkOffers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 750px) {
+  .dkScreen {
+    width: 100%;
+    height: 100%;
+    border-width: 0;
+    grid-template: auto minmax(0, 1fr) 44px / minmax(0, 1fr);
+  }
+  .dkIcons {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    padding: 8px;
+  }
+  .dkIcons svg {
+    width: 28px;
+    height: 28px;
+  }
+  .dkWindow {
+    margin: 0 8px 8px;
+  }
+  .dkStats,
+  .dkBase {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dkBig,
+  .dkRooms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.dkRooms :is(button, div) {
+  justify-content: start;
+}
+.dkRooms b {
+  display: flex;
+  align-items: center;
+}
+#modal .dkBody footer p {
+  margin: 0;
+  color: #aab5b8;
+}
+.dkBody footer b {
+  color: #eef1f1;
+}
+.dkOffers .bsTile i {
+  width: 90%;
+  height: 92px;
+}
+.dkGuns .bsTile i {
+  width: 72px;
+  height: 40px;
+}
+.dkWanted .bsTile i {
+  width: 74px;
+  height: 56px;
+}
