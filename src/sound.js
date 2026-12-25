@@ -17,6 +17,9 @@ const lengths = { break: 0.14, ownBreak: 0.32 };
 const loudShots = new Set([
   "akShot", "sparkShot", "badgerShot", "pulse", "pistol", "ridgeShot",
 ]);
+const quietShots = new Set([
+  "akQuiet", "sparkQuiet", "badgerQuiet", "quiet", "ridgeQuiet",
+]);
 const db = (value) => 10 ** (value / 20);
 
 // Count distinct shooters, so one automatic rifle cannot crowd out distant cues.
@@ -355,7 +358,7 @@ export function mixer(ctx, recordings = {}) {
       if (loudShots.has(name)) {
         bus = loud;
         volume *= db(-2);
-      } else if (name === "quiet" || name === "ridgeQuiet") bus = quiet;
+      } else if (quietShots.has(name)) bus = quiet;
       else if (name === "bot") bus = bots;
       if (markers.has(name)) {
         source.playbackRate.value = rate * (0.96 + 0.08 * Math.random());

@@ -145,12 +145,12 @@ test("shot ducking keeps the strongest cue and preserves the suppressor envelope
   assert.deepEqual(quiet.events, [[0.63, 1.08, 0.001], [1, 1.08 + 0.022, 0.01]]);
 });
 
-const takes = (gun) => [1, 2, 3, 4].map((n) =>
-  new Uint8Array(readFileSync(new URL(`../src/assets/${gun}-shot-${n}.wav`, import.meta.url))));
+const takes = (gun, kind = "shot") => [1, 2, 3, 4].map((n) =>
+  new Uint8Array(readFileSync(new URL(`../src/assets/${gun}-${kind}-${n}.wav`, import.meta.url))));
 
 test("recorded rifle shots start at once, fade out and match in level", () => {
-  for (const gun of ["ak", "spark", "badger"]) {
-    const levels = takes(gun).map((file) => {
+  for (const kind of ["shot", "quiet"]) for (const gun of ["ak", "spark", "badger"]) {
+    const levels = takes(gun, kind).map((file) => {
       const { pcm, rate } = readWav(file);
       assert.equal(rate, 44100);
       const energy = (a) => a.reduce((v, s) => v + s * s, 0);

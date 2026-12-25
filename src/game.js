@@ -2901,12 +2901,10 @@ function playShot(index, noise, pan = 0) {
     soundEffect("ridgeQuiet", 0.22 * gain, pan);
     return soundEffect("quiet", 0.4 * gain, pan, 0.79);
   }
-  soundEffect(
-    quiet ? "quiet" : ["sparkShot", "pistol", "pulse", "akShot", "badgerShot"][index],
-    quiet ? 0.55 * gain : 0.87,
-    pan,
-    quiet ? [1, 1.22, 0.79, 0.83, 1.12][index] : index === 1 ? 1.22 : 1,
-  );
+  const rifle = { 0: "spark", 3: "ak", 4: "badger" }[index];
+  if (rifle && quiet) return soundEffect(rifle + "Quiet", 0.45 * gain, pan);
+  if (rifle) return soundEffect(rifle + "Shot", 0.87, pan);
+  soundEffect(quiet ? "quiet" : "pistol", quiet ? 0.55 * gain : 0.87, pan, 1.22);
 }
 // Closing the inventory with Escape must not fall through to Pause: the lock
 // is retried once the key is released, and a lock lost meanwhile only frees
