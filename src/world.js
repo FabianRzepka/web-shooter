@@ -10,6 +10,8 @@ import { supplyTypes } from "./loot.js";
 import { outskirts } from "./outskirts.js";
 import { signs } from "./signs.js";
 import { buildBunker } from "./bunker.js";
+import { dropSpots } from "./airdrop.js";
+import { crateSize } from "./airdropScene.js";
 import { bunkerWalls, corridor, drawSealed, east, front, indoors, onRoof } from "./bunkerPlan.js";
 import { crateRows } from "./crates.js";
 import { skyShader, cloudTexture, boulder, ridges } from "./landscape.js";
@@ -1000,6 +1002,8 @@ export async function createWorld(scene, loading) {
     caches.push({ x, z, type, locker, h, fx, sparkles, loot: [], place, wall, crate, halo });
   }
   for (const place of places) if (place.type !== "trunk") cache(place);
+  // Solid only while the crate of a supply drop stands there.
+  const landings = dropSpots.map(([x, z]) => block(x, z, crateSize.w, crateSize.d, crateSize.h));
   const gates = gateways(scene, stat, { block, label });
   await loading(50, "Placing battlefield details…");
   battlefield(scene, stat, { block, label, shadow, containers: caches });
@@ -1113,6 +1117,7 @@ export async function createWorld(scene, loading) {
     const chosen = new Set(drawPlaces(rng, insertion, sealed)),
       kept = new Set(lockedPlaces(sealed));
     this.golden = drawGoldZone(rng);
+    for (const wall of landings) setWall(wall, false);
     containers.length = 0;
     // Nobody can reach these before the door opens.
     bunker.locked = caches.filter((c) => kept.has(c.place));
@@ -1148,6 +1153,7 @@ export async function createWorld(scene, loading) {
   }
   return {
     arrange,
+    landings,
     openRoom,
     walls,
     containers,

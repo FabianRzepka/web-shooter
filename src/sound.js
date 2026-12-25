@@ -13,7 +13,7 @@ function plate(t) {
 }
 
 const footsteps = ["step", "stepGrass", "stepConcrete", "stepMetal"];
-const lengths = { break: 0.14, ownBreak: 0.32, blast: 1.7 };
+const lengths = { break: 0.14, ownBreak: 0.32, blast: 1.7, plane: 9 };
 const loudShots = new Set(["m4", "spark", "pulse", "pistol", "ridgeShot", "blast"]);
 const db = (value) => 10 ** (value / 20);
 
@@ -158,6 +158,19 @@ export function synthesize(kind, rate = 44100, random = Math.random) {
         (n - mid) * tick(0, 420) * 1.6 +
         (mid - low) * tick(0.001, 160) * 0.9 +
         0.18 * Math.sin(tau * 3100 * t) * tick(0, 300);
+    } else if (kind === "plane") {
+      // Propellers that come closer, pass over and leave with a lower pitch.
+      const near = Math.exp(-(((t - 4.2) / 2) ** 2)),
+        hz = 78 - 11 * Math.tanh((t - 4.2) * 0.9);
+      phase += (tau * hz) / rate;
+      sample =
+        (0.4 * Math.sin(phase) +
+          0.24 * Math.sin(2.01 * phase) +
+          0.13 * Math.sin(3.03 * phase + 0.6) +
+          1.3 * low +
+          0.35 * (body - low)) *
+        near *
+        (0.85 + 0.15 * Math.sin(tau * 7.3 * t));
     } else if (kind === "blast") {
       // A grenade: a hard crack, a falling boom and rubble that rolls out.
       phase += (tau * (34 + 120 * Math.exp(-t * 26))) / rate;
@@ -317,6 +330,7 @@ export function mixer(ctx, recordings = {}) {
     "snap",
     "thud",
     "blast",
+    "plane",
   ])
     clips.set(name, makeClip(name));
   for (const [name, url] of Object.entries(recordings)) {

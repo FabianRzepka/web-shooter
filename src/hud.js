@@ -450,7 +450,7 @@ export function mapDraw(trees) {
     t.stroke();
   }
   const mini = $("map").getContext("2d");
-  return function (x, z, yaw, exit, golden, markSafe, canvas) {
+  return function (x, z, yaw, exit, golden, markSafe, canvas, drop = null) {
     const full = !!canvas,
       c = full ? canvas.getContext("2d") : mini;
     c.save();
@@ -546,6 +546,26 @@ export function mapDraw(trees) {
       c.fill();
       c.fillRect(-0.49, -0.42, 0.98, 2.18);
       c.restore();
+    }
+    if (drop) {
+      c.save();
+      c.translate(drop.x, drop.z);
+      c.fillStyle = "#c98bff";
+      c.strokeStyle = "#2a1540";
+      c.lineWidth = 0.7;
+      // A small parachute over a crate.
+      c.beginPath();
+      c.arc(0, -1.2, 4, Math.PI, 0);
+      c.lineTo(1.7, 2);
+      c.lineTo(-1.7, 2);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = "#fff4d0";
+      c.fillRect(-1.6, 1.6, 3.2, 2.6);
+      c.strokeRect(-1.6, 1.6, 3.2, 2.6);
+      c.restore();
+      if (full) tag("SUPPLY DROP", drop.x, drop.z - 8, "#dcb4ff");
     }
     for (const point of exits) {
       c.save();

@@ -114,7 +114,7 @@ import {
 import { contactPass } from "./contact.js";
 import { daylight } from "./daylight.js";
 import { operatorDetail, restHidden } from "./detail.js";
-import { wallIndex, footprint, localRay, localPoint, pushOutside } from "./collision.js";
+import { wallIndex, footprint, setWall, localRay, localPoint, pushOutside } from "./collision.js";
 import { createFalls } from "./falls.js";
 import { elevation, terrainDistance, terrainCollider } from "./terrain.js";
 import { createBlood } from "./blood.js";
@@ -137,6 +137,8 @@ import {
   windup,
 } from "./frag.js";
 import { valuableModel } from "./valuables.js";
+import { planDrop, dropSpots, tickDrop } from "./airdrop.js";
+import { airdropScene } from "./airdropScene.js";
 import { drawRegion } from "./region.js";
 import {
   detachMods,
@@ -944,6 +946,8 @@ function reset() {
   const { start, rivals: insertions } = deployment(entry);
   insertion = start;
   way = drawExit(exitDraw);
+  airdrop = planDrop(dropDraw);
+  dropView.hide();
   raid.arrange(start, way);
   ai.nav.refresh();
   raidFalls.refresh();
@@ -1469,7 +1473,7 @@ function hud() {
       );
     }
   } else if (!practice && (frame % 3 === 0 || frame === 1))
-    drawMap(pos.x, pos.z, yaw, way, raid.golden, safeMarked());
+    drawMap(pos.x, pos.z, yaw, way, raid.golden, safeMarked(), null, dropMarked());
   if (mode !== "play") return;
   let prompt = "";
   if (p.escape > 0)
@@ -1910,6 +1914,53 @@ function blastReaches(from, to) {
   const way = to.clone().sub(from),
     length = way.length();
   return wallDistance(from, way.normalize(), length) > length - 0.3;
+}
+// The supply drop of this raid, if there is one.
+let airdrop = null;
+let dropDraw = Math.random;
+const dropView = airdropScene(scene);
+const dropMarked = () =>
+  airdrop?.spot != null && !(airdrop.crate?.searched && !stocked(airdrop.crate)) ? airdrop : null;
+function stepAirdrop(dt) {
+  const news = tickDrop(airdrop, p.time, dt, pos);
+  if (news === "called") {
+    [airdrop.x, airdrop.z] = dropSpots[airdrop.spot];
+    soundEffect("plane", 0.6);
+    const dx = airdrop.x - pos.x,
+      dz = airdrop.z - pos.z,
+      side = ["NORTH", "NORTH-EAST", "EAST", "SOUTH-EAST", "SOUTH", "SOUTH-WEST", "WEST", "NORTH-WEST"][
+        (Math.round(Math.atan2(dx, -dz) / (pi / 4)) + 8) % 8
+      ];
+    message("Supply drop • " + side + " · " + Math.round(Math.hypot(dx, dz)) + " m", 6);
+  }
+  if (news === "landed") {
+    const { x, z } = airdrop;
+    setWall(raid.landings[airdrop.spot], true);
+    ai.nav.refresh();
+    raidFalls.refresh();
+    // Nobody ends up inside the crate.
+    for (const q of [pos, ...bots.filter((b) => b.hp > 0).map((b) => b.root.position)])
+      if (Math.abs(q.x - x) < 1.25 && Math.abs(q.z - z) < 1) q.z = z + 1.05;
+    const fx = new T.Group();
+    scene.add(fx);
+    const crate = {
+      x,
+      z,
+      y: groundAt({ x, z }),
+      h: 1.05,
+      type: "airdrop",
+      // Rivals come for it like for the gold zone.
+      golden: true,
+      sparkles: [],
+      fx,
+      loot: rollSupply("airdrop"),
+    };
+    resetSearch(crate);
+    airdrop.crate = crate;
+    world.containers.push(crate);
+    soundEffect("thud", 0.9 / (1 + Math.hypot(pos.x - x, pos.z - z) * 0.04), 0, 0.6);
+  }
+  if (airdrop?.spot != null) dropView.show(airdrop, raidStart - p.time, !!dropMarked());
 }
 // Items left at the player's feet join the nearest ground pile.
 function dropOnGround(dropped) {
@@ -2823,6 +2874,7 @@ function step(dt) {
     bars.visible = count > 0;
     bars.children[1].visible = count > 1;
   }
+  stepAirdrop(dt);
   const next = tick(p, dt, Math.hypot(pos.x - way.x, pos.z - way.z));
   if (next !== "play") finish(next);
 }
@@ -3100,11 +3152,12 @@ function tacticalMap() {
     "</div></aside></div>" +
     '<div class="mapLegend"><span>▲ You</span><span>◇ Open exit · 4 s</span>' +
     "<span>■ Gold zone · Richer loot</span>" +
+    (dropMarked() ? "<span>◓ Supply drop</span>" : "") +
     (safeMarked() ? "<span>● Barracks safe · 2F</span>" : "") +
     (doorMarked() ? "<span>● Sealed room · Bunker</span>" : "") +
     "</div>";
   paintItems(modal);
-  drawMap(pos.x, pos.z, yaw, way, raid.golden, safeMarked(), $("chart"));
+  drawMap(pos.x, pos.z, yaw, way, raid.golden, safeMarked(), $("chart"), dropMarked());
 }
 // The guards who are left come to the door, and three more run in from outside.
 function bunkerAlarm() {
@@ -4814,6 +4867,11 @@ if (__DEV__)
     },
     step,
     startMatch,
+    // Bring the supply drop of this raid forward, for tests.
+    airdrop() {
+      airdrop = { phase: "waiting", at: Infinity, spot: null, fall: 0 };
+      return () => airdrop;
+    },
     // Fix the insertion of the next raids, for tests.
     enter(index, exit) {
       entry = () => (index + 0.5) / spawnPoints.length;

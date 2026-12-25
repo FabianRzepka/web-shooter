@@ -17,6 +17,7 @@ export const supplyTypes = {
   cabin: ["Abandoned weapon case", 0x6a7263],
   safe: ["Barracks safe", 0xeac254],
   vault: ["Sealed room case", 0xb08a3c],
+  airdrop: ["Supply drop", 0x5d4a86],
   medical: ["Medical crate", 0xb74a3f],
   tools: ["Maintenance crate", 0x428386],
   arms: ["Armory crate", 0x68744b],
@@ -149,6 +150,18 @@ export function rollSupply(type, rng = Math.random) {
     out.push(choose(["scope", "silencer", "greenDot", "quickBolt", "heavyStock"]));
     if (rng() < 0.1) out.push("goldKey");
     out.push(...module());
+    return out;
+  }
+  // A rare event in the open, worth about a quarter of the safe.
+  if (type === "airdrop") {
+    out.push(
+      "militaryCrate",
+      choose(["watch", "drive", "silverCase", "surgicalKit", "documents"]),
+      "frag~2",
+      "energyDrink",
+    );
+    const gear = choose(["heavyHelmet", "vest", "scope", "silencer", "grip", "quickBolt", "summit"]);
+    out.push(...(items[gear].gun == null ? [gear] : weaponLoot(rng, gear, false)), ...module());
     return out;
   }
   if (type === "starter")
