@@ -1,7 +1,7 @@
 import { orient, footprint } from "./collision.js";
 // Team deathmatch rules: classes, bot skill, scoring, spawns and the arena
 // layout. No DOM or rendering here, so the whole match can run in tests.
-import { arms, compatible, fresh, items, packedGun } from "./rules.js";
+import { arms, compatible, fresh, items, mountsFor, packedGun } from "./rules.js";
 import { cargo, cargoWalls, deck, sandbagStack } from "./freight.js";
 import { aimError } from "./botAim.js";
 
@@ -95,13 +95,54 @@ export function classMods({ gun, mods }) {
     Object.entries(mods).filter(([, id]) => compatible(gun, id)),
   );
 }
+// The player's own loadouts next to the classes. Every gun and part is free in
+// this mode, as in the classes. Handguard chips stay a reward for raids.
+export const loadoutCount = 3;
+export const loadoutGuns = [0, 3, 4, 2];
+export const loadoutMounts = (gun) =>
+  mountsFor(gun).filter((slot) => slot !== "module");
+export const loadoutParts = (gun, slot) =>
+  Object.keys(items).filter(
+    (id) => items[id].slot === slot && compatible(gun, id),
+  );
+const readParts = (gun, saved) =>
+  Object.fromEntries(
+    loadoutMounts(gun)
+      .filter((slot) => loadoutParts(gun, slot).includes(saved?.[slot]))
+      .map((slot) => [slot, saved[slot]]),
+  );
+// A saved loadout without anything unknown, or null for an empty slot.
+const readLoadout = (saved) =>
+  loadoutGuns.includes(saved?.gun)
+    ? {
+        gun: saved.gun,
+        mods: readParts(saved.gun, saved.mods),
+        side: readParts(1, saved.side),
+      }
+    : null;
+export const loadoutChoice = (saved) =>
+  Array.from({ length: loadoutCount }, (_, i) =>
+    readLoadout(Array.isArray(saved) ? saved[i] : null),
+  );
+export const newLoadout = () => readLoadout({ ...classes[0], side: sidearm });
+// Change the gun or one part. A new gun keeps the parts that also fit it.
+export function editLoadout(loadout, { gun = loadout.gun, side, slot, id }) {
+  const next = { gun, mods: { ...loadout.mods }, side: { ...loadout.side } };
+  if (slot) next[side ? "side" : "mods"][slot] = id;
+  return readLoadout(next);
+}
+// What the player can start with: the classes, then the loadouts or nulls.
+export const choicesOf = (loadouts) => [
+  ...classes,
+  ...loadouts.map((l, i) => l && { ...l, name: "Loadout " + (i + 1) }),
+];
 export const classItem = (c) => packedGun(c.gun, classMods(c));
 export function classKit(c, armor = fullArmor) {
   const p = fresh();
   p.primary = p.index = c.gun;
   p.sidearm = 1;
   p.mods[c.gun] = classMods(c);
-  p.mods[1] = { ...sidearm };
+  p.mods[1] = classMods({ gun: 1, mods: c.side ?? sidearm });
   p.ammo = arms.map((g) => g.capacity);
   p.issued.fill(true);
   p.reserve.fill(Infinity);
@@ -133,10 +174,30 @@ export const roster = [home, away].flatMap((team) =>
   names[team].map((name, i) => ({
     name,
     team,
-    // Every fourth fighter rushes with the Honey Badger.
-    gun: i % 4 === 3 ? 4 : i % 2 ? 3 : 0,
   })),
 );
+const shuffled = (list, random) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+// Draw a class for every bot of a match, in the order of the roster. Both teams
+// get a marksman or neither does. The other classes come in shuffled sets, so
+// no team is made of one class.
+export function drawClasses(random = Math.random) {
+  const sniper = classes.find((c) => c.gun === 2),
+    others = classes.filter((c) => c !== sniper),
+    marksmen = random() < 0.75;
+  return [home, away].flatMap((team) => {
+    const count = names[team].length,
+      drawn = marksmen ? [sniper] : [];
+    while (drawn.length < count) drawn.push(...shuffled(others, random));
+    return shuffled(drawn.slice(0, count), random);
+  });
+}
 
 export function createMatch(classIndex = 0, kind = "respawn") {
   const rounds = kind === "rounds";
@@ -215,8 +276,8 @@ export const standings = (match, team) =>
 
 // Freight hall. Blue approaches from +Z. Rotate the playable half so
 // entrances, first contact distances and rooftop access match on both sides.
-export const arenaWidth = 46,
-  arenaDepth = 60,
+export const arenaWidth = 52,
+  arenaDepth = 64,
   wallHeight = 12;
 const blue = 0x246db3,
   red = 0xc94831,
@@ -235,7 +296,7 @@ function load(
 ) {
   return { ...cargo(x, z, color, alongZ, open, y, length), angle: deg * rad };
 }
-export const freight = [load(0, 0, amber, -20, true, deck, 9.6)];
+export const freight = [load(0, 0, amber, -20, true, deck, 11.2)];
 export const layout = [];
 function crate(x, z, y = 0, deg = 0) {
   const angle = deg * rad;
@@ -280,15 +341,15 @@ for (const s of [-1, 1]) {
   const put = (x, z, ...args) => freight.push(load(s * x, s * z, ...args));
   const span = (x, z, u, v) => bridge(s * x, s * z, s * u, s * v);
   // A leaning stack over the entrance divides the first sight lines.
-  put(-14.8, 24.95, slate, 8);
-  put(0.7, 22.6, team, -9);
-  put(14.2, 24.55, team, -8);
-  put(6.45, 16.65, amber, -14, false, 0, 7);
-  put(3.65, 19.3, team, 48, false, deck, 11);
-  put(-5.25, 16.8, team, 18, false, 0, 6.2);
+  put(-15.4, 26.5, slate, 8);
+  put(0.9, 24.1, team, -9);
+  put(14.9, 26.1, team, -8);
+  put(6.9, 18.1, amber, -14, false, 0, 7);
+  put(3.95, 20.85, team, 48, false, deck, 11);
+  put(-5.9, 18, team, 18, false, 0, 6.2);
   for (const [x, end, color] of [
-    [-12, 14, amber],
-    [13.5, 13, team],
+    [-14, 14, amber],
+    [15.5, 13, team],
   ]) {
     put(x, end - 3, color, 0, false, 0, 6, true);
     freight.push({
@@ -314,41 +375,41 @@ for (const s of [-1, 1]) {
   // Face the opposite dock. Leave the outside shoulder of each roof
   // free for runners and keep the lower firing rest beside that lane.
   const turn = s < 0 ? Math.PI : 0;
-  sandbags(s * 12.86, s * 10.78, turn, 1.56);
-  sandbags(-s * 11.36, s * 11.25, turn + Math.PI, 1.56);
+  sandbags(s * 14.86, s * 10.78, turn, 1.56);
+  sandbags(-s * 13.36, s * 11.25, turn + Math.PI, 1.56);
   const a = 22 * rad;
   sandbags(
-    s * (12 - 1.08 * Math.cos(a) + 2.04 * Math.sin(a)),
+    s * (14 - 1.08 * Math.cos(a) + 2.04 * Math.sin(a)),
     s * (1.08 * Math.sin(a) + 2.04 * Math.cos(a)),
     turn + Math.PI / 2 + a,
   );
   // Opposite bends on the two wings. One is a tunnel, the other forms
   // a solid pocket with space to circle back to the stairs.
-  put(-4.9, 8.95, team, -31, false, 0, 6.4);
-  put(6.15, 8.65, amber, 25, true, 0, 7);
-  span(12.65, 8.9, 8.55, 7.55);
-  span(2.2, 4.35, 3.8, 9.8);
-  crate(-s * 7.52, s * 12.7, 0, -8);
-  crate(s * 5.86, s * 8.04, deck, 25);
+  put(-5.9, 9.9, team, -31, false, 0, 6.4);
+  put(7.2, 9.6, amber, 25, true, 0, 7);
+  span(14.65, 8.9, 9.6, 8.5);
+  span(2.88, 4.6, 4.85, 10.75);
+  crate(-s * 8.7, s * 14.2, 0, -8);
+  crate(s * 6.91, s * 8.99, deck, 25);
   // The upper tunnel and its piers share an axis perpendicular to the
   // ground passage. The diagonal walks terminate on solid roof sections.
-  put(3.38, 1.23, team, -20, false, 0, 8, true);
-  put(12, 0, slate, 22, true, 0, 8, true);
-  span(4.55, 1.66, 12, 0);
-  span(13.5, 7.35, 13.53, 3.38);
-  span(-12, 8.45, -10.65, 3.25);
-  put(19, 3.25, team, -9, false, 0, 6, true);
-  put(-18.2, 11.4, slate, -17, false, 0, 6.5, true);
-  crate(s * 22, -s * 6, 0, 10);
-  crate(s * 22, -s * 6, 1.3, 10);
-  crate(s * 17.6, -s * 3.2, 0, -12);
-  crate(s * 18.45, s * 11.2, 0, 24);
-  crate(s * 18.45, s * 11.2, 1.3, 24);
-  crate(s * 5.96, -s * 2.95, 0, -20);
-  crate(-s * 5.96, s * 2.95, 1.3, -20);
-  crate(s * 0.55, s * 12.5, 0, 9);
-  crate(s * 0.55, s * 12.5, 1.3, 9);
-  crate(s * 19.9, s * 18.5, 0, -12);
+  put(4.06, 1.48, team, -20, false, 0, 8, true);
+  put(14, 0, slate, 22, true, 0, 8, true);
+  span(5.35, 1.95, 14, 0);
+  span(15.5, 7.35, 15.53, 3.38);
+  span(-14, 8.45, -12.65, 3.25);
+  put(21.6, 3.25, team, -9, false, 0, 6, true);
+  put(-20.8, 11.6, slate, -17, false, 0, 6.5, true);
+  crate(s * 25, -s * 6, 0, 10);
+  crate(s * 25, -s * 6, 1.3, 10);
+  crate(s * 20.2, -s * 3.2, 0, -12);
+  crate(s * 21, s * 11.2, 0, 24);
+  crate(s * 21, s * 11.2, 1.3, 24);
+  crate(s * 7.2, -s * 3.6, 0, -20);
+  crate(-s * 7.2, s * 3.6, 1.3, -20);
+  crate(s * 0.6, s * 14, 0, 9);
+  crate(s * 0.6, s * 14, 1.3, 9);
+  crate(s * 22.6, s * 18.5, 0, -12);
 }
 for (const item of freight)
   if (item.model === "Through" || item.model === "Sealed")
@@ -391,7 +452,7 @@ export const navWalls = [
 // Each row lists [x, yaw in degrees] from left to right at one depth.
 const homeSpots = [
   [
-    28.85,
+    30.85,
     [
       [-17, 70],
       [-14, 65],
@@ -405,7 +466,7 @@ const homeSpots = [
     ],
   ],
   [
-    27.5,
+    29.5,
     [
       [-16, 80],
       [-12, 75],
@@ -424,21 +485,21 @@ export const spawns = homeSpots.flatMap(([z, row]) =>
 );
 const laneOf = (x) => (x < -8 ? "west" : x > 8 ? "east" : "mid");
 export const goals = [
-  [-19, 18],
-  [-15, 5],
-  [-12, 0],
-  [-11, 3],
-  [-15, 14],
-  [20.5, 12],
-  [13, 3],
-  [10, 12],
-  [15, 2],
-  [0, 17],
-  [-1, 7],
+  [-21.5, 18],
+  [-17.2, 5],
+  [-14, 0],
+  [-13, 3],
+  [-17, 14],
+  [23.4, 12],
+  [15, 3],
+  [11.8, 12.6],
+  [17.2, 2],
+  [0, 18.4],
+  [-1, 7.6],
   [0, 2],
-  [6, 0],
-  [-5, 12],
-  [4, 19],
+  [7.2, 0],
+  [-5.6, 13.6],
+  [4.4, 20.8],
 ].flatMap(([x, z]) => [
   { x, z, lane: laneOf(x) },
   { x: -x, z: -z, lane: laneOf(-x) },
@@ -450,14 +511,14 @@ export function highRoute(nav, spot, lane, cross) {
   const wing = lane === "west" ? -1 : 1;
   const approach = (side, flank) => {
     const east = side === flank;
-    const x = flank * (east ? 13.5 : 12);
+    const x = flank * (east ? 15.5 : 14);
     return [
       { x, z: side * 20.5 },
       { x: x + flank * 0.79, z: side * (east ? 12.2 : 12.8) },
       { x: x + flank * 0.79, z: side * (east ? 9.6 : 10.1) },
       { x, z: side * (east ? 7.6 : 8.7) },
-      { x: flank * (east ? 13.3 : 10.65), z: side * 3.25 },
-      { x: flank * 12, z: 0 },
+      { x: flank * (east ? 15.3 : 12.65), z: side * 3.25 },
+      { x: flank * 14, z: 0 },
     ];
   };
   const entry = approach(s, wing);
@@ -467,8 +528,8 @@ export function highRoute(nav, spot, lane, cross) {
   const exit = approach(-s, cross ? -wing : wing);
   if (cross)
     path.push(
-      { x: 4.55 * wing, z: 1.66 * wing },
-      { x: -4.55 * wing, z: -1.66 * wing },
+      { x: 5.35 * wing, z: 1.95 * wing },
+      { x: -5.35 * wing, z: -1.95 * wing },
     );
   else exit.pop();
   return path.concat(exit.reverse());

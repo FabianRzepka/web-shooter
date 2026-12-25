@@ -1,15 +1,20 @@
 // Score bar, kill feed, scoreboard and menus for team deathmatch.
 import { $, icon, weaponArt } from "./hud.js";
-import { FISTS, arms, items } from "./rules.js";
-import { cardKills, cardLimit, cardXP, nextCard, waitText } from "./cards.js";
+import { FISTS, arms, gunIds, items, slotNames, weapon } from "./rules.js";
+import { stats } from "./inventory.js";
+import { cardLimit, cardXP, nextCard, waitText } from "./cards.js";
 import {
   armorChoices,
   away,
+  choicesOf,
   classes,
   classItem,
   classMods,
   home,
   kinds,
+  loadoutGuns,
+  loadoutMounts,
+  loadoutParts,
   respawnTime,
   roundLimit,
   scoreLimit,
@@ -132,16 +137,17 @@ export function reportKill(killer, victim, gun, zone) {
 }
 const classWeapon = (c) =>
   `<i class="weaponArt">${weaponArt(c.gun, classMods(c))}</i>`;
-export function showRespawn(match, killer) {
+export function showRespawn(match, loadouts, killer) {
   respawn.hidden = !match.downed;
   if (!match.downed) return;
   respawn.querySelector(".track").hidden = match.rounds;
   respawn.querySelector("h2").textContent = killer
     ? "Eliminated by " + killer
     : "Eliminated";
-  respawn.querySelector(".picks").innerHTML = classes
+  respawn.querySelector(".picks").innerHTML = choicesOf(loadouts)
     .map(
       (c, i) =>
+        c &&
         '<span class="' +
         (i === match.classIndex ? "current" : "") +
         '"><kbd>' +
@@ -151,6 +157,7 @@ export function showRespawn(match, killer) {
         c.name +
         "</span>",
     )
+    .filter(Boolean)
     .join("");
 }
 function table(match) {
@@ -190,6 +197,18 @@ export function showBoard(match, on) {
   board.hidden = !on;
   if (on) board.innerHTML = table(match);
 }
+// How many kills each gun gained towards its skins. Fists have no skins.
+function skinKills(guns) {
+  const count = new Map();
+  for (const gun of guns)
+    if (gunIds[gun]) count.set(gun, (count.get(gun) ?? 0) + 1);
+  if (!count.size) return "";
+  return (
+    '<p class="skinKills">Weapon skins: ' +
+    [...count].map(([gun, n]) => "+" + n + " " + arms[gun].name).join(" · ") +
+    "</p>"
+  );
+}
 // `experience` is the finished XP report, or empty when no card was left.
 export function matchReport(match, experience, cards) {
   const title =
@@ -210,6 +229,7 @@ export function matchReport(match, experience, cards) {
     "</p>" +
     table(match) +
     (experience || '<p class="noCard">No card, no XP</p>') +
+    skinKills(match.guns) +
     '<div class="cardLine">' +
     cards +
     "</div>" +
@@ -278,7 +298,104 @@ export function cardStatus(cards) {
     "</span>"
   );
 }
-export function classPicker(selected, running, armor, kind, cards) {
+// The own loadouts under the classes. An empty slot leads to the editor.
+const loadoutRow = (loadouts, selected) =>
+  '<div class="loadouts">' +
+  choicesOf(loadouts)
+    .slice(classes.length)
+    .map((c, n) => {
+      const i = classes.length + n,
+        name = "Loadout " + (n + 1);
+      if (!c)
+        return (
+          '<div><button class="pick empty" data-act="editLoadout" data-i="' +
+          n +
+          '"><strong>' +
+          name +
+          "</strong><small>Empty. Build your own.</small></button></div>"
+        );
+      return (
+        '<div><button class="pick" data-act="pickClass" data-i="' +
+        i +
+        '" aria-pressed="' +
+        (i === selected) +
+        '"><strong><kbd>' +
+        (i + 1) +
+        "</kbd>" +
+        name +
+        "</strong>" +
+        classWeapon(c) +
+        "<em>" +
+        items[classItem(c)].name +
+        '</em></button><button data-act="editLoadout" data-i="' +
+        n +
+        '" aria-label="Edit ' +
+        name +
+        '">Edit</button></div>'
+      );
+    })
+    .join("") +
+  "</div>";
+const optionRow = (title, options) =>
+  '<div class="armorRow"><b>' +
+  title +
+  "</b>" +
+  options
+    .map(
+      ({ data, on, html }) =>
+        '<button data-act="setLoadout" ' +
+        data +
+        ' aria-pressed="' +
+        on +
+        '">' +
+        html +
+        "</button>",
+    )
+    .join("") +
+  "</div>";
+const partRows = (gun, mods, side) =>
+  loadoutMounts(gun)
+    .map((slot) =>
+      optionRow(
+        slotNames[slot],
+        [null, ...loadoutParts(gun, slot)].map((id) => ({
+          data: `data-slot="${slot}" data-id="${id ?? ""}" data-side="${side}"`,
+          on: (mods[slot] ?? null) === id,
+          html: id ? icon(items[id].icon) + items[id].name : "None",
+        })),
+      ),
+    )
+    .join("");
+export function loadoutEditor(index, loadout) {
+  const { gun, mods, side } = loadout;
+  return (
+    '<div class="classPick loadoutEdit"><h2>Loadout ' +
+    (index + 1) +
+    "</h2><p>Every weapon and part is free in this mode. Changes are saved at once.</p>" +
+    '<div class="loadoutBody"><div>' +
+    optionRow(
+      "Weapon",
+      loadoutGuns.map((i) => ({
+        data: 'data-gun="' + i + '"',
+        on: i === gun,
+        html: icon("gun" + i) + arms[i].name,
+      })),
+    ) +
+    partRows(gun, mods, "") +
+    "<h3>Sidearm · " +
+    arms[1].name +
+    "</h3>" +
+    partRows(1, side, "1") +
+    '</div><div class="loadoutStats">' +
+    classWeapon(loadout) +
+    stats(gun, weapon(gun, { [gun]: mods })) +
+    classWeapon({ gun: 1, mods: side }) +
+    "</div></div></div>" +
+    '<footer><button data-act="playLoadout" class="primary">Use this loadout</button>' +
+    '<button data-act="matchClass">Back</button></footer>'
+  );
+}
+export function classPicker(selected, running, armor, kind, cards, loadouts) {
   return (
     '<div class="classPick"><h2>Team deathmatch</h2><p>' +
     (running
@@ -302,10 +419,9 @@ export function classPicker(selected, running, armor, kind, cards) {
     (cards.count
       ? "A finished match uses one card: up to " +
         (cardXP.kill * cardXP.kills + cardXP.win) +
-        " XP, and your first " +
-        cardKills +
-        " kills count towards weapon skins."
-      : "You can still play for fun. Without a card a match gives no XP.") +
+        " XP. "
+      : "Without a card a match gives no XP. ") +
+    "Every kill of a finished match counts towards weapon skins." +
     "</small></div>" +
     (running ? "" : kindRow(kind)) +
     armorRow("helmet", "Helmet", armor.helmet) +
@@ -333,6 +449,8 @@ export function classPicker(selected, running, armor, kind, cards) {
           "</ul></button>",
       )
       .join("") +
-    '</div></div><footer><button data-act="closeClasses">Back</button></footer>'
+    "</div>" +
+    loadoutRow(loadouts, selected) +
+    '</div><footer><button data-act="closeClasses">Back</button></footer>'
   );
 }

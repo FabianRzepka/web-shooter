@@ -48,7 +48,7 @@ The golden key is always unlocked today. Keep it buyable for profiles that exist
 
 - The card is spent when a match is finished. Leaving early spends nothing and gives nothing.
 - XP: 5 per kill for up to 20 kills, plus 50 for a win or 25 for a loss or draw. At most 150 XP, about half of an average raid. No credits.
-- The first 20 kills of a match with a card count towards weapon skins, for the gun that made them. Raid kills have no limit. Per-weapon counters are stored in the profile from now on, although the skins that use them arrive in stage 2.
+- Every kill of a finished match counts towards weapon skins, for the gun that made it, with or without a card. Raid kills have no limit. Per-weapon counters are stored in the profile from now on, although the skins that use them arrive in stage 2.
 - The TDM button shows the three cards and the time to the next one. The match report shows the XP count-up like the raid report, or "No card, no XP".
 
 ## One unlock at a time
@@ -113,7 +113,7 @@ Several levels at once play as one screen: the number rolls through them and the
 
 Weapons: gun list on the left, large model in the centre, skins at the bottom, attachments one click away. A locked skin can be previewed and shows its condition. In Attachments any part can be tried on, also several at once and also locked ones. A panel shows every stat with the change against the parts fitted now. One button fits owned parts or buys and fits the missing ones. Operator works the same way for clothes, colours and prints.
 
-Kills are counted per weapon from raids and from TDM matches with a card (see stage 1b), from the first kill, also below the level a skin needs. A condition that is already met unlocks the skin at once. Kills count even if the raid is lost.
+Kills are counted per weapon from raids and from finished TDM matches, from the first kill, also below the level a skin needs. A condition that is already met unlocks the skin at once. Kills count even if the raid is lost.
 
 | Skin | Rifles and SMG | Kite P9 and SRR-200 |
 |---|---|---|
@@ -127,7 +127,7 @@ Kills are counted per weapon from raids and from TDM matches with a card (see st
 | Forest Grid | level 25 and 300 kills | level 25 and 150 kills |
 | Gold Prestige | level 45 and 600 kills | level 45 and 300 kills |
 
-Two groups only: seven skins for kills alone, and two that also need a level (Forest Grid and Gold Prestige). Kills count towards the second group below its level too. The first 20 kills of a TDM match with a card count.
+Two groups only: seven skins for kills alone, and two that also need a level (Forest Grid and Gold Prestige). Kills count towards the second group below its level too. Every kill of a finished TDM match counts, with or without a card (Fabian, 2026-12-25; before that only the first 20 with a card).
 
 **Skull fit.** The first version was cut off by the eye opening and too bright ([target](mockups/skull-fit.webp)). In the balaclava shader in `src/art.js` the skull uses box `vec2(1.02,.150)` and low `-.130`, so the whole drawing sits below the opening. Its dye is `inkColor*.3` with `ribAA*.34*rib`, the mix is `ink*worn*(.86+ribAA*.14*rib)` and `worn=mix(.62,1.,smoothstep(.25,.75,t))`, where `t` is the red channel of the drawing. Check the coloured inks and the Arctic mask with it: a dark ink factor may need to stay higher for Red, Amber, Green and Ice. The two smiles stay as they are.
 

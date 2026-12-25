@@ -183,7 +183,7 @@ try {
     }
     falls.dispose();
     const group = Array.from({ length: 15 }, (_, i) => {
-      const b = enemy(scene, i, false, { gun: 0 });
+      const b = enemy(scene, i, false, { guns: [0] });
       b.dress({
         worn: { helmet: "helmet", vest: "vest", pack: "pack" },
         index: 0,
@@ -217,7 +217,7 @@ try {
       bench.push({ d, zoom, calls, triangles, median:+times[samples/2-1].toFixed(2), p95: +times[samples*.95-1].toFixed(2) });
     }
     const weapons = debugGame.state.actor.guns.map(({ root }, i) => {
-      const bot = enemy(scene, i, false, { gun: i });
+      const bot = enemy(scene, i, false, { guns: [i] });
       const update = operatorDetail(bot.root);
       const parts = ["Body", "Magazine"].map((name) =>
         bot.guns[i].root.getObjectByName(name),

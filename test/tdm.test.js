@@ -5,7 +5,7 @@ import { footprint, localRay, pushOutside } from "../src/collision.js";
 import { deck } from "../src/freight.js";
 import { navigation } from "../src/navigation.js";
 import { hostile, resetMind, tactics } from "../src/ai.js";
-import { capacity, compatible, items, spare, weapon } from "../src/rules.js";
+import { capacity, compatible, items, packedGun, spare, weapon } from "../src/rules.js";
 import {
   freight,
   arenaStep,
@@ -16,7 +16,15 @@ import {
   armorChoices,
   away,
   classes,
+  choicesOf,
   classKit,
+  drawClasses,
+  editLoadout,
+  loadoutChoice,
+  loadoutGuns,
+  loadoutMounts,
+  loadoutParts,
+  newLoadout,
   createMatch,
   goals,
   home,
@@ -67,6 +75,63 @@ test("Every class starts with full armor, full attachments and no backpack", () 
   a.worn.vest = "basicVest";
   assert.equal(classKit(classes[0]).mods[0].optic, "greenDot");
   assert.equal(classKit(classes[0]).worn.vest, "vest");
+});
+
+test("A loadout takes every part that fits, but no handguard chips", () => {
+  for (const gun of loadoutGuns) {
+    let loadout = editLoadout(newLoadout(), { gun });
+    assert.ok(!loadoutMounts(gun).includes("module"));
+    for (const slot of loadoutMounts(gun))
+      for (const id of loadoutParts(gun, slot)) {
+        loadout = editLoadout(loadout, { slot, id });
+        assert.equal(loadout.mods[slot], id);
+        assert.ok(items[packedGun(gun, loadout.mods)].name);
+        assert.equal(classKit(loadout).mods[gun][slot], id);
+      }
+  }
+  let own = editLoadout(newLoadout(), { side: "1", slot: "optic", id: "" });
+  assert.equal(own.side.optic, undefined);
+  assert.equal(classKit(own).mods[1].optic, undefined);
+  assert.equal(classKit(classes[0]).mods[1].optic, "greenDot");
+  // Parts that do not fit the new gun fall off.
+  own = editLoadout(own, { gun: 2 });
+  assert.deepEqual(own.mods, { muzzle: "phantom" });
+  assert.deepEqual(loadoutChoice(JSON.parse(JSON.stringify([null, own]))), [
+    null,
+    own,
+    null,
+  ]);
+});
+
+test("Damaged loadouts are dropped and empty slots cannot be picked", () => {
+  for (const bad of [undefined, null, 7, {}, [{ gun: 9 }, { gun: 1 }, "x"]])
+    assert.deepEqual(loadoutChoice(bad), [null, null, null]);
+  const [saved] = loadoutChoice([
+    { gun: 2, mods: { optic: "scope", bolt: "quickBolt", module: "core" } },
+  ]);
+  assert.deepEqual(saved, { gun: 2, mods: { bolt: "quickBolt" }, side: {} });
+  const choices = choicesOf([null, saved, null]);
+  assert.equal(choices.length, 7);
+  assert.equal(choices[4], null);
+  assert.equal(choices[5].name, "Loadout 2");
+});
+
+test("Bots draw mixed classes with at most one marksman a team, equal for both", () => {
+  const seen = new Set();
+  for (let n = 0; n < 200; n++) {
+    const drawn = drawClasses();
+    assert.equal(drawn.length, roster.length);
+    const count = (team, gun) =>
+      drawn.filter((c, i) => c.gun === gun && roster[i].team === team).length;
+    assert.equal(count(home, 2), count(away, 2));
+    assert.ok(count(home, 2) <= 1);
+    for (const team of [home, away])
+      for (const gun of [0, 3, 4]) {
+        assert.ok(count(team, gun) >= 1 && count(team, gun) <= 3);
+      }
+    seen.add(drawn[0].gun);
+  }
+  assert.equal(seen.size, 4, "the same bot changes its class");
 });
 
 test("The player can pick every helmet and vest, or none, and bad saves fall back", () => {
@@ -211,8 +276,8 @@ test("Both teams have crouch cover and a clear rifle shot along each roof lane",
   assert.equal(bags.filter((w) => w.h >= deck + 1.41).length, 6);
   for (const s of [-1, 1]) {
     for (const [cover, rest, opposite] of [
-      [12.6, 13.38, 12],
-      [-11.1, -11.88, -14],
+      [14.6, 15.38, 14],
+      [-13.1, -13.88, -16],
     ]) {
       const blocks = (x, z, h) =>
         bags.some((w) => w.h >= deck + h && footprint(w, s * x, s * z));
