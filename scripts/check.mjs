@@ -1435,6 +1435,11 @@ try {
   await page.keyboard.press("Escape");
   await snap("classes");
   await click('[data-act="pickClass"][data-i="4"]');
+  // The first visit goes through the loading screen.
+  assert.ok(await page.isVisible("#boot"));
+  await page.waitForFunction(() =>
+    debugGame.state.mode === "play" && !document.querySelector("#boot").open,
+  );
   const own = await run(() => {
     const { p, bots } = debugGame.state;
     return { gun: p.index, bolt: p.mods[2].bolt, bots: bots.map((b) => b.weaponIndex) };

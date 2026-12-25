@@ -4472,7 +4472,11 @@ function matchCamera(dt) {
   camera.updateMatrixWorld();
   world.sky.position.copy(camera.position);
 }
-function startMatch(index, kind = matchKind) {
+function startMatch(index, kind) {
+  prepareMatch(index, kind);
+  play();
+}
+function prepareMatch(index, kind = matchKind) {
   classIndex = index;
   if (!match) reset();
   clearCombat();
@@ -4486,7 +4490,6 @@ function startMatch(index, kind = matchKind) {
     b.weaponIndex = b.kind.gun;
   });
   fillBases();
-  play();
 }
 function matchStep(dt) {
   if (!match.rounds) tickMatch(match, dt);
@@ -4602,7 +4605,9 @@ function pickArmor(slot, id) {
 }
 function pickClass(i) {
   if (!choicesOf(loadouts)[i]) return;
-  if (!match || match.winner) return startMatch(i);
+  if (boot.open) return;
+  if (!match) return enterMode("Team deathmatch", () => prepareMatch(i));
+  if (match.winner) return startMatch(i);
   classIndex = match.classIndex = i;
   play();
 }
@@ -4612,8 +4617,47 @@ function leaveMatch() {
   state("menu");
 }
 $("tdm").onclick = chooseClass;
+// The first frame of a place uploads its models and textures to the graphics
+// card. Draw it behind the loading screen.
+function drawFirstFrame() {
+  cameraStep();
+  world.updateDetail(camera, 1);
+  renderer.shadowMap.needsUpdate = true;
+  sunlight.update(pos, performance.now(), shadowMovers());
+  renderWorld(effectScale());
+  sunlight.restore();
+}
+// Team deathmatch and the range stop for a moment on their first visit only.
+const entered = new Set();
+async function enterMode(title, prepare) {
+  if (!entered.has(title)) {
+    briefing("Extraction shooter", title);
+    boot.querySelector(".track i").style.transform = "scaleX(0)";
+    boot.showModal();
+    try {
+      await loading(20, "Preparing equipment…");
+      prepare();
+      await loading(70, "Preparing first frame…");
+      drawFirstFrame();
+      await loading(100, "Ready");
+      entered.add(title);
+    } catch (error) {
+      console.error(error);
+      if (match) setMatch(null);
+      if (practice) setPractice(false);
+      reset();
+      state("menu");
+      return notify("Loading failed. Please try again.");
+    } finally {
+      boot.close();
+    }
+  } else prepare();
+  play();
+}
 $("training").onclick = () => {
-  if (mode !== "menu") return;
+  if (mode === "menu" && !boot.open) enterMode("Firing range", prepareRange);
+};
+function prepareRange() {
   reset();
   setPractice(true);
   p = fresh();
@@ -4623,8 +4667,7 @@ $("training").onclick = () => {
   }
   p.index = 0;
   resetPractice();
-  play();
-};
+}
 $("start").onclick = missionMap;
 for (const button of document.querySelectorAll("#topbar [data-tab]"))
   button.onclick = () => openTab(button.dataset.tab);
@@ -4652,12 +4695,7 @@ $("deploy").onclick = async () => {
     await loading(65, "Compiling shaders…");
     await renderWorld.warm(effectScale());
     await loading(90, "Rendering drop zone…");
-    cameraStep();
-    world.updateDetail(camera, 1);
-    renderer.shadowMap.needsUpdate = true;
-    sunlight.update(pos, performance.now(), shadowMovers());
-    renderWorld(effectScale());
-    sunlight.restore();
+    drawFirstFrame();
     await loading(100, "Ready");
     // Only put the kit at risk once the raid is ready to start.
     refreshCase();
