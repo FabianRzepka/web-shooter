@@ -477,9 +477,23 @@ export function mapDraw(trees) {
     t.stroke();
   }
   const mini = $("map").getContext("2d");
+  // What the small map shows now, and how often it could have been kept.
+  let shown = "",
+    kept = 0;
   return function (x, z, yaw, exit, golden, markSafe, canvas, drop = null) {
     const full = !!canvas,
       c = full ? canvas.getContext("2d") : mini;
+    if (!full) {
+      // Steps far below a pixel. A fresh drawing now and then costs little and
+      // picks up a font that arrived late.
+      const next = [x * 20, z * 20, yaw * 200, (drop?.x ?? 0) * 20, (drop?.z ?? 0) * 20]
+        .map(Math.round)
+        .concat(exit.x, exit.z, golden, markSafe, !!drop)
+        .join();
+      if (next === shown && ++kept < 40) return;
+      shown = next;
+      kept = 0;
+    }
     c.save();
     if (full) {
       c.scale(pixels, pixels);
@@ -487,14 +501,19 @@ export function mapDraw(trees) {
     } else {
       c.fillStyle = "#233d43";
       c.fillRect(0, 0, 380, 380);
+      const midX = Math.max(-101, Math.min(x, 101)),
+        midZ = Math.max(-84, Math.min(69, z));
       c.translate(190, 166);
       c.scale(3.2, 3.2);
-      c.translate(
-        -Math.max(-101, Math.min(x, 101)),
-        -Math.max(-84, Math.min(69, z)),
-      );
+      c.translate(-midX, -midZ);
+      // Only the ground inside the small map, with a rim for the smoothing.
+      const west = Math.max(left, Math.floor(midX - 61)),
+        north = Math.max(top, Math.floor(midZ - 53)),
+        w = Math.min(left + width, west + 122) - west,
+        d = Math.min(top + height, north + 122) - north;
+      c.drawImage(tex, (west - left) * pixels, (north - top) * pixels, w * pixels, d * pixels, west, north, w, d);
     }
-    c.drawImage(tex, left, top, width, height);
+    if (full) c.drawImage(tex, left, top, width, height);
     const zone = locations.find((l) => l.id === golden);
     if (zone) {
       c.fillStyle = "#ffc53d66";
