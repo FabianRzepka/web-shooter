@@ -373,7 +373,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
           ? '<section class="bsDeal"><h4>Upgrading to level ' + offer.number + "</h4><p>The stash stays open meanwhile.</p>" + buildBar("stash") + "</section>"
         : deal(
             offer,
-            "Level " + offer.number + " · " + n(offer.cells) + " cells",
+            "Level " + offer.number + " · " + n(cells + Math.max(0, gain)) + " cells",
             (gain > 0 ? n(gain) + " more cells than now." : "You already have this much space.") + (offer.number === droneStash ? " It also brings the drone." : "") + " Takes " + stashMinutes + " min.",
             "stash",
           )) +
