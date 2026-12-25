@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { profileKey, readProfile, rememberStorage, starter } from "../src/profile.js";
+import { items, quickItems } from "../src/rules.js";
+
+const load = (account) => {
+  const saved = JSON.stringify(account);
+  return readProfile({ getItem: (key) => (key === profileKey ? saved : null) });
+};
+const newer = () => {
+  const account = starter(5000);
+  account.stash.push("med", "futureThing", "watch");
+  rememberStorage(account);
+  Object.assign(account.kit, {
+    bag: ["futureThing~2", "coin"],
+    pockets: ["futureThing"],
+    mags: ["futureMag"],
+    quickSlots: ["bandage", "futureBomb", "med", "armor"],
+    futureBomb: 2,
+  });
+  account.kit.worn.vest = "futureVest";
+  account.kit.mods[1] = { optic: "reflex", module: "futureChip" };
+  return account;
+};
+
+test("A save with things from another build loads and keeps everything this one knows", () => {
+  const account = load(newer());
+  assert.deepEqual(account.kit.quickSlots, ["bandage", "med", "armor"]);
+  assert.deepEqual(account.kit.bag, ["coin"]);
+  assert.deepEqual(account.kit.pockets, []);
+  assert.deepEqual(account.kit.mags, []);
+  assert.deepEqual(account.kit.mods[1], { optic: "reflex" });
+  assert.equal(account.kit.worn.vest, undefined);
+  assert.equal(account.credits, 5000);
+  assert.ok(account.stash.includes("med") && account.stash.includes("watch"));
+  assert.ok(account.stash.every((id) => Object.hasOwn(items, id)));
+  assert.deepEqual([...account.aside].sort(), [
+    "futureBomb", "futureBomb", "futureChip", "futureMag", "futureThing", "futureThing", "futureThing~2", "futureVest",
+  ]);
+  rememberStorage(account);
+  assert.deepEqual(load(account).aside, account.aside, "a second start neither loses nor doubles them");
+});
+
+test("Things that waited return to the stash once the game knows them", () => {
+  const account = load(newer());
+  items.futureThing = { name: "Future thing", value: 1, icon: "gem", grade: "grey" };
+  try {
+    const later = load(account);
+    assert.equal(later.stash.filter((id) => id === "futureThing").length, 2);
+    assert.ok(!later.aside.includes("futureThing"));
+    assert.equal(load(later).stash.filter((id) => id === "futureThing").length, 2);
+  } finally {
+    delete items.futureThing;
+  }
+});
+
+test("A plain save has nothing set aside, and missing quick slots come back", () => {
+  const account = starter();
+  assert.equal(load(account).aside, undefined);
+  account.kit.quickSlots = ["armor"];
+  assert.deepEqual(load(account).kit.quickSlots, ["armor", ...quickItems.filter((id) => id !== "armor")]);
+});
