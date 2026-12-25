@@ -531,18 +531,22 @@ export function wardrobePanel({
   // Footer of the Operator tab. Everything that is tried on has to be open.
   function lookFooter(label, current, opened) {
     const closed = lockedLooks(account, current);
-    const need = Math.max(...closed.map((state) => state.level));
-    const names = [...new Set(closed.map((state) => state.name))];
+    // Looks that a level opens, then those with a task of their own.
+    const waiting = closed.filter((state) => !state.hint),
+      need = Math.max(...waiting.map((state) => state.level)),
+      names = [...new Set(waiting.map((state) => state.name))],
+      tasks = closed.filter((state) => state.hint).map((state) => state.hint);
+    const byLevel =
+      names.length > 0 &&
+      (names.includes(label) || part === "Outfit"
+        ? "Unlocks"
+        : names.join(", ") + (names.length > 1 ? " unlock" : " unlocks")) +
+        " at level " +
+        need;
     footer(
       label,
       closed.length
-        ? lock(
-            (names.includes(label) || part === "Outfit"
-              ? "Unlocks"
-              : names.join(", ") + (names.length > 1 ? " unlock" : " unlocks")) +
-              " at level " +
-              need,
-          )
+        ? lock([byLevel, ...tasks].filter(Boolean).join(" · "))
         : [opened > 1 && "Unlocked at level " + opened, carriers[part]]
             .filter(Boolean)
             .join(" · "),
@@ -608,7 +612,7 @@ export function wardrobePanel({
             ? cloth
               ? ""
               : "Unlocked"
-            : (cloth ? "Lv " : "Level ") + state.level,
+            : (state.note ?? (cloth ? "Lv " : "Level ") + state.level),
         {
           chosen: choice === current[part],
           worn: choice === look[part],

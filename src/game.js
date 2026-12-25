@@ -303,7 +303,7 @@ import ridgeShot from "./assets/ridge-shot.wav?url";
 import ridgeQuiet from "./assets/ridge-quiet.wav?url";
 import { shotRecordings } from "./shotRecordings.js";
 import { categories, shopView, trade } from "./shop.js";
-import { openedBetween, skinWonText } from "./unlocks.js";
+import { deedsWon, openedBetween, skinWonText } from "./unlocks.js";
 import { buyModule, finishBuilding, moduleLevel, modules, sizeStash, stashFits, storeAll } from "./base.js";
 import { baseScene } from "./baseScene.js";
 import { burn } from "./generator.js";
@@ -799,7 +799,12 @@ const siteAt = ({ x, z }) => locationAt(x, z)?.id;
 function missionEvent(event) {
   if (practice || match) return;
   countEvent(account, event);
-  let ready = false;
+  const won = deedsWon(account, event);
+  let ready = won.length > 0;
+  for (const look of won) {
+    stats.skins.push(look);
+    notify("Unlocked • " + look.name);
+  }
   for (const m of record(account, event)) {
     stats.missions.add(m.key);
     if (m.state !== "ready") continue;
@@ -4020,6 +4025,7 @@ function finish(result) {
     gained = p.xp,
     secured = [...p.vault];
   countRaid(account, win, { ...stats, seconds: raidStart - p.time, worth });
+  stats.skins.push(...deedsWon(account));
   settle(account, p, win);
   const bank = account.credits,
     saved = save();
@@ -4060,7 +4066,7 @@ function showSkinsWon(skins, after) {
   if (!skins.length) return;
   const line = document.createElement("p");
   line.className = "skinsWon";
-  line.textContent = "Skin unlocked: " + skins.map(skinWonText).join(", ");
+  line.textContent = "Unlocked: " + skins.map(skinWonText).join(", ");
   modal.querySelector(after).after(line);
 }
 // Runs the counters and the experience bar. Leaving the screen stops both.

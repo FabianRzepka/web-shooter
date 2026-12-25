@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  deeds,
+  deedsWon,
   describe,
   lockedLooks,
   lookState,
@@ -56,16 +58,14 @@ test("A level opens one thing, sometimes with a patch or goggles, and the only g
     extras.map((entry) => entry.level + " " + unlockKey(entry)),
     [
       "6 patch:Combat Duck",
-      "13 patch:Black Cat",
-      "16 patch:Gas Mask",
-      "21 patch:Night Owl",
+      "10 patch:Black Cat",
+      "14 patch:Gas Mask",
+      "19 patch:Night Owl",
       "23 goggles:Blue",
       "28 patch:Visitor",
-      "31 goggles:Green",
-      "34 patch:Oni",
-      "37 patch:Kraken",
-      "40 goggles:Red",
-      "44 patch:Phoenix",
+      "32 goggles:Green",
+      "37 patch:Oni",
+      "43 patch:Phoenix",
       "48 goggles:Silver",
     ],
   );
@@ -182,7 +182,7 @@ test("A patch opens for every place at once and goggles have their own levels", 
     assert.equal(lookState(atLevel(6), part, "Combat Duck").open, true);
     assert.ok(lookState(starter(), part, "Default").open);
   }
-  for (const [name, level] of [["Blue", 23], ["Green", 31], ["Red", 40], ["Silver", 48]]) {
+  for (const [name, level] of [["Blue", 23], ["Green", 32], ["Silver", 48]]) {
     assert.equal(lookState(atLevel(level - 1), "Goggles", name).open, false);
     assert.equal(lookState(atLevel(level), "Goggles", name).open, true);
   }
@@ -190,6 +190,33 @@ test("A patch opens for every place at once and goggles have their own levels", 
   const account = Object.assign(starter(), { unlocked: ["dye:Red"] });
   assert.equal(lookState(account, "Goggles", "Red").open, false);
   assert.ok(lookState(account, "Balaclava", "Red").open);
+});
+
+test("Red goggles need 20 extractions and the Kraken patch a find in the bunker", () => {
+  const account = atLevel(50);
+  const open = (part, name) => lookState(account, part, name).open;
+  account.stats.extracted = 19;
+  assert.deepEqual(deedsWon(account), []);
+  assert.equal(open("Goggles", "Red"), false);
+  assert.equal(lookState(account, "Goggles", "Red").note, "19 / 20 extractions");
+  // The counter alone is enough, also for a profile from before the goggles.
+  account.stats.extracted = 20;
+  assert.ok(open("Goggles", "Red"));
+  assert.deepEqual(deedsWon(account), [{ name: "Red goggles" }]);
+  assert.deepEqual(deedsWon(account), []);
+
+  assert.equal(open("Patch", "Kraken"), false);
+  for (const event of [
+    { on: "search", box: "arms" },
+    { on: "search", box: null },
+    { on: "kill" },
+  ])
+    assert.deepEqual(deedsWon(account, event), []);
+  assert.deepEqual(deedsWon(account, { on: "search", box: "vault" }), [{ name: "Kraken patch" }]);
+  for (const part of ["Patch", "Helmet patch", "Backpack patch"]) assert.ok(open(part, "Kraken"));
+  assert.deepEqual(load(account).unlocked, account.unlocked);
+  // Neither has a place on the level timeline.
+  for (const key of Object.keys(deeds)) assert.ok(!unlocks.some((entry) => unlockKey(entry) === key));
 });
 
 test("Profiles with and without the new looks load either way", () => {
@@ -347,8 +374,8 @@ test("Next unlocks mix items with skins and clothes", () => {
   assert.deepEqual(nextUnlocks(atLevel(41)).map(unlockKey), [
     "patch:Wolf",
     "print:Skull",
-    "outfit:Night Raid",
     "patch:Phoenix",
+    "outfit:Night Raid",
     "skin:Gold Prestige",
   ]);
   assert.deepEqual(nextUnlocks(atLevel(49)).map(unlockKey), ["decor:statue"]);

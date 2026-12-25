@@ -37,20 +37,20 @@ const main = [
   item(8, "lightVest"),
   item(9, "lightStock"),
   item(10, "helmet"),
+  look(10, "patch", "Black Cat"),
   look(11, "outfit", "Timber"),
   item(12, "scope"),
   item(13, "comp"),
-  look(13, "patch", "Black Cat"),
   item(14, "chestRig"),
+  look(14, "patch", "Gas Mask"),
   item(15, "ak", "bigMag"),
   item(16, "pack"),
-  look(16, "patch", "Gas Mask"),
   look(17, "outfit", "Concrete"),
   item(18, "silencer"),
   look(19, "print", "Stitched Smile"),
+  look(19, "patch", "Night Owl"),
   item(20, "summit", "ridge"),
   item(21, "vest"),
-  look(21, "patch", "Night Owl"),
   look(22, "outfit", "Rust Belt"),
   item(23, "grip", "zoomScope"),
   look(23, "goggles", "Blue"),
@@ -63,24 +63,22 @@ const main = [
   look(29, "patch", "Hazard"),
   item(30, "militaryPack"),
   look(31, "outfit", "Blackout"),
-  look(31, "goggles", "Green"),
   item(32, "goldKey"),
+  look(32, "goggles", "Green"),
   look(33, "print", "Fangs"),
   item(34, "heavyStock"),
-  look(34, "patch", "Oni"),
   look(35, "outfit", "Whiteout"),
   look(36, "patch", "Star"),
   item(37, "quickBolt"),
-  look(37, "patch", "Kraken"),
+  look(37, "patch", "Oni"),
   look(38, "outfit", "Wasteland"),
   look(39, "patch", "Cobra"),
   look(40, "outfit", "Crimson"),
-  look(40, "goggles", "Red"),
   item(41, "phantom"),
   look(42, "patch", "Wolf"),
   look(43, "print", "Skull"),
+  look(43, "patch", "Phoenix"),
   look(44, "outfit", "Night Raid"),
-  look(44, "patch", "Phoenix"),
   look(45, "skin", "Gold Prestige"),
   look(46, "patch", "Skull"),
   look(47, "patch", "Ace"),
@@ -177,6 +175,37 @@ export const skinsWon = (account, gun) =>
     const { open, need, kills } = skinState(account, name, gun);
     return open && need === kills;
   });
+// Looks that no level opens. One counts extractions, the other lies in the
+// sealed room of the bunker. `note` is short enough for a tile.
+export const deeds = {
+  "goggles:Red": {
+    name: "Red goggles",
+    hint: "Extract 20 times",
+    need: 20,
+    have: ({ stats }) => stats?.extracted ?? 0,
+    note: (have) => have + " / 20 extractions",
+  },
+  "patch:Kraken": {
+    name: "Kraken patch",
+    hint: "Search the case in the sealed room of the bunker",
+    box: "vault",
+    note: () => "Hidden in raids",
+  },
+};
+const done = (account, { need, have }) => !!need && have(account) >= need;
+// Opens what an event of a raid or the counters have just earned. A find stays
+// open also when the raid is lost.
+export function deedsWon(account, event) {
+  const won = [];
+  for (const [key, deed] of Object.entries(deeds)) {
+    if (account.unlocked.includes(key)) continue;
+    const found = !!deed.box && event?.on === "search" && event.box === deed.box;
+    if (!found && !done(account, deed)) continue;
+    account.unlocked.push(key);
+    won.push({ name: deed.name });
+  }
+  return won;
+}
 const lookKinds = {
   "Balaclava print": "print",
   // Every colour comes with the first print.
@@ -192,7 +221,15 @@ const lookKinds = {
 const lookKey = (part, name) => (lookKinds[part] ?? "dye") + ":" + name;
 export function lookState(account, part, name) {
   const key = lookKey(part, name),
-    level = name === "Default" ? 1 : (looks.get(key) ?? 1);
+    deed = deeds[key];
+  if (deed)
+    return {
+      level: 1,
+      open: account.unlocked.includes(key) || done(account, deed),
+      hint: deed.hint,
+      note: deed.note(deed.have?.(account) ?? 0),
+    };
+  const level = name === "Default" ? 1 : (looks.get(key) ?? 1);
   return {
     level,
     open:
@@ -339,7 +376,9 @@ export function describe(entry) {
     star: gun != null || grade === "gold",
   };
 }
-export const skinWonText = ({ name, gun }) => name + " for " + arms[gun].name;
+// Skins belong to one gun, patches and goggles do not.
+export const skinWonText = ({ name, gun }) =>
+  gun === undefined ? name : name + " for " + arms[gun].name;
 
 // The first test build with levels opened these items earlier. Profiles from
 // that build keep what their level had already opened.
