@@ -1,9 +1,10 @@
-// The base: rooms and stash levels bought at its computer, modules bought in the
+// The base: rooms and base levels bought at its computer, modules bought in the
 // shop, and which module stands in which room, with the Credit rig. No DOM here. The other modules work
 // in production.js.
 import { area, items, limitedCargo, addStack, cargoLimit, pack, setColumns, STASH_COLUMNS, used } from "./rules.js";
 import { progress } from "./ranks.js";
 import { newDrone, readDrone } from "./drone.js";
+import { readDecor } from "./decor.js";
 
 // The first room holds the stash and the computer and is there from the start.
 export const rooms = [
@@ -14,12 +15,15 @@ export const rooms = [
   { level: 18, price: 250000 },
   { level: 26, price: 400000 },
 ];
+// The levels of the base. Each one brings stash cells and the next look of the
+// bunker, and asks for a number of owned rooms. A profile keeps the level in
+// `base.stash`, because it was the level of the stash at first.
 export const stashLevels = [
-  { level: 1, price: 0, cells: 72 },
-  { level: 5, price: 60000, cells: 108 },
-  { level: 12, price: 150000, cells: 144 },
-  { level: 20, price: 300000, cells: 189 },
-  { level: 30, price: 600000, cells: 243 },
+  { level: 1, price: 0, cells: 72, rooms: 1, look: "Raw concrete" },
+  { level: 5, price: 60000, cells: 108, rooms: 2, look: "Proper lamps and cables" },
+  { level: 12, price: 150000, cells: 144, rooms: 3, look: "Lit hall" },
+  { level: 20, price: 300000, cells: 189, rooms: 5, look: "Renewed hall" },
+  { level: 30, price: 600000, cells: 243, rooms: 6, look: "Trophies" },
 ];
 export const shelfCells = 18;
 // The Decoder left the game. Its price, its levels with their parts and the things
@@ -66,8 +70,10 @@ export const moduleLimit = 3;
 // module, so a swapped one keeps it, and so do the `cards` in the Credit rig.
 // `jobs` holds the queue of every module, `rigSince` the time from which the rig
 // earns, `fuel` the milliseconds left in the generator and
-// `vault` the level of the safe case and `rent` the time until which it is paid. `building` holds the time when an upgrade of a module, the drone or the stash ends. `kept` is the space granted to a profile that owned more than the
-// largest stash holds.
+// `vault` the level of the safe case and `rent` the time until which it is paid. `decor` lists the decorations,
+// `building` holds the time when an upgrade of a module, the drone or the base ("stash")
+// ends. `kept` is the space granted to a profile that owned more than the largest
+// stash holds.
 export const newBase = () => ({
   rooms: 1,
   stash: 1,
@@ -84,6 +90,7 @@ export const newBase = () => ({
   fuel: 0,
   vault: 1,
   rent: 0,
+  decor: [],
   building: {},
   drone: newDrone(),
   kept: 0,
@@ -129,6 +136,7 @@ export function readBase(saved, stash) {
         .map(({ key, time, ends, out }) => ({ key, time, ends, out }));
   if (between(saved.vault, 1, 3)) base.vault = saved.vault;
   if (Number.isFinite(saved.rent)) base.rent = saved.rent;
+  base.decor = readDecor(saved.decor);
   base.drone = readDrone(saved.drone);
   if (between(saved.levels?.drone, 2, moduleLimit)) base.levels.drone = saved.levels.drone;
   for (const id of ["stash", "drone", ...Object.keys(modules).filter((x) => !modules[x].cards)])
@@ -190,9 +198,12 @@ const nextOf = (account, table, owned) => {
   };
 };
 export const nextRoom = (account) => nextOf(account, rooms, account.base.rooms);
+// The next level of the base, which can also wait for "rooms" or be "building".
 export function nextStash(account) {
-  const next = nextOf(account, stashLevels, account.base.stash);
-  return account.base.building.stash ? { ...next, state: "building" } : next;
+  const { base } = account,
+    next = nextOf(account, stashLevels, base.stash);
+  if (base.building.stash) return { ...next, state: "building" };
+  return next.state !== "level" && base.rooms < next.rooms ? { ...next, state: "rooms" } : next;
 }
 export function buyRoom(account) {
   const { state, price } = nextRoom(account);
@@ -202,7 +213,7 @@ export function buyRoom(account) {
   sizeStash(account);
   return true;
 }
-// Minutes that builders need for level 2 and 3 of a module, and for the stash.
+// Minutes that builders need for level 2 and 3 of a module, and for the base.
 export const buildMinutes = [5, 10];
 export const stashMinutes = 5;
 const buildTime = ({ base }, id) =>

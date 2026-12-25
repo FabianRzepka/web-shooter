@@ -225,7 +225,7 @@ try {
   await click("#start");
   assert.ok((await page.locator("#mapMissions article").count()) >= 7);
   await click("#leaveMap");
-  // The base: buy a room and a bigger stash, get modules from the shop, place one
+  // The base: buy a room and the next base level, get modules from the shop, place one
   // and swap it.
   await run(() => {
     const { account } = debugGame.state;
@@ -242,6 +242,9 @@ try {
     const { x, width, y, height } = await floor.boundingBox();
     assert.ok(x > 0 && x + width <= panelLeft && y > 0 && y + height < 900);
   }
+  // The next base level waits for a second room.
+  assert.match(await page.textContent(".bsPanel"), /Base level 1of 5[^]*Base level 2[^]*Needs 2 rooms/);
+  assert.equal(await page.locator("[data-buy=stash]").count(), 0);
   await page.click(".bsLabel[data-pick='2']");
   await page.click("[data-buy=room]");
   const getModule = async (id) => {
@@ -349,6 +352,27 @@ try {
   assert.equal(await page.locator(".dkRooms .mine").count(), 4);
   await page.click(".dkTabs [data-app=stats]");
   assert.equal(await page.locator(".dkGuns > div").count(), 5);
+  // The gym is for sale at level 38 and helps the operator at once.
+  const plain = await run(() => {
+    const { account } = debugGame.state,
+      kept = { xp: account.xp, credits: account.credits };
+    account.xp = 79380;
+    account.credits = 400000;
+    account.stash.push(...Array(6).fill("weaponParts"));
+    return kept;
+  });
+  await page.click(".dkTabs [data-app=decor]");
+  assert.equal(await page.locator(".dkDecor article").count(), 4);
+  await page.click("[data-decor=gym]");
+  assert.deepEqual(await run(() => {
+    const { account, p } = debugGame.state;
+    return [account.base.decor, account.credits, p.perks.kg, p.stamina];
+  }), [["gym"], 0, 20, 105]);
+  await page.evaluate(({ xp, credits }) => {
+    const { account } = debugGame.state;
+    account.base.decor = [];
+    Object.assign(account, { xp, credits });
+  }, plain);
   await run(() => (debugGame.state.account.credits += 1e5));
   await page.click(".dkTabs [data-app=market]");
   assert.equal(await page.locator(".dkOffers article").count(), 4);

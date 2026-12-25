@@ -62,14 +62,14 @@ Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit
 | 2 | Combat knife | 27 | Dust outfit |
 | 3 | Honey Badger | 28 | Green dot |
 | 4 | Repair kit, room 2 | 29 | Hazard patch |
-| 5 | Night Watch outfit, stash 2 | 30 | Military pack, stash 5 |
+| 5 | Night Watch outfit, base level 2 | 30 | Military pack, base level 5 |
 | 6 | Angled grip | 31 | Blackout outfit |
 | 7 | Spark AR | 32 | Golden key |
 | 8 | Light vest, room 3 | 33 | Fangs balaclava print |
 | 9 | Skeleton stock | 34 | Tactical stock |
 | 10 | K-2 helmet | 35 | Whiteout outfit |
 | 11 | Timber outfit | 36 | Star patch |
-| 12 | Scope ×2.0, room 4, stash 3 | 37 | Light bolt |
+| 12 | Scope ×2.0, room 4, base level 3 | 37 | Light bolt |
 | 13 | Muzzle brake | 38 | Wasteland outfit |
 | 14 | Chest rig | 39 | Cobra patch |
 | 15 | Ember K7 | 40 | Crimson outfit |
@@ -77,7 +77,7 @@ Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit
 | 17 | Concrete outfit | 42 | Wolf patch |
 | 18 | Echo suppressor, room 5 | 43 | Skull balaclava print |
 | 19 | Stitched Smile balaclava print | 44 | Night Raid outfit |
-| 20 | SRR-200, stash 4 | 45 | nothing yet |
+| 20 | SRR-200, base level 4 | 45 | nothing yet |
 | 21 | Heavy vest | 46 | Skull patch |
 | 22 | Rust Belt outfit | 47 | Ace patch |
 | 23 | Vertical grip | 48 | Deep Woods outfit |

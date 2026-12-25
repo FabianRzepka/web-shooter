@@ -6,6 +6,7 @@ import { baseId, count, itemInfo, items, perk, removeUnit } from "./rules.js";
 import { perksOf } from "./skills.js";
 import { nextVault } from "./vault.js";
 import { droneState, hasDrone } from "./drone.js";
+import { decor, decorState } from "./decor.js";
 
 const minute = 60000;
 const times = (n, id) => Array(n).fill(id);
@@ -258,11 +259,14 @@ export function installCard(account, now) {
   return true;
 }
 // What the modules of the player may still use: enough for the biggest recipe or
-// the next level, and for the next safe case. The bulk sale leaves it alone.
+// the next level, for the next safe case and for decorations. The bulk sale leaves it alone.
 export function baseNeeds(account) {
   const keep = {},
     next = nextVault(account);
   if (next && next.state !== "level") Object.assign(keep, next.from);
+  for (const [id, { from }] of Object.entries(decor))
+    if (!["owned", "level"].includes(decorState(account, id)))
+      for (const [item, n] of Object.entries(from)) keep[item] = Math.max(keep[item] ?? 0, n);
   for (const id of [...account.base.owned, ...(hasDrone(account) ? ["drone"] : [])])
     for (const { from, mission } of [...(recipes[id] ?? []), account.base.building[id] ? { from: {} } : (nextUpgrade(account, id) ?? { from: {} })])
       if (!mission || account.missions.done.includes(mission))

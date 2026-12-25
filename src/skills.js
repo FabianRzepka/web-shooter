@@ -3,6 +3,8 @@
 // operator without perks. No DOM here.
 import { progress } from "./ranks.js";
 import { finished } from "./missions.js";
+import { perk } from "./rules.js";
+import { decor } from "./decor.js";
 
 export const resetPrice = 50000;
 export const branches = ["Survival", "Mobility", "Scavenger"];
@@ -91,9 +93,14 @@ export function readSkills(saved, xp) {
   if (Array.isArray(saved)) for (const id of saved) learn(trial, renamed[id] ?? id);
   return trial.skills;
 }
-export const perksOf = (account) =>
-  Object.assign(
+export function perksOf(account) {
+  const perks = Object.assign(
     {},
     ...learned(account).map((id) => byId.get(id).perks),
     ...finished(account).map((id) => contactPerks[id][2]),
   );
+  // The gym adds to what skills and contacts give.
+  if (account.base?.decor?.includes("gym"))
+    for (const [name, more] of Object.entries(decor.gym.bonus)) perks[name] = perk({ perks }, name) + more;
+  return perks;
+}

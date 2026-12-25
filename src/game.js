@@ -721,7 +721,7 @@ setInterval(() => {
   if (built.length) {
     save();
     for (const id of built)
-      notify(id === "stash" ? "Stash • Level " + account.base.stash + " ready" : (modules[id]?.name ?? "Drone") + " • Level " + moduleLevel(account, id) + " ready");
+      notify(id === "stash" ? "Base • Level " + account.base.stash + " ready" : (modules[id]?.name ?? "Drone") + " • Level " + moduleLevel(account, id) + " ready");
   }
   if (passed < 9e4 && burn(account, passed, now) && ++burning % 30 === 0 && !account.inRaid) save();
 }, 1000);
@@ -857,7 +857,7 @@ function paintItems(root) {
   for (const holder of root.querySelectorAll("[data-look] > i")) {
     const { look, worn, large } = holder.parentElement.dataset;
     const [kind, name] = look.split(":");
-    if (["room", "stash", "module"].includes(kind)) {
+    if (["room", "stash", "module", "decor"].includes(kind)) {
       holder.innerHTML = basePicture(kind, name);
       continue;
     }
@@ -905,7 +905,7 @@ function showUnlock({ kind, id }) {
       ?.scrollIntoView({ block: "center" });
     return;
   }
-  if (["room", "stash"].includes(kind)) return openTab("base");
+  if (["room", "stash", "decor"].includes(kind)) return openTab("base");
   openTab(kind === "skin" ? "weapons" : "operator");
   wardrobe.point({ kind, id });
 }

@@ -1,8 +1,7 @@
 // The computer of the base: tabs with the
 // statistics, the state of the base or the black market. The rules live in
 // stats.js, base.js and market.js.
-import { moduleLevel, modules, nextStash, rooms, stashCells, stashLevels } from "./base.js";
-import { lookAt, looks } from "./baseScene.js";
+import { moduleLevel, modules, rooms, stashCells, stashLevels } from "./base.js";
 import { nextUpgrade } from "./production.js";
 import {
   lotOf,
@@ -16,6 +15,7 @@ import {
   wantedPrice,
 } from "./market.js";
 import { share } from "./stats.js";
+import { decor, decorState } from "./decor.js";
 import { nextVault, rentLeft, rentPrice, rentState, vaultLevels } from "./vault.js";
 import { waitText } from "./cards.js";
 import { itemFacts } from "./shop.js";
@@ -39,6 +39,10 @@ export const apps = {
   vault: {
     name: "Safe case",
     art: glyph('<path d="M6 16h36v24H6z"/><path d="M17 16V9h14v7M24 24v8"/>'),
+  },
+  decor: {
+    name: "Decorations",
+    art: glyph('<path d="M14 6h20v12a10 10 0 0 1-20 0zM14 10H6c0 8 3 11 8 11M34 10h8c0 8-3 11-8 11M24 28v8M14 42h20M18 36h12v6H18z"/>'),
   },
   market: {
     name: "Black market",
@@ -111,20 +115,27 @@ function statistics(account) {
   );
 }
 
-// `held` counts an item in the stash, `status` says what a module does and `deal`
-// draws something for sale.
-function overview(account, { held, status, roomDeal, deal, pips }) {
+// `held` counts an item in the stash, `status` says what a module does, `roomDeal`
+// and `baseDeal` draw what is for sale.
+function overview(account, { held, status, roomDeal, baseDeal, pips }) {
   const { base } = account,
-    offer = nextStash(account),
     cells = stashCells(account);
   const waiting = base.modules
     .map((id, i) => ({ id, room: i + 2, next: id && nextUpgrade(account, id) }))
     .filter(({ next }) => next);
-  const { level } = progress(account.xp),
-    look = lookAt(level),
-    better = looks[look + 1];
+  const better = stashLevels[base.stash];
   return (
-    '<div class="dkBase"><section><h4>Rooms</h4><ol class="dkRooms">' +
+    '<div class="dkBase"><section><div class="bsLevel"><b>Base level ' +
+    base.stash +
+    "</b><span>of " +
+    stashLevels.length +
+    "</span>" +
+    pips(base.stash, stashLevels.length) +
+    '</div><p class="dkLook">Bunker look: <b>' +
+    stashLevels[base.stash - 1].look +
+    "</b>" +
+    (better ? " · Base level " + (base.stash + 1) + ": " + better.look : "") +
+    '</p><h4>Rooms</h4><ol class="dkRooms">' +
     rooms
       .map(({ level }, i) => {
         const id = base.modules[i - 1],
@@ -141,7 +152,7 @@ function overview(account, { held, status, roomDeal, deal, pips }) {
           "</small><b>" +
           (!i ? "Stash" : !mine ? icon("lock") + "Level " + level : id ? modules[id].name : "Empty") +
           "</b>" +
-          (!i ? pips(base.stash, stashLevels.length) : mine && id && !modules[id].cards ? pips(moduleLevel(account, id), 3) : "") +
+          (mine && id && !modules[id].cards ? pips(moduleLevel(account, id), 3) : "") +
           "<span>" +
           (!i
             ? n(used(account.stash)) + " / " + n(cells) + " cells"
@@ -156,11 +167,7 @@ function overview(account, { held, status, roomDeal, deal, pips }) {
         );
       })
       .join("") +
-    '</ol><p class="dkLook">Bunker look: <b>' +
-    looks[look].name +
-    "</b>" +
-    (better ? " · Level " + better.level + ": " + better.name : "") +
-    '</p></section><section><h4>Module upgrades</h4><p class="dkHint">Bring these parts from raids. An upgrade makes a module faster and adds a place in its queue.</p>' +
+    '</ol></section><section><h4>Module upgrades</h4><p class="dkHint">Bring these parts from raids. An upgrade makes a module faster and adds a place in its queue.</p>' +
     (waiting.length
       ? '<div class="dkParts">' +
         waiting
@@ -193,8 +200,8 @@ function overview(account, { held, status, roomDeal, deal, pips }) {
         "</div>"
       : '<p class="bsNote">' + (base.modules.some(Boolean) ? "Every module has its highest level." : "Buy a module in the shop and place it in a room.") + "</p>") +
     '</section><section class="dkDeals">' +
+    baseDeal() +
     roomDeal() +
-    (["done", "building"].includes(offer.state) ? "" : deal(offer, "Stash level " + offer.number, "Basic size " + n(offer.cells) + " cells.", "stash")) +
     "</section></div>"
   );
 }
@@ -238,6 +245,27 @@ function safeCase(account, held, pips, time) {
           : '<button class="primary" data-vault-up' + (next.state === "open" ? "" : " disabled") + ">Upgrade · " + credits(next.price) + "</button>") +
         "</section>"
       : '<p class="bsNote">The case has its full size.</p>') +
+    "</div>"
+  );
+}
+function decorations(account, held) {
+  return (
+    '<p class="dkHint">They stand in the hall beside your rooms and take no place for a module.</p><div class="dkOffers dkDecor">' +
+    Object.entries(decor)
+      .map(([id, { name, text, level, price, from, bonus }]) => {
+        const state = decorState(account, id);
+        return (
+          '<article class="violet" data-look="decor:' + id + '"><i></i><b>' + name + "</b><p" + (bonus ? ' class="bonus"' : "") + ">" + text + "</p>" +
+          (state === "owned" ? "" : partList(from, held)) +
+          (state === "owned"
+            ? "<button disabled>" + icon("check") + "In your base</button>"
+            : state === "level"
+              ? "<button disabled>" + icon("lock") + "Level " + level + " · " + credits(price) + "</button>"
+              : '<button class="primary" data-decor="' + id + '"' + (state === "open" ? "" : " disabled") + ">Buy · " + credits(price) + "</button>") +
+          "</article>"
+        );
+      })
+      .join("") +
     "</div>"
   );
 }
@@ -316,6 +344,7 @@ export function desktop(account, app, now, tools) {
     base: () => overview(account, tools),
     stats: () => statistics(account),
     vault: () => safeCase(account, tools.held, tools.pips, now),
+    decor: () => decorations(account, tools.held),
     market: () => market(account, now, tools.held),
   }[app];
   const locked = account.base.rooms < marketRoom;

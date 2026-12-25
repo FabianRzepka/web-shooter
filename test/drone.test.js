@@ -15,7 +15,7 @@ const owner = (stash = 3) => {
   return account;
 };
 
-test("The drone comes with the third stash level", () => {
+test("The drone comes with the third base level", () => {
   const account = owner(2);
   assert.equal(droneState(account, T0).state, "none");
   assert.equal(sendDrone(account, T0), false);

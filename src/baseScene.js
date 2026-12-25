@@ -9,7 +9,7 @@ import { placeFreight } from "./placeFreight.js";
 import { cargo } from "./freight.js";
 import { finish } from "./surfaces.js";
 import { fuelTime } from "./generator.js";
-import { newBase } from "./base.js";
+import { newBase, stashLevels } from "./base.js";
 import { droneStash } from "./drone.js";
 
 // Room 1 is the far corner. Each room is one square of a 3 × 2 field.
@@ -37,23 +37,17 @@ export const spots = {
   drone: [2.7, 5.9, 7.62, 9.95],
 };
 const middle = new T.Vector3(size - 0.4, 0, size / 2 - 0.4);
-// How the bunker looks: from these player levels on it is another place.
-export const looks = [
-  { level: 1, name: "Raw concrete" },
-  { level: 10, name: "Proper lamps and cables" },
-  { level: 20, name: "Painted walls" },
-  { level: 30, name: "New furniture" },
-  { level: 40, name: "Trophies" },
-];
-export const lookAt = (level) => looks.findLastIndex((x) => level >= x.level);
+// How the bunker looks at every base level, see `look` of stashLevels. `light`
+// scales the lamps of the rooms, `tube` and `wash` light the hall. The paint of a
+// room does not belong here, it follows its module.
 const styles = [
-  { wall: 0x5d605b, trim: 0x34393a, floor: 0x55564f, first: 0x565a54, light: 0.62, bulb: 0xffb066 },
-  { wall: 0x68706f, trim: 0x4a5456, floor: 0x5a5e59, first: 0x56615e, light: 0.88 },
-  { wall: 0x8b9691, trim: 0x9c7d2c, floor: 0x5d6562, first: 0x51655f, light: 0.95, band: 0x2f5a55 },
-  { wall: 0x8b9691, trim: 0x9c7d2c, floor: 0x636a68, first: 0x51655f, light: 1, band: 0x2f5a55 },
-  { wall: 0x96a09b, trim: 0xb98f2e, floor: 0x666c6a, first: 0x51655f, light: 1.05, band: 0x263f46 },
+  { light: 0.62, bulb: 0xffb066, tube: 0.5, wash: 5 },
+  { light: 0.88, tube: 1.5, wash: 11 },
+  { light: 1, tube: 3, wash: 29, lines: 0xc79a2a },
+  { light: 1, tube: 3, wash: 21, lines: 0xc79a2a, clean: true },
+  { light: 1, tube: 3, wash: 21, lines: 0xe0a52c, clean: true, gold: true },
 ];
-let look = 2,
+let look = 1,
   style = styles[look];
 // Every module has its own color, and its level shows how much of the room wears
 // it: raw concrete, then bands and a painted floor, then whole walls with gold.
@@ -66,7 +60,7 @@ const tones = {
   rig: { band: 0x3d8a4c, floor: 0x425a46, wall: 0x5aa868, deep: 0x356a42, strip: 0x7dff9a },
 };
 const raw = { wall: 0x6a6d68, trim: 0x3a4041, floor: 0x55564f };
-// 1 to 3. The stash has five sizes, and its third one brings the drone instead.
+// 1 to 3. The first room has no module, so its paint follows the base level.
 const stepOf = (base, room) => {
   const id = base.modules[room - 2];
   return room === 1
@@ -80,7 +74,7 @@ function paintOf(base, room) {
     tone = tones[room === 1 ? "first" : base.modules[room - 2]];
   if (step < 2 || !tone) return { ...raw, step: 1 };
   return step === 2
-    ? { wall: style.wall, trim: style.trim, floor: tone.floor, band: tone.band, step }
+    ? { wall: 0x8b9691, trim: 0x9c7d2c, floor: tone.floor, band: tone.band, step }
     : { wall: tone.wall, trim: 0xd6a02e, floor: tone.deep, band: tone.band, strip: tone.strip, step };
 }
 const cool = 0x86e8d2,
@@ -96,6 +90,9 @@ const lampOf = {
 
 const lit = (color, power) =>
   new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(power) });
+const pane = new T.MeshBasicMaterial({ color: 0xbfe8e0, transparent: true, opacity: 0.09, depthWrite: false });
+// Middle of the case with the golden rifle.
+const trophyAt = [8.25, -5.75];
 const lamps = new Map();
 const lamp = (color, power) => {
   const key = color + ":" + power;
@@ -120,13 +117,15 @@ function put(parent, id, x, y, z, turn = 0, scale = 1, tint, variant) {
   return node;
 }
 
-// The hall around the rooms never changes.
-function hall(root) {
-  const solid = group(root);
+// The hall around the rooms changes with the base level only.
+function hall(parent) {
+  const root = group(parent),
+    solid = group(root),
+    { tube: power, lines, clean, gold } = style;
   const far = -7.4;
   for (let i = -4; i < 6; i++)
     for (let j = -4; j < 6; j++) {
-      const shade = 0x1c2528 + ((i * 7 + j * 13) & 3) * 0x020202;
+      const shade = clean ? 0x35444a + ((i + j) & 1) * 0x040506 : 0x1c2528 + ((i * 7 + j * 13) & 3) * 0x020202;
       slab(solid, shade, finish.concrete, i * 4, -0.2, j * 4, 3.95, 0.2, 3.95);
     }
   slab(solid, 0x0b0f10, 0, 4, -0.33, 4, 60, 0.02, 60);
@@ -138,12 +137,17 @@ function hall(root) {
     const at = (color, code, u, y, off, w, h, d) =>
       slab(wall, color, code, u, y, face + (across ? -off : off), w, h, d);
     const side = across ? 1 : 1;
-    at(0x233034, finish.concrete, 6 * side, 4, -0.2, 40, 9, 0.4);
-    at(0x182225, 0, 6 * side, 0.35, 0.05, 40, 0.7, 0.2);
+    at(clean ? 0x2f4045 : 0x233034, finish.concrete, 6 * side, 4, -0.2, 40, 9, 0.4);
+    at(clean ? 0x25343a : 0x182225, 0, 6 * side, 0.35, 0.05, 40, 0.7, 0.2);
+    if (gold) at(0xb98f2e, 0, 6 * side, 0.74, 0.08, 40, 0.07, 0.2);
     for (let i = -4; i < 8; i++) {
       const u = i * 3 + 1;
-      at(0x1a2427, finish.concrete, u, 4, 0.2, 0.42, 9, 0.5);
-      if (i % 2) at(0x26343a, finish.siding, u + 1.5, 2.1, 0.06, 2.3, 2.7, 0.1);
+      at(clean ? 0x2a383d : 0x1a2427, finish.concrete, u, 4, 0.2, 0.42, 9, 0.5);
+      // Worn siding here and there, later a whole row of clean panels.
+      if (clean) {
+        at(0x24494c, 0, u + 1.5, 2.05, 0.06, 2.44, 2.3, 0.1);
+        at(0x3b6c6c, 0, u + 1.5, 3.23, 0.07, 2.44, 0.06, 0.12);
+      } else if (i % 2) at(0x26343a, finish.siding, u + 1.5, 2.1, 0.06, 2.3, 2.7, 0.1);
     }
     for (const [y, r, color] of [
       [4.5, 0.12, 0x6b3a1e],
@@ -155,7 +159,7 @@ function hall(root) {
     }
     for (const u of across ? [-1, 5, 11] : [-3, 3, 9]) {
       at(0x11181a, 0, u, 3.75, 0.42, 1.9, 0.26, 0.24);
-      const tube = bright(root, cool, 2.6, 0, 0, 0, 1.7, 0.1, 0.1);
+      const tube = bright(root, cool, power, 0, 0, 0, 1.7, 0.1, 0.1);
       if (across) {
         tube.position.set(far + 0.6, 3.72, u);
         tube.rotation.y = Math.PI / 2;
@@ -163,16 +167,31 @@ function hall(root) {
     }
   }
   // Safety stripes frame the rooms.
-  const stripe = (x, z, w, d) => slab(solid, 0x8c6a1c, finish.concrete, x, -0.095, z, w, 0.012, d);
+  const stripe = (x, z, w, d) => slab(solid, lines ?? 0x5e4a1c, lines ? 0 : finish.concrete, x, -0.095, z, w, 0.012, d);
   stripe(5, 9.6, 21, 0.13);
   stripe(5, -4.5, 21, 0.13);
   stripe(-5.3, 2.6, 0.13, 21);
   stripe(14.7, 2.6, 0.13, 21);
+  // Fresh paint adds a second line and hatched corners.
+  if (lines) {
+    stripe(5, 10, 21.8, 0.07);
+    stripe(5, -4.9, 21.8, 0.07);
+    stripe(-5.7, 2.6, 0.07, 21.8);
+    stripe(15.1, 2.6, 0.07, 21.8);
+    for (let i = 0; i < 12; i++) {
+      const dash = slab(solid, lines, 0, 7.6 + i * 0.42, -0.094, 10.45, 0.13, 0.012, 0.7);
+      dash.rotation.y = -0.6;
+    }
+  }
+  // The last level frames the rooms with a line of light.
+  if (gold)
+    for (const [x, z, w, d] of [[4.6, 7.62, 14.4, 0.05], [12.62, 2.5, 0.05, 10.2]])
+      bright(root, 0xffc24a, 0.9, x, -0.08, z, w, 0.03, d);
 
   const freight = (x, z, color, turn, alongZ = true, y = 0) =>
     placeFreight(solid, { ...cargo(x, z, color, alongZ, false, y - 0.1), angle: turn });
   freight(-6.1, 9.6, 0x8a3c22, 0.05);
-  freight(16.4, -4.7, 0x7a3620, -0.05, false);
+  if (!gold) freight(16.4, -4.7, 0x7a3620, -0.05, false);
   put(solid, "humvee", 11.7, -0.1, 11.4, 0.55, 1, 0x7a6135);
   for (const [id, x, z, turn] of [
     ["woodCrate", -4.6, 14.2, 0.3],
@@ -181,13 +200,58 @@ function hall(root) {
     ["crate", 6.3, 12.6, 1.4],
     ["woodCrate", -6, 4.6, 0.1],
     ["crate", -6, 2.9, 0],
-    ["woodCrate", 6.6, -5.6, 0.1],
-    ["woodCrate", 8.1, -5.7, -0.05],
-    ["crate", 4.9, -5.6, 1.5],
+    ...(gold ? [] : [["woodCrate", 6.6, -5.6, 0.1], ["woodCrate", 8.1, -5.7, -0.05], ["crate", 4.9, -5.6, 1.5]]),
   ])
     put(solid, id, x, -0.1, z, turn);
   for (let i = 0; i < 3; i++) put(solid, "locker", 10.5 + i * 0.94, -0.1, -6.2);
+  if (gold) trophies(root, solid, far);
   bake(solid, 200);
+  return root;
+}
+// The golden rifle of the outpost under glass, and banners on the walls.
+function trophies(root, solid, far) {
+  const trim = 0xb98f2e,
+    [x, z] = trophyAt;
+  slab(solid, 0x232b2d, 0, x, -0.02, z, 3.3, 0.16, 1.45);
+  slab(solid, trim, 0, x, 0.07, z, 3.34, 0.03, 1.49);
+  slab(solid, 0x1c2426, 0, x, 0.42, z, 3.1, 0.7, 1.25);
+  slab(solid, trim, 0, x, 0.79, z, 3.2, 0.06, 1.35);
+  // Dark cloth, so the gold on it stands out.
+  slab(solid, 0x10262b, 0, x, 0.83, z, 2.96, 0.03, 1.11);
+  bright(root, 0xffd98a, 1, x, 0.3, z + 0.635, 2.8, 0.04, 0.02);
+  // Posts and rails hold the glass.
+  for (const dx of [-1.52, 1.52])
+    for (const dz of [-0.59, 0.59]) slab(solid, trim, 0, x + dx, 1.52, z + dz, 0.05, 1.42, 0.05);
+  for (const dz of [-0.59, 0.59]) slab(solid, trim, 0, x, 2.24, z + dz, 3.09, 0.05, 0.05);
+  for (const dx of [-1.52, 1.52]) slab(solid, trim, 0, x + dx, 2.24, z, 0.05, 0.05, 1.23);
+  const glass = box(root, pane, x, 1.52, z, 3, 1.4, 1.14);
+  glass.castShadow = glass.receiveShadow = false;
+  const gun = group(solid, x - 0.12, 1.6, z);
+  gun.scale.setScalar(2);
+  gun.rotation.x = -0.35;
+  const gold = (...at) => slab(gun, 0xe0a52c, 0, ...at);
+  gold(0, 0, 0, 0.62, 0.15, 0.08);
+  gold(0.52, 0.02, 0, 0.5, 0.05, 0.05);
+  gold(0.38, 0.02, 0, 0.26, 0.1, 0.09);
+  gold(-0.48, -0.03, 0, 0.36, 0.16, 0.07);
+  gold(0.12, -0.17, 0, 0.12, 0.24, 0.06).rotation.z = 0.2;
+  gold(-0.18, -0.14, 0, 0.09, 0.18, 0.06).rotation.z = -0.25;
+  slab(gun, 0x8a6418, 0, 0, 0.12, 0, 0.26, 0.07, 0.06);
+  for (const dx of [-0.6, 0.6]) slab(solid, 0x59666a, 0, x + dx, 1.05, z, 0.06, 0.5, 0.06);
+  // Between the ribs, away from the tubes and the place of the neon sign.
+  const banner = (u, across) => {
+    const at = (color, y, w, h, off) =>
+      across ? slab(solid, color, 0, far + off, y, u, 0.03, h, w) : slab(solid, color, 0, u, y, far + off, w, h, 0.03);
+    at(trim, 3.55, 1.5, 0.08, 0.24);
+    at(0x9b3424, 2.35, 1.3, 2.3, 0.25);
+    at(0xe0b040, 2.55, 0.6, 0.6, 0.275);
+    at(0x9b3424, 2.55, 0.28, 0.28, 0.3);
+    at(0xe0b040, 1.4, 1.3, 0.12, 0.275);
+  };
+  banner(-0.5, false);
+  banner(11.5, false);
+  banner(2.5, true);
+  banner(8.5, true);
 }
 
 function shell(root, solid, room, owned, paint) {
@@ -278,13 +342,10 @@ function shell(root, solid, room, owned, paint) {
 function bench(solid, color, x, z, w, d, turn = 0, h = 0.86) {
   const node = group(solid, x, 0.06, z);
   node.rotation.y = turn;
-  // Planks on a dark box at first, steel with a clean top later.
-  const fresh = look > 2;
-  slab(node, fresh ? 0x59656a : 0x2a2f30, 0, 0, h / 2, 0, w - 0.12, h - 0.08, d - 0.14);
-  slab(node, fresh || look ? color : 0x6a5840, fresh ? 0 : finish.boards, 0, h, 0, w, 0.09, d);
-  if (fresh) slab(node, style.trim, 0, 0, h - 0.07, d / 2, w, 0.035, 0.02);
+  slab(node, 0x2a2f30, 0, 0, h / 2, 0, w - 0.12, h - 0.08, d - 0.14);
+  slab(node, color, finish.boards, 0, h, 0, w, 0.09, d);
   for (let i = 0; i < 3; i++)
-    slab(node, fresh ? 0x7a878c : 0x3d4446, 0, (i - 1) * (w / 3.2), h * 0.55, d / 2 - 0.05, w / 3.6, h * 0.5, 0.04);
+    slab(node, 0x3d4446, 0, (i - 1) * (w / 3.2), h * 0.55, d / 2 - 0.05, w / 3.6, h * 0.5, 0.04);
   const top = group(node, 0, h + 0.045, 0);
   return top;
 }
@@ -344,65 +405,12 @@ function computerSpot(root, solid) {
   slab(top, 0x1a2022, 0, 0, 0.02, 0.22, 0.66, 0.03, 0.2);
   screen(root, solid, 0.36, 1, -2.95, 0.82, 0.48, 0.2);
   screen(root, solid, 1.24, 1, -2.95, 0.82, 0.48, -0.2);
-  if (look > 2) screen(root, solid, 0.8, 1.42, -3.1, 0.9, 0.42, 0);
   slab(solid, 0x252c2e, 0, 1.72, 0.32, -2.05, 0.26, 0.52, 0.5);
   const seat = cyl(solid, 0x20282a, 0.7, 0.5, -1.75, 0.26, 0.26, 0.08, 14);
   seat.userData.finish = 0;
   cyl(solid, 0x30393b, 0.7, 0.27, -1.75, 0.04, 0.04, 0.42, 8);
-  slab(solid, look > 2 ? 0x7a4326 : 0x20282a, 0, 0.7, 0.82, -1.5, 0.5, 0.5, 0.07);
+  slab(solid, 0x20282a, 0, 0.7, 0.82, -1.5, 0.5, 0.5, 0.07);
 }
-// What the higher levels bring into the first room.
-function comfort(root, solid) {
-  if (look < 3) return;
-  const { trim } = style;
-  slab(solid, 0x27403f, 0, 0.6, 0.065, 0.75, 2.9, 0.02, 2.3);
-  slab(solid, trim, 0, 0.6, 0.063, 0.75, 3.06, 0.016, 2.46);
-  // A bench to sit on and a low table.
-  for (const [x, z, w, d] of [[0.6, 1.72, 2, 0.6]]) {
-    slab(solid, 0x2b3336, 0, x, 0.18, z, w, 0.2, d);
-    slab(solid, 0x7a4326, 0, x, 0.36, z, w, 0.18, d);
-  }
-  if (look < 4) {
-    slab(solid, 0x4c5f61, 0, 0.6, 0.42, 0.55, 1.1, 0.06, 0.6);
-    slab(solid, 0x20282a, 0, 0.6, 0.23, 0.55, 0.2, 0.34, 0.2);
-    slab(solid, 0xd9dfd8, 0, 0.42, 0.46, 0.5, 0.3, 0.02, 0.22);
-    return;
-  }
-  // The golden rifle of the outpost under glass.
-  slab(solid, 0x1c2426, 0, 0.6, 0.4, 0.45, 1.7, 0.68, 0.62);
-  slab(solid, trim, 0, 0.6, 0.755, 0.45, 1.76, 0.04, 0.68);
-  const gun = group(solid, 0.6, 1.02, 0.45),
-    gold = 0xe0a52c;
-  slab(gun, gold, 0, 0, 0, 0, 0.62, 0.15, 0.08);
-  slab(gun, gold, 0, 0.52, 0.02, 0, 0.5, 0.05, 0.05);
-  slab(gun, gold, 0, -0.48, -0.03, 0, 0.36, 0.16, 0.07);
-  slab(gun, gold, 0, 0.12, -0.17, 0, 0.12, 0.24, 0.06).rotation.z = 0.2;
-  slab(gun, gold, 0, -0.18, -0.14, 0, 0.09, 0.18, 0.06).rotation.z = -0.25;
-  slab(gun, 0x8a6418, 0, 0, 0.12, 0, 0.26, 0.07, 0.06);
-  for (const x of [-0.25, 0.3]) slab(gun, 0x59666a, 0, x, -0.17, 0, 0.03, 0.2, 0.03);
-  bright(root, 0xffd98a, 0.9, 0.6, 0.785, 0.76, 1.5, 0.02, 0.02);
-}
-// Banners and plates in every room of the last look.
-function trophies(solid, room) {
-  if (look < 4) return;
-  const [col, row] = places[room - 1],
-    [left, , back] = floorOf(room);
-  const banner = (x, z, along) => {
-    const at = (color, y, w, h, off) =>
-      along ? slab(solid, color, 0, x, y, z + off, w, h, 0.02) : slab(solid, color, 0, x + off, y, z, 0.02, h, w);
-    at(0x8c6a1c, 1.72, 0.66, 0.05, 0.1);
-    at(0x9b3424, 1.2, 0.56, 1, 0.11);
-    at(0xe0b040, 1.26, 0.26, 0.26, 0.125);
-    at(0x9b3424, 1.26, 0.12, 0.12, 0.135);
-    at(0xe0b040, 0.78, 0.56, 0.06, 0.125);
-  };
-  if (room === 1) {
-    banner(-1.35, back + 0.02, true);
-    banner(2.05, back + 0.02, true);
-  } else if (!row) banner(2.05, back + 0.02, true);
-  else if (!col) banner(left + 0.02, 0.2, false);
-}
-
 const builders = {
   crate(root, solid) {
     const top = bench(solid, 0x9a6a35, -0.1, -0.35, 2.7, 1.25);
@@ -505,10 +513,28 @@ const builders = {
       rod(solid, 0x0e1213, [-1.4 + i * 0.2, 0.1, 0.7], [1.4, 0.1, 1.5 + i * 0.1], 0.035);
   },
 };
-// The last two stash levels bring something for the hall: `stash` is the level. `lamp` lights the piece.
+// Decorations stand in the hall around the rooms. `lamp` lights the piece.
+const statuePart = (node, ...at) => slab(node, 0xe0a52c, 0, ...at);
 const pieces = {
+  neon: {
+    at: [5.6, 0, -6.85],
+    turn: 0,
+    tall: 3,
+    lamp: [0xff6a3c, 16],
+    build(root, solid) {
+      slab(solid, 0x12181a, 0, 0, 3.05, 0, 3.1, 1.5, 0.12);
+      for (const y of [2.28, 3.82]) slab(solid, 0x8c6a1c, 0, 0, y, 0.02, 3.2, 0.06, 0.14);
+      const bar = (x, y, w, h, color = 0xff5a2a) => bright(root, color, 2.4, x, y, 0.1, w, h, 0.05);
+      // 07 in tubes.
+      bar(-0.55, 3.6, 0.72, 0.08);
+      bar(-0.55, 2.5, 0.72, 0.08);
+      bar(-0.91, 3.05, 0.08, 1.18);
+      bar(-0.19, 3.05, 0.08, 1.18);
+      bar(0.5, 3.6, 0.8, 0.08);
+      bar(0.86, 3.05, 0.08, 1.18);
+    },
+  },
   gym: {
-    stash: 4,
     at: [-0.4, -0.1, 8.55],
     turn: 0,
     tall: 1.1,
@@ -538,7 +564,6 @@ const pieces = {
     },
   },
   bike: {
-    stash: 5,
     at: [13.6, -0.1, 4.6],
     turn: 1.2,
     tall: 0.6,
@@ -578,6 +603,49 @@ const pieces = {
       lampShell.rotation.z = Math.PI / 2;
       bright(root, 0xfff0cf, 1.8, 0.7, 1.03, 0, 0.02, 0.14, 0.14);
       bright(root, 0xff3a2a, 1.2, -0.91, 0.92, 0, 0.02, 0.05, 0.14);
+    },
+  },
+  statue: {
+    at: [13.6, -0.1, 0.4],
+    turn: 0.78,
+    tall: 1.2,
+    lamp: [0xfff0d0, 7],
+    build(root, solid) {
+      slab(solid, 0x232b2d, 0, 0, 0.14, 0, 1.6, 0.28, 1.6);
+      slab(solid, 0x1a2123, 0, 0, 0.45, 0, 1.2, 0.36, 1.2);
+      slab(solid, 0xb98f2e, 0, 0, 0.65, 0, 1.28, 0.05, 1.28);
+      slab(solid, 0xb98f2e, 0, 0, 0.45, 0.61, 0.7, 0.16, 0.02);
+      bright(root, 0xffd98a, 1, 0, 0.3, 0.81, 1.3, 0.025, 0.02);
+      const man = group(solid, 0, 0.67, 0);
+      for (const side of [-1, 1]) {
+        statuePart(man, side * 0.14, 0.05, 0.05, 0.17, 0.1, 0.32);
+        statuePart(man, side * 0.13, 0.32, 0, 0.17, 0.5, 0.2);
+        statuePart(man, side * 0.115, 0.74, 0, 0.2, 0.42, 0.23);
+        statuePart(man, side * 0.13, 0.52, 0.11, 0.15, 0.13, 0.05);
+      }
+      statuePart(man, 0, 0.98, 0, 0.42, 0.14, 0.25);
+      statuePart(man, 0, 1.28, 0, 0.44, 0.5, 0.25);
+      statuePart(man, 0, 1.28, 0.15, 0.36, 0.4, 0.08);
+      for (const x of [-0.11, 0, 0.11]) statuePart(man, x, 1.16, 0.21, 0.09, 0.16, 0.06);
+      statuePart(man, 0, 1.3, -0.2, 0.34, 0.44, 0.16);
+      statuePart(man, 0, 1.58, 0, 0.13, 0.1, 0.13);
+      statuePart(man, 0, 1.71, 0.01, 0.2, 0.22, 0.22);
+      statuePart(man, 0, 1.82, 0, 0.27, 0.14, 0.3);
+      statuePart(man, 0, 1.77, 0.15, 0.24, 0.06, 0.06);
+      for (const side of [-1, 1]) statuePart(man, side * 0.28, 1.45, 0, 0.16, 0.2, 0.2);
+      const limb = (a, b) => rod(man, 0xe0a52c, a, b, 0.065);
+      limb([-0.29, 1.42, 0], [-0.36, 1.12, 0.08]);
+      limb([-0.36, 1.12, 0.08], [-0.12, 1.06, 0.32]);
+      limb([0.29, 1.42, 0], [0.38, 1.16, 0.1]);
+      limb([0.38, 1.16, 0.1], [0.2, 1.26, 0.34]);
+      const gun = group(man, 0.04, 1.17, 0.36);
+      gun.rotation.z = 0.5;
+      const steel = (...at) => slab(gun, 0xc98d1c, 0, ...at);
+      steel(0, 0, 0, 0.42, 0.11, 0.07);
+      steel(0.38, 0.02, 0, 0.4, 0.045, 0.045);
+      steel(-0.31, -0.03, 0, 0.24, 0.12, 0.06);
+      steel(0.07, -0.13, 0, 0.08, 0.17, 0.05);
+      steel(0, 0.085, 0, 0.15, 0.05, 0.05);
     },
   },
 };
@@ -706,7 +774,8 @@ export function baseScene(renderer) {
   const scene = new T.Scene(),
     root = group(scene);
   scene.background = new T.Color(0x020404);
-  hall(root);
+  let around = null,
+    aroundLook = null;
   // Every light exists from the start, so rooms never recompile a shader.
   const lights = places.map((_, i) => {
     const light = new T.PointLight(cool, 0, 8, 1.5);
@@ -742,19 +811,31 @@ export function baseScene(renderer) {
   spot(warm, 60, [15, 9, 13], [10.5, 0, 9], 0.7, true);
   spot(warm, 34, [-7, 8, 13], [-5, 0, 9.5], 0.75, false);
   spot(warm, 40, [18, 8, -1], [15.5, 0, -4], 0.7, false);
-  for (const [x, z] of [[-6, -1], [-6, 9], [3, -6], [11, -6]]) {
+  const washes = [[-6, -1], [-6, 9], [3, -6], [11, -6]].map(([x, z]) => {
     const wash = new T.PointLight(cool, 15, 11, 1.5);
     wash.position.set(x, 3.4, z);
     root.add(wash);
-  }
+    return wash;
+  });
+  const prize = new T.PointLight(0xffe2a8, 0, 5, 1.6);
+  prize.position.set(trophyAt[0], 3.1, trophyAt[1] + 1.2);
+  root.add(prize);
   root.add(new T.HemisphereLight(0x7fb5aa, 0x101a18, 0.34));
 
   let content = null;
+  const clear = (old) => {
+    old?.removeFromParent();
+    old?.traverse((o) => o.isMesh && o.material.vertexColors && o.geometry.dispose());
+  };
   function furnish(base) {
-    if (content) {
-      content.removeFromParent();
-      content.traverse((o) => o.isMesh && o.material.vertexColors && o.geometry.dispose());
+    if (aroundLook !== look) {
+      clear(around);
+      around = hall(root);
+      aroundLook = look;
+      for (const wash of washes) wash.intensity = style.wash;
+      prize.intensity = style.gold ? 7 : 0;
     }
+    clear(content);
     content = group(root);
     places.forEach((_, i) => {
       const room = i + 1,
@@ -767,12 +848,10 @@ export function baseScene(renderer) {
       if (room > base.rooms) lot(solid, room, room === base.rooms + 1);
       else {
         shell(holder, solid, room, base.rooms, paintOf(base, room));
-        trophies(solid, room);
         if (room === 1) {
           stashSpot(solid, base);
           generatorSpot(holder, solid, base);
           computerSpot(holder, solid);
-          comfort(holder, solid);
         } else (builders[id] ?? emptyRoom)(holder, solid, base);
         const [color, power] = room === 1 ? [0xd6f1e8, 21] : (lampOf[id] ?? [0xbfd8d2, 9]);
         light.color.setHex(style.bulb ?? color);
@@ -788,7 +867,7 @@ export function baseScene(renderer) {
       dronePad(content, base);
     }
     for (const [id, light] of gleams) {
-      const mine = base.stash >= pieces[id].stash;
+      const mine = base.decor.includes(id);
       light.intensity = mine ? pieces[id].lamp[1] : 0;
       if (mine) decorate(content, id);
     }
@@ -929,17 +1008,17 @@ export function baseScene(renderer) {
   const buffer = new T.Vector2(),
     point = new T.Vector3();
   let built = null;
-  const build = (base, level) => {
-    look = level;
+  const build = (base) => {
+    look = base.stash - 1;
     style = styles[look];
-    const key = JSON.stringify([level, base.pad, base.levels, base.rooms, base.stash, base.modules, base.cards, Math.ceil(base.fuel / fuelTime)]);
+    const key = JSON.stringify([base.pad, base.levels, base.rooms, base.stash, base.modules, base.cards, Math.ceil(base.fuel / fuelTime), base.decor]);
     if (key !== built) furnish(base);
     built = key;
   };
   return {
     // Light the rooms for this window. Afterwards `project` gives positions.
-    prepare(base, view, style) {
-      build(base, style);
+    prepare(base, view) {
+      build(base);
       renderer.getDrawingBufferSize(buffer);
       const scale = Math.min(1, 1440 / buffer.y);
       frame(middle, view.height, view.aspect, view.x, view.y);
@@ -965,19 +1044,35 @@ export function baseScene(renderer) {
       point.set(x, y, z).project(camera);
       return [(point.x + 1) / 2, (1 - point.y) / 2];
     },
-    // Picture of a module or a stash size for the unlock lists and the shop.
+    // Picture of a module, a decoration or a base level for the unlock lists and the shop.
     picture(kind, id, w, h) {
       const base = newBase();
+      if (kind === "decor") {
+        base.stash = 2;
+        base.decor = [id];
+        build(base);
+        const [x, , z] = pieces[id].at;
+        frame(new T.Vector3(x, pieces[id].tall, z), id === "neon" ? 3.4 : 2.9, w / h);
+        return snapshot(w, h);
+      }
       const place = Math.min(Object.keys(builders).indexOf(id) + 2, base.modules.length + 1);
       if (kind === "module") {
         base.rooms = place;
         base.cards = 3;
         base.modules[place - 2] = id;
         base.levels[id] = 2;
-      } else base.stash = +id;
-      build(base, 2);
-      const [x, , z] = roomCentre(kind === "module" ? place : 1);
-      frame(new T.Vector3(x - (kind === "module" ? 0 : 1), 0.55, z - (kind === "module" ? 0 : 0.4)), kind === "module" ? 5.4 : 6.8, w / h);
+        base.stash = 2;
+      } else {
+        base.stash = +id;
+        base.rooms = stashLevels[id - 1].rooms;
+      }
+      build(base);
+      if (kind === "stash") {
+        frame(new T.Vector3(2.2, 0.6, -0.6), 13.5, w / h);
+        return snapshot(w, h);
+      }
+      const [x, , z] = roomCentre(place);
+      frame(new T.Vector3(x, 0.55, z), 5.4, w / h);
       return snapshot(w, h);
     },
   };

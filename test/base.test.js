@@ -55,7 +55,7 @@ const placedAll = (list) => {
   return slots;
 };
 
-test("Rooms and stash levels open by level and cost credits, one after another", () => {
+test("Rooms and base levels open by level and cost credits, one after another", () => {
   for (const [table, next, buy, field] of [
     [rooms, nextRoom, buyRoom, "rooms"],
     [stashLevels, nextStash, buyStash, "stash"],
@@ -66,6 +66,16 @@ test("Rooms and stash levels open by level and cost credits, one after another",
       assert.equal(next(account).state, "level");
       assert.equal(buy(account), false);
       account.xp = levelStart(level);
+      if (field === "stash") {
+        // The base also needs its rooms, before credits matter.
+        const { rooms: need } = table[i + 1];
+        account.base.rooms = need - 1;
+        account.credits = price;
+        assert.equal(next(account).state, "rooms");
+        assert.equal(next(account).rooms, need);
+        assert.equal(buy(account), false);
+        account.base.rooms = need;
+      }
       account.credits = price - 1;
       assert.equal(next(account).state, "credits");
       assert.equal(buy(account), false);
@@ -90,14 +100,32 @@ test("Rooms and stash levels open by level and cost credits, one after another",
   }
 });
 
+test("Base levels ask for 1, 2, 3, 5 and 6 rooms, and an older profile keeps its level", () => {
+  assert.deepEqual(stashLevels.map(({ rooms }) => rooms), [1, 2, 3, 5, 6]);
+  const account = atLevel(50);
+  account.base.stash = 4;
+  account.base.rooms = 2;
+  const saved = load(account);
+  assert.equal(saved.base.stash, 4);
+  assert.equal(stashCells(saved), 189 + STASH_COLUMNS);
+  assert.equal(nextStash(saved).state, "rooms");
+  // Work that was already paid ends all the same.
+  saved.base.building.stash = 1;
+  assert.deepEqual(finishBuilding(saved), ["stash"]);
+  assert.equal(saved.base.stash, 5);
+});
+
 test("Every stash size is a whole number of rows and the shelf adds two", () => {
   const account = atLevel(50);
   for (const { cells } of stashLevels) {
     assert.equal(cells % STASH_COLUMNS, 0);
     assert.equal(stashCells(account), cells);
     assert.equal(cargoLimit(account.stash), cells);
+    account.base.rooms = rooms.length;
     buyStash(account);
     finishBuilding(account, Date.now() + 6 * 60000);
+    account.base.rooms = 1;
+    sizeStash(account);
   }
   account.skills = ["Extra shelf"];
   sizeStash(account);
@@ -244,6 +272,7 @@ test("A damaged save gives a valid base", () => {
       fuel: 1e12,
       vault: 9,
       rent: "x",
+      decor: ["sofa", 3, "bike"],
       building: { armor: 5, rig: 6, stash: "x" },
       drone: { flown: 99, back: "x", load: ["oil", "nothing", 4] },
       cards: 4,
@@ -262,6 +291,7 @@ test("A damaged save gives a valid base", () => {
     fuel: 0,
     vault: 1,
     rent: 0,
+    decor: ["bike"],
     building: { armor: 5 },
     drone: { flown: 5, back: 0, load: ["oil"] },
     kept: 0,

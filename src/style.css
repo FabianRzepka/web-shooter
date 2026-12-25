@@ -9377,7 +9377,7 @@ input:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   align-content: start;
-  gap: 20px 24px;
+  gap: 14px 24px;
 }
 .dkRooms {
   margin: 0;
@@ -9765,4 +9765,75 @@ input:focus-visible {
   min-width: 36%;
   margin-right: 8px;
   white-space: nowrap;
+}
+.bsDeal ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  color: #c3cbcd;
+  font: 500 15px/1.3 barlow, sans-serif;
+}
+.bsDeal li::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 9px 2px 0;
+  background: var(--gold);
+}
+.dkBase .bsLevel {
+  max-width: 420px;
+}
+#modal .dkBase .dkLook {
+  margin: 5px 0 16px;
+}
+.dkDecor article {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+.dkDecor article > button {
+  grid-row: 5;
+}
+#modal .dkDecor p {
+  min-height: 0;
+}
+#modal .dkDecor .bonus {
+  color: var(--mint);
+}
+#modal .dkDecor article > i {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 30 / 19;
+  overflow: hidden;
+}
+.dkDecor article > i img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dkDecor .dkParts li {
+  grid-template-rows: auto auto;
+  align-content: start;
+}
+.dkDecor {
+  align-self: start;
+}
+.dkBody:has(.dkDecor) {
+  grid-template-rows: auto 1fr;
+}
+.dkDecor .dkParts .bsTile {
+  width: 40px;
+  height: 40px;
+}
+.dkDecor .dkParts .bsTile i {
+  width: 34px;
+  height: 34px;
+}
+.dkDeals .bsDeal {
+  align-content: start;
+}
+.dkBase .bsDeal ul {
+  gap: 3px;
 }

@@ -4,7 +4,7 @@ import { items } from "./rules.js";
 import { moduleLevel, stashFits, storeAll } from "./base.js";
 
 const minute = 60000;
-// The stash level that brings the drone.
+// The base level that brings the drone.
 export const droneStash = 3;
 // One entry per level. Better levels fly more often and never find better things.
 export const droneLevels = [

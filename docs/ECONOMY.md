@@ -16,7 +16,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 | Loot pools and key chance | [loot.js](../src/loot.js) — `rollSupply`, `finds`, `tagChance` |
 | Missions and their rewards | [missions.js](../src/missions.js) — `story`, `pools`, `taskPay`, `record`, `handIn`, `collect`, `renew`. Screens in [missionView.js](../src/missionView.js) |
 | Skills and contact perks | [skills.js](../src/skills.js) — `skills`, `contactPerks`, `resetPrice`, `perksOf`. Screen in [skillView.js](../src/skillView.js), plain values in `plainPerks` of [rules.js](../src/rules.js) |
-| Rooms, stash sizes and modules | [base.js](../src/base.js) — `rooms`, `stashLevels`, `modules`, `buyRoom`, `buyStash`, `placeModule`, `stashFits`, `storeAll`, `grantStash`. Screens in [baseView.js](../src/baseView.js) and [baseScene.js](../src/baseScene.js) |
+| Rooms, base levels and modules | [base.js](../src/base.js) — `rooms`, `stashLevels`, `modules`, `buyRoom`, `buyStash`, `placeModule`, `stashFits`, `storeAll`, `grantStash`. Screens in [baseView.js](../src/baseView.js) and [baseScene.js](../src/baseScene.js) |
 | Recipes, crates, repairs, module levels | [production.js](../src/production.js) — `recipes`, `crates`, `cratePool`, `repairShare`, `upgrades`, `levelSpeed`, `startJob`, `takeJob`. The Credit rig is `rigRates` and `rigHours` in [base.js](../src/base.js) |
 | Starting money and legacy saves | [profile.js](../src/profile.js) — `startingCredits`, `economyScale`, `economyVersion` |
 | Levels, ranks and points | [ranks.js](../src/ranks.js) — `levelStep`, `progress`, `ranks`, `pointsAt`, `credit`. Screens in [career.js](../src/career.js) |
@@ -235,7 +235,7 @@ All open missions move on at once. Kills, first searches of containers, healing 
 
 ## Base
 
-Rooms and stash sizes open by level and are bought one after another in the Base tab.
+Rooms and base levels open by level and are bought one after another in the Base tab.
 
 | Room | Level | Price |
 |---|---:|---:|
@@ -246,13 +246,15 @@ Rooms and stash sizes open by level and are bought one after another in the Base
 | 5 | 18 | 250,000 cr |
 | 6 | 26 | 400,000 cr |
 
-| Stash | Level | Price | Cells |
-|---|---:|---:|---:|
-| 1 | 1 | free | 72 |
-| 2 | 5 | 60,000 cr | 108 |
-| 3 | 12 | 150,000 cr | 144 |
-| 4 | 20 | 300,000 cr | 189 |
-| 5 | 30 | 600,000 cr | 243 |
+| Base level | Player level | Rooms | Price | Stash cells | Look of the bunker |
+|---:|---:|---:|---:|---:|---|
+| 1 | 1 | 1 | free | 72 | Raw concrete |
+| 2 | 5 | 2 | 60,000 cr | 108 | Proper lamps and cables |
+| 3 | 12 | 3 | 150,000 cr | 144 | Lit hall, and the drone |
+| 4 | 20 | 5 | 300,000 cr | 189 | Renewed hall |
+| 5 | 30 | 6 | 600,000 cr | 243 | Trophies |
+
+The base level was the level of the stash at first and is still saved as `account.base.stash` (`stashLevels`). A profile keeps the level it has, even with fewer rooms than the table asks for. Only the next level waits for them.
 
 | Module | Price in the shop |
 |---|---:|
@@ -262,7 +264,7 @@ Rooms and stash sizes open by level and are bought one after another in the Base
 | Workshop | 35,000 cr |
 | Credit rig | 80,000 cr |
 
-Rooms and stash sizes cost 2,080,000 cr together, all five modules 185,000 cr more. The module prices are a first proposal. Every bought room adds a row of 9 cells to the stash, 45 with all rooms. The Extra shelf skill adds 18 cells to any stash.
+Rooms and base levels cost 2,080,000 cr together, all five modules 185,000 cr more. The module prices are a first proposal. Every bought room adds a row of 9 cells to the stash, 45 with all rooms. The Extra shelf skill adds 18 cells to any stash.
 
 - **Full stash.** The shop, transfers and "Store all" stop when the grid has no place for an item. After a raid the largest items go in first, and what does not fit stays in the backpack. Nothing is lost. A stash can hold more than its limit after a skill reset, when an attachment or a gun comes back in an exchange, or when supplies leave a shrunken quick slot. It then shows every item, gives them out and takes in nothing new.
 - **Older profiles** had an endless stash. They start with the smallest size that holds everything they own, at no cost. A profile with more than 243 cells of items keeps that space in `account.base.kept`.
@@ -294,7 +296,7 @@ Levels 2 and 3 of a module cost 40,000 cr and 100,000 cr with parts of its own, 
 
 Each level adds a place in the queue, up to three, and shortens the work to 90% and 80%. In the Workshop and the Production bench they also open recipes. Volt takes 20% off crates. The Credit rig has no levels.
 
-Credits and parts are paid at once, then the builders need 5 minutes for level 2, 10 minutes for level 3 and 5 minutes for every stash size (`buildMinutes`, `stashMinutes`). The time runs in raids and while the game is closed. The module works at its old level meanwhile and cannot leave the base.
+Credits and parts are paid at once, then the builders need 5 minutes for level 2, 10 minutes for level 3 and 5 minutes for every base level (`buildMinutes`, `stashMinutes`). The time runs in raids and while the game is closed. The module works at its old level meanwhile and cannot leave the base.
 
 An installed graphics card stays in the rig. Installing another one, or taking the rig out of its room, pays out what it has earned so far.
 
@@ -322,9 +324,22 @@ The case under the pockets (`p.vault`, [vault.js](../src/vault.js)) survives dea
 
 The case is rented for 15,000 cr per 24 hours of real time, at most two days ahead, and the price is the same for every size (`rentVault`). A bought size stays. The computer rents it out in the tab *Safe case*, and the inventory only says where to go. Rent that runs out during a raid still counts until the raid ends. After that the things in the case move to the stash (`closeVault`).
 
+### Decorations
+
+The computer sells them in the tab *Decorations*. They stand in the hall and give credits and parts a use after level 30, when every room and base level is bought. The rules are in [decor.js](../src/decor.js).
+
+| Decoration | Player level | Price | Parts | Bonus |
+|---|---:|---:|---|---|
+| Neon sign | 35 | 300,000 | 3 Power cells, 4 Copper wires | — |
+| Gym corner | 38 | 400,000 | 6 Weapon parts | +2 kg without slowdown, +5 stamina |
+| Motorcycle | 41 | 550,000 | 8 Weapon parts, 6 Gun oil | — |
+| Golden operator | 50 | 1,500,000 | 3 Gold bars | — |
+
+They cost 2,750,000 cr together. The bonus of the gym adds to skills and contacts (`perksOf`): with Mule the limit is 24 kg instead of 22, with Hound the stamina is 120 instead of 115. TDM and the firing range use an operator without it.
+
 ### Drone
 
-Stash level 3 brings a drone on a pad in front of the rooms ([drone.js](../src/drone.js)). The player sends it out, it comes back with a load and waits until somebody opens it. The battery charges for 2 hours after the last flight, counted from the landing. Time runs in raids and while the game is closed. It costs nothing but attention, because nobody sends it out while the player is away.
+Base level 3 brings a drone on a pad in front of the rooms ([drone.js](../src/drone.js)). The player sends it out, it comes back with a load and waits until somebody opens it. The battery charges for 2 hours after the last flight, counted from the landing. Time runs in raids and while the game is closed. It costs nothing but attention, because nobody sends it out while the player is away.
 
 | Level | Flight | Flights per battery | Items | Sale value per flight | Per hour, if every flight starts at once |
 |---:|---:|---:|---:|---:|---:|
@@ -336,9 +351,9 @@ Every level has the same odds: 62% grey, 30% green, 7% blue, 0.9% violet and 0.1
 
 ### Look of the bunker
 
-The bunker changes with the player level at 10 (lamps and cables), 20 (painted walls), 30 (new furniture) and 40 (trophies). It costs nothing and changes no rule (`looks` in [baseScene.js](../src/baseScene.js)).
+The hall and the lamps follow the base level (`styles` in [baseScene.js](../src/baseScene.js)). Level 1 has bare bulbs and a dim hall, level 2 proper lamps and cables, level 3 bright tubes, fresh floor lines and the drone, level 4 clean panels on the walls and a clean floor. Level 5 clears the container and the crates behind the rooms for the golden rifle in its glass case, hangs banners on the hall walls and adds golden edges. The look changes no rule.
 
-Every room also wears the color of its module (`tones`). Level 1 is raw concrete, level 2 has painted bands and a painted floor, level 3 has whole painted walls, golden edges and a glowing strip. The Credit rig follows its graphics cards. The first room follows the stash: size 2 brings the bands, size 3 the drone, size 4 the full color and a gym, and size 5 a motorcycle. The gym and the motorcycle change no rule.
+The paint of a room follows only its module (`tones`). Level 1 is raw concrete, level 2 has painted bands and a painted floor, level 3 has whole painted walls, golden edges and a glowing strip. The Credit rig follows its graphics cards. The first room has no module, so it follows the base level: raw at 1, bands at 2 and 3, the full color at 4 and 5. Benches and furniture are the same at every level.
 
 ### The Decoder is gone
 
@@ -354,7 +369,7 @@ The computer in room 1 has tabs with an overview of the base, the lifetime stati
 
 Keys and keycards never turn up, so raids keep them. The dealer also buys up to three pieces of one thing at 140% of its value: Old watch, Silver case, Secret documents, Operator tag or Hard drive. The market sells none of these, and nothing it sells brings a profit when sold on. A test checks both, crates included.
 
-The bulk sale in the stash leaves enough parts for the biggest recipe and the next level of every owned module.
+The bulk sale in the stash leaves enough parts for the biggest recipe and the next level of every owned module, and for the decorations that the level has opened.
 
 ### Things for the base
 
@@ -385,7 +400,7 @@ A skill costs one point, and the ten points of level 50 do not cover all 18. In 
 
 Extra shelf adds 18 stash cells. Volt's perk speeds up crates in [the base](#work). Every operator has 3 pockets under the backpack for single-cell items or stacks, and Big pockets makes it 6. Locksmith keeps one golden key or keycard in four.
 
-**Weight.** An operator moves at full speed up to 18 kg, with Mule up to 22 kg. Every kilogram above takes 1.2% of the speed, at most 20% (`loadPace` in [rules.js](../src/rules.js)). The starting kit weighs about 1.5 kg, a middle one 15 kg and the heaviest with an empty Military pack 22 kg. Empty packs weigh 1, 2.5 and 4.5 kg. Weight counts only in raids, not in TDM or on the range, and bots ignore it.
+**Weight.** An operator moves at full speed up to 18 kg, with Mule up to 22 kg, and the gym adds 2 kg. Every kilogram above takes 1.2% of the speed, at most 20% (`loadPace` in [rules.js](../src/rules.js)). The starting kit weighs about 1.5 kg, a middle one 15 kg and the heaviest with an empty Military pack 22 kg. Empty packs weigh 1, 2.5 and 4.5 kg. Weight counts only in raids, not in TDM or on the range, and bots ignore it.
 
 ## TDM cards
 
@@ -454,6 +469,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Fabian found the grouped unlocks too crowded, so each level after the first now opens one item, from the Combat knife at level 2 to the Golden key at level 32. TDM gives a little XP and weapon kills through cards that refill over time, so it cannot replace raids as the main source of XP.
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
+- **2026-12-25** — The level of the stash became the level of the base. It asks for rooms and changes the hall, which followed the player level before. The gym and the motorcycle, for a few hours a free part of stash levels 4 and 5, are for sale again with a neon sign and a golden statue, because nothing big was left to buy after level 30.
 - **2026-12-25** — The black market, statistics and stash rows per room arrived. Upgrades of modules ask for different parts, handguard modules for one Microchip instead of two, and guns, drives and documents got a use in the base. Rounds without a magazine from old saves, which the HUD counted but no slot showed, become magazines in the stash.
 - **2026-12-24** — Three skills were replaced after a play test: Mission sense by Scrounger, Appraiser by Mag work and Night shift by Big pockets. Saved trees keep the new ones in the same places. Raids no longer mark containers with mission items; the items carry a dot in the inventory.
 - **2026-12-24** — Handguard modules gave Weapon parts and Microchips a late use. They stay out of random loot, so Barrel's story is the only way to them.
