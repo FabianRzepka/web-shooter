@@ -60,3 +60,42 @@ test("A plain save has nothing set aside, and missing quick slots come back", ()
   account.kit.quickSlots = ["armor"];
   assert.deepEqual(load(account).kit.quickSlots, ["armor", ...quickItems.filter((id) => id !== "armor")]);
 });
+
+test("Unknown things in a queue of the base wait too, and known jobs go on", () => {
+  const account = starter();
+  account.base.jobs.production = [
+    { key: "futureBomb", time: 480000, ends: 5e11, out: ["futureBomb", "futureBomb"] },
+    { key: "med", time: 480000, ends: 5e11, out: ["med"] },
+  ];
+  account.base.drone.load = ["coin", "futureThing"];
+  const next = load(account);
+  assert.deepEqual([...next.aside].sort(), ["futureBomb", "futureBomb", "futureThing"]);
+  assert.deepEqual(next.base.drone.load, ["coin"]);
+  assert.deepEqual(next.base.jobs.production.map(({ out }) => out), [["med"]]);
+  assert.deepEqual(load(next).aside, next.aside);
+});
+
+test("A sniper with a part from another build waits whole instead of stopping the loading", () => {
+  const account = starter();
+  account.stash.push("summit+futureSight+silencer", "coin");
+  account.kit.mods[2] = { optic: "futureSight", muzzle: "phantom" };
+  rememberStorage(account);
+  const read = load(account);
+  assert.deepEqual([...read.stash], ["coin"]);
+  assert.deepEqual(read.kit.mods[2], { muzzle: "phantom" });
+  assert.deepEqual([...read.aside].sort(), ["futureSight", "summit+futureSight+silencer"]);
+});
+
+test("Grenades from the bench of an earlier build come home, waiting or still in the queue", () => {
+  const account = starter();
+  account.aside = ["frag", "frag"];
+  account.base.jobs.production = [
+    { key: "frag", time: 480000, ends: 1, out: ["frag", "frag"] },
+  ];
+  const next = load(account);
+  assert.equal(next.aside, undefined);
+  const count = (list) =>
+    list.reduce((n, id) => n + (id === "frag" ? 1 : +(id.match(/^frag~(\d+)$/)?.[1] ?? 0)), 0);
+  assert.equal(count(next.stash), 2);
+  assert.equal(count(next.base.jobs.production.flatMap(({ out }) => out)), 2);
+});

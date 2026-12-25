@@ -196,8 +196,11 @@ function releaseRidgeParts(profile) {
   const freed = [];
   const strip = (id) => {
     if (typeof id !== "string" || !id.startsWith("summit+")) return id;
+    const fitted = id.split("+").slice(1);
+    // A part of another build. The whole gun waits, see setAside.
+    if (!fitted.every((part) => Object.hasOwn(items, part))) return id;
     const mods = {};
-    for (const part of id.split("+").slice(1))
+    for (const part of fitted)
       if (compatible(2, part)) mods[items[part].slot] = part;
     return packedGun(2, mods);
   };
@@ -243,6 +246,12 @@ function setAside(profile) {
       cells.forEach((id, i) => {
         if (id && !known(id)) cells[i] = null;
       });
+  // A load of the drone and what a bench is making hold items too.
+  const { drone } = profile.base ?? {};
+  if (Array.isArray(drone?.load)) drone.load = sift(drone.load);
+  for (const jobs of Object.values(profile.base?.jobs ?? {}))
+    if (Array.isArray(jobs))
+      for (const job of jobs) if (Array.isArray(job?.out)) job.out = sift(job.out);
   for (const slots of [kit.worn, ...(Array.isArray(kit.mods) ? kit.mods : [])])
     for (const [slot, id] of Object.entries(slots ?? {}))
       if (id && !sift([id]).length) delete slots[slot];
