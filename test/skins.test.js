@@ -13,7 +13,7 @@ test("Paint selections survive a lost raid and a profile reload", () => {
   const profile = starter();
   profile.skins = [
     { name: "Desert Dune", mask: 11 },
-    { name: "Night Topo", mask: 4 },
+    { name: "Sunset Tiger", mask: 4 },
   ];
   const player = operator(profile);
   deploy(profile);
@@ -28,7 +28,9 @@ test("Paint selections survive a lost raid and a profile reload", () => {
 test("Older finishes migrate and invalid selections fall back safely", () => {
   assert.equal(skinChoice("Ember Tiger").name, "Jungle Tiger");
   assert.equal(skinChoice("Ice Shard").name, "Urban Shard");
-  assert.equal(skinChoice("Gold Contour").name, "Night Topo");
+  assert.equal(skinChoice("Gold Contour").name, "Sunset Tiger");
+  // The painted zones of a saved gun stay as they were.
+  assert.deepEqual(skinChoice({ name: "Night Topo", mask: 6 }), { name: "Sunset Tiger", mask: 6 });
   assert.deepEqual(skinChoice("unknown"), { name: "Default", mask: 0 });
   assert.equal(skinChoice({ name: "Desert Dune", mask: 64 }).mask, 3);
 });

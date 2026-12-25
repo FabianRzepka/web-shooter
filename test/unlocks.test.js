@@ -300,6 +300,13 @@ test("The player's own outfits survive loading, broken ones do not", () => {
   ]);
 });
 
+test("A skin opened under its former name stays open", () => {
+  const account = atLevel(3);
+  account.unlocked.push("skin:Night Topo:ak");
+  assert.ok(skinState(load(account), "Sunset Tiger", ak).open);
+  assert.equal(skinState(load(account), "Sunset Tiger", spark).open, false);
+});
+
 test("What an older profile wears stays unlocked and nothing else does", () => {
   const old = atLevel(3);
   old.economyVersion = 4;

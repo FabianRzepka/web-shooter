@@ -123,16 +123,17 @@ Kills are counted per weapon from raids and from finished TDM matches, from the 
 | Skin | Rifles and SMG | Kite P9 and SRR-200 |
 |---|---|---|
 | Desert Dune | 100 kills | 50 kills |
-| Night Topo | 150 kills | 75 kills |
+| Sunset Tiger | 150 kills | 75 kills |
 | Urban Shard | 200 kills | 100 kills |
 | Matte Black | 250 kills | 125 kills |
 | Jungle Tiger | 300 kills | 150 kills |
+| Arctic White | 350 kills | 175 kills |
 | Amber Fade | 400 kills | 200 kills |
 | Frost Circuit | 500 kills | 250 kills |
 | Forest Grid | level 25 and 300 kills | level 25 and 150 kills |
 | Gold Prestige | level 45 and 600 kills | level 45 and 300 kills |
 
-Two groups only: seven skins for kills alone, and two that also need a level (Forest Grid and Gold Prestige). Kills count towards the second group below its level too. Every kill of a finished TDM match counts, with or without a card (Fabian, 2026-12-25; before that only the first 20 with a card).
+Two groups only: eight skins for kills alone, and two that also need a level (Forest Grid and Gold Prestige). Kills count towards the second group below its level too. Every kill of a finished TDM match counts, with or without a card (Fabian, 2026-12-25; before that only the first 20 with a card).
 
 **Skull fit.** The first version was cut off by the eye opening and too bright ([target](mockups/skull-fit.webp)). In the balaclava shader in `src/art.js` the skull uses box `vec2(1.02,.150)` and low `-.130`, so the whole drawing sits below the opening. Its dye is `inkColor*.3` with `ribAA*.34*rib`, the mix is `ink*worn*(.86+ribAA*.14*rib)` and `worn=mix(.62,1.,smoothstep(.25,.75,t))`, where `t` is the red channel of the drawing. Check the coloured inks and the Arctic mask with it: a dark ink factor may need to stay higher for Red, Amber, Green and Ice. The two smiles stay as they are.
 

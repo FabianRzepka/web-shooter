@@ -5,7 +5,8 @@ export const patterns = {
   "Forest Grid": ["#222a21", "#444c36", "#6a704b", "#938666"],
   "Jungle Tiger": ["#20271f", "#414430", "#70724b", "#af9e74"],
   "Urban Shard": ["#252b2e", "#434b50", "#687070", "#92958c"],
-  "Night Topo": ["#171e20", "#2d3837", "#58625a", "#92917b"],
+  // Soft orange, its shade, its light, black stripes.
+  "Sunset Tiger": ["#d98a5b", "#c4744a", "#e6a57a", "#17181a"],
   "Matte Black": ["#101113", "#131416", "#16171a", "#1a1b1e"],
   // Snow, drifts, thin ice, deep shade.
   "Arctic White": ["#e8ebec", "#b7bdc1", "#d2d7d9", "#9aa1a6"],
@@ -18,6 +19,7 @@ export const patterns = {
 };
 // Finishes that hide the camouflage webbing.
 export const plainSkins = [
+  "Sunset Tiger",
   "Matte Black",
   "Arctic White",
   "Amber Fade",
@@ -33,9 +35,9 @@ const presets = {
   "Forest Grid": 11,
   "Jungle Tiger": 7,
   "Urban Shard": 12,
-  "Night Topo": 6,
+  // The magazine stays dark on these two.
+  "Sunset Tiger": 7,
   "Matte Black": 15,
-  // The magazine stays dark.
   "Arctic White": 7,
   "Amber Fade": 15,
   "Frost Circuit": 15,
@@ -44,9 +46,13 @@ const presets = {
 const legacy = new Map([
   ["Ember Tiger", "Jungle Tiger"],
   ["Ice Shard", "Urban Shard"],
-  ["Gold Contour", "Night Topo"],
+  ["Gold Contour", "Sunset Tiger"],
+  ["Night Topo", "Sunset Tiger"],
   ["Amber Truss", "Amber Fade"],
 ]);
+// What a skin was called before, because saves may still hold those keys.
+export const formerNames = (name) =>
+  [...legacy].filter(([, next]) => next === name).map(([old]) => old);
 export function skinChoice(saved) {
   const raw = typeof saved === "string" ? saved : saved?.name;
   const name = legacy.get(raw) ?? raw;
@@ -152,6 +158,45 @@ function drifts(ctx, size, colors, random) {
         pixels.data[(y * size + x) * 4 + c] = snow + (rgb[1][c] - snow) * drift;
       }
       pixels.data[(y * size + x) * 4 + 3] = 255;
+    }
+  ctx.putImageData(pixels, 0, 0);
+}
+// Tall black stripes that swell, pinch off and run into each other, seamless
+// in both directions.
+function stripes(ctx, size, colors) {
+  const rgb = colors.map((hex) =>
+    [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+  );
+  const { sin, cos, PI } = Math;
+  const pixels = ctx.createImageData(size, size),
+    step = (value, soft) => Math.min(1, Math.max(0, value / soft + 0.5));
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = (x * 2 * PI) / size,
+        v = (y * 2 * PI) / size;
+      // Twelve stripes across the tile, leaning and bent like an S.
+      const phase =
+        (12 * u +
+          4 * v +
+          1.5 * sin(3 * v + 1.2 * sin(u)) +
+          0.7 * sin(7 * v + 2 * u) +
+          0.22 * sin(17 * v - 3 * u)) /
+        (2 * PI);
+      const off = Math.abs(phase - Math.floor(phase) - 0.5) * 2;
+      const width =
+        0.5 +
+        0.21 * sin(5 * v - 3 * u + 1.4 * cos(2 * u)) +
+        0.17 * sin(4 * u + 9 * v) +
+        0.1 * cos(7 * u - 6 * v);
+      const black = step(width - off, 0.07),
+        tint = 0.5 + 0.5 * sin(2 * u + 3 * v + 1.5 * sin(3 * u - v));
+      const i = (y * size + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const side = tint < 0.5 ? rgb[1][c] : rgb[2][c];
+        const coat = rgb[0][c] + (side - rgb[0][c]) * Math.abs(tint - 0.5);
+        pixels.data[i + c] = coat + (rgb[3][c] - coat) * black;
+      }
+      pixels.data[i + 3] = 255;
     }
   ctx.putImageData(pixels, 0, 0);
 }
@@ -324,6 +369,8 @@ export function skinTile(name) {
     for (const y of [60, 231, 402]) ctx.fillRect(22, y, 58, 14);
   } else if (name === "Arctic White") {
     drifts(ctx, size, colors, random);
+  } else if (name === "Sunset Tiger") {
+    stripes(ctx, size, colors);
   } else if (name === "Frost Circuit") {
     circuit(ctx, size, colors, random);
   } else if (name === "Gold Prestige") {
@@ -362,39 +409,29 @@ export function skinTile(name) {
           Math.sin(2 * u + Math.cos(v)) +
           Math.cos(3 * v + Math.sin(2 * u)) +
           0.35 * Math.sin(5 * u + 4 * v);
-        const phase = tiger
-          ? (7 * u + 3 * v + 1.6 * field + 0.27 * Math.sin(13 * v + u)) /
-            (2 * Math.PI)
-          : field * 2.7;
+        const phase =
+          (7 * u + 3 * v + 1.6 * field + 0.27 * Math.sin(13 * v + u)) /
+          (2 * Math.PI);
         const f = phase - Math.floor(phase);
         const dune =
           field +
           0.12 * Math.sin(17 * u + 13 * v) +
           0.05 * Math.sin(29 * v - 19 * u);
-        const band =
-          name === "Desert Dune"
-            ? dune < -1.32
-              ? 0
-              : dune < -0.25
-                ? 1
-                : dune < 1.18
-                  ? 2
-                  : 3
-            : tiger
-              ? f < 0.47
-                ? 0
-                : f < 0.62
-                  ? 1
-                  : f < 0.91
-                    ? 2
-                    : 3
-              : f < 0.08
-                ? 3
-                : f < 0.15
-                  ? 2
-                  : f < 0.61
-                    ? 0
-                    : 1;
+        const band = tiger
+          ? f < 0.47
+            ? 0
+            : f < 0.62
+              ? 1
+              : f < 0.91
+                ? 2
+                : 3
+          : dune < -1.32
+            ? 0
+            : dune < -0.25
+              ? 1
+              : dune < 1.18
+                ? 2
+                : 3;
         const i = (y * size + x) * 4;
         pixels.data.set(rgb[band], i);
         pixels.data[i + 3] = 255;

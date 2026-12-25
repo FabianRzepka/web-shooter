@@ -3,7 +3,7 @@
 // another kind, and so are the rooms, levels and decorations of the base.
 import { arms, gunIds, items } from "./rules.js";
 import { maxLevel, progress } from "./ranks.js";
-import { skinChoice } from "./skins.js";
+import { formerNames, skinChoice } from "./skins.js";
 import { camoOf, camoTone, garments, outfits } from "./dyes.js";
 import { rooms, stashLevels } from "./base.js";
 import { decor } from "./decor.js";
@@ -142,7 +142,7 @@ export const outfitColors = (name) => opened.get(name) ?? [];
 // from the first one.
 export const skinKills = {
   "Desert Dune": [100, 50],
-  "Night Topo": [150, 75],
+  "Sunset Tiger": [150, 75],
   "Urban Shard": [200, 100],
   "Matte Black": [250, 125],
   "Jungle Tiger": [300, 150],
@@ -165,7 +165,7 @@ export function skinState(account, name, gun) {
     kills,
     open:
       name === "Default" ||
-      account.unlocked.includes(key + ":" + id) ||
+      [name, ...formerNames(name)].some((x) => account.unlocked.includes("skin:" + x + ":" + id)) ||
       (progress(account.xp).level >= level && kills >= need),
   };
 }
