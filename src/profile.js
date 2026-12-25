@@ -192,8 +192,11 @@ function releaseRidgeParts(profile) {
   const freed = [];
   const strip = (id) => {
     if (typeof id !== "string" || !id.startsWith("summit+")) return id;
+    const fitted = id.split("+").slice(1);
+    // A part of another build. The whole gun waits, see setAside.
+    if (!fitted.every((part) => Object.hasOwn(items, part))) return id;
     const mods = {};
-    for (const part of id.split("+").slice(1))
+    for (const part of fitted)
       if (compatible(2, part)) mods[items[part].slot] = part;
     return packedGun(2, mods);
   };
