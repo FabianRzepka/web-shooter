@@ -187,7 +187,7 @@ export function battlefield(scene, stat, { block, label, shadow, containers }) {
     const gate = group(stat, x, 0, z);
     if (i) gate.rotation.y = pi / 2;
     for (const s of [-1, 1]) {
-      box(gate, iron, (s * width) / 2, 2.28, 0, 0.37, 4.56, 0.4);
+      box(gate, iron, (s * width) / 2, 2.28, 0, 0.37, 4.56, 0.42);
       box(gate, rust, (s * width) / 2, 1.38, 0, 0.42, 0.57, 0.45);
       cyl(gate, 0xb45337, (s * width) / 2, 4.7, 0, 0.12, 0.17, 0.3);
     }

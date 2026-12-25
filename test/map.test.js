@@ -144,14 +144,12 @@ test("Bots find a way between all locations, insertions and both exits", () => {
     }
 });
 
-test("Sandbags cover both tunnels and leave the exit and a way past them free", () => {
+test("Sandbags cover the way to both tunnels and leave the tunnels free", () => {
   const nav = navigation(solids());
   for (const t of tunnels) {
     const own = sandbags.filter(([, z]) => Math.abs(z - t.z) < 5);
-    const inside = own.filter(([x]) => x * t.side > limit);
-    assert.equal(inside.length, 4);
-    assert.equal(own.length, 7);
-    assert.ok(own.every(([x]) => x * t.side > limit - 15));
+    assert.equal(own.length, 3);
+    assert.ok(own.every(([x]) => x * t.side > limit - 15 && x * t.side < limit - 3));
     for (const [x, z] of own)
       for (const p of [...spawnPoints, ...places])
         assert.ok(between(p, { x, z }) > 4);

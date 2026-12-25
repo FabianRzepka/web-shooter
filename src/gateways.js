@@ -82,8 +82,8 @@ export function gateways(scene, stat, { block, label }) {
       box(stat, plaster, x, 2.8, wall + s * 0.4, 26, 5.6, 0.8).userData.finish =
         finish.concrete;
       block(x, wall + s * 0.4, 26, 0.8, 5.6, 0, "stone");
-      box(stat, metal, x, 0.9, wall, 26, 1.8, 0.06);
-      box(stat, rust, x, 1.85, wall, 26, 0.14, 0.08);
+      box(stat, metal, x, 0.9, wall, 25.96, 1.8, 0.06);
+      box(stat, rust, x, 1.85, wall, 25.96, 0.14, 0.08);
       box(stat, 0xa7a695, x - side * 3, 0.024, z + s * 4.2, 32, 0.012, 0.12);
       for (let i = -3; i <= 3; i++) {
         const X = x + i * 4.15;
@@ -114,7 +114,8 @@ export function gateways(scene, stat, { block, label }) {
         name + "   /   EVAC",
         x,
         3.35,
-        wall - s * 0.1,
+        // In front of the pillars, one of which stands behind the board.
+        wall - s * 0.18,
         4.7,
         1.12,
         "#214137",

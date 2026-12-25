@@ -158,7 +158,7 @@ The floor plan is data in [bunkerPlan.js](../../src/bunkerPlan.js). Walls, light
 - **Camera:** about 269,000 views inside the bunker from both shoulders, at three pitches and with each of the three rooms sealed. None put a corner of the picture into a wall or the sealed room.
 - The plan had the lockers at the north wall of the crew quarters. They stand against a short wall in the room instead, because the north wall is within 10 m of the road.
 
-**Sandbags at the exits.** Fabian asked for cover there. Each tunnel has 4 stacks inside and 3 on the approach within 13 m, listed in [sector.js](../../src/sector.js). Model and collision come from `sandbagStack` in [freight.js](../../src/freight.js), which the TDM arena shares. The circle around the flare and the shutter stay clear, and a way at least 1.6 m wide leads past every stack. `scripts/ai-check.mjs` walks three rivals out through the open tunnel.
+**Sandbags at the exits.** Fabian asked for cover there. Each tunnel has 3 stacks on the approach within 13 m, listed in [sector.js](../../src/sector.js). Model and collision come from `sandbagStack` in [freight.js](../../src/freight.js), which the TDM arena shares. The first version also had 4 stacks inside each tunnel. He found that too many, so the tunnels are empty again. A way at least 1.6 m wide leads past every stack. `scripts/ai-check.mjs` walks three rivals out through the open tunnel.
 
 ### Frame times with the bunker and the sandbags
 

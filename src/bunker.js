@@ -49,7 +49,8 @@ export function buildBunker(scene, stat, { block, label, earth }) {
     if (["furniture", "shaft", "blast"].includes(w.kind)) continue;
     // The grass sheet covers the concrete of the roof.
     const high = w.kind === "roof" ? w.h - 0.1 : w.h;
-    const inner = w.kind === "partition" || w.kind === "lintel";
+    // Lintels in the shell share their faces with the roof, so also its paint.
+    const inner = Math.min(w.w, w.d) < 0.5;
     on(inner ? inside : concrete, finish.concrete, w.x, w.y, w.z, w.w, high - w.y, w.d);
     if (w.kind === "bank" || (w.kind === "wall" && w.h > top))
       on(dark, finish.concrete, w.x, w.h, w.z, w.w, 0.12, w.d + 0.16);
@@ -77,7 +78,7 @@ export function buildBunker(scene, stat, { block, label, earth }) {
     lining((x0 + x1) / 2, front + 0.61, x1 - x0, 0.03);
 
   // Floor, threshold and the slab of the sunken way to the service exit.
-  slab(0x5b6466, finish.concrete, 80, 0.02, 97.1, 29, 0.04, 23);
+  slab(0x5b6466, finish.concrete, 80, 0.02, 97.12, 29, 0.04, 22.96);
   slab(0x6d716c, finish.concrete, 98, 0.015, service.z, 7, 0.03, 4);
   slab(0x6d716c, finish.concrete, entrance.x, 0.015, front - 2, 7, 0.03, 4);
   for (const s of [-1, 1]) slab(hazard, 0, 80, 0.045, service.z + s * 1.62, 27, 0.012, 0.09);
@@ -113,7 +114,7 @@ export function buildBunker(scene, stat, { block, label, earth }) {
       on(i % 2 ? 0x23292b : hazard, 0, x, 0.3 + i * 0.32, face - 0.3, 0.42, 0.32, 0.03);
     on(steel, 0, entrance.x + s * (entrance.w / 2 - 0.03), 0, front + 0.1, 0.06, entrance.h, 1.06);
   }
-  on(steel, 0, entrance.x, entrance.h, face - 0.12, entrance.w + 1, 0.42, 0.36, 0.03);
+  on(steel, 0, entrance.x, entrance.h - 0.02, face - 0.12, entrance.w + 1, 0.44, 0.36, 0.03);
   on(dark, finish.concrete, entrance.x, 3.36, face - 0.6, entrance.w + 2.2, 0.24, 1.3);
   for (const x of [67.2, 72.4, 85.4, 90, 93.6]) {
     on(0x6f7776, finish.concrete, x, 0, face - 0.28, 0.8, 4.4, 0.56);
@@ -130,7 +131,7 @@ export function buildBunker(scene, stat, { block, label, earth }) {
   // Service exit.
   for (const s of [-1, 1])
     on(steel, 0, east + 1.05, 0, service.z + s * (service.w / 2 + 0.16), 0.34, service.h + 0.3, 0.34);
-  on(steel, 0, east + 1.05, service.h, service.z, 0.36, 0.34, service.w + 0.66);
+  on(steel, 0, east + 1.05, service.h - 0.02, service.z, 0.36, 0.36, service.w + 0.66);
   label("SERVICE", east + 1.04, 3.55, service.z, 2.4, 0.72, "#2b3437", "#e8d9b8").rotation.y = pi / 2;
 
   // Beams, pipes and cable trays under the ceiling.
@@ -180,8 +181,10 @@ export function buildBunker(scene, stat, { block, label, earth }) {
     vaults.map(({ id, x, z, w, h }, i) => {
       const at = z - 0.25;
       on(dark, 0, x + 1.15, h + 0.1, at, 5, 0.12, 0.16);
-      for (const s of [-1, 1]) on(steel, 0, x + s * (w / 2 + 0.06), 0, z, 0.12, h + 0.06, 0.38);
-      on(steel, 0, x, h, z, w + 0.24, 0.1, 0.38);
+      // The frame reaches 2 cm into the opening. Level with the wall, both
+      // surfaces would flicker.
+      for (const s of [-1, 1]) on(steel, 0, x + s * (w / 2 + 0.05), 0, z, 0.14, h + 0.06, 0.38);
+      on(steel, 0, x, h - 0.02, z, w + 0.24, 0.12, 0.38);
       const plate = label(id, x, h + 0.49, z - 0.27, 0.8, 0.56, "#b08a3c", "#20272a");
       plate.rotation.y = pi;
       const leaf = group(scene, x, 0, at);
@@ -278,7 +281,7 @@ const furnish = {
       for (const k of [-1, 1]) on(steel, 0, x + s * (w / 2 - 0.03), 0, z + k * (d / 2 - 0.03), 0.06, h, 0.06);
     const colors = [0x8a5a35, 0x55707a, olive, 0x9a8a60];
     for (const [i, y] of [0.14, 0.76, 1.38].entries()) {
-      on(0x3b474a, 0, x, y, z, w, 0.05, d);
+      on(0x3b474a, 0, x, y, z, w - 0.02, 0.05, d - 0.02);
       for (let k = 0; k < 4; k++) {
         const n = (k * 7 + i * 5 + Math.round(x)) % 4;
         if (n === 3 && i) continue;

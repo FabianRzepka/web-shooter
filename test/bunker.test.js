@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Box3, Ray, Vector3 } from "three";
+import { register } from "node:module";
+import { Box3, Group, MeshBasicMaterial, Object3D, Ray, Vector3 } from "three";
 import {
   bunkerWalls,
   clear,
@@ -186,4 +187,54 @@ test("Furniture leaves the doorways free", () => {
         Math.abs(w.x - gate.x) > w.w / 2 + 0.9 || Math.abs(w.z - gate.z) > w.d / 2 + 1.1,
         w.id + JSON.stringify(gate),
       );
+});
+
+// Two surfaces of different paint in one plane flicker against each other.
+test("No two visible surfaces of the bunker lie in the same plane", async () => {
+  // Vite turns pictures into addresses, and the glow texture is drawn while the
+  // module loads. Neither has a part in this.
+  const pictures = `export const load = (url, context, next) =>
+    /\\.(webp|png|jpg)$/.test(url)
+      ? { format: "module", source: "export default ''", shortCircuit: true }
+      : next(url, context);`;
+  register("data:text/javascript," + encodeURIComponent(pictures));
+  const context = {
+    createRadialGradient: () => ({ addColorStop() {} }),
+    fillRect() {},
+  };
+  globalThis.document = { createElement: () => ({ getContext: () => context }) };
+  const { buildBunker } = await import("../src/bunker.js");
+  delete globalThis.document;
+  const stat = new Group(),
+    scene = new Group();
+  buildBunker(scene, stat, {
+    block: (x, z, w, d, h, y = 0) => solid({ x, z, w, d, h, y }),
+    label: () => new Object3D(),
+    earth: new MeshBasicMaterial(),
+  });
+  const parts = [];
+  stat.updateMatrixWorld(true);
+  stat.traverse((o) => {
+    if (!o.isMesh || o.geometry.type === "CylinderGeometry") return;
+    parts.push({ box: new Box3().setFromObject(o), color: o.material.color.getHex() });
+  });
+  assert.ok(parts.length > 200);
+  const axes = ["x", "y", "z"],
+    middle = new Vector3();
+  for (const [i, a] of parts.entries())
+    for (const b of parts.slice(i + 1)) {
+      if (a.color === b.color || !a.box.intersectsBox(b.box)) continue;
+      const shared = a.box.clone().intersect(b.box);
+      for (const n of axes)
+        for (const side of ["min", "max"]) {
+          if (Math.abs(a.box[side][n] - b.box[side][n]) > 0.001) continue;
+          const [u, v] = axes.filter((k) => k !== n);
+          if ((shared.max[u] - shared.min[u]) * (shared.max[v] - shared.min[v]) < 0.02) continue;
+          // Seen only if nothing covers it and it is above the ground.
+          shared.getCenter(middle);
+          middle[n] = a.box[side][n] + (side === "max" ? 0.005 : -0.005);
+          if (middle.y < 0 || parts.some(({ box }) => box.containsPoint(middle))) continue;
+          assert.fail(`${n} ${side} at ${middle.toArray().map((k) => k.toFixed(2))}`);
+        }
+    }
 });
