@@ -5,8 +5,8 @@ export const patterns = {
   "Forest Grid": ["#222a21", "#444c36", "#6a704b", "#938666"],
   "Jungle Tiger": ["#20271f", "#414430", "#70724b", "#af9e74"],
   "Urban Shard": ["#252b2e", "#434b50", "#687070", "#92958c"],
-  // Soft orange, its shade, its light, black stripes.
-  "Sunset Tiger": ["#d98a5b", "#c4744a", "#e6a57a", "#17181a"],
+  // Muted orange, its shade, its light, worn black.
+  "Sunset Tiger": ["#b8683a", "#98502b", "#cc8352", "#17181a"],
   "Matte Black": ["#101113", "#131416", "#16171a", "#1a1b1e"],
   // Snow, drifts, thin ice, deep shade.
   "Arctic White": ["#e8ebec", "#b7bdc1", "#d2d7d9", "#9aa1a6"],
@@ -161,44 +161,64 @@ function drifts(ctx, size, colors, random) {
     }
   ctx.putImageData(pixels, 0, 0);
 }
-// Tall black stripes that swell, pinch off and run into each other, seamless
-// in both directions.
-function stripes(ctx, size, colors) {
+// Orange tongues on worn black: they fork, lean both ways and run out into
+// points. Seamless in both directions.
+function stripes(ctx, size, colors, random) {
   const rgb = colors.map((hex) =>
     [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
   );
   const { sin, cos, PI } = Math;
-  const pixels = ctx.createImageData(size, size),
-    step = (value, soft) => Math.min(1, Math.max(0, value / soft + 0.5));
+  // Waves of nearly one length whose sum breaks the stripes into forks. Whole
+  // numbers keep the tile seamless.
+  const waves = [
+    [9, 3, 1, 0.4],
+    [9, -4, 0.9, 2.1],
+    [8, 6, 0.55, 4.4],
+    [10, 0, 0.5, 5.3],
+    [7, -6, 0.45, 1.2],
+  ];
+  const pixels = ctx.createImageData(size, size);
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const u = (x * 2 * PI) / size,
         v = (y * 2 * PI) / size;
-      // Twelve stripes across the tile, leaning and bent like an S.
-      const phase =
-        (12 * u +
-          4 * v +
-          1.5 * sin(3 * v + 1.2 * sin(u)) +
-          0.7 * sin(7 * v + 2 * u) +
-          0.22 * sin(17 * v - 3 * u)) /
-        (2 * PI);
-      const off = Math.abs(phase - Math.floor(phase) - 0.5) * 2;
-      const width =
-        0.5 +
-        0.21 * sin(5 * v - 3 * u + 1.4 * cos(2 * u)) +
-        0.17 * sin(4 * u + 9 * v) +
-        0.1 * cos(7 * u - 6 * v);
-      const black = step(width - off, 0.07),
-        tint = 0.5 + 0.5 * sin(2 * u + 3 * v + 1.5 * sin(3 * u - v));
-      const i = (y * size + x) * 4;
+      const bent = u + 0.09 * sin(3 * v + sin(u)) + 0.025 * sin(11 * v + 2 * u),
+        risen = v + 0.07 * sin(4 * u + cos(2 * v));
+      let sum = 0;
+      for (const [across, up, weight, start] of waves)
+        sum += weight * cos(across * bent + up * risen + start);
+      const orange = Math.min(1, Math.max(0, (sum - 0.12) / 0.16 + 0.5)),
+        tint = sin(2 * u + 3 * v + 1.5 * sin(3 * u - v));
+      const other = tint < 0 ? rgb[1] : rgb[2],
+        i = (y * size + x) * 4;
       for (let c = 0; c < 3; c++) {
-        const side = tint < 0.5 ? rgb[1][c] : rgb[2][c];
-        const coat = rgb[0][c] + (side - rgb[0][c]) * Math.abs(tint - 0.5);
-        pixels.data[i + c] = coat + (rgb[3][c] - coat) * black;
+        const coat = rgb[0][c] + (other[c] - rgb[0][c]) * 0.5 * Math.abs(tint);
+        pixels.data[i + c] = rgb[3][c] + (coat - rgb[3][c]) * orange;
       }
       pixels.data[i + 3] = 255;
     }
   ctx.putImageData(pixels, 0, 0);
+  // Dust and short scratches.
+  for (let i = 0; i < 2600; i++) {
+    ctx.globalAlpha = 0.08 + 0.16 * random();
+    ctx.fillStyle = colors[i % 3 ? 3 : 1];
+    const grain = 1 + 2 * random();
+    ctx.fillRect(random() * (size - 3), random() * (size - 3), grain, grain);
+  }
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 90; i++) {
+    const x = 16 + random() * (size - 32),
+      y = 16 + random() * (size - 32),
+      turn = random() * PI,
+      long = 4 + 10 * random();
+    ctx.globalAlpha = 0.2 + 0.25 * random();
+    ctx.strokeStyle = colors[i % 2 ? 3 : 1];
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + long * cos(turn), y + long * sin(turn));
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
 // Scrollwork for Gold Prestige: vines that curl into spirals and carry small
 // leaves, seamless in both directions.
@@ -370,7 +390,7 @@ export function skinTile(name) {
   } else if (name === "Arctic White") {
     drifts(ctx, size, colors, random);
   } else if (name === "Sunset Tiger") {
-    stripes(ctx, size, colors);
+    stripes(ctx, size, colors, random);
   } else if (name === "Frost Circuit") {
     circuit(ctx, size, colors, random);
   } else if (name === "Gold Prestige") {
