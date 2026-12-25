@@ -2,19 +2,24 @@
 
 [Task index](../README.md) · [Agent guide](../AGENT_GUIDE.md) · [Economy](../ECONOMY.md) · [Combat balance](../BALANCE.md)
 
-Approved plan for the levels, menu, skins, missions and base. It is a working document: once a stage ships, its numbers move to [Economy](../ECONOMY.md) (prices, XP, unlocks, missions, base) or [Combat balance](../BALANCE.md) (anything that changes a fight), and the code is the source of truth. The numbers are starting values and may change after play tests.
+Approved plan for the levels, menu, skins, missions and base. All stages are on `main`. The text keeps the reasons and the visual rules. The current numbers are in [Economy](../ECONOMY.md) (prices, XP, unlocks, missions, base) and [Combat balance](../BALANCE.md) (anything that changes a fight), and the code is the source of truth.
 
-Work happens on `claude/project-thread-46z4ct`. Every stage must be playable, keep `outpost.profile.v1` compatible and pass the full verification in the agent guide.
+The game differs from the plan in these points:
+
+- The story has 36 missions. *Hash power* and five missions tied to locations joined the first 30.
+- Base levels replaced the stash levels and ask for rooms. Every room also adds a row of 9 cells to the stash.
+- The Decoder and damaged keys are gone. The generator, the safe case, the drone, the black market and the decorations are new.
+- Handguard modules cost fewer common parts and one Microchip, and each kind needs a second part of its own.
 
 | Stage | Content | Mockup | Status |
 |---|---|---|---|
 | 1 | Tabbed menu, new XP curve, shop opened by level | [menu](mockups/menu.webp) | done, Fabian to try it |
 | 1b | Angular interface, TDM cards | [menu](mockups/menu-angular.webp) | done, Fabian to try it |
-| 2 | Weapons and Operator screens, kills per weapon, skin locks, Gold Prestige, balaclava prints | [weapons](mockups/weapons.webp) | |
-| 3 | Mission tree, contacts, daily and weekly missions, new items, skill tree | [missions](mockups/missions.webp), [contact](mockups/contact.webp), [skills](mockups/skills.webp) | |
-| 4 | Base rooms, computer, stash limit and upgrades | [base](mockups/base.webp) | |
-| 5 | Production, raid crates, repairs, decoder, credit rig | [crate](mockups/crate.webp) | |
-| 6 | Handguard modules | | |
+| 2 | Weapons and Operator screens, kills per weapon, skin locks, Gold Prestige, balaclava prints | [weapons](mockups/weapons.webp) | done |
+| 3 | Mission tree, contacts, daily and weekly missions, new items, skill tree | [missions](mockups/missions.webp), [contact](mockups/contact.webp), [skills](mockups/skills.webp) | done |
+| 4 | Base rooms, computer, stash limit and upgrades | [base](mockups/base.webp) | done |
+| 5 | Production, raid crates, repairs, credit rig | [crate](mockups/crate.webp) | done, the decoder was removed again |
+| 6 | Handguard modules | | done |
 
 Art: portraits, rooms and skin references are in [assets/source/progression](../../assets/source/progression). Crop and compress them for the build when a stage uses them.
 
@@ -53,7 +58,7 @@ The golden key is always unlocked today. Keep it buyable for profiles that exist
 
 ## One unlock at a time
 
-Fabian found the grouped unlocks too crowded. The level count stays at 50 and almost every level opens one thing. Clothes start at level 5 and alternate with gear, because Fabian found them too late. Until a stage ships, its entries are not shown. One table in code should feed the shop, the skins, the base, "Next unlocks", the ranks view and the level-up screen.
+Fabian found the grouped unlocks too crowded. The level count stays at 50 and almost every level opens one thing. Clothes start at level 5 and alternate with gear, because Fabian found them too late. One table in code (`unlocks` in [unlocks.js](../../src/unlocks.js)) feeds the shop, the skins, the base, "Next unlocks", the ranks view and the level-up screen.
 
 Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit, plate, bandage. Default, black, olive and tan clothes.
 
@@ -67,13 +72,13 @@ Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit
 | 7 | Spark AR | 32 | Golden key |
 | 8 | Light vest, room 3 | 33 | Fangs balaclava print |
 | 9 | Skeleton stock | 34 | Tactical stock |
-| 10 | K-2 helmet | 35 | Whiteout outfit |
+| 10 | K-2 helmet | 35 | Whiteout outfit, Neon sign |
 | 11 | Timber outfit | 36 | Star patch |
 | 12 | Scope ×2.0, room 4, base level 3 | 37 | Light bolt |
-| 13 | Muzzle brake | 38 | Wasteland outfit |
+| 13 | Muzzle brake | 38 | Wasteland outfit, Gym corner |
 | 14 | Chest rig | 39 | Cobra patch |
 | 15 | Ember K7 | 40 | Crimson outfit |
-| 16 | Field pack | 41 | Phantom suppressor |
+| 16 | Field pack | 41 | Phantom suppressor, Motorcycle |
 | 17 | Concrete outfit | 42 | Wolf patch |
 | 18 | Echo suppressor, room 5 | 43 | Skull balaclava print |
 | 19 | Stitched Smile balaclava print | 44 | Night Raid outfit |
@@ -185,7 +190,7 @@ Fabian paints some skins as one flat image per gun. The first is [Gold Prestige 
 
 ## Stage 3
 
-One story tree with 30 missions: Relay (3) opens Stitch and Broker, *Signal* needs one finished contact and opens Volt and Barrel, *Black box* needs two and opens Hound, *Last broadcast* needs four. Stitch, Broker, Volt and Barrel have 5 missions, Hound 4, Relay 6. Each contact except Relay forks into a hand-in path and a raid path; either opens the contact's finale, the other stays available. All available missions progress at once. Progress survives death. Items are handed in from the stash, a few at a time.
+One story tree, planned with 30 missions: Relay (3) opens Stitch and Broker, *Signal* needs one finished contact and opens Volt and Barrel, *Black box* needs two and opens Hound, *Last broadcast* needs four. Stitch, Broker, Volt and Barrel have 5 missions, Hound 4, Relay 6. Each contact except Relay forks into a hand-in path and a raid path; either opens the contact's finale, the other stays available. All available missions progress at once. Progress survives death. Items are handed in from the stash, a few at a time.
 
 Daily: 3 missions (one hand-in, one combat, one simple), 250 XP and 10,000 cr each. Weekly: 3 missions, 1,000 XP and 50,000 cr each. Story: about 600 XP on average.
 
@@ -225,15 +230,15 @@ New items, found only in raids. They replace part of the current loot, so a succ
 
 ## Stages 4 to 6
 
-Changed on 25 December 2026: the Decoder and damaged keys are gone, the generator, the safe case, the looks of the bunker and five missions tied to locations are new. [Economy](../ECONOMY.md) has the current rules, the text below is the original plan.
+[Economy](../ECONOMY.md#base) has the current rules. The text below is the original plan with later notes.
 
 Rooms open at levels 1, 4, 8, 12, 18 and 26 for 0, 50,000, 100,000, 170,000, 250,000 and 400,000 cr. Stash: 72, 108, 144, 189 and 243 cells at levels 1, 5, 12, 20 and 30 for 0, 60,000, 150,000, 300,000 and 600,000 cr. Existing profiles get enough room for everything they own. The base is a dark bunker in the style of the menu hangar.
 
-Modules (one per room, 3 levels except the Credit rig): Crate bench (10 or 15 min), Workshop (12 min), Production bench (magazines and medical supplies, 8 min), Armor bench, Decoder, Credit rig. The first room holds the stash and the computer, so six modules compete for five rooms. On Fabian's wish (24 December) modules are bought in the shop first, for 20,000 to 80,000 cr, and then placed in a room. Prices are in `docs/ECONOMY.md`. A module can be swapped for another and keeps its level or cards. The Production bench joins the former Ammo press and Medical station, because they worked almost the same. The Decoder replaced the Comms room, so the fourth daily mission and the mission swap are gone. Time also passes while the game is closed.
+Modules (one per room, 3 levels except the Credit rig): Crate bench (10 or 15 min), Workshop (12 min), Production bench (magazines and medical supplies, 8 min), Armor bench, Credit rig. The first room holds the stash and the computer, so each of the five modules has a room once all are bought. The plan had the Decoder as a sixth. On Fabian's wish (24 December) modules are bought in the shop first, for 20,000 to 80,000 cr, and then placed in a room. Prices are in `docs/ECONOMY.md`. A module can be swapped for another and keeps its level or cards. The Production bench joins the former Ammo press and Medical station, because they worked almost the same. The Decoder replaced the Comms room, so the fourth daily mission and the mission swap are gone. Time also passes while the game is closed.
 
 **Computer.** Since 25 December it is a desktop with the overview of the base, statistics and, from room 4, the black market. Numbers are in `docs/ECONOMY.md`.
 
-**Decoder.** One damaged key or keycard and one microchip become a working one in 30 minutes. Damaged ones drop more often than working ones, cannot open anything and stay useful without giving away where a card door or safe is. Start with a damaged golden key. Damaged keycards follow with the bunker and its doors. The drop chance is not set yet: check in `docs/ECONOMY.md` how many extra safes it opens before choosing it.
+**Decoder (removed on 25 December 2026).** One damaged key or keycard and one microchip become a working one in 30 minutes. Damaged ones drop more often than working ones, cannot open anything and stay useful without giving away where a card door or safe is. Start with a damaged golden key. Damaged keycards follow with the bunker and its doors. The drop chance is not set yet: check in `docs/ECONOMY.md` how many extra safes it opens before choosing it.
 
 **Credit rig.** Passive income that the player collects in the base. It needs graphics cards, which are found only in raids. Cards take the place of paid levels, so this module has none:
 
@@ -246,9 +251,9 @@ Modules (one per room, 3 levels except the Credit rig): Crate bench (10 or 15 mi
 
 It stops after 8 hours until collected, so a full rig earns less than half of an average raid (about 45,000 cr with failed raids included). The rates were halved on 25 December 2026. An installed card cannot be taken out and stays in the rig when the module is swapped. Installing a card first pays out what the rig has earned at the old rate. It has no queue.
 
-**Graphics card** (`gpu`): 2x1, value 30,000 cr, not sold in the shop. It can be sold or put into the rig. Its home will be the works, a location of the planned larger map: a rare find on the guards there and in technical crates. Until that map exists, maintenance crates hold it. Start with 6% per crate, in place of the crate's other find. There are 5 such crates, so a raid that searches 3 of them finds one about 17% of the time. This is an estimate, so check it against the loot value of an average raid in `docs/ECONOMY.md`.
+**Graphics card** (`gpu`): 2x1, value 30,000 cr, not sold in the shop. It can be sold or put into the rig. Maintenance crates hold it with a chance of 6% each, in place of the crate's other find. Most of them stand in the Works. A raid has 5.3 such crates on average, so searching 3 of them finds a card about 17% of the time.
 
-**Volt's side mission.** *Hash power*: extract from a raid with one graphics card found in that raid, 600 XP and 40,000 cr. The player keeps the card. It opens after *Spare parts*, opens nothing further, and Volt's finale does not need it. The rig works without the mission. The text names the works once that location exists. The story then has 31 missions.
+**Volt's side mission.** *Hash power*: extract from a raid with one graphics card found in that raid, 600 XP and 40,000 cr. The player keeps the card. It opens after *Spare parts*, opens nothing further, and Volt's finale does not need it. The rig works without the mission. It names maintenance crates instead of a location.
 
 A crate reveals its items one by one, the best last, with their atlas renders. Violet gets a glow and a short sound, gold gets rays, a light sweep and a success sound. A click skips it, and reduced motion shows the result at once.
 
@@ -260,4 +265,4 @@ A crate reveals its items one by one, the best last, with their atlas renders. V
 | Quick chip (green) | 12% faster aiming, -20% range |
 | Stable chip (amber) | -12% recoil, 8% slower aiming, +0.3 kg |
 
-Barrel's mission with 50 kills opens them. Making one costs 6 weapon parts, 2 microchips and 20,000 cr. Fabian wants to see the first version before it is final.
+Barrel's mission with 50 kills opens them. Making one costs 4 weapon parts, 1 microchip, 20,000 cr and two parts of its own: optical lenses, CPUs or power cells.

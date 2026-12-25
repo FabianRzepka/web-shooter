@@ -35,7 +35,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 
 ## Shop levels
 
-Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, Medkit, Plate, Bandage, Gold token, Microchip, Aurora core. After that a level opens one item at a time. The levels missing in this table open skins and clothes, listed [below](#skins-and-clothes). Level 18 is reserved for a room of the base and stays empty until that stage.
+Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, Medkit, Plate, Bandage, Gold token, Microchip, Aurora core. After that a level opens one item at a time. The levels missing in this table open skins and clothes, listed [below](#skins-and-clothes). Rooms, base levels and decorations open beside these items, see [Base](#base).
 
 | Level | Total XP | New in the shop |
 |---:|---:|---|
@@ -52,17 +52,17 @@ Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, M
 | 14 | 8,190 | Chest rig |
 | 15 | 9,205 | Ember K7 |
 | 16 | 10,275 | Field pack |
-| 17 | 11,400 | Echo suppressor |
-| 19 | 13,815 | Vertical grip |
+| 18 | 12,580 | Echo suppressor |
 | 20 | 15,105 | SRR-200 |
 | 21 | 16,450 | Heavy vest |
-| 23 | 19,305 | Green dot |
-| 24 | 20,815 | Tactical stock |
+| 23 | 19,305 | Vertical grip |
 | 26 | 24,000 | K-3 helmet |
-| 27 | 25,675 | Phantom suppressor |
-| 28 | 27,405 | Light bolt |
+| 28 | 27,405 | Green dot |
 | 30 | 31,030 | Military pack |
 | 32 | 34,875 | Golden key |
+| 34 | 38,940 | Tactical stock |
+| 37 | 45,450 | Light bolt |
+| 41 | 54,900 | Phantom suppressor |
 
 Magazines go on sale with their first gun and are not listed as a separate unlock: Pistol mag with the Kite P9, SMG mag with the Honey Badger, Rifle mag with the Spark AR and Sniper mag with the SRR-200. One table, `unlocks`, feeds the shop, the next five unlocks on the Play tab, the ranks view and the level-up screen. The first test build with levels opened some items earlier. Its profiles (`economyVersion` 3) keep what their level had already opened.
 
@@ -102,16 +102,16 @@ The tables cover each entry in `categories`. Shop level is the account level tha
 | Item | ID | Price (cr) | Shop level | Sell (cr) | Old price (cr) |
 |---|---|---:|---:|---:|---:|
 | Red dot | `reflex` | 12,000 | 1 | 1,200 | 165 |
-| Green dot | `greenDot` | 45,000 | 23 | 4,500 | — |
+| Green dot | `greenDot` | 45,000 | 28 | 4,500 | — |
 | Scope ×2.0 | `scope` | 28,000 | 12 | 2,800 | 230 |
-| Vertical grip | `grip` | 24,000 | 19 | 2,400 | 90 |
+| Vertical grip | `grip` | 24,000 | 23 | 2,400 | 90 |
 | Angled grip | `angle` | 14,000 | 6 | 1,400 | 95 |
-| Echo suppressor | `silencer` | 34,000 | 17 | 3,400 | 195 |
-| Phantom suppressor | `phantom` | 62,000 | 27 | 6,200 | — |
+| Echo suppressor | `silencer` | 34,000 | 18 | 3,400 | 195 |
+| Phantom suppressor | `phantom` | 62,000 | 41 | 6,200 | — |
 | Muzzle brake | `comp` | 18,000 | 13 | 1,800 | — |
 | Skeleton stock | `lightStock` | 12,000 | 9 | 1,200 | — |
-| Tactical stock | `heavyStock` | 40,000 | 24 | 4,000 | — |
-| Light bolt | `quickBolt` | 40,000 | 28 | 4,000 | — |
+| Tactical stock | `heavyStock` | 40,000 | 34 | 4,000 | — |
+| Light bolt | `quickBolt` | 40,000 | 37 | 4,000 | — |
 
 Handguard modules (Range chip `rangeChip`, Quick chip `quickChip`, Stable chip `stableChip`) are not for sale and never drop. The Workshop makes them after Barrel's mission Masterpiece (50 kills) for 4 Weapon parts, 1 Microchip, 20,000 cr and two more parts: Optical lenses for the Range chip, CPUs for the Quick chip and Power cells for the Stable chip. Their value of 70,000 cr only sets what they sell for, 7,000 cr.
 
@@ -170,7 +170,7 @@ Storage is a grid filled row by row: six cells wide for the backpack and contain
 
 Pockets without a pack are one row (6×1), so rifles, SMGs, vests and helmets need a pack. The Scout pack has two rows (12 cells), the Field pack has four (24), and the Military pack has seven (42). Rarity controls the inventory glow. The black Field pack has a violet glow and the olive Military pack has a gold glow. The 4.5 kg Military pack costs more in the shop for its extra 18 cells over the Field pack.
 
-Lockers upgrade 12% of Field pack rolls to a Military pack. The base Field pack roll is 1 in 12, giving a 1% Military pack chance per locker. A raid on Outpost has 6.5 lockers on average, and searching all containers gives about a 6.2% chance of at least one (30,000 simulated raids). This keeps the total backpack chance unchanged. Other containers and raiders do not drop the Military pack.
+Lockers upgrade 12% of Field pack rolls to a Military pack. The base Field pack roll is 1 in 12, giving a 1% Military pack chance per locker. A raid on Outpost has 7.6 lockers on average, and searching all containers gives about a 7% chance of at least one (30,000 simulated raids). This keeps the total backpack chance unchanged. Other containers and raiders do not drop the Military pack.
 
 Lockers, armory crates and supply crates each have an 8% chance of an extra Combat knife. It comes on top of the other rolls. The knife has its own slot beside quick use (`p.worn.melee`), so it takes no backpack cell while worn.
 
@@ -197,7 +197,7 @@ These totals use current unit prices.
 | Successful extraction | 250 | 0 |
 | Extracted bag contents | 1 per full 1,000 cr of sale value | 0 |
 
-Death or timeout retains earned kill XP and gives no extraction bonus. Eight patrol and three raider kills give 240 base XP, excluding headshot bonuses. A successful extraction with 50–100 loot XP and 60–100 search XP gives 360–450 XP before kills. This example uses the original raid population.
+Death or timeout retains earned kill XP and gives no extraction bonus. Eight patrol and three raider kills give 240 base XP, excluding headshot bonuses. A successful extraction with 50–100 loot XP and 60–100 search XP gives 360–450 XP before kills. This example uses the population before the bigger map. A raid now has 16 guards and three raiders.
 
 ## Levels and ranks
 
@@ -229,7 +229,7 @@ The firing range gives no XP. Reloading the page during a raid loses the XP of t
 
 ## Missions
 
-The story has 36 missions from six contacts and pays 200–1,800 XP each, about 630 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Hash power* from Volt is a side mission that opens nothing: extract with a graphics card found in that raid, which the player keeps. Five more side missions belong to one location each: *Ward round* (Hospital), *Stocktaking* (Depot), *Night shift* (Works), *Inspection* (Barracks) and *Going under* (Bunker). Searches and kills count only there (`goal.at`). They pay 500 to 700 XP and 20,000 to 60,000 cr, and *Stocktaking* from Broker also gives one Bunker keycard, the only mission that pays with an item (`gives`). Four of the ten simple daily missions name a location too. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. The golden operator in the base raises the credits of both to 11,000 and 55,000 cr. A finished mission that nobody collected is paid when the list changes.
+The story has 36 missions from six contacts and pays 200–1,800 XP each, about 620 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Hash power* from Volt is a side mission that opens nothing: extract with a graphics card found in that raid, which the player keeps. Five more side missions belong to one location each: *Ward round* (Hospital), *Stocktaking* (Depot), *Night shift* (Works), *Inspection* (Barracks) and *Going under* (Bunker). Searches and kills count only there (`goal.at`). They pay 500 to 700 XP and 20,000 to 60,000 cr, and *Stocktaking* from Broker also gives one Bunker keycard, the only mission that pays with an item (`gives`). Four of the ten simple daily missions name a location too. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. The golden operator in the base raises the credits of both to 11,000 and 55,000 cr. A finished mission that nobody collected is paid when the list changes.
 
 All open missions move on at once. Kills, first searches of containers, healing and extractions count in raids only, not in TDM or on the firing range, and stay after death. Items are handed in from the stash, a few at a time. The rewards wait until the player collects them. The profile keeps everything in `account.missions`.
 
@@ -386,7 +386,7 @@ The bulk sale in the stash leaves enough parts for the biggest recipe and the ne
 
 They sell at full value, but the bulk sale leaves them alone. Opened crates are worth more than sealed ones: about 7,300 cr and 24,000 cr when everything inside is sold. A Military crate always ends with something violet or gold.
 
-**Effect on raids.** Measured before the fuel canister replaced a part of the wire and the CPUs in maintenance crates, about 300 cr more per crate. Simulated with 30,000 rolls per container on the current map (41 containers, barracks safe and tags left out):
+**Effect on raids.** Measured before the fuel canister replaced a part of the wire and the CPUs in maintenance crates, about 300 cr more per crate. Simulated with 30,000 rolls per container on the map of that time (41 containers, barracks safe and tags left out):
 
 | Full map, everything extracted | Before | After |
 |---|---:|---:|
@@ -395,7 +395,7 @@ They sell at full value, but the bulk sale leaves them alone. Opened crates are 
 | Sealed / Military crates | — | 1.13 / 0.18 |
 | Golden keys | 0.09 | 0.09 |
 
-The 13% more is mostly the graphics card, and it gets spent in the base. A successful average raid takes only a part of the map. The CPU chance in supply crates went from 13% to 10% to make room.
+The 13% more is mostly the graphics card, and it gets spent in the base. The current map draws 35 containers and has a gold zone. A full clear holds about 154,000 cr of valuables, 0.36 graphics cards and 1.13 Sealed and 0.15 Military crates (30,000 raids, without the safe, opponents and the sealed room). A successful average raid takes only a part of the map. The CPU chance in supply crates went from 13% to 10% to make room.
 
 ## Skills and perks
 
@@ -403,7 +403,7 @@ A skill costs one point, and the ten points of level 50 do not cover all 18. In 
 
 Extra shelf adds 18 stash cells. Volt's perk speeds up crates in [the base](#work). Every operator has 3 pockets under the backpack for single-cell items or stacks, and Big pockets makes it 6. Locksmith keeps one golden key or keycard in four.
 
-**Weight.** An operator moves at full speed up to 18 kg, with Mule up to 22 kg, and the gym adds 2 kg. Every kilogram above takes 1.2% of the speed, at most 20% (`loadPace` in [rules.js](../src/rules.js)). The starting kit weighs about 1.5 kg, a middle one 15 kg and the heaviest with an empty Military pack 22 kg. Empty packs weigh 1, 2.5 and 4.5 kg. Weight counts only in raids, not in TDM or on the range, and bots ignore it.
+**Weight.** An operator moves at full speed up to 18 kg, with Mule up to 22 kg, and the gym adds 2 kg. Every kilogram above takes 1.2% of the speed, at most 20% (`loadPace` in [rules.js](../src/rules.js)). The starting kit weighs about 1 kg, a middle one 15 kg and the heaviest with an empty Military pack 22 kg. Empty packs weigh 1, 2.5 and 4.5 kg. Weight counts only in raids, not in TDM or on the range, and bots ignore it.
 
 ## TDM cards
 

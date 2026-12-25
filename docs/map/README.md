@@ -2,17 +2,37 @@
 
 [Task index](../README.md) · [Agent guide](../AGENT_GUIDE.md) · [Progression plan](../progression/README.md) · [Economy](../ECONOMY.md)
 
-Working document for the map. Fabian finds the current raid too easy: everything is close together, containers stand on the route and the exit is round the corner. He asked for a bigger map with a clear division into locations. Numbers are starting values for play tests. Once a stage ships, the code is the source of truth.
+Design notes and measurements of the bigger map. All of it is on `main`. The code is the source of truth, and the [current state](#current-state) below sums it up. The other sections describe the map at the time of their stage.
 
-Work happens on `claude/project-thread-jx58rs`, which starts from the progression branch `claude/project-thread-46z4ct`. Merge that branch in often. Never push to it.
+Fabian found the old raid too easy: everything is close together, containers stand on the route and the exit is round the corner. He asked for a bigger map with a clear division into locations.
 
-| Stage | Content | Waits for |
+| Stage | Content | Status |
 |---|---|---|
 | A | Bigger terrain, five locations, roads, bot routes, containers, random start, new exits | done, Fabian played it and accepted it on 2026-12-24 |
-| B | Conditional exit for an Operator tag gained in the same raid | tag price and Hound's mission on the progression branch |
-| C | [Bunker](bunker.webp) interior in the south-east | built on 2026-12-24, waits for Fabian to play it |
-| D | Keycard door, alarm, random safe place | The Decoder and damaged keys were dropped |
-| E | Missions in locations, graphics card in the works | missions, credit rig |
+| B | Conditional exit for an Operator tag gained in the same raid | off for now, decided on 2026-12-25 |
+| C | [Bunker](bunker.webp) interior in the south-east | built on 2026-12-24 |
+| D | Keycard door, alarm, gold zone | built on 2026-12-25. The Decoder and damaged keys were dropped, and the safe stays in the barracks |
+| E | Missions in locations, graphics card in the works | built on 2026-12-25. The card lies in maintenance crates, and most of those stand in the Works |
+
+## Current state
+
+| Location | Guards | Active containers |
+|---|---:|---:|
+| Barracks | 3 | 6 |
+| Hospital | 3 | 6 |
+| Works | 3 | 6 |
+| Depot | 2 | 5 |
+| Bunker | 5 | 5 |
+| Between them | 0 | 6, two of them in the cabins |
+| Start of the player | 0 | 1 |
+
+- A raid draws 35 containers from 74 places and lasts 720 seconds. The sealed room adds a crate and its case when the door opens.
+- There are 16 guards and three rivals. Rivals head for the exit after about 248 seconds.
+- The player enters at one of eight points. One of the two tunnels is open, drawn at random and independent of the start.
+- One of the three back rooms of the bunker is sealed and opens with a keycard. One location is the gold zone.
+- Nobody can climb ground steeper than 45 degrees (`steepest` in [terrain.js](../../src/terrain.js)).
+
+Loot values are in the [economy](../ECONOMY.md).
 
 ## Measured before the change
 
@@ -58,7 +78,7 @@ The progression thread edits `game.js`, `rules.js`, `loot.js`, `profile.js`, `mi
 
 ## Stage A as built
 
-The layout is data in [locations.js](../../src/locations.js) and is checked by [map.test.js](../../test/map.test.js).
+The layout is data in [locations.js](../../src/locations.js) and is checked by [map.test.js](../../test/map.test.js). Stages C and D changed the number of containers, the guards and the choice of the open tunnel.
 
 - Location centres and guards match the table above. A raid draws 34 containers from 71 places: 6 barracks, 6 hospital, 7 works, 5 depot, 2 bunker site, 7 between them (two of those are the cabins) and one crate at the start of the player. An inactive place shows nothing and has no collision for the player, bots or bullets.
 - The two tunnels end at (133, −100) and (−133, 95), beyond the edge. A shutter with a CLOSED board blocks the one nearer to the start.
@@ -152,10 +172,10 @@ Done when a test finds bot routes through both entrances into every open room an
 The floor plan is data in [bunkerPlan.js](../../src/bunkerPlan.js). Walls, light, terrain, the tactical map and the tests all read it. [bunker.test.js](../../test/bunker.test.js) covers the plan, the routes and the doors, and `scripts/bunker-check.mjs` covers the running game.
 
 - The building spans x 66 to 94 and z 86 to 108, with 3.4 m clear height and grass at 4.6 m. The main entrance is 3.6 m wide and faces the road in the north. The service exit is 2.4 m wide and opens to a sunken lane in the east. The roof can be walked on.
-- **Doors:** [doors.js](../../src/doors.js) switches a wall on or off and tells routes and ragdolls about it. `seal(id)` prepares a raid and `set(id, shut)` is ready for stage D. Three steel leaves slide on rails in the corridor. The reader shows a red lamp on the sealed door and a green one on the open doors, and E on it says that a keycard is needed.
+- **Doors:** [doors.js](../../src/doors.js) switches a wall on or off and tells routes and ragdolls about it. `seal(id)` prepares a raid and `set(id, shut)` is ready for stage D. Three steel leaves slide on rails in the corridor. The reader shows a red lamp on the sealed door and a green one on the open doors. In this stage E on it only said that a keycard is needed.
 - **Light:** [bunkerLight.js](../../src/bunkerLight.js) fades out the sun and the sky behind the entrances and adds 14 lamps as constants in the shader. No light joins the scene.
 - **Guards:** five posts, three of them inside, 16 guards on the map. About half of their patrols lead to one of five points beside the entrances and in the corridor (`rounds` in [locations.js](../../src/locations.js)). In three simulated minutes three or four of the five walk through an entrance.
-- **Containers:** 38 of 74 places are active. Average valuables of a raid without the safe, opponents and equipment, `rollSupply` over 20,000 raids with the same current loot tables: 154,000 cr with 34 containers, 169,000 cr with 38. The 136,200 cr of stage A came from older loot tables.
+- **Containers:** 38 of 74 places were active, 35 since stage D. Average valuables of a raid without the safe, opponents and equipment, `rollSupply` over 20,000 raids with the same current loot tables: 154,000 cr with 34 containers, 169,000 cr with 38. The 136,200 cr of stage A came from older loot tables.
 - **Camera:** about 269,000 views inside the bunker from both shoulders, at three pitches and with each of the three rooms sealed. None put a corner of the picture into a wall or the sealed room.
 - The plan had the lockers at the north wall of the crew quarters. They stand against a short wall in the room instead, because the north wall is within 10 m of the road.
 
