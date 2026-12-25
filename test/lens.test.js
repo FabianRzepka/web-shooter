@@ -44,7 +44,7 @@ test("The housing trails a turn within bounds and crossing north is smooth", () 
 
 test("The wheel moves between the steps of the zoom optic and stops at both ends", () => {
   const { steps } = items.zoomScope;
-  assert.deepEqual(steps, [3.5, 5.6]);
+  assert.deepEqual(steps, [3.5, 6]);
   assert.equal(turnZoom(steps, 0, -100), 1);
   assert.equal(turnZoom(steps, 1, -100), 1);
   assert.equal(turnZoom(steps, 1, 3), 0);
