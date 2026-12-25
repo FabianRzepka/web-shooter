@@ -5,6 +5,7 @@ import {
   collect,
   contacts,
   finished,
+  goalText,
   handIn,
   missionAt,
   needs,
@@ -19,7 +20,7 @@ import {
   tasksOf,
   turnEnds,
 } from "../src/missions.js";
-import { items } from "../src/rules.js";
+import { addStack, items } from "../src/rules.js";
 import { operator, readProfile, profileKey, starter } from "../src/profile.js";
 
 const noon = new Date(2026, 11, 24, 12).getTime(),
@@ -42,6 +43,7 @@ function finish(account, id) {
           raider: true,
           head: true,
           box: goal.box ?? "field",
+          at: goal.at,
           value: 1e6,
           found: ["gpu"],
         });
@@ -50,11 +52,11 @@ function finish(account, id) {
   return collect(account, key);
 }
 
-test("The story has 31 missions that lead into each other", () => {
-  assert.equal(story.length, 31);
-  assert.equal(storyById.size, 31);
+test("The story has 36 missions that lead into each other", () => {
+  assert.equal(story.length, 36);
+  assert.equal(storyById.size, 36);
   const count = (id) => story.filter((m) => m.contact === id).length;
-  assert.deepEqual(Object.keys(contacts).map(count), [6, 5, 5, 6, 5, 4]);
+  assert.deepEqual(Object.keys(contacts).map(count), [6, 6, 6, 7, 6, 5]);
   for (const m of story) {
     assert.ok(m.goals.length && m.xp > 0 && m.credits > 0, m.id);
     for (const from of m.after) assert.ok(storyById.has(from), from);
@@ -99,7 +101,7 @@ test("The whole story can be finished", () => {
   assert.equal(finished(account).length, 6);
   const xp = story.reduce((sum, m) => sum + m.xp, 0);
   assert.equal(account.xp, xp);
-  assert.ok(xp / 30 > 550 && xp / 30 < 650);
+  assert.ok(xp / story.length > 550 && xp / story.length < 650);
 });
 
 test("Items are handed in from the stash a few at a time", () => {
@@ -189,4 +191,23 @@ test("Progress survives saving, damaged saves and older profiles", () => {
     assert.deepEqual(missions.done, []);
     assert.ok(allMissions({ ...starter(), missions }).length >= 30);
   }
+});
+
+test("Missions of a location count only what happens there", () => {
+  const account = starter(),
+    key = "story:stocktaking";
+  account.missions.done.push("radioCheck", "clearSignal", "wayOut", "openingOffer", "goodHaul");
+  record(account, { on: "search", box: "tools", at: "works" });
+  record(account, { ...kill, at: undefined });
+  assert.deepEqual(missionAt(account, key).n, [0, 0]);
+  for (let i = 0; i < 8; i++) record(account, { on: "search", box: "tools", at: "depot" });
+  for (let i = 0; i < 6; i++) record(account, { ...kill, at: "depot" });
+  assert.equal(missionAt(account, key).state, "ready");
+  // The card arrives even when the stash is full.
+  while (addStack(account.stash, "coin"));
+  collect(account, key);
+  assert.equal(account.stash.filter((id) => id === "keycard").length, 1);
+  assert.equal(story.filter((m) => m.gives).length, 1);
+  for (const goal of [...story.flatMap((m) => m.goals), ...pools.daily.flat().flatMap((m) => m.goals)])
+    if (goal.at) assert.match(goalText(goal), / in the (Hospital|Works|Depot|Barracks|Bunker)$/);
 });

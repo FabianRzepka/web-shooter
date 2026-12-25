@@ -86,6 +86,8 @@ import {
   canReload,
   combineAll,
   carried,
+  loose,
+  vaultFits,
   pocketFits,
   partMags,
   pourable,
@@ -137,6 +139,7 @@ import {
   deploy,
   fitQuick,
   pocketIn,
+  vaultIn,
   pourMag,
   pocketed,
   settle,
@@ -257,6 +260,8 @@ import { categories, shopView, trade } from "./shop.js";
 import { openedBetween, skinWonText } from "./unlocks.js";
 import { buyModule, modules, sizeStash, stashFits, storeAll } from "./base.js";
 import { baseScene } from "./baseScene.js";
+import { burn } from "./generator.js";
+import { vaultCells, vaultTime } from "./vault.js";
 import { basePicture } from "./basePictures.js";
 import { showBase } from "./baseView.js";
 import { openCrate } from "./crateView.js";
@@ -704,6 +709,18 @@ function showBaseCount() {
 setInterval(() => {
   if (!account.inRaid) showBaseCount();
 }, 5000);
+// Fuel burns only while the game is open, raids included. A long gap means that
+// the computer slept, so it does not count.
+let burnt = Date.now(),
+  burning = 0;
+setInterval(() => {
+  const now = Date.now(),
+    passed = now - burnt;
+  burnt = now;
+  if (passed < 9e4 && burn(account, passed, now) && ++burning % 30 === 0 && !account.inRaid) save();
+}, 1000);
+// The location around something, for missions that belong to one.
+const siteAt = ({ x, z }) => locationAt(x, z)?.id;
 // Tell open missions what happened. Practice and team deathmatch do not count.
 function missionEvent(event) {
   if (practice || match) return;
@@ -720,6 +737,7 @@ function missionEvent(event) {
 // Skills or contacts changed while the operator stands in the menu.
 function refreshPerks() {
   p.perks = perksOf(account);
+  p.vaultCells = vaultCells(account);
   sizeStash(account);
   p.stamina = perk(p, "stamina");
   fitQuick(p, account.stash, p.perks);
@@ -785,23 +803,10 @@ function openBase() {
         notify("Not enough space in the stash");
         return beep(150, 0.16, 0.05, "triangle", 110);
       }
-      if (what === "xp") {
-        const before = account.xp - text;
-        const party = cheer(
-          $("veil"),
-          before,
-          text,
-          openedBetween(account, progress(before).level, progress(account.xp).level),
-          { paint: paintItems, sound: levelSounds },
-        );
-        if (party) stopCount = party;
-        else levelSounds.prize();
-        notify("+" + text + " XP");
-      }
+      if (what === "case") refreshPerks();
       save();
       displayKit();
-      if (what === "xp") return;
-      if (what === "buy") levelSounds.prize();
+      if (what === "buy" || what === "case") levelSounds.prize();
       else if (what === "take" || what === "cash") {
         notify((what === "cash" ? "+" + text : text + " • In your stash"));
         beep(660, 0.09, 0.05, "triangle", 880);
@@ -2120,7 +2125,7 @@ function damageBot(
       }
       credit(stats.earned, "kills", killXP(bot.raider, false));
       if (head) credit(stats.earned, "heads", xpRewards.headshot);
-      missionEvent({ on: "kill", raider: bot.raider, head });
+      missionEvent({ on: "kill", raider: bot.raider, head, at: siteAt(bot) });
     }
   }
   if (practice) {
@@ -2939,10 +2944,19 @@ function bunkerAlarm() {
   beep(900, 0.3, 0.07, "square", 900);
   message("Alarm • Backup inbound", 3);
 }
+// The saved profile follows the safe case during a raid, so that a closed tab
+// neither loses what lies in it nor brings back a used key.
+function keepVault() {
+  if (!account.inRaid) return;
+  account.kit.vault = [...p.vault];
+  save();
+}
 function interact() {
   if (near.reader) {
-    if (swipeCard(cardLock, p.bag) || swipeCard(cardLock, p.pockets))
+    if (swipeCard(cardLock, p.bag) || swipeCard(cardLock, p.pockets) || swipeCard(cardLock, p.vault)) {
+      keepVault();
       return bunkerAlarm();
+    }
     beep(180, 0.16, 0.05, "square");
     return message("Keycard required");
   }
@@ -2996,7 +3010,9 @@ function showLock(error = false) {
 function adjustKey(action) {
   const n = puzzle.selected;
   if (action === "turn") {
-    if (!turnKey(safe, puzzle, p.bag.includes("goldKey") ? p.bag : p.pockets)) return showLock(true);
+    const from = [p.bag, p.pockets, p.vault].find((list) => list.includes("goldKey"));
+    if (!turnKey(safe, puzzle, from)) return showLock(true);
+    keepVault();
     for (const b of bots)
       if (b.route && !b.start) {
         b.root.visible = b.shadow.visible = b.alert = true;
@@ -3141,7 +3157,7 @@ function bag(c) {
   if (!practice && c && !c.global && !c.ground && !c.searched) {
     p.xp += xpRewards.search;
     credit(stats.earned, "search", xpRewards.search);
-    missionEvent({ on: "search", box: c.drop ? null : c.type });
+    missionEvent({ on: "search", box: c.drop ? null : c.type, at: siteAt(c) });
     beginSearch(c, p);
   }
   loot = c;
@@ -3159,9 +3175,9 @@ function warmBag() {
 // Slow inventory handling (combining magazines, loading or unloading a gun)
 // runs for a few seconds with a bar. Closing the inventory cancels it.
 let invTask = null;
-function startInvTask(label, seconds, done) {
+function startInvTask(label, seconds, done, magazines = true) {
   if (invTask) return notify("Finish the current action first");
-  seconds *= perk(p, "magazines");
+  if (magazines) seconds *= perk(p, "magazines");
   const task = { label, seconds, start: performance.now() };
   const finish = () => {
     if (invTask !== task) return;
@@ -3237,7 +3253,30 @@ function inventoryAction(a, i, slot, owner) {
   const gun = items[source?.[i]]?.gun;
   // The list that a dragged or clicked item lies in.
   const listOf = (act) =>
-    ({ mag: p.mags, pocket: p.pockets, take: loot?.loot, bagItem: p.bag })[act];
+    ({ mag: p.mags, pocket: p.pockets, take: loot?.loot, bagItem: p.bag, vault: p.vault })[act];
+  if (a === "vaultIn") {
+    if (!vaultFits(i.item)) return notify("Only keys, cards, chips and small valuables fit in the case");
+    const cell = Number.isInteger(slot) ? slot : p.vault.length;
+    if (cell >= p.vaultCells) return notify("The safe case is full");
+    const put = () => {
+      if (!vaultIn(p, loot?.loot, i, cell)) return notify("The item is not there any more");
+      if (loot?.fx) loot.fx.visible = stocked(loot);
+      keepVault();
+      beep(430, 0.1, 0.05, "triangle", 260);
+    };
+    if (account.inRaid) return startInvTask("Locking the safe case", vaultTime, put, false);
+    put();
+    return renderBag();
+  }
+  // Things in the case stay at hand: a click takes them out.
+  if (a === "vault") {
+    const id = p.vault[i];
+    if (!id) return notify("Drag a key, a card or a small valuable here");
+    if (!cargoAction(p, loot, "fast", { act: "vault", i, item: id })) return notify("Inventory full");
+    if (loot?.fx) loot.fx.visible = stocked(loot);
+    keepVault();
+    return renderBag();
+  }
   if (a === "pocketIn") {
     if (!pocketFits(i.item)) return notify("Only small items fit in a pocket");
     if (!pocketIn(p, loot?.loot, i, slot)) return notify("Pockets full");
@@ -3359,6 +3398,7 @@ function inventoryAction(a, i, slot, owner) {
     if (!cargoAction(p, loot, a, i, slot, dropped))
       return notify("Check free space and compatible slots");
     if (dropped.length) dropOnGround(dropped);
+    if (i.act === "vault") keepVault();
   } else if (a === "detach") {
     if (!detachMods(p, loot?.loot, i, slot))
       return notify("No room for attachments");
@@ -3396,6 +3436,7 @@ function inventoryAction(a, i, slot, owner) {
     )
       return notify("Choose a free slot or open a container");
     if (view !== p) p.cells = view.cells;
+    if (i.act === "vault") keepVault();
   } else if (a === "gun") {
     if (i < 0) return notify("Drag a rifle or sniper here");
     p.index = i;
@@ -3518,7 +3559,8 @@ function finish(result) {
   }
   const before = account.xp ?? 0,
     gained = p.xp,
-    kept = !win && perk(p, "pocket") ? pocketed(carried(p)) : null;
+    kept = !win && perk(p, "pocket") ? pocketed(loose(p)) : null,
+    secured = [...p.vault];
   countRaid(account, win, { ...stats, seconds: raidStart - p.time, worth });
   settle(account, p, win);
   const bank = account.credits,
@@ -3537,7 +3579,8 @@ function finish(result) {
   if (!win)
     return fallen(result, {
       ...report,
-      lost: worth - (kept ? saleValue([kept]) : 0),
+      lost: worth - saleValue([...secured, ...(kept ? [kept] : [])]),
+      secured: secured.map((id) => items[id].name).join(", "),
       kept: kept && items[kept].name.split(" •")[0],
       timeout: result === "timeout",
     });

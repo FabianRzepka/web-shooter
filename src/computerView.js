@@ -1,7 +1,8 @@
-// The desktop of the computer in the base: one window at a time with the
+// The computer of the base: tabs with the
 // statistics, the state of the base or the black market. The rules live in
 // stats.js, base.js and market.js.
-import { modules, nextStash, rooms, stashCells } from "./base.js";
+import { moduleLevel, modules, nextStash, rooms, stashCells, stashLevels } from "./base.js";
+import { lookAt, looks } from "./baseScene.js";
 import { nextUpgrade } from "./production.js";
 import {
   lotOf,
@@ -15,6 +16,7 @@ import {
   wantedPrice,
 } from "./market.js";
 import { share } from "./stats.js";
+import { nextVault, vaultLevels } from "./vault.js";
 import { waitText } from "./cards.js";
 import { itemFacts } from "./shop.js";
 import { gunIds, itemInfo, items, used } from "./rules.js";
@@ -33,6 +35,10 @@ export const apps = {
   stats: {
     name: "Statistics",
     art: glyph('<path d="M6 6v36h36"/><path d="M14 34V24M23 34V14M32 34V20M41 34V9" stroke-width="5"/>'),
+  },
+  vault: {
+    name: "Safe case",
+    art: glyph('<path d="M6 16h36v24H6z"/><path d="M17 16V9h14v7M24 24v8"/>'),
   },
   market: {
     name: "Black market",
@@ -107,17 +113,16 @@ function statistics(account) {
 
 // `held` counts an item in the stash, `status` says what a module does and `deal`
 // draws something for sale.
-function overview(account, { held, status, roomDeal, deal }) {
+function overview(account, { held, status, roomDeal, deal, pips }) {
   const { base } = account,
     offer = nextStash(account),
     cells = stashCells(account);
-  const list = {};
   const waiting = base.modules
-    .map((id) => id && nextUpgrade(account, id))
-    .filter(Boolean);
-  for (const { from } of waiting)
-    for (const [id, need] of Object.entries(from)) list[id] = (list[id] ?? 0) + need;
-  const parts = Object.entries(list);
+    .map((id, i) => ({ id, room: i + 2, next: id && nextUpgrade(account, id) }))
+    .filter(({ next }) => next);
+  const { level } = progress(account.xp),
+    look = lookAt(level),
+    better = looks[look + 1];
   return (
     '<div class="dkBase"><section><h4>Rooms</h4><ol class="dkRooms">' +
     rooms
@@ -135,7 +140,9 @@ function overview(account, { held, status, roomDeal, deal }) {
           (i + 1) +
           "</small><b>" +
           (!i ? "Stash" : !mine ? icon("lock") + "Level " + level : id ? modules[id].name : "Empty") +
-          "</b><span>" +
+          "</b>" +
+          (!i ? pips(base.stash, stashLevels.length) : mine && id && !modules[id].cards ? pips(moduleLevel(account, id), 3) : "") +
+          "<span>" +
           (!i
             ? n(used(account.stash)) + " / " + n(cells) + " cells"
             : !mine
@@ -149,16 +156,40 @@ function overview(account, { held, status, roomDeal, deal }) {
         );
       })
       .join("") +
-    '</ol></section><section><h4>Parts for the next levels</h4>' +
-    (parts.length
+    '</ol><p class="dkLook">Bunker look: <b>' +
+    looks[look].name +
+    "</b>" +
+    (better ? " · Level " + better.level + ": " + better.name : "") +
+    '</p></section><section><h4>Module upgrades</h4><p class="dkHint">Bring these parts from raids. An upgrade makes a module faster and adds a place in its queue.</p>' +
+    (waiting.length
       ? '<div class="dkParts">' +
-        parts
-          .map(([id, need]) => {
-            const have = held(id);
-            return (
-              '<div class="' + (have < need ? "short" : "") + '">' + tile(id) + "<b>" + nameOf(id) + "</b><em>" + have + " / " + need + "</em></div>"
-            );
-          })
+        waiting
+          .map(
+            ({ id, room, next }) =>
+              '<button data-pick="' +
+              room +
+              '" class="' +
+              (next.state === "open" ? "open" : "") +
+              '"><b>' +
+              modules[id].name +
+              "</b><span>Level " +
+              (next.level - 1) +
+              " to " +
+              next.level +
+              "</span><ul>" +
+              Object.entries(next.from)
+                .map(([part, need]) => {
+                  const have = held(part);
+                  return (
+                    '<li class="' + (have < need ? "short" : "") + '">' + tile(part) + "<span>" + nameOf(part) + "</span><em>" + Math.min(have, need) + " / " + need + "</em></li>"
+                  );
+                })
+                .join("") +
+              "</ul><small>" +
+              (next.state === "open" ? "Ready to upgrade · " : "") +
+              credits(next.price) +
+              "</small></button>",
+          )
           .join("") +
         "</div>"
       : '<p class="bsNote">' + (base.modules.some(Boolean) ? "Every module has its highest level." : "Buy a module in the shop and place it in a room.") + "</p>") +
@@ -169,6 +200,40 @@ function overview(account, { held, status, roomDeal, deal }) {
   );
 }
 
+// The safe case: its cells now and after the upgrade.
+function safeCase(account, held, pips) {
+  const next = nextVault(account),
+    now = account.base.vault,
+    inside = account.kit.vault ?? [];
+  const cells = ([w, h], list = []) =>
+    '<div class="dkCells" style="--w:' + w + '">' +
+    Array.from({ length: w * h }, (_, i) => (list[i] ? tile(list[i]) : '<span class="bsTile empty"></span>')).join("") +
+    "</div>";
+  const size = ([w, h]) => w + " × " + h;
+  return (
+    '<div class="dkVault"><section><h4>Your case</h4>' +
+    cells(vaultLevels[now - 1].shape, inside) +
+    '<div class="bsLevel"><b>Level ' + now + "</b><span>" + size(vaultLevels[now - 1].shape) + "</span>" + pips(now, vaultLevels.length) + "</div>" +
+    "<ul><li>What lies in the case survives death.</li><li>It takes keys, keycards, chips and small valuables. Weapons, armor and graphics cards do not fit.</li><li>Putting something in takes 5 seconds in a raid. Closing the inventory stops it.</li><li>A key or a card in the case opens its door as usual.</li><li>After a raid keys and cards stay in the case, the rest goes to the stash.</li></ul></section>" +
+    (next
+      ? '<section class="bsDeal"><h4>Level ' + next.number + " · " + size(next.shape) + "</h4>" +
+        cells(next.shape) +
+        '<div class="dkParts"><ul>' +
+        Object.entries(next.from)
+          .map(([id, need]) => {
+            const have = held(id);
+            return '<li class="' + (have < need ? "short" : "") + '">' + tile(id) + "<span>" + nameOf(id) + "</span><em>" + Math.min(have, need) + " / " + need + "</em></li>";
+          })
+          .join("") +
+        "</ul></div>" +
+        (next.state === "level"
+          ? "<button disabled>" + icon("lock") + "Opens at level " + next.level + " · " + credits(next.price) + "</button>"
+          : '<button class="primary" data-vault-up' + (next.state === "open" ? "" : " disabled") + ">Upgrade · " + credits(next.price) + "</button>") +
+        "</section>"
+      : '<p class="bsNote">The case has its full size.</p>') +
+    "</div>"
+  );
+}
 function market(account, now, held) {
   const offers = marketAt(account, now);
   if (!offers)
@@ -243,28 +308,27 @@ export function desktop(account, app, now, tools) {
   const body = {
     base: () => overview(account, tools),
     stats: () => statistics(account),
+    vault: () => safeCase(account, tools.held, tools.pips),
     market: () => market(account, now, tools.held),
   }[app];
   const locked = account.base.rooms < marketRoom;
   return (
-    '<div class="desk" role="dialog" aria-label="Computer"><div class="dkScreen"><div class="dkIcons">' +
+    '<div class="desk" role="dialog" aria-label="Computer"><div class="dkScreen"><header class="dkTabs"><div role="tablist">' +
     Object.entries(apps)
       .map(
         ([id, { name, art }]) =>
-          '<button data-app="' + id + '" aria-pressed="' + (id === app) + '">' + art + "<span>" + name + "</span>" + (id === "market" && locked ? "<em>" + icon("lock") + "</em>" : "") + "</button>",
+          '<button role="tab" data-app="' + id + '" aria-selected="' + (id === app) + '">' + art + name + (id === "market" && locked ? icon("lock") : "") + "</button>",
       )
       .join("") +
-    "</div>" +
-    (body
-      ? '<section class="dkWindow"><header>' + apps[app].art + "<h3>" + apps[app].name + '</h3><button data-app="" title="Close window" aria-label="Close window">✕</button></header><div class="dkBody">' + body() + "</div></section>"
-      : '<div class="dkMark">OUTPOST <span>07</span></div>') +
-    '<div class="dkBar"><button data-power title="Leave the computer · Esc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0"/></svg>Leave computer</button>' +
-    (body ? '<b>' + apps[app].name + "</b>" : "") +
-    "<span>" +
+    "</div><span>" +
     credits(account.credits) +
-    '</span><time data-clock>' +
+    "</span><time data-clock>" +
     time(now) +
-    "</time></div></div></div>"
+    '</time><button data-power title="Leave the computer · Esc" aria-label="Leave the computer">✕</button></header><div class="dkBody" role="tabpanel" aria-label="' +
+    apps[app].name +
+    '">' +
+    body() +
+    "</div></div></div>"
   );
 }
 // Moves the clocks without drawing the window again.

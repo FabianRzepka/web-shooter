@@ -60,11 +60,19 @@ for (const id of ["stitch", "broker", "volt", "barrel"]) {
     places[m.id] = [x + dx, y + dy];
   });
 }
-places.hashPower = [places.spareParts[0], places.spareParts[1] - 45];
+const beside = (id, dy) => [places[id][0], places[id][1] + dy];
+Object.assign(places, {
+  hashPower: beside("spareParts", -45),
+  nightShift: beside("spareParts", 45),
+  wardRound: beside("cleanSupplies", -45),
+  stocktaking: beside("goodHaul", 45),
+  inspection: beside("testFire", 45),
+});
 missionsOf("hound").forEach((m, i) => {
   const [dx, dy] = [[62, 0], [98, -32], [98, 32], [134, 0]][i];
   places[m.id] = [faces.hound[0] + dx, faces.hound[1] + dy];
 });
+places.goingUnder = beside("freshTracks", 45);
 const straight = ([x, y], [X, Y]) => `M${x} ${y}L${X} ${Y}`;
 const curve = ([x, y], [X, Y]) =>
   `M${x} ${y}C${(x + X) / 2} ${y} ${(x + X) / 2} ${Y} ${X} ${Y}`;
@@ -248,7 +256,7 @@ function tree(account) {
 }
 
 const pay = (m) =>
-  "+" + n(m.xp) + " XP · " + credits(m.credits);
+  "+" + n(m.xp) + " XP · " + credits(m.credits) + (m.gives ?? []).map((id) => " · " + items[id].name).join("");
 // Goals of a mission. Items get a tile, the rest a line with a bar.
 function goals(account, m) {
   const offer = offerOf(account, m),
@@ -408,17 +416,23 @@ function detail(account, m) {
 const boards = {
   relay: [[21, 14], [21, 47], [21, 80], [71, 14], [71, 47], [71, 80]],
   hound: [[16, 47], [50, 22], [50, 75], [84, 47]],
-  side: [16, 80],
+  sides: [[16, 80], [84, 80]],
   other: [[16, 16], [16, 47], [50, 25], [50, 74], [84, 47]],
 };
 function board(account, id, picked) {
   const list = allOf(id),
     spots = boards[id] ?? boards.other,
-    spot = new Map(list.map((m, i) => [m.id, m.side ? boards.side : spots[i]]));
+    // Side missions have places of their own.
+    main = missionsOf(id),
+    extra = list.filter((m) => m.side),
+    spot = new Map([
+      ...main.map((m, i) => [m.id, spots[i]]),
+      ...extra.map((m, i) => [m.id, boards.sides[i]]),
+    ]);
   const lines = list
-    .flatMap((m, i) => {
+    .flatMap((m) => {
       // Relay's later missions depend on other contacts, but follow one another.
-      const before = m.contacts ? [list[i - 1].id] : m.after.filter((x) => spot.has(x));
+      const before = m.contacts ? [main[main.indexOf(m) - 1].id] : m.after.filter((x) => spot.has(x));
       return before.map((x) => {
         const [ax, ay] = spot.get(x),
           [bx, by] = spot.get(m.id),

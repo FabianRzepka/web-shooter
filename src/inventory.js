@@ -22,6 +22,7 @@ import {
   sellPrice,
   partMags,
   pocketFits,
+  vaultFits,
   pocketSlots,
 } from "./rules.js";
 import { credits as money } from "./money.js";
@@ -123,6 +124,9 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
       items[source.item].gun != null ||
       quickItems.includes(baseId(source.item)))
       ? '<button data-cmd="equip">Equip</button>'
+      : "") +
+    (vaultFits(source.item) && source.act !== "vault"
+      ? '<button data-cmd="vaultIn">Put in the safe case</button>'
       : "") +
     (!loot?.global && !(loot?.ground && source.act === "take")
       ? '<button data-cmd="ground">Drop on ground</button>'
@@ -570,6 +574,14 @@ function pocketTiles(p) {
     return item(id, k, "pocket").replace('class="pocket', 'data-pocket="' + k + '" class="pocket');
   }).join("");
 }
+// The safe case has up to four cells. The base opens the rest.
+function vaultTiles(p) {
+  return Array.from({ length: 4 }, (_, k) =>
+    k >= p.vaultCells
+      ? '<div class="pocket locked" title="Upgrade the case at the computer of the base"><i>' + icon("lock") + "</i></div>"
+      : item(p.vault?.[k], k, "vault").replace('class="pocket', 'data-vault="' + k + '" class="pocket'),
+  ).join("");
+}
 // `needs` are the items that missions ask for. `spare` is the value of the
 // valuables that the bulk sale takes.
 export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0 } = {}) {
@@ -604,7 +616,9 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0 } 
  </div><div class="packRail"><h3>Backpack <small>${used(p.bag)} / ${capacity(p)}</small>${sort("bag")}</h3>
  <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem")}</div>
  <h3 class="pocketTitle">Pockets <small>${(p.pockets ?? []).length} / ${pocketSlots(p)}</small></h3>
- <div class="bagGrid pockets">${pocketTiles(p)}</div></div></section>
+ <div class="bagGrid pockets">${pocketTiles(p)}</div>
+ <h3 class="pocketTitle vaultTitle">${icon("shield")}Safe case <small>${(p.vault ?? []).length} / ${p.vaultCells}</small><em>Survives death</em></h3>
+ <div class="bagGrid pockets vault">${vaultTiles(p)}</div></div></section>
  <div hidden id="weaponStats" role="tooltip"></div>
  <section class="cargo" ${loot ? "" : "hidden"}>${
    loot
@@ -692,7 +706,7 @@ function dropTarget(event, drag) {
       return row.querySelector(".carry");
   }
   return target.closest(
-    "[data-cell],[data-pocket],[data-slot],[data-quick],[data-mag],.locked,[data-drop]",
+    "[data-cell],[data-pocket],[data-vault],[data-slot],[data-quick],[data-mag],.locked,[data-drop]",
   );
 }
 
@@ -827,7 +841,11 @@ export function bindInventory(root, getState, action, notify, preview) {
     clearOver();
     over = el;
     if (!el) return;
-    const { slot, quick, mag, pocket } = el.dataset;
+    const { slot, quick, mag, pocket, vault } = el.dataset;
+    if (vault != null) {
+      el.classList.add(vaultFits(drag.item) && drag.act !== "vault" ? "over" : "reject");
+      return;
+    }
     if (mag != null) {
       const fits = pours(drag, el) || (magOf(drag.item) && drag.act !== "mag" && !el.dataset.item);
       el.classList.add(fits ? "over" : "reject");
@@ -857,7 +875,7 @@ export function bindInventory(root, getState, action, notify, preview) {
         : !el.classList.contains("locked") &&
           (!el.dataset.item ||
             (area(el.dataset.item) === 1 &&
-              ["take", "bagItem", "pocket"].includes(drag.act)));
+              ["take", "bagItem", "pocket", "vault"].includes(drag.act)));
     el.classList.add(valid ? "over" : "reject");
   };
   root.parentElement.ondragover = (e) => {
@@ -920,6 +938,7 @@ export function bindInventory(root, getState, action, notify, preview) {
       return action("assignQuick", source, quick);
     if (pours(source, el))
       return action("mergeMag", source, { ...el.dataset });
+    if (el.dataset.vault != null) return source.act === "vault" ? undefined : action("vaultIn", source, +el.dataset.vault);
     if (el.dataset.pocket != null) {
       if (["remove", "gun"].includes(source.act)) return notify("Put it in the backpack first");
       return action("pocketIn", source, +el.dataset.pocket);
@@ -976,7 +995,9 @@ export function bindInventory(root, getState, action, notify, preview) {
           ? p.bag
           : source.act === "pocket"
             ? p.pockets
-            : null;
+            : source.act === "vault"
+              ? p.vault
+              : null;
     partsMenu(b, source, mods ?? {}, loot, action, preview, list, p);
   };
 }

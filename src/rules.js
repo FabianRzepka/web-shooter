@@ -367,6 +367,16 @@ export const items = {
   documents: { name: "Secret documents", value: 20000, icon: "badge", grade: "gold", exclusive: true },
   // For the modules of the base.
   gpu: { name: "Graphics card", value: 30000, icon: "chip", grade: "violet", width: 2, exclusive: true, forBase: true },
+  fuel: {
+    name: "Fuel canister",
+    value: 6000,
+    icon: "crate",
+    grade: "green",
+    height: 2,
+    effect: "One hour of power for the generator in the base",
+    exclusive: true,
+    forBase: true,
+  },
   sealedCrate: { name: "Sealed crate", value: 5000, icon: "crate", grade: "green", width: 2, height: 2, exclusive: true, forBase: true },
   militaryCrate: { name: "Military crate", value: 20000, icon: "crate", grade: "violet", width: 2, height: 2, exclusive: true, forBase: true },
   // One swipe at the sealed room of the bunker. The bulk sale leaves it alone.
@@ -379,7 +389,6 @@ export const items = {
     exclusive: true,
     kept: true,
   },
-  damagedKey: { name: "Damaged golden key", value: 16000, icon: "key", grade: "violet", exclusive: true, forBase: true },
   bandage: {
     name: "Bandage",
     effect: "Stops bleeding and restores up to 20 health",
@@ -761,6 +770,8 @@ export function fresh() {
     armor: 0,
     bag: [],
     pockets: [],
+    vault: [],
+    vaultCells: 1,
     worn: {},
     mods: arms.map(() => ({})),
     index: FISTS,
@@ -1033,7 +1044,15 @@ export function addStack(list, id, limit = Infinity) {
 // Pockets sit under the backpack. Each one holds a single-cell item or a stack.
 export const pocketSlots = (p) => perk(p, "pockets");
 export const pocketFits = (id) => !!items[id] && area(id) === 1 && items[id].gun == null;
-export const carried = (p) => [...p.bag, ...(p.pockets ?? [])];
+// The safe case takes only small precious things, so it never saves gear.
+const precious = new Set(
+  "goldKey keycard gear cpu coin core tag watch silverCase documents drive".split(" "),
+);
+export const vaultFits = (id) => precious.has(id);
+// Keys stay in the case after a raid. The rest makes room for the next one.
+export const vaultKeeps = (id) => id === "goldKey" || id === "keycard";
+export const loose = (p) => [...p.bag, ...(p.pockets ?? [])];
+export const carried = (p) => [...loose(p), ...(p.vault ?? [])];
 export function pocketAdd(p, id) {
   if (!pocketFits(id)) return false;
   p.pockets ??= [];
@@ -1480,7 +1499,7 @@ const kg = {
   gpu: 1.2,
   sealedCrate: 4,
   militaryCrate: 6,
-  damagedKey: 0.06,
+  fuel: 3.5,
   keycard: 0.02,
   scope: 0.46,
   lightStock: 0.35,

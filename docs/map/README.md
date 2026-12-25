@@ -11,7 +11,7 @@ Work happens on `claude/project-thread-jx58rs`, which starts from the progressio
 | A | Bigger terrain, five locations, roads, bot routes, containers, random start, new exits | done, Fabian played it and accepted it on 2026-12-24 |
 | B | Conditional exit for an Operator tag gained in the same raid | tag price and Hound's mission on the progression branch |
 | C | [Bunker](bunker.webp) interior in the south-east | built on 2026-12-24, waits for Fabian to play it |
-| D | Keycard door, alarm, damaged cards and keys, random safe place | Decoder in the base |
+| D | Keycard door, alarm, random safe place | The Decoder and damaged keys were dropped |
 | E | Missions in locations, graphics card in the works | missions, credit rig |
 
 ## Measured before the change

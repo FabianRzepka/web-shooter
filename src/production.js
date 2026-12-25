@@ -4,6 +4,7 @@
 import { cashRig, moduleLevel, moduleLimit, modules, stashFits, storeAll } from "./base.js";
 import { baseId, count, itemInfo, items, perk, removeUnit } from "./rules.js";
 import { perksOf } from "./skills.js";
+import { nextVault } from "./vault.js";
 
 const minute = 60000;
 const times = (n, id) => Array(n).fill(id);
@@ -37,6 +38,8 @@ export const recipes = {
     recipe("bandage", 4, { blood: 1 }),
     recipe("med", 2, { antibiotics: 1 }),
     recipe("pulse", 4, { oil: 1 }),
+    // For the generator.
+    recipe("fuel", 1, { oil: 2, wire: 1 }),
     recipe("badgerMag", 2, { weaponParts: 1 }),
     recipe("energy", 2, { weaponParts: 1 }),
     recipe("ridge", 4, { weaponParts: 1 }),
@@ -44,12 +47,6 @@ export const recipes = {
     recipe("armor", 3, { weaponParts: 2, wire: 1 }, 2),
     // No shop has it.
     recipe("surgicalKit", 1, { antibiotics: 2, blood: 2 }, 3),
-  ],
-  // Data has no item at the end of the work: it pays out experience.
-  decoder: [
-    recipe("goldKey", 1, { damagedKey: 1, gear: 1 }),
-    { id: "drive", out: [], xp: 150, from: { drive: 1 } },
-    { id: "documents", out: [], xp: 300, from: { documents: 1 }, level: 2 },
   ],
 };
 // Every crate holds one roll of the pool per item. `best` replaces the last
@@ -96,7 +93,7 @@ export function rollCrate(id, rng = Math.random) {
 export const recipeMission = (id) =>
   Object.values(recipes).flat().find((x) => x.id === id)?.mission;
 
-const minutes = { workshop: 12, production: 8, armor: 10, decoder: 30 };
+const minutes = { workshop: 12, production: 8, armor: 10 };
 // Every level adds a place in the queue and makes the module faster.
 export const levelSpeed = [1, 0.9, 0.8];
 // Every module asks for other parts, so none of them holds up the whole base.
@@ -106,7 +103,6 @@ export const upgradeParts = {
   workshop: [{ weaponParts: 3, oil: 3 }, { lens: 2, powerCell: 1 }],
   production: [{ wire: 3, blood: 3 }, { powerCell: 1, surgicalKit: 1 }],
   armor: [{ weaponParts: 3, wire: 3 }, { weaponParts: 5, tag: 2 }],
-  decoder: [{ cpu: 2, wire: 3 }, { cpu: 2, drive: 2 }],
 };
 export const places = (account, id) => moduleLevel(account, id);
 export function jobTime(account, id, key) {
@@ -197,7 +193,7 @@ export function jobsOf(account, id, now) {
 export function startJob(account, id, key, now, rng = Math.random) {
   const choice = choices(account, id).find((x) => x.key === key);
   if (account.inRaid || !running(account, id) || choice?.state !== "open") return false;
-  const { time, from, price, out, xp } = choice,
+  const { time, from, price, out } = choice,
     last = jobsOf(account, id, now).at(-1);
   pay(account, { from, price });
   account.base.jobs[id].push({
@@ -205,7 +201,6 @@ export function startJob(account, id, key, now, rng = Math.random) {
     time,
     ends: Math.max(now, last?.ends ?? 0) + time,
     out: out ?? rollCrate(key, rng),
-    ...(xp && { xp }),
   });
   return true;
 }
@@ -216,7 +211,6 @@ export function takeJob(account, id, index, now) {
   if (account.inRaid || !job?.ready || !stashFits(account, ...job.out)) return null;
   account.base.jobs[id].splice(index, 1);
   storeAll(account, job.out);
-  account.xp += job.xp ?? 0;
   return job.out;
 }
 
@@ -259,9 +253,11 @@ export function installCard(account, now) {
   return true;
 }
 // What the modules of the player may still use: enough for the biggest recipe or
-// the next level. The bulk sale leaves it alone.
+// the next level, and for the next safe case. The bulk sale leaves it alone.
 export function baseNeeds(account) {
-  const keep = {};
+  const keep = {},
+    next = nextVault(account);
+  if (next && next.state !== "level") Object.assign(keep, next.from);
   for (const id of account.base.owned)
     for (const { from, mission } of [...(recipes[id] ?? []), nextUpgrade(account, id) ?? { from: {} }])
       if (!mission || account.missions.done.includes(mission))

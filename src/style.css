@@ -3057,7 +3057,8 @@ body:not(.hub) #topbar {
 .workshop .thumbFrame {
   filter: drop-shadow(1px 5px 3px #0009);
 }
-.workshop i img {
+/* A gun with a skin is a picture of its own instead of a part of the atlas. */
+:is(.workshop, .base) i img {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -8174,38 +8175,6 @@ input:focus-visible {
   font: 700 28px/1 barlow-condensed, sans-serif;
   text-transform: uppercase;
 }
-.bsRoom > svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-.bsRoom path {
-  fill: transparent;
-  stroke: transparent;
-  stroke-width: 2;
-  transition:
-    fill 0.15s,
-    stroke 0.15s;
-}
-.bsRoom.next path {
-  fill: #ffcc3212;
-  stroke: #ffcc32b0;
-}
-.bsRoom.later path {
-  stroke: #9fb0b440;
-}
-.bsFloor:hover:not(:disabled) + svg path {
-  fill: #ffffff12;
-  stroke: #ffffff70;
-}
-.bsRoom.picked path {
-  fill: #ffcc3226;
-  stroke: var(--gold);
-  stroke-width: 3;
-}
 .base .bsFloor {
   position: absolute;
   padding: 0;
@@ -8229,6 +8198,54 @@ input:focus-visible {
 .bsLabel b {
   font: 700 21px/1 barlow-condensed, sans-serif;
   text-transform: uppercase;
+}
+.bsPips {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.bsPips i {
+  width: 15px;
+  height: 5px;
+  background: #ffffff33;
+}
+.bsPips .on {
+  background: var(--gold);
+}
+.bsLabel.ready .bsPips i {
+  background: #13181b40;
+}
+.bsLabel.ready .bsPips .on {
+  background: #13181b;
+}
+.dkRooms .bsPips i {
+  width: 18px;
+}
+.bsLevel {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: #c3cbcd;
+  font: 500 15px/1 barlow, sans-serif;
+}
+.bsLevel b {
+  color: var(--gold);
+  font: 700 24px/1 barlow-condensed, sans-serif;
+  text-transform: uppercase;
+}
+.bsLevel .bsPips {
+  margin-left: auto;
+}
+.bsLevel .bsPips i {
+  width: 26px;
+  height: 9px;
+}
+.bsHint {
+  color: #aab4b7;
+  font: 500 13px/1.2 barlow, sans-serif;
+}
+.bsMenu small .fast {
+  color: #7fe3cf;
 }
 .bsLabel small {
   color: #dde3e4;
@@ -8483,17 +8500,6 @@ input:focus-visible {
 .bsModules [aria-pressed="true"] {
   border-color: var(--gold);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .bsRoom.fresh path {
-    animation: bsFresh 0.7s ease-out;
-  }
-}
-@keyframes bsFresh {
-  from {
-    fill: #ffdf7acc;
-    stroke: #fff;
-  }
-}
 @media (max-width: 750px) {
   .bsPanel {
     top: auto;
@@ -8567,6 +8573,7 @@ input:focus-visible {
   width: 44px;
   height: 44px;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
 }
 .bsTile.empty {
@@ -9050,6 +9057,23 @@ input:focus-visible {
   max-height: none;
   overflow: hidden;
 }
+.vaultTitle em {
+  float: right;
+  color: #7fe3cf;
+  font: 600 13px/1.6 barlow, sans-serif;
+  text-transform: none;
+}
+.vaultTitle svg {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: #7fe3cf;
+}
+.workshop .vault .pocket:not(.locked) {
+  box-shadow: inset 0 0 0 1px #7fe3cf80;
+}
 /* A rare find in a container: a flash and light that runs over the tile. */
 .lootList .pocket.shine {
   --rarity: #ba99ff;
@@ -9180,109 +9204,70 @@ input:focus-visible {
   backdrop-filter: blur(3px);
 }
 .dkScreen {
-  position: relative;
   width: min(1240px, 96%);
-  height: min(760px, 95%);
+  height: min(780px, 95%);
   display: grid;
-  grid-template: minmax(0, 1fr) 44px / 124px minmax(0, 1fr);
+  grid-template-rows: 62px minmax(0, 1fr);
   border: 10px solid #15191a;
   outline: 1px solid #ffffff26;
   box-shadow: 0 24px 70px #000c;
-  background:
-    repeating-linear-gradient(0deg, #ffffff05 0 1px, transparent 1px 44px),
-    repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 44px),
-    radial-gradient(ellipse at 62% 40%, #1d4b45, #0a1a1a 72%);
+  background: #0c1214;
 }
-.dkIcons {
-  display: grid;
-  align-content: start;
+.dkTabs {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  background: #1b2528;
+  border-bottom: 1px solid #ffffff24;
+  color: #dbe2e3;
+  font: 600 14px/1 barlow, sans-serif;
+}
+.dkTabs > div {
+  display: flex;
+  margin-right: auto;
+}
+.dkTabs button {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  padding: 18px 10px;
-}
-.dkIcons button {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 12px 4px;
+  padding: 0 20px;
   background: none;
-  border: 1px solid transparent;
-  color: #dff5ef;
-  font: 600 14px/1.15 barlow, sans-serif;
-  text-align: center;
-  text-transform: none;
+  border: 0;
+  color: #c8d1d3;
+  font: 700 19px/1 barlow-condensed, sans-serif;
 }
-.dkIcons button:hover {
+.dkTabs button:hover {
   background: #ffffff14;
 }
-.dkIcons [aria-pressed="true"] {
-  background: #53ffcf1f;
-  border-color: #53ffcf59;
+.dkTabs [aria-selected="true"] {
+  color: #f0f1f1;
+  background: #0c1214;
+  box-shadow: inset 0 3px var(--mint);
 }
-.dkIcons svg {
-  width: 44px;
-  height: 44px;
+.dkTabs svg {
+  width: 24px;
+  height: 24px;
   color: var(--mint);
 }
-.dkIcons em {
-  position: absolute;
-  top: 8px;
-  right: 18px;
-  padding: 4px;
-  background: #0a1212;
-}
-.dkIcons em svg {
-  display: block;
+.dkTabs [data-app] svg + svg,
+.dkTabs [data-app] > svg:not(:first-child) {
   width: 14px;
   height: 14px;
   color: var(--gold);
 }
-.dkMark {
-  place-self: center;
-  font: 700 clamp(40px, 7vw, 92px) / 1 barlow-condensed, sans-serif;
-  color: #ffffff1f;
+.dkTabs :is(span, time) {
+  align-self: center;
 }
-.dkMark span {
-  color: #ffcc3247;
+.dkTabs span {
+  color: var(--gold);
 }
-.dkWindow {
-  min-width: 0;
-  min-height: 0;
-  margin: 16px 18px 16px 6px;
-  display: grid;
-  grid-template-rows: 42px minmax(0, 1fr);
-  background: #0c1214f7;
-  border: 1px solid #ffffff38;
-  box-shadow: 0 14px 40px #0009;
-}
-.dkWindow > header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-left: 13px;
-  background: #1b2528;
-  border-bottom: 1px solid #ffffff24;
-}
-.dkWindow > header svg {
-  width: 20px;
-  height: 20px;
-  color: var(--mint);
-}
-#modal .dkWindow > header h3 {
-  margin: 0;
-  font: 700 19px/1 barlow-condensed, sans-serif;
-}
-.dkWindow > header button {
-  margin-left: auto;
-  width: 48px;
-  height: 41px;
+.dkTabs [data-power] {
+  width: 62px;
   padding: 0;
-  background: none;
-  border: 0;
+  justify-content: center;
   color: #eef1f1;
-  font: 600 17px/1 barlow, sans-serif;
 }
-.dkWindow > header button:hover {
+.dkTabs [data-power]:hover {
   background: #c8402f;
 }
 .dkBody {
@@ -9308,46 +9293,6 @@ input:focus-visible {
 .dkBody button {
   padding: 11px 13px;
   font: 700 17px/1 barlow-condensed, sans-serif;
-}
-.dkBar {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding-right: 16px;
-  background: #0a0f10f2;
-  border-top: 1px solid #ffffff26;
-  color: #dbe2e3;
-  font: 600 14px/1 barlow, sans-serif;
-}
-.dkBar button {
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0 16px;
-  background: #ffffff14;
-  border: 0;
-  font: 700 16px/1 barlow-condensed, sans-serif;
-}
-.dkBar button:hover {
-  background: var(--gold);
-  color: #13181b;
-}
-.dkBar svg {
-  width: 18px;
-  height: 18px;
-}
-.dkBar b {
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  padding: 0 14px;
-  box-shadow: inset 0 -3px var(--mint);
-}
-.dkBar span {
-  margin-left: auto;
-  color: var(--gold);
 }
 .dkStats {
   display: grid;
@@ -9476,18 +9421,59 @@ input:focus-visible {
 }
 .dkParts {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
-.dkParts > div {
+.dkParts > button {
   display: grid;
-  grid-template-columns: 40px 1fr auto;
-  align-items: center;
-  gap: 11px;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  text-align: left;
+  background: #ffffff0a;
+  border: 1px solid #ffffff24;
+}
+.dkParts > button.open {
+  border-color: var(--mint);
+}
+.dkParts > button > :is(span, small) {
+  color: #b9c3c5;
   font: 600 14px/1.1 barlow, sans-serif;
+  text-transform: none;
+}
+.dkParts > button.open > small {
+  color: var(--mint);
+}
+.dkParts > button i:not(.bsTile i) {
+  font-style: normal;
+}
+.dkParts > button > small {
+  grid-column: 1 / -1;
+}
+.dkParts ul {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+}
+.dkParts li {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 1px 10px;
+  align-items: center;
+  color: #e4e9ea;
+  font: 600 14px/1.1 barlow, sans-serif;
+  text-transform: none;
 }
 .dkParts .bsTile {
+  grid-row: span 2;
   width: 40px;
-  height: 36px;
+  height: 40px;
+}
+.dkParts .bsTile i {
+  width: 34px;
+  height: 34px;
 }
 .dkParts em {
   color: var(--mint);
@@ -9495,6 +9481,14 @@ input:focus-visible {
 }
 .dkParts .short em {
   color: #ff9c8a;
+}
+#modal :is(.dkHint, .dkLook) {
+  margin: 0 0 12px;
+  color: #b9c3c5;
+  font: 500 14px/1.35 barlow, sans-serif;
+}
+#modal .dkLook {
+  margin: 14px 0 0;
 }
 .dkDeals {
   grid-column: 1 / -1;
@@ -9624,19 +9618,17 @@ input:focus-visible {
     width: 100%;
     height: 100%;
     border-width: 0;
-    grid-template: auto minmax(0, 1fr) 44px / minmax(0, 1fr);
+    grid-template-rows: 48px minmax(0, 1fr);
   }
-  .dkIcons {
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    padding: 8px;
+  .dkTabs {
+    gap: 4px;
   }
-  .dkIcons svg {
-    width: 28px;
-    height: 28px;
+  .dkTabs :is(span, time, [data-app] svg) {
+    display: none;
   }
-  .dkWindow {
-    margin: 0 8px 8px;
+  .dkTabs button {
+    padding: 0 10px;
+    font-size: 15px;
   }
   .dkStats,
   .dkBase {
@@ -9672,4 +9664,45 @@ input:focus-visible {
 .dkWanted .bsTile i {
   width: 74px;
   height: 56px;
+}
+.dkVault {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 28px;
+}
+.dkVault section {
+  display: grid;
+  gap: 16px;
+}
+.dkCells {
+  display: grid;
+  grid-template-columns: repeat(var(--w), 88px);
+  align-content: start;
+  gap: 4px;
+  min-height: 180px;
+}
+.dkCells .bsTile {
+  width: 88px;
+  height: 88px;
+}
+.dkCells .bsTile i {
+  width: 74px;
+  height: 74px;
+}
+.dkVault > section > ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+  color: #c3cbcd;
+  font: 500 15px/1.4 barlow, sans-serif;
+}
+.dkVault .bsDeal .dkParts {
+  color: #e4e9ea;
+}
+@media (max-width: 750px) {
+  .dkVault {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

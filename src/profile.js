@@ -37,7 +37,9 @@ import {
   quickMax,
   perk,
   mergeMags,
-  carried,
+  loose,
+  vaultFits,
+  vaultKeeps,
   isMag,
   pocketAdd,
   pocketFits,
@@ -53,7 +55,8 @@ import { progress } from "./ranks.js";
 import { firstLevels, keepWorn, renamePatches, secondLevels } from "./unlocks.js";
 import { newMissions, readMissions } from "./missions.js";
 import { perksOf, readSkills } from "./skills.js";
-import { newBase, readBase, sizeStash, stashFits, storeAll } from "./base.js";
+import { vaultCells } from "./vault.js";
+import { newBase, readBase, refundDecoder, sizeStash, stashFits, storeAll } from "./base.js";
 import { readOutfits } from "./dyes.js";
 
 export const profileKey = "outpost.profile.v1";
@@ -112,6 +115,7 @@ export function kitOf(p) {
     mods,
     bag,
     pockets = [],
+    vault = [],
     cells,
     med,
     bandage,
@@ -131,6 +135,7 @@ export function kitOf(p) {
       mods,
       bag,
       pockets,
+      vault,
       cells,
       med,
       bandage,
@@ -150,6 +155,7 @@ export function operator(profile) {
   const kit = kitOf(profile.kit);
   const p = Object.assign(fresh(), kit, { perks: perksOf(profile) });
   p.stamina = perk(p, "stamina");
+  p.vaultCells = vaultCells(profile);
   return p;
 }
 // v0.10 used slot 4 for the retired rifle and 5 for empty hands. Saves since
@@ -223,6 +229,7 @@ export function readProfile(storage) {
   }
   const result = JSON.parse(saved);
   if (!Array.isArray(result.unlocked)) result.unlocked = [];
+  refundDecoder(result);
   migrateRifles(result);
   releaseRidgeParts(result);
   // Older K-2 ids stored remaining points out of 50. Preserve the fraction.
@@ -367,14 +374,21 @@ export function readProfile(storage) {
   setColumns(result.stash, STASH_COLUMNS);
   // The base arrived later and gave the stash a size.
   result.base = readBase(result.base, result.stash);
+  // The safe case came with the generator. What no longer fits goes to the stash.
+  const inside = (Array.isArray(kit.vault) ? kit.vault : []).filter(vaultFits);
+  kit.vault = inside.splice(0, vaultCells(result));
   sizeStash(result);
+  for (const id of inside) if (!addStack(result.stash, id)) result.stash.push(id);
   return result;
 }
 export function deploy(profile) {
   // No live raid is resumed after a reload. Only the deployed kit is at risk.
   profile.inRaid = true;
-  const order = profile.kit.quickSlots;
+  const order = profile.kit.quickSlots,
+    { vault } = profile.kit;
   profile.kit = startingKit();
+  // The safe case is never at risk.
+  profile.kit.vault = [...(vault ?? [])];
   if (order) profile.kit.quickSlots = [...order];
 }
 // The Safe pocket keeps the most valuable small item, but nothing legendary.
@@ -387,8 +401,13 @@ export function settle(profile, p, won) {
   profile.inRaid = false;
   profile.xp = (profile.xp ?? 0) + (p.xp ?? 0);
   profile.kit.quickSlots = [...p.quickSlots];
+  const vault = [
+    ...(p.vault ?? []).filter(vaultKeeps),
+    ...storeAll(profile, (p.vault ?? []).filter((id) => !vaultKeeps(id))),
+  ];
+  profile.kit.vault = vault;
   if (!won) {
-    const saved = perk(p, "pocket") ? pocketed(carried(p)) : null;
+    const saved = perk(p, "pocket") ? pocketed(loose(p)) : null;
     if (saved) (stashFits(profile, saved) ? profile.stash : profile.kit.bag).push(saved);
     return 0;
   }
@@ -404,7 +423,7 @@ export function settle(profile, p, won) {
     ...(p.pockets ?? []).filter(kept),
     ...storeAll(profile, (p.pockets ?? []).filter((id) => !kept(id))),
   ];
-  profile.kit = kitOf({ ...p, index, bag, pockets, cells: [] });
+  profile.kit = kitOf({ ...p, index, bag, pockets, vault, cells: [] });
   return 0;
 }
 
@@ -578,7 +597,7 @@ export function pocketIn(p, list, from, k) {
     p[id] -= n;
     return true;
   }
-  const src = { take: list, bagItem: p.bag, mag: p.mags, pocket: p.pockets }[act];
+  const src = { take: list, bagItem: p.bag, mag: p.mags, pocket: p.pockets, vault: p.vault }[act];
   if (!src || src[index] !== id) return false;
   const old = p.pockets[k];
   if (src === p.pockets) {
@@ -600,13 +619,32 @@ export function pocketIn(p, list, from, k) {
   putBack(p, list, src, index, old);
   return true;
 }
+// Where an inventory action takes its item from.
+const sourceOf = (p, list, act) =>
+  ({ take: list, bagItem: p.bag, pocket: p.pockets, vault: p.vault })[act] ?? null;
+// Put a small precious thing into cell `k` of the safe case. What lay there
+// changes places with it.
+export function vaultIn(p, list, from, k) {
+  const id = from.item,
+    src = sourceOf(p, list, from.act);
+  p.vault ??= [];
+  // Taking something else meanwhile may have moved it.
+  const i = src?.[+from.i] === id ? +from.i : (src?.indexOf(id) ?? -1);
+  if (!vaultFits(id) || i < 0 || src === p.vault) return false;
+  const old = p.vault[k];
+  if (!old && p.vault.length >= p.vaultCells) return false;
+  if (old) p.vault[k] = id;
+  else p.vault.push(id);
+  putBack(p, list, src, i, old ?? null);
+  return true;
+}
 export function moveItem(p, list, from, to) {
   const id = from.item,
     index = Number(from.i),
     external = to.drop === "loot";
   if (!items[id] || (external ? !list : to.drop !== "bag")) return false;
   const src =
-    from.act === "pocket" ? p.pockets : from.act === "take" ? list : from.act === "bagItem" ? p.bag : null;
+    sourceOf(p, list, from.act);
   if (src && src[index] !== id) return false;
   const dst = external ? list : p.bag;
   const slots = external ? storageGrid(list, to.minimum) : arrange(p);
@@ -703,7 +741,7 @@ export function moveItem(p, list, from, to) {
     } else {
       const old = dst[dest];
       if (!external && dest < 0 && !room(dst, [id], capacity(p))) return false;
-      if (src !== p.pockets) {
+      if (src === list || src === p.bag) {
         const origin = (src === list ? storageGrid(list) : arrange(p)).indexOf(index);
         const oldCells = src === list ? positions.get(list) : p.cells;
         oldCells[origin] = old ?? null;
@@ -745,7 +783,7 @@ const modsOf = (p, { act, item }) =>
   act === "gun" ? p.mods[items[item].gun] : items[item].mods;
 export function cargoAction(p, loot, cmd, from, to, ground) {
   const list = loot?.loot,
-    src = from.act === "pocket" ? p.pockets : from.act === "take" ? list : from.act === "bagItem" ? p.bag : null;
+    src = sourceOf(p, list, from.act);
   const id = from.item,
     i = +from.i,
     key = baseId(id),

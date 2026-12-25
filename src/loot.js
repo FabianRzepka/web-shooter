@@ -56,7 +56,7 @@ function weaponLoot(rng, id, elite) {
 // same total value per raid. See docs/ECONOMY.md.
 export const finds = {
   medical: { antibiotics: 0.22, blood: 0.28, surgicalKit: 0.08 },
-  tools: { wire: 0.4, cpu: 0.15, powerCell: 0.05, drive: 0.04, core: 0.02, gpu: 0.06 },
+  tools: { wire: 0.3, cpu: 0.12, fuel: 0.12, powerCell: 0.05, drive: 0.04, core: 0.02, gpu: 0.06 },
   arms: { weaponParts: 0.2, oil: 0.25, lens: 0.05, sealedCrate: 0.05, militaryCrate: 0.02 },
   field: {
     coin: 0.06,
@@ -217,11 +217,8 @@ export function rollSupply(type, rng = Math.random) {
   if (type !== "locker" && rng() < 0.004) out.push("goldKey");
   if (["locker", "arms", "field"].includes(type) && rng() < 0.08)
     out.push("knife");
-  if (type !== "locker" && rng() < damagedKeyChance) out.push("damagedKey");
   return out;
 }
-// Works after 30 minutes in the Decoder, together with a Microchip.
-export const damagedKeyChance = 0.005;
 // Raiders carry the tags that Hound collects.
 export const tagChance = 0.25;
 // Guards of these locations may carry the card for the sealed room of the
@@ -250,7 +247,7 @@ export function stockPlace({ type, at }, golden, rng = Math.random) {
       if (unwanted(list[i])) list.splice(i, 1);
   };
   // The key to the safe does not lie beside it.
-  if (at === "barracks") drop((id) => id === "goldKey" || id === "damagedKey");
+  if (at === "barracks") drop((id) => id === "goldKey");
   // The entry crate, the weapon cases and the sealed room stay as they are.
   if (!finds[type]) return list;
   if (at === golden) {

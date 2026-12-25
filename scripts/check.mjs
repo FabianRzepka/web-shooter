@@ -196,7 +196,7 @@ try {
   });
   await page.click("[data-tab=missions]");
   assert.equal(await tab(), "missions");
-  assert.equal(await page.locator(".msNode").count(), 31);
+  assert.equal(await page.locator(".msNode").count(), 36);
   await page.click(".msFace[data-open=broker]");
   assert.equal(await page.textContent(".msDetail h2"), "Opening offer");
   await page.click("[data-hand]");
@@ -216,7 +216,7 @@ try {
     }),
   );
   await page.keyboard.press("Escape");
-  assert.equal(await page.locator(".msNode").count(), 31);
+  assert.equal(await page.locator(".msNode").count(), 36);
   await page.click("[data-page=weekly]");
   assert.equal(await page.locator(".msWeekly article").count(), 3);
   await page.keyboard.press("Escape");
@@ -242,6 +242,7 @@ try {
     const { x, width, y, height } = await floor.boundingBox();
     assert.ok(x > 0 && x + width <= panelLeft && y > 0 && y + height < 900);
   }
+  await page.click(".bsLabel[data-pick='2']");
   await page.click("[data-buy=room]");
   const getModule = async (id) => {
     await page.click("[data-shop=" + id + "]");
@@ -253,8 +254,8 @@ try {
   };
   await getModule("crate");
   await page.click("[data-choose]");
-  await getModule("decoder");
-  assert.equal(await page.textContent(".bsPanel h3"), "Decoder");
+  await getModule("armor");
+  assert.equal(await page.textContent(".bsPanel h3"), "Armor bench");
   // The next level stands beside the list, whole and without scrolling.
   const nextLevel = await page.locator(".bsNext").boundingBox();
   assert.ok(nextLevel.x + nextLevel.width <= panelLeft && nextLevel.y + nextLevel.height <= 900);
@@ -266,28 +267,33 @@ try {
       const { base, credits } = JSON.parse(localStorage["outpost.profile.v1"]);
       return [base.rooms, base.modules[0], base.stash, credits];
     }),
-    [2, "decoder", 2, 10000],
+    [2, "armor", 2, 45000],
   );
   // Work in real time: a job, a crate that opens and the Credit rig.
   await run(() => {
     const { account } = debugGame.state;
     account.base.rooms = 4;
-    account.base.owned.push("rig");
-    account.base.modules = ["crate", "decoder", "rig", null, null];
-    account.stash.push("sealedCrate", "damagedKey", "gear", "gpu");
+    account.base.owned.push("rig", "workshop");
+    account.base.modules = ["crate", "workshop", "rig", null, null];
+    account.stash.push("sealedCrate", "lens", "gpu", "fuel");
   });
   await page.click("[data-tab=play]");
   await page.click("[data-tab=base]");
   await page.click(".bsLabel[data-pick='3']");
-  await page.click("[data-start=goldKey]");
-  assert.match(await page.textContent(".bsQueue small"), /^(30:00|29:5\d) left$/);
+  await page.click("[data-start=reflex]");
+  assert.match(await page.textContent(".bsQueue small"), /^(12:00|11:5\d) left$/);
   assert.equal(await page.locator("[data-choose]").count(), 0);
+  // A canister in the generator makes that work faster.
+  await page.click(".bsLabel[data-pick=generator]");
+  await page.click("[data-refuel]");
+  await page.click(".bsLabel[data-pick='3']");
+  assert.match(await page.textContent(".bsQueue small"), /^(10:00|9:[45]\d) left$/);
   await page.click(".bsLabel[data-pick='2']");
   await page.click("[data-start=sealedCrate]");
   await run(() => {
     const { base } = debugGame.state.account;
     base.jobs.crate[0].ends -= 6e5;
-    base.jobs.decoder[0].ends -= 18e5;
+    base.jobs.workshop[0].ends -= 72e4;
   });
   // The panel notices on its own that the work is done.
   await page.click("[data-take='0']");
@@ -306,16 +312,16 @@ try {
   assert.ok(
     await run(() => {
       const { stash, base } = JSON.parse(localStorage["outpost.profile.v1"]);
-      return stash.includes("goldKey") && !stash.includes("gpu") && base.cards === 1;
+      return stash.includes("reflex") && !stash.includes("gpu") && base.cards === 1;
     }),
   );
   // The computer: statistics, the black market of room 4 and back with Escape.
   await page.click(".bsLabel[data-pick=computer]");
   assert.equal(await page.locator(".dkRooms .mine").count(), 4);
-  await page.click(".dkIcons [data-app=stats]");
+  await page.click(".dkTabs [data-app=stats]");
   assert.equal(await page.locator(".dkGuns > div").count(), 5);
   await run(() => (debugGame.state.account.credits += 1e5));
-  await page.click(".dkIcons [data-app=market]");
+  await page.click(".dkTabs [data-app=market]");
   assert.equal(await page.locator(".dkOffers article").count(), 4);
   await page.locator("[data-offer]").first().click();
   assert.equal(await page.locator(".dkOffers .sold").count(), 1);
@@ -327,7 +333,7 @@ try {
   await run(() => {
     const { account } = debugGame.state;
     account.base.rooms = 5;
-    account.base.owned.push("workshop");
+    account.base.modules[1] = null;
     account.base.modules[3] = "workshop";
     account.stash.push(...Array(4).fill("weaponParts"), "gear", "lens", "lens");
   });
@@ -363,6 +369,17 @@ try {
   assert.equal(await page.locator(".cargo [data-cell]").evaluateAll(
     (cells) => cells.some((cell) => +cell.dataset.cell === 107),
   ), true);
+  // Something small goes into the safe case, and the profile keeps it there.
+  await page.click(".cargo [data-item=rangeChip]", { button: "right" });
+  assert.equal(await page.locator("[data-cmd=vaultIn]").count(), 0);
+  await run(() => debugGame.state.account.stash.unshift("coin"));
+  await page.click("[data-tab=play]");
+  await page.click("[data-tab=stash]");
+  await page.click(".cargo [data-item=coin]", { button: "right" });
+  await page.click("[data-cmd=vaultIn]");
+  assert.deepEqual(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).kit.vault), ["coin"]);
+  await page.click(".vault [data-item=coin]");
+  assert.equal(await page.locator(".vault [data-item]").count(), 0);
   await run(() => {
     const { stash } = debugGame.state.account;
     for (let i = 0; i < 144; i++) stash.push("coin");

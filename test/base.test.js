@@ -206,7 +206,7 @@ test("Modules need a room, stand once, trade places and keep their level", () =>
   assert.equal(placeModule(account, 2, "crate"), false);
   buyRoom(account);
   buyRoom(account);
-  for (const id of ["crate", "decoder", "rig"]) assert.ok(buyModule(account, id));
+  for (const id of ["crate", "armor", "rig"]) assert.ok(buyModule(account, id));
   assert.equal(placeModule(account, 2, "toString"), false);
   assert.ok(placeModule(account, 2, "crate"));
   assert.equal(placeModule(account, 2, "crate"), false);
@@ -215,13 +215,13 @@ test("Modules need a room, stand once, trade places and keep their level", () =>
   assert.deepEqual(account.base.modules, ["rig", "crate", null, null, null]);
   account.base.levels.crate = 3;
   account.base.cards = 2;
-  assert.ok(placeModule(account, 2, "decoder"));
+  assert.ok(placeModule(account, 2, "armor"));
   assert.ok(placeModule(account, 3, null));
   assert.equal(moduleLevel(account, "crate"), 3);
-  assert.equal(moduleLevel(account, "decoder"), 1);
+  assert.equal(moduleLevel(account, "armor"), 1);
   assert.deepEqual(load(account).base, account.base);
-  // Six modules compete for five rooms.
-  assert.equal(Object.keys(modules).length, rooms.length);
+  // Every module finds a room in the end.
+  assert.equal(Object.keys(modules).length, rooms.length - 1);
 });
 
 test("A damaged save gives a valid base", () => {
@@ -232,6 +232,8 @@ test("A damaged save gives a valid base", () => {
       kept: -4,
       modules: ["rig", "rig", "crate", "nothing"],
       levels: { rig: 3, armor: 2, crate: 7, other: 2 },
+      fuel: 1e12,
+      vault: 9,
       cards: 4,
     },
     [],
@@ -243,8 +245,10 @@ test("A damaged save gives a valid base", () => {
     modules: ["rig", null, null, null, null],
     levels: { armor: 2 },
     cards: 0,
-    jobs: { crate: [], workshop: [], production: [], armor: [], decoder: [] },
+    jobs: { crate: [], workshop: [], production: [], armor: [] },
     rigSince: null,
+    fuel: 0,
+    vault: 1,
     kept: 0,
   });
 });
@@ -255,4 +259,31 @@ test("Next unlocks leave out what the base already has", () => {
   account.base.stash = 3;
   assert.ok(!nextUnlocks(account).map(unlockKey).includes("stash:2"));
   assert.deepEqual(perksOf(Object.assign(account, { skills: ["Extra shelf"] })), {});
+});
+
+test("The Decoder and damaged keys come back as credits, once", () => {
+  const saved = JSON.parse(JSON.stringify(atLevel(30, 1000)));
+  Object.assign(saved.base, {
+    rooms: 3,
+    owned: ["decoder", "crate"],
+    modules: ["decoder", "crate", null, null, null],
+    levels: { decoder: 2 },
+  });
+  saved.base.jobs.decoder = [
+    { key: "goldKey", time: 1000, ends: 5, out: ["goldKey"] },
+    { key: "drive", time: 1000, ends: 5, out: [], xp: 150 },
+  ];
+  saved.stash = ["damagedKey", "coin"];
+  saved.stashCells = ["damagedKey", "coin"];
+  saved.kit.pockets = ["damagedKey"];
+  const { xp } = saved;
+  const account = readProfile({ getItem: () => JSON.stringify(saved) });
+  assert.equal(account.credits, 1000 + 120000 + 2 * 16000);
+  assert.equal(account.xp, xp + 150);
+  assert.deepEqual([...account.stash].sort(), ["coin", "goldKey"]);
+  assert.deepEqual(account.kit.pockets, []);
+  assert.deepEqual(account.base.modules, [null, "crate", null, null, null]);
+  assert.deepEqual(account.base.owned, ["crate"]);
+  placedAll(account.stash);
+  assert.equal(load(account).credits, account.credits);
 });

@@ -229,7 +229,7 @@ The firing range gives no XP. Reloading the page during a raid loses the XP of t
 
 ## Missions
 
-The story has 31 missions from six contacts and pays 200–1,800 XP each, about 630 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Hash power* from Volt is a side mission that opens nothing: extract with a graphics card found in that raid, which the player keeps. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. A finished mission that nobody collected is paid when the list changes.
+The story has 36 missions from six contacts and pays 200–1,800 XP each, about 630 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Hash power* from Volt is a side mission that opens nothing: extract with a graphics card found in that raid, which the player keeps. Five more side missions belong to one location each: *Ward round* (Hospital), *Stocktaking* (Depot), *Night shift* (Works), *Inspection* (Barracks) and *Going under* (Bunker). Searches and kills count only there (`goal.at`). They pay 500 to 700 XP and 20,000 to 60,000 cr, and *Stocktaking* from Broker also gives one Bunker keycard, the only mission that pays with an item (`gives`). Four of the ten simple daily missions name a location too. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. A finished mission that nobody collected is paid when the list changes.
 
 All open missions move on at once. Kills, first searches of containers, healing and extractions count in raids only, not in TDM or on the firing range, and stay after death. Items are handed in from the stash, a few at a time. The rewards wait until the player collects them. The profile keeps everything in `account.missions`.
 
@@ -260,14 +260,13 @@ Rooms and stash sizes open by level and are bought one after another in the Base
 | Production bench | 25,000 cr |
 | Armor bench | 25,000 cr |
 | Workshop | 35,000 cr |
-| Decoder | 60,000 cr |
 | Credit rig | 80,000 cr |
 
-Rooms and stash sizes cost 2,080,000 cr together, all six modules 245,000 cr more. The module prices are a first proposal. Every bought room adds a row of 9 cells to the stash, 45 with all rooms. The Extra shelf skill adds 18 cells to any stash.
+Rooms and stash sizes cost 2,080,000 cr together, all five modules 185,000 cr more. The module prices are a first proposal. Every bought room adds a row of 9 cells to the stash, 45 with all rooms. The Extra shelf skill adds 18 cells to any stash.
 
 - **Full stash.** The shop, transfers and "Store all" stop when the grid has no place for an item. After a raid the largest items go in first, and what does not fit stays in the backpack. Nothing is lost. A stash can hold more than its limit after a skill reset, when an attachment or a gun comes back in an exchange, or when supplies leave a shrunken quick slot. It then shows every item, gives them out and takes in nothing new.
 - **Older profiles** had an endless stash. They start with the smallest size that holds everything they own, at no cost. A profile with more than 243 cells of items keeps that space in `account.base.kept`.
-- **Modules.** Rooms 2 to 6 hold one module each and there are six kinds: Crate bench, Workshop, Production bench, Armor bench, Decoder and Credit rig. The shop sells each of them once, under *Base*, as soon as the player owns room 2. A module that a player used while they were still free stays theirs. Placing and swapping is free, and a module keeps its level or graphics cards. A module with work in its queue cannot leave the base until everything is collected.
+- **Modules.** Rooms 2 to 6 hold one module each and there are five kinds: Crate bench, Workshop, Production bench, Armor bench and Credit rig. The shop sells each of them once, under *Base*, as soon as the player owns room 2. A module that a player used while they were still free stays theirs. Placing and swapping is free, and a module keeps its level or graphics cards. A module with work in its queue cannot leave the base until everything is collected.
 
 ### Work
 
@@ -279,7 +278,6 @@ Work runs in real time, also while the game is closed. Jobs of one module wait f
 | Workshop | 12 min | attachments from Weapon parts, Gun oil, Copper wire and Optical lenses, handguard modules after Masterpiece |
 | Production bench | 8 min | magazines, bandages, medkits, plates and repair kits, at level 3 the Surgical kit (full health, stops bleeding, 5 s) |
 | Armor bench | 10 min | repairs a vest or helmet from the stash for 40% of the value it lost, strips a gun into 1 to 4 Weapon parts and gives its attachments back |
-| Decoder | 30 min | Damaged golden key + Microchip → Golden key; Hard drive → 150 XP; Secret documents → 300 XP from level 2 |
 | Credit rig | — | 2,000 / 3,500 / 5,000 cr per hour with 1 / 2 / 3 graphics cards, full after 8 hours |
 
 Every recipe costs more than the things sell for and, apart from the handguard modules that no shop has, less than in the shop, so making gear is useful but never a way to earn. The table is `recipes`.
@@ -292,15 +290,46 @@ Levels 2 and 3 of a module cost 40,000 cr and 100,000 cr with parts of its own, 
 | Workshop | 3 Weapon parts, 3 Gun oil | 2 Optical lenses, Power cell |
 | Production bench | 3 Copper wire, 3 Blood samples | Power cell, Surgical kit |
 | Armor bench | 3 Weapon parts, 3 Copper wire | 5 Weapon parts, 2 Operator tags |
-| Decoder | 2 CPUs, 3 Copper wire | 2 CPUs, 2 Hard drives |
 
 Each level adds a place in the queue, up to three, and shortens the work to 90% and 80%. In the Workshop and the Production bench they also open recipes. Volt takes 20% off crates. The Credit rig has no levels.
 
 An installed graphics card stays in the rig. Installing another one, or taking the rig out of its room, pays out what it has earned so far.
 
+### Generator
+
+The generator stands beside the computer and needs no room. One Fuel canister fills 60 minutes, the tank holds three. Fuel burns only while the game is open and one of the three fuelled modules works, raids included. Without the game the usual time counts.
+
+| Module level | Work time without fuel | Fuel | Work time with fuel |
+|---:|---:|---:|---:|
+| 1 | 100% | ×1.2 | 83% |
+| 2 | 90% | ×1.35 | 67% |
+| 3 | 80% | ×1.5 | 53% |
+
+A flat bonus would have kept the gap between the levels as it was. The growing one widens it: level 3 is 25% faster than level 1 without fuel and 56% faster with it. The Crate bench, the Workshop and the Production bench use it. The Credit rig does not, so fuel never turns into credits, and neither does the Armor bench. A canister costs more to make than it sells for. The rules are in [generator.js](../src/generator.js).
+
+### Safe case
+
+The case under the pockets (`p.vault`, [vault.js](../src/vault.js)) survives death. It takes only keys, keycards, Microchips, CPUs, Gold tokens, Aurora cores, Operator tags, watches, Silver cases, documents and Hard drives (`vaultFits`). Putting something in takes 5 seconds in a raid, taking it out none, and a key or a card opens its door from the case. After a raid keys and cards stay inside and the rest goes to the stash. The saved profile follows the case during the raid, so closing the tab neither loses nor doubles anything.
+
+| Level | Player level | Price | Size |
+|---:|---:|---|---|
+| 1 | 1 | free | 1 × 1 |
+| 2 | 10 | 80,000 cr, 2 Microchips | 2 × 1 |
+| 3 | 25 | 350,000 cr, 5 Microchips, 5 Weapon parts | 2 × 2 |
+
+A player buys the next size at the computer, in the tab *Safe case*. The skill Safe pocket saves one more small thing from the backpack or the pockets.
+
+### Look of the bunker
+
+The bunker changes with the player level at 10 (lamps and cables), 20 (painted walls), 30 (new furniture) and 40 (trophies). It costs nothing and changes no rule (`looks` in [baseScene.js](../src/baseScene.js)).
+
+### The Decoder is gone
+
+The Decoder and damaged golden keys left the game on 25 December 2026. An older profile gets the price of the module, its levels and their parts back in credits (60,000, 120,000 or 258,000 cr), 16,000 cr for every damaged key, and what waited in the queue (`refundDecoder`).
+
 ### Computer and black market
 
-The computer in room 1 opens a desktop with an overview of the base, the lifetime statistics (`account.stats`, counted since 25 December 2026) and the black market. Buying room 4 opens the market. It shows four offers for three hours, each sold once (`src/market.js`):
+The computer in room 1 has tabs with an overview of the base, the lifetime statistics (`account.stats`, counted since 25 December 2026), the safe case and the black market. Buying room 4 opens the market. It shows four offers for three hours, each sold once (`src/market.js`):
 
 - one lot of parts at their plain value: 3 Weapon parts, 3 Gun oil, 4 Copper wire, 3 Blood samples, 2 Antibiotics, 2 CPUs, 2 Optical lenses or a Power cell
 - two pieces of gear, weapons or attachments that the level has opened, 25% below the shop
@@ -317,22 +346,21 @@ The bulk sale in the stash leaves enough parts for the biggest recipe and the ne
 | Graphics card | `gpu` | 30,000 | maintenance crates, 6% |
 | Sealed crate | `sealedCrate` | 5,000 | supply crates 8%, armory crates 5%, lockers 2% |
 | Military crate | `militaryCrate` | 20,000 | armory crates 2%, supply crates 0.5% |
-| Damaged golden key | `damagedKey` | 16,000 | 0.5% in armory, maintenance, medical and supply crates outside the barracks |
-
+| Fuel canister | `fuel` | 6,000 | maintenance crates, 12%; Production bench from 2 Gun oil and Copper wire |
 | Bunker keycard | `keycard` | 20,000 | guards of the Hospital, Works and Depot, 4%, or 8% in the gold zone |
 
 They sell at full value, but the bulk sale leaves them alone. Opened crates are worth more than sealed ones: about 7,300 cr and 24,000 cr when everything inside is sold. A Military crate always ends with something violet or gold.
 
-**Effect on raids.** Simulated with 30,000 rolls per container on the current map (41 containers, barracks safe and tags left out):
+**Effect on raids.** Measured before the fuel canister replaced a part of the wire and the CPUs in maintenance crates, about 300 cr more per crate. Simulated with 30,000 rolls per container on the current map (41 containers, barracks safe and tags left out):
 
 | Full map, everything extracted | Before | After |
 |---|---:|---:|
 | Valuables | 140,000 cr | 158,000 cr |
 | Graphics cards | — | 0.30 |
 | Sealed / Military crates | — | 1.13 / 0.18 |
-| Golden / Damaged golden keys | 0.09 / — | 0.09 / 0.11 |
+| Golden keys | 0.09 | 0.09 |
 
-The 13% more is mostly the graphics card, and it gets spent in the base. A successful average raid takes only a part of the map. The CPU chance in supply crates went from 13% to 10% to make room. A safe holds about 345,000 cr, so damaged keys add about 40,000 cr to a perfectly searched map if every safe is reached and carried out. Estimate for a player who searches 8 of the 23 crates and extracts in 55% of raids, twice for one key: about 4,000 cr per raid.
+The 13% more is mostly the graphics card, and it gets spent in the base. A successful average raid takes only a part of the map. The CPU chance in supply crates went from 13% to 10% to make room.
 
 ## Skills and perks
 

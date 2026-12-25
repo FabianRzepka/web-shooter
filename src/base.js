@@ -21,6 +21,33 @@ export const stashLevels = [
   { level: 30, price: 600000, cells: 243 },
 ];
 export const shelfCells = 18;
+// The Decoder left the game. Its price, its levels with their parts and the things
+// that waited in it come back once.
+const decoderWorth = [60000, 120000, 258000];
+export function refundDecoder(account) {
+  const { base, stash, kit } = account;
+  if (!base) return 0;
+  let paid = 0;
+  const owned = Array.isArray(base.owned)
+    ? base.owned.includes("decoder")
+    : base.modules?.includes?.("decoder");
+  if (owned) paid += decoderWorth[(base.levels?.decoder ?? 1) - 1] ?? decoderWorth[0];
+  for (const { key, xp } of Array.isArray(base.jobs?.decoder) ? base.jobs.decoder.filter(Boolean) : [])
+    if (key === "goldKey") stash.push(key);
+    else if (between(xp, 1, 1e4)) account.xp += xp;
+  // The readers below know neither the module nor its jobs.
+  if (Array.isArray(base.owned)) base.owned = base.owned.filter((id) => id !== "decoder");
+  if (Array.isArray(base.modules)) base.modules = base.modules.map((id) => (id === "decoder" ? null : id));
+  delete base.jobs?.decoder;
+  for (const list of [stash, kit?.bag, kit?.pockets])
+    for (let i = list?.length ?? 0; i--; )
+      if (list[i] === "damagedKey") {
+        list.splice(i, 1);
+        paid += 16000;
+      }
+  account.credits += paid;
+  return paid;
+}
 // Every bought room adds a row to the stash.
 export const roomCells = STASH_COLUMNS;
 export const modules = {
@@ -28,7 +55,6 @@ export const modules = {
   workshop: { name: "Workshop", text: "Makes weapon attachments", price: 35000 },
   production: { name: "Production bench", text: "Makes magazines, medical supplies and surgical kits", price: 25000 },
   armor: { name: "Armor bench", text: "Repairs vests and helmets, strips guns for parts", price: 25000 },
-  decoder: { name: "Decoder", text: "Repairs keys, turns drives and documents into XP", price: 60000 },
   // Runs on graphics cards instead of levels.
   rig: { name: "Credit rig", text: "Earns credits with graphics cards", price: 80000, cards: true },
 };
@@ -38,7 +64,8 @@ export const moduleLimit = 3;
 // the first. `levels` belongs to the
 // module, so a swapped one keeps it, and so do the `cards` in the Credit rig.
 // `jobs` holds the queue of every module, `rigSince` the time from which the rig
-// earns. `kept` is the space granted to a profile that owned more than the
+// earns, `fuel` the milliseconds left in the generator and
+// `vault` the level of the safe case. `kept` is the space granted to a profile that owned more than the
 // largest stash holds.
 export const newBase = () => ({
   rooms: 1,
@@ -53,6 +80,8 @@ export const newBase = () => ({
       .map((id) => [id, []]),
   ),
   rigSince: null,
+  fuel: 0,
+  vault: 1,
   kept: 0,
 });
 const hour = 3600000;
@@ -62,8 +91,7 @@ const goodJob = (job) =>
   between(job.time, 1, hour) &&
   Number.isFinite(job.ends) &&
   Array.isArray(job.out) &&
-  between(job.out.length, job.xp ? 0 : 1, 8) &&
-  (job.xp === undefined || between(job.xp, 1, 1e4)) &&
+  between(job.out.length, 1, 8) &&
   job.out.every((id) => typeof id === "string" && Object.hasOwn(items, id));
 const between = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
 
@@ -94,7 +122,9 @@ export function readBase(saved, stash) {
       base.jobs[id] = saved.jobs[id]
         .filter(goodJob)
         .slice(0, moduleLimit)
-        .map(({ key, time, ends, out, xp }) => ({ key, time, ends, out, ...(xp && { xp }) }));
+        .map(({ key, time, ends, out }) => ({ key, time, ends, out }));
+  if (between(saved.vault, 1, 3)) base.vault = saved.vault;
+  if (between(saved.fuel, 0, 3 * hour)) base.fuel = saved.fuel;
   if (Number.isFinite(saved.rigSince)) base.rigSince = saved.rigSince;
   // Modules were free at first. What a player already used stays theirs.
   base.owned = Object.keys(modules).filter((id) =>

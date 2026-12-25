@@ -225,6 +225,8 @@ New items, found only in raids. They replace part of the current loot, so a succ
 
 ## Stages 4 to 6
 
+Changed on 25 December 2026: the Decoder and damaged keys are gone, the generator, the safe case, the looks of the bunker and five missions tied to locations are new. [Economy](../ECONOMY.md) has the current rules, the text below is the original plan.
+
 Rooms open at levels 1, 4, 8, 12, 18 and 26 for 0, 50,000, 100,000, 170,000, 250,000 and 400,000 cr. Stash: 72, 108, 144, 189 and 243 cells at levels 1, 5, 12, 20 and 30 for 0, 60,000, 150,000, 300,000 and 600,000 cr. Existing profiles get enough room for everything they own. The base is a dark bunker in the style of the menu hangar.
 
 Modules (one per room, 3 levels except the Credit rig): Crate bench (10 or 15 min), Workshop (12 min), Production bench (magazines and medical supplies, 8 min), Armor bench, Decoder, Credit rig. The first room holds the stash and the computer, so six modules compete for five rooms. On Fabian's wish (24 December) modules are bought in the shop first, for 20,000 to 80,000 cr, and then placed in a room. Prices are in `docs/ECONOMY.md`. A module can be swapped for another and keeps its level or cards. The Production bench joins the former Ammo press and Medical station, because they worked almost the same. The Decoder replaced the Comms room, so the fourth daily mission and the mission swap are gone. Time also passes while the game is closed.

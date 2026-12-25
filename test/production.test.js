@@ -19,7 +19,7 @@ import {
   takeJob,
   upgradeModule,
 } from "../src/production.js";
-import { damagedKeyChance, finds, rollSupply, supplyTypes } from "../src/loot.js";
+import { finds, rollSupply, supplyTypes } from "../src/loot.js";
 import { missionAt, record, spares, story } from "../src/missions.js";
 import { itemInfo, items, sellPrice, used } from "../src/rules.js";
 import { profileKey, readProfile, rememberStorage, starter } from "../src/profile.js";
@@ -57,8 +57,7 @@ test("Making things pays off for using them, never for selling them", () => {
         assert.ok(value(from) + price > sellPrice(id, 0.12), id);
         continue;
       }
-      // Data turns into experience, and no shop has a Surgical kit.
-      if (!out.length) continue;
+      // No shop has a Surgical kit or a canister.
       if (!offer(starter(), id)) {
         assert.ok(value(from) > sellPrice(id), id);
         continue;
@@ -191,18 +190,6 @@ test("The Armor bench repairs vests and helmets for part of the lost value", () 
   assert.deepEqual(takeJob(account, "armor", 0, T0 + 10 * minute), ["helmet"]);
 });
 
-test("The Decoder turns a damaged key and a chip into a golden key", () => {
-  const account = base("decoder");
-  account.stash.push("damagedKey", "gear");
-  assert.ok(startJob(account, "decoder", "goldKey", T0));
-  assert.equal(takeJob(account, "decoder", 0, T0 + 29 * minute), null);
-  assert.deepEqual(takeJob(account, "decoder", 0, T0 + 30 * minute), ["goldKey"]);
-  assert.ok(damagedKeyChance > 0.004);
-  assert.ok(rollSupply("tools", () => 0.0045).includes("damagedKey"));
-  assert.ok(!rollSupply("locker", () => 0).includes("damagedKey"));
-  assert.ok(!rollSupply("tools", () => 0.005).includes("damagedKey"));
-});
-
 test("The Credit rig earns with cards and stops after eight hours", () => {
   const account = base("rig");
   const start = account.credits;
@@ -228,20 +215,20 @@ test("The Credit rig earns with cards and stops after eight hours", () => {
 });
 
 test("A rig that leaves pays out, a module with work stays", () => {
-  const account = base("rig", "decoder");
-  account.stash.push("gpu", "damagedKey", "gear");
+  const account = base("rig", "workshop");
+  account.stash.push("gpu", "lens");
   installCard(account, T0);
   const before = account.credits;
   assert.ok(placeModule(account, 2, "crate", T0 + hour));
   assert.equal(account.credits - before, 2000);
   assert.equal(account.base.cards, 1);
   assert.equal(rigState(account, T0 + 5 * hour).earned, 0);
-  startJob(account, "decoder", "goldKey", T0);
+  startJob(account, "workshop", "reflex", T0);
   assert.equal(placeModule(account, 3, "rig", T0), false);
   assert.equal(placeModule(account, 3, null, T0), false);
   // Trading rooms keeps the work going.
-  assert.ok(placeModule(account, 2, "decoder", T0));
-  assert.ok(takeJob(account, "decoder", 0, T0 + 30 * minute));
+  assert.ok(placeModule(account, 2, "workshop", T0));
+  assert.ok(takeJob(account, "workshop", 0, T0 + 30 * minute));
   assert.ok(placeModule(account, 2, "rig", T0 + 5 * hour));
   assert.equal(rigState(account, T0 + 6 * hour).earned, 2000);
 });
@@ -257,13 +244,13 @@ test("A damaged save drops jobs it cannot read", () => {
   account.base.rigSince = "x";
   const back = load(account);
   assert.deepEqual(back.base.jobs.workshop, [job]);
-  assert.deepEqual(Object.keys(back.base.jobs).sort(), ["armor", "crate", "decoder", "production", "workshop"]);
+  assert.deepEqual(Object.keys(back.base.jobs).sort(), ["armor", "crate", "production", "workshop"]);
   assert.equal(back.base.rigSince, null);
 });
 
 test("Hash power counts a card found in that raid", () => {
   const account = base();
-  assert.equal(story.filter((m) => m.side).length, 1);
+  assert.equal(story.filter((m) => m.side && !m.goals.some((goal) => goal.at)).length, 1);
   account.missions.done = ["radioCheck", "clearSignal", "wayOut", "signal", "deadCircuits", "spareParts"];
   const state = () => missionAt(account, "story:hashPower").state;
   const out = (found) => record(account, { on: "extract", value: 0, found });
@@ -276,7 +263,7 @@ test("Hash power counts a card found in that raid", () => {
 
 test("Bulk sale leaves things for the base", () => {
   const account = starter();
-  account.stash.push("gpu", "damagedKey", "sealedCrate", "militaryCrate", "coin");
+  account.stash.push("gpu", "fuel", "sealedCrate", "militaryCrate", "coin");
   assert.deepEqual(spares(account).map(({ id }) => id), ["coin"]);
   assert.equal(finds.tools.gpu, 0.06);
 });
@@ -297,21 +284,10 @@ test("The Armor bench strips guns and gives their attachments back", () => {
     assert.ok(n * itemInfo("weaponParts").price < itemInfo(id).price / 4, id);
 });
 
-test("The Decoder turns drives into experience", () => {
-  const account = base("decoder");
-  account.stash.push("drive", "documents");
-  assert.equal(choices(account, "decoder").at(-1).state, "level");
-  assert.ok(startJob(account, "decoder", "drive", T0));
-  const back = load(account),
-    { xp } = back;
-  assert.equal(back.base.jobs.decoder[0].xp, 150);
-  assert.deepEqual(takeJob(back, "decoder", 0, T0 + hour), []);
-  assert.equal(back.xp, xp + 150);
-});
-
-test("The bulk sale leaves what the modules can use", () => {
-  const account = base("decoder");
-  account.base.owned = ["decoder"];
-  account.stash.push("cpu", "cpu", "cpu", "watch");
-  assert.deepEqual(spares(account, baseNeeds(account)).map(({ id }) => id), ["cpu", "watch"]);
+test("The bulk sale leaves what the modules and the next safe case can use", () => {
+  const account = base("workshop");
+  account.base.owned = ["workshop"];
+  account.base.levels.workshop = 3;
+  account.stash.push("lens", "lens", "lens", "gear", "gear", "gear", "watch");
+  assert.deepEqual(spares(account, baseNeeds(account)).map(({ id }) => id), ["lens", "gear", "watch"]);
 });

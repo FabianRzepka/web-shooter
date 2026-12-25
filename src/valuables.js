@@ -217,23 +217,15 @@ const models = {
       block(i % 2 ? 0xd9a92c : 0x20272a, -0.5 + i * 0.25, -0.35, 0.028, 0.25, 0.09, 0.012);
     block(0x20272a, 0.5, 0.35, 0.02, 0.2, 0.05, 0.03);
   },
-  damagedKey(g, block) {
-    const gold = 0xb58a35,
-      rust = 0x6d4a2a;
-    // A broken bow, a cracked blade with a gap and one tooth left.
-    const ring = new T.Mesh(
-      new T.TorusGeometry(0.26, 0.08, 10, 28, Math.PI * 1.62),
-      new T.MeshStandardMaterial({ color: gold }),
-    );
-    ring.rotation.z = 0.5;
-    g.add(ring);
-    block(gold, 0.5, 0, 0, 0.5, 0.14, 0.13);
-    const tip = block(gold, 1.0, -0.06, 0, 0.38, 0.14, 0.13);
-    tip.rotation.z = -0.22;
-    block(gold, 0.95, -0.18, 0, 0.13, 0.22, 0.13);
-    block(rust, 0.42, 0.01, 0.066, 0.16, 0.12, 0.012);
-    block(rust, 1.06, -0.07, 0.066, 0.12, 0.09, 0.012);
-    block(0x2fb6c9, 0.62, 0.0, 0.07, 0.1, 0.07, 0.02);
+  // A jerrycan with a pressed cross, a handle and a spout.
+  fuel(g, block, tube) {
+    block(0xb8432a, 0, -0.1, 0, 0.94, 1.14, 0.4);
+    block(0x8e2f1d, 0, -0.1, 0, 0.98, 1.0, 0.1);
+    for (const a of [0.86, -0.86]) block(0xd35a3d, 0, -0.12, 0.2, 1.0, 0.09, 0.04).rotation.z = a;
+    for (const x of [-0.24, 0.1]) block(0x8e2f1d, x, 0.54, 0, 0.07, 0.18, 0.16);
+    block(0x8e2f1d, -0.07, 0.64, 0, 0.46, 0.08, 0.16);
+    tube(0x2a2f31, 0.34, 0.56, 0, 0.11, 0.2);
+    tube(0xd9a62e, 0.34, 0.67, 0, 0.13, 0.06);
   },
   sealedCrate(g, block) {
     crate(block, 0x5b6f4a, 0x44543a, 0x9aa37f, 0xd9a62e);
