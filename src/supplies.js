@@ -23,7 +23,9 @@ export function tickSupply(p, action, dt, near) {
     action.error ||
     p.hp <= 0 ||
     (action.list &&
-      action.list !== (action.container ? action.container.loot : p.bag)) ||
+      (action.container
+        ? action.list !== action.container.loot
+        : ![p.bag, p.pockets].includes(action.list))) ||
     (action.container && action.container !== near)
   ) {
     action.done = true;

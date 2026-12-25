@@ -97,7 +97,6 @@ export function jobTime(account, id, key) {
   return Math.round(
     (id === "crate" ? crates[key].minutes * perk(p, "crates") : minutes[id]) *
       levelSpeed[moduleLevel(account, id) - 1] *
-      perk(p, "craft") *
       minute,
   );
 }

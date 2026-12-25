@@ -32,8 +32,8 @@ const facts = {
   "Second wind": "After running out you can sprint again at 15 stamina instead of 30.",
   Scrounger: "One container in ten holds an additional find, usually parts or valuables.",
   "Light fingers": "Vests, helmets and packs take 30% less time to uncover.",
-  Appraiser: "The search tile shows the rarity colour before the item.",
-  "Night shift": "Work in the base takes 10% less time. The Credit rig keeps its pace.",
+  "Mag work": "Combining magazines in the inventory takes 1.25 s instead of 2.5, loading or unloading a gun there 0.75 s instead of 1.5.",
+  "Big pockets": "6 pockets under the backpack instead of 3. Each holds one small item or a stack.",
   "Extra shelf": "18 more cells in the stash, on top of its level.",
   "Safe pocket":
     "After a failed raid the most valuable 1×1 item of your backpack goes to the stash. Legendary items do not count.",

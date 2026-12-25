@@ -19,6 +19,9 @@ import {
   roundsIn,
   weightLimit,
   sellPrice,
+  partMags,
+  pocketFits,
+  pocketSlots,
 } from "./rules.js";
 import { credits as money } from "./money.js";
 import {
@@ -111,8 +114,7 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
           : "")
       : "") +
     (items[source.item].magBase &&
-    list?.filter((x) => items[x]?.magBase === items[source.item].magBase)
-      .length > 1
+    partMags(source.act === "take" ? [list] : [p.mags ?? [], p.pockets ?? [], p.bag], items[source.item].magBase) > 1
       ? '<button data-cmd="combine">Combine magazines</button>'
       : "") +
     (["take", "bagItem"].includes(source.act) &&
@@ -480,7 +482,6 @@ function seekTile(loot) {
     '<div style="' +
     span(loot.hidden[0]) +
     '" class="pocket searching' +
-    (perk(searcher, "appraise") ? " " + items[loot.hidden[0]].grade : "") +
     '" title="Searching…"><div class="seekSpin"></div><b class="seekBar" style="animation-duration:' +
     time +
     "s;animation-delay:-" +
@@ -488,11 +489,21 @@ function seekTile(loot) {
     's"></b></div>'
   );
 }
+const shineTime = 1600;
 // The item that was just uncovered settles in with a short fade.
 function lootGrid(loot) {
-  const html = searchGrid(loot);
-  const cell = loot.found;
+  let html = searchGrid(loot);
+  const cell = loot.found,
+    { shine } = loot,
+    age = shine ? performance.now() - shine.start : 0;
   loot.found = null;
+  // The shine goes on while the next finds redraw the grid.
+  if (shine && age < shineTime)
+    html = html.replace(
+      new RegExp('style="([^"]*)" class="(pocket [^"]*)(" data-cell="' + shine.cell + '"[^>]*data-item="' + shine.id + '")'),
+      'style="$1;--age:-' + Math.round(age) + 'ms" class="$2 shine$3',
+    );
+  else loot.shine = null;
   if (cell == null) return html;
   return html.replace(
     new RegExp('(class="pocket [^"]*)(" data-cell="' + cell + '")'),
@@ -540,6 +551,16 @@ function magTiles(p) {
     return `<button class="pocket magSlot ${items[id].grade}" data-act="mag" data-mag="${k}" data-i="${k}" data-item="${id}" draggable="true"><i>${icon(items[id].icon)}</i><b class="qty rounds">${roundsIn(id)}</b></button>`;
   }).join("");
 }
+// Single cells for small things, next to the backpack and apart from it.
+function pocketTiles(p) {
+  const most = 6;
+  return Array.from({ length: Math.max(most, pocketSlots(p)) }, (_, k) => {
+    const id = p.pockets?.[k];
+    if (k >= pocketSlots(p))
+      return '<div class="pocket locked" title="The skill Big pockets opens 3 more"><i>' + icon("lock") + "</i></div>";
+    return item(id, k, "pocket").replace('class="pocket', 'data-pocket="' + k + '" class="pocket');
+  }).join("");
+}
 // `needs` are the items that missions ask for. `spare` is the value of the
 // valuables that the bulk sale takes.
 export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0 } = {}) {
@@ -572,13 +593,15 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0 } 
  <div class="hotbar magBar"><h3>Magazines <small>${(p.mags ?? []).length} / ${magSlots(p)}</small></h3>${slot(p, "pouch")}${magTiles(p)}</div>
  <div class="hotbar"><h3>Quick use</h3>${slot(p, "melee")}${quick}</div>
  </div><div class="packRail"><h3>Backpack <small>${used(p.bag)} / ${capacity(p)}</small>${sort("bag")}</h3>
- <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem")}</div></div></section>
+ <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem")}</div>
+ <h3 class="pocketTitle">Pockets <small>${(p.pockets ?? []).length} / ${pocketSlots(p)}</small></h3>
+ <div class="bagGrid pockets">${pocketTiles(p)}</div></div></section>
  <div hidden id="weaponStats" role="tooltip"></div>
  <section class="cargo" ${loot ? "" : "hidden"}>${
    loot
      ? `<h3>${title}<small>${searching(loot) ? "Searching…" : used(loot.loot) + (base ? " / " + minCells(loot) : "")}</small>${sort("loot")}</h3>
  <div class="lootList" data-drop="loot" data-cols="${columnsOf(loot.loot)}" style="--cols:${columnsOf(loot.loot)}">${lootGrid(loot)}</div>
- ${base ? '<button class="collect" data-act="unload">Store pockets</button><button class="collect" data-act="sell">Sell valuables · ' + money(sale) + "</button>" : loot.loot.length ? '<button class="collect" data-act="all">Take all</button>' : ""}`
+ ${base ? '<button class="collect" data-act="unload">Store all</button><button class="collect" data-act="sell">Sell valuables · ' + money(sale) + "</button>" : loot.loot.length ? '<button class="collect" data-act="all">Take all</button>' : ""}`
      : ""
  }</section>
  </div><div class="advice" id="advice">Ctrl + click to transfer · Right-click for actions${base ? "" : " · Drag outside to drop"}</div>`;
@@ -645,6 +668,11 @@ function wideDrop(el, drag, x, y) {
   );
 }
 
+// A partial magazine over another one of the same kind.
+const pours = (drag, el) =>
+  !!items[drag.item]?.magBase &&
+  items[el.dataset.item]?.magBase === items[drag.item].magBase &&
+  !el.classList.contains("dragSource");
 function dropTarget(event, drag) {
   const target = event.target;
   const slot = items[drag.item].slot;
@@ -655,7 +683,7 @@ function dropTarget(event, drag) {
       return row.querySelector(".carry");
   }
   return target.closest(
-    "[data-cell],[data-slot],[data-quick],[data-mag],.locked,[data-drop]",
+    "[data-cell],[data-pocket],[data-slot],[data-quick],[data-mag],.locked,[data-drop]",
   );
 }
 
@@ -696,7 +724,6 @@ export function bindInventory(root, getState, action, notify, preview) {
                 el.dataset.slot === "helmet" &&
                 items[el.dataset.item]?.durability < 100
             : el.dataset.slot === target &&
-                (!el.dataset.owner || !el.dataset.item || element === el) &&
                 compatible(Number(el.dataset.owner ?? p.index), id),
         ),
       );
@@ -791,9 +818,18 @@ export function bindInventory(root, getState, action, notify, preview) {
     clearOver();
     over = el;
     if (!el) return;
-    const { slot, quick, mag } = el.dataset;
+    const { slot, quick, mag, pocket } = el.dataset;
     if (mag != null) {
-      el.classList.add(magOf(drag.item) && drag.act !== "mag" ? "over" : "reject");
+      const fits = pours(drag, el) || (magOf(drag.item) && drag.act !== "mag" && !el.dataset.item);
+      el.classList.add(fits ? "over" : "reject");
+      return;
+    }
+    if (pours(drag, el)) {
+      el.classList.add("over");
+      return;
+    }
+    if (pocket != null && !el.classList.contains("match")) {
+      el.classList.add(pocketFits(drag.item) && !["remove", "gun"].includes(drag.act) ? "over" : "reject");
       return;
     }
     if (el.classList.contains("match")) {
@@ -812,7 +848,7 @@ export function bindInventory(root, getState, action, notify, preview) {
         : !el.classList.contains("locked") &&
           (!el.dataset.item ||
             (area(el.dataset.item) === 1 &&
-              ["take", "bagItem"].includes(drag.act)));
+              ["take", "bagItem", "pocket"].includes(drag.act)));
     el.classList.add(valid ? "over" : "reject");
   };
   root.parentElement.ondragover = (e) => {
@@ -852,21 +888,33 @@ export function bindInventory(root, getState, action, notify, preview) {
       if (!compatible(gun, source.item))
         return notify("Incompatible attachment");
       if (!fitsMod(getState().p, source.item, el.dataset))
-        return notify("Remove the current attachment first");
+        return notify("This attachment is already on it");
       return action("install", source, { ...el.dataset });
     }
     // A magazine dropped on an equipped weapon loads it.
     if (gun != null && el.dataset.act === "gun" && magOf(source.item))
       return action("loadGun", { item: el.dataset.item }, source);
+    // On a taken mount the new part changes places with the old one.
     if (
-      slot &&
+      slot === items[source.item].slot &&
       source.owner == null &&
       el.dataset.owner != null &&
       el.dataset.item
-    )
-      return notify("Remove the current attachment first");
+    ) {
+      if (el.dataset.item === source.item) return notify("This attachment is already on it");
+      const at = { act: "gun", item: gunIds[el.dataset.owner] };
+      return compatible(+el.dataset.owner, source.item)
+        ? action("install", source, at)
+        : notify("Incompatible attachment");
+    }
     if (quick && quickItems.includes(baseId(source.item)))
       return action("assignQuick", source, quick);
+    if (pours(source, el))
+      return action("mergeMag", source, { ...el.dataset });
+    if (el.dataset.pocket != null) {
+      if (["remove", "gun"].includes(source.act)) return notify("Put it in the backpack first");
+      return action("pocketIn", source, +el.dataset.pocket);
+    }
     if (el.dataset.mag != null) {
       if (source.act === "mag") return;
       if (!magOf(source.item)) return notify("Only magazines fit here");
@@ -891,12 +939,10 @@ export function bindInventory(root, getState, action, notify, preview) {
         ["take", "bagItem"].includes(source.act)
       )
         return action(source.act, +source.i, undefined, el.dataset.owner);
+      if (source.act === "pocket" && slot === items[source.item].slot)
+        return action("pocketWear", source, undefined, el.dataset.owner);
     } else if (cell !== undefined || drop === "loot") {
-      const merge =
-        items[source.item]?.magBase &&
-        items[el.dataset.item]?.magBase === items[source.item].magBase &&
-        !el.classList.contains("dragSource");
-      return action(merge ? "mergeMag" : "drag", source, {
+      return action("drag", source, {
         drop: el.closest("[data-drop]")?.dataset.drop || "bag",
         cell,
         at: Number(e.target.closest("[data-i]")?.dataset.i),
@@ -919,7 +965,9 @@ export function bindInventory(root, getState, action, notify, preview) {
         ? loot?.loot
         : source.act === "bagItem"
           ? p.bag
-          : null;
+          : source.act === "pocket"
+            ? p.pockets
+            : null;
     partsMenu(b, source, mods ?? {}, loot, action, preview, list, p);
   };
 }

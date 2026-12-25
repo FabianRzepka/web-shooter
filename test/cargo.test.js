@@ -10,7 +10,9 @@ import {
   packedGun,
   use,
   canReload,
+  combineAll,
   combineMags,
+  pocketAdd,
   mergeMags,
   itemInfo,
   transfer,
@@ -23,12 +25,15 @@ import {
   arrange,
   starter,
   readProfile,
+  pocketIn,
+  pourMag,
 } from "../src/profile.js";
 
 test("Military pack saves seven full rows and refuses a smaller pack until the cargo fits", () => {
   const account = starter();
   const p = account.kit;
   p.worn.pack = "pack";
+  p.pockets = ["gear", "gear", "gear"];
   const loot = ["militaryPack", "gear"];
   assert.ok(equip(p, 0, loot));
   p.bag = Array(41).fill("gear");
@@ -51,6 +56,7 @@ test("Full pack merges atomically and consumes only matching magazines", () => {
   p.index = 0;
   p.bag = ["pulse", "energy~4", "coin", "gear", "gear", "core"];
   p.mags = ["pulse"];
+  p.pockets = ["gear", "gear", "gear"];
   p.ammo[0] = 4;
   assert.equal(addStack(p.bag, "energy~2", 6), false);
   assert.equal(p.bag[1], "energy~4");
@@ -153,8 +159,12 @@ test("Stored gun receives only compatible free attachments and keeps its cell", 
       { act: "bagItem", i: 1, item: "angle" },
       { ...gun, item: p.bag[0], i: 0 },
     ),
-    false,
+    true,
   );
+  // The new grip takes the place of the old one, which lies where the new one was.
+  assert.equal(p.bag[0], packedGun(0, { grip: "angle" }));
+  assert.equal(p.bag[1], "grip");
+  assert.equal(arrange(p)[gun.cell], 0);
 });
 test("Wide items slide one cell beside small loot and keep their new positions", () => {
   const p = fresh();
@@ -314,4 +324,68 @@ test("Weapons load and unload in the inventory, keeping their rounds", async () 
   assert.deepEqual(p.bag, ["energy~2"]);
   // Wrong magazine type is refused.
   assert.equal(loadGun(p, 0, ["pulse"], 0), false);
+});
+
+test("Magazines pour into each other wherever they lie and after they moved", () => {
+  const p = fresh();
+  p.worn.pouch = "chestRig";
+  p.mags = ["energy@10", "energy@4"];
+  p.bag = ["gear", "energy@9"];
+  arrange(p);
+  // Between two magazine slots, then from the backpack to a slot.
+  assert.ok(pourMag(p, p.mags, { i: 1, item: "energy@4" }, p.mags, { i: 0, item: "energy@10" }));
+  assert.deepEqual(p.mags, ["energy@14"]);
+  // The backpack changed while the bar was filling, so the index is old.
+  p.bag.unshift("coin");
+  assert.ok(pourMag(p, p.bag, { i: 1, item: "energy@9" }, p.mags, { i: 0, item: "energy@14" }));
+  assert.deepEqual(p.mags, ["energy@23"]);
+  assert.deepEqual(p.bag, ["coin", "gear"]);
+  assert.equal(pourMag(p, p.bag, { i: 1, item: "energy@9" }, p.mags, { i: 0, item: "energy@23" }), false);
+  // The rest of a poured magazine keeps its cell.
+  p.bag = ["energy@20", "energy@15"];
+  p.cells = ["energy@20", null, null, null, "energy@15", null];
+  assert.ok(pourMag(p, p.bag, { i: 1, item: "energy@15" }, p.bag, { i: 0, item: "energy@20" }));
+  assert.equal(arrange(p).indexOf(1), 4);
+});
+test("Combining takes magazines from slots, pockets and backpack without losing rounds", () => {
+  const p = fresh();
+  p.worn.pouch = "chestRig";
+  p.mags = ["energy@20", "pulse@3"];
+  p.pockets = ["energy@25"];
+  p.bag = ["energy@1", "gear"];
+  const before = spare(p, 0);
+  assert.ok(combineAll([p.mags, p.pockets, p.bag], "energy"));
+  assert.equal(spare(p, 0), before);
+  assert.deepEqual([p.mags, p.pockets, p.bag], [["pulse@3", "energy"], ["energy@16"], ["gear"]]);
+});
+test("Pockets hold single-cell items apart from the backpack", () => {
+  const p = fresh();
+  assert.ok(!pocketAdd(p, "vest") && !pocketAdd(p, "spark"));
+  p.bag = ["coin", "gear", "wire"];
+  arrange(p);
+  assert.ok(pocketIn(p, null, { act: "bagItem", i: 0, item: "coin" }, 0));
+  assert.ok(pocketAdd(p, "oil") && pocketAdd(p, "cpu"));
+  assert.equal(pocketAdd(p, "blood"), false);
+  // A full pocket changes places with the dragged item.
+  assert.ok(pocketIn(p, null, { act: "bagItem", i: 0, item: "gear" }, 1));
+  assert.deepEqual(p.pockets, ["coin", "gear", "cpu"]);
+  assert.deepEqual(p.bag, ["oil", "wire"]);
+  // And back to a free cell of the backpack.
+  assert.ok(moveItem(p, null, { act: "pocket", i: 0, item: "coin" }, { drop: "bag", cell: 5 }));
+  assert.equal(p.bag[arrange(p)[5]], "coin");
+  assert.equal(p.pockets.length, 2);
+  p.perks = { pockets: 6 };
+  for (const id of ["blood", "wire", "oil", "coin"]) assert.ok(pocketAdd(p, id));
+  assert.equal(pocketAdd(p, "watch"), false);
+});
+test("A new attachment changes places with the fitted one", () => {
+  const p = fresh();
+  p.primary = 0;
+  p.mods[0] = { optic: "reflex" };
+  p.pockets = ["scope"];
+  const gun = { act: "gun", item: "spark" };
+  assert.ok(cargoAction(p, null, "install", { act: "pocket", i: 0, item: "scope" }, gun));
+  assert.equal(p.mods[0].optic, "scope");
+  assert.deepEqual(p.pockets, ["reflex"]);
+  assert.equal(cargoAction(p, null, "install", { act: "pocket", i: 0, item: "reflex" }, { ...gun, item: "summit" }), false);
 });

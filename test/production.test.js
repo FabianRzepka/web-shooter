@@ -124,14 +124,12 @@ test("Levels add places and speed, and jobs wait for each other", () => {
   assert.equal(nextUpgrade(account, "production"), null);
 });
 
-test("Night shift and Volt make the base faster", () => {
+test("Volt makes crates faster", () => {
   const account = base("crate");
   const time = () => choices(account, "crate").map((x) => x.time / minute);
   assert.deepEqual(time(), [10, 15]);
   account.missions.done.push("fullPower");
   assert.deepEqual(time(), [8, 12]);
-  account.skills.push("Night shift");
-  assert.deepEqual(time(), [7.2, 10.8]);
 });
 
 test("Crates give items of every grade, the best one last", () => {

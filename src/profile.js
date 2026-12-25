@@ -37,6 +37,11 @@ import {
   quickMax,
   perk,
   mergeMags,
+  carried,
+  isMag,
+  pocketAdd,
+  pocketFits,
+  pocketSlots,
 } from "./rules.js";
 import { newCards, readCards } from "./cards.js";
 import { progress } from "./ranks.js";
@@ -77,7 +82,7 @@ export function starter(credits = 0) {
   sizeStash(account);
   return account;
 }
-// Quick slots above the limit give their surplus to the stash.
+// Quick slots and pockets above the limit give their surplus to the stash.
 export function fitQuick(kit, stash, perks) {
   const limit = quickMax({ perks });
   for (const id of quickItems) {
@@ -89,12 +94,17 @@ export function fitQuick(kit, stash, perks) {
       if (!addStack(stash, spare)) stash.push(spare);
     }
   }
+  // So do pockets that are gone after a skill reset.
+  const pockets = (Array.isArray(kit.pockets) ? kit.pockets : []).filter(pocketFits);
+  kit.pockets = pockets.splice(0, pocketSlots({ perks }));
+  for (const id of pockets) if (!addStack(stash, id)) stash.push(id);
 }
 export function kitOf(p) {
   const {
     worn,
     mods,
     bag,
+    pockets = [],
     cells,
     med,
     bandage,
@@ -113,6 +123,7 @@ export function kitOf(p) {
       worn,
       mods,
       bag,
+      pockets,
       cells,
       med,
       bandage,
@@ -357,19 +368,23 @@ export function settle(profile, p, won) {
   profile.xp = (profile.xp ?? 0) + (p.xp ?? 0);
   profile.kit.quickSlots = [...p.quickSlots];
   if (!won) {
-    const saved = perk(p, "pocket") ? pocketed(p.bag) : null;
+    const saved = perk(p, "pocket") ? pocketed(carried(p)) : null;
     if (saved) (stashFits(profile, saved) ? profile.stash : profile.kit.bag).push(saved);
     return 0;
   }
   const kept = (id) => items[id].stackBase || items[id].magBase;
   // Loot that finds no place in the stash stays in the backpack.
-  const carried = [
+  const bag = [
     ...p.bag.filter(kept),
     ...storeAll(profile, p.bag.filter((id) => !kept(id))),
   ];
   // Leaving with the gun put away still shows it in the lobby and next raid.
   const index = p.index === FISTS ? toggleHands(p) : p.index;
-  profile.kit = kitOf({ ...p, index, bag: carried, cells: [] });
+  const pockets = [
+    ...(p.pockets ?? []).filter(kept),
+    ...storeAll(profile, (p.pockets ?? []).filter((id) => !kept(id))),
+  ];
+  profile.kit = kitOf({ ...p, index, bag, pockets, cells: [] });
   return 0;
 }
 
@@ -505,13 +520,73 @@ export function detachMods(p, list, from, slot) {
   dest.push(...parts);
   return true;
 }
+// Put `id` in the place of the item at `index`, in the same cell, or take the
+// item away when `id` is null.
+function putBack(p, list, bag, index, id) {
+  const slots = bag === list ? storageGrid(list) : bag === p.bag ? arrange(p) : null,
+    cells = bag === list ? positions.get(list) : p.cells,
+    origin = slots ? slots.indexOf(index) : -1;
+  if (id) bag[index] = id;
+  else bag.splice(index, 1);
+  if (origin >= 0) cells[origin] = id;
+}
+// Pour the partial magazine `a` of one list into `b` of another or the same.
+// Both may have moved since they were picked.
+export function pourMag(p, from, a, to, b) {
+  const find = (list, { i, item }, not = -1) =>
+    list[+i] === item && +i !== not ? +i : list.findIndex((x, k) => x === item && k !== not);
+  const j = find(to, b),
+    i = find(from, a, from === to ? j : -1),
+    merged = i >= 0 && j >= 0 ? mergeMags(to[j], from[i]) : null;
+  if (!merged) return false;
+  const other = [from, to].find((list) => ![p.bag, p.mags, p.pockets].includes(list));
+  putBack(p, other, to, j, merged[0]);
+  putBack(p, other, from, i, merged[1]);
+  return true;
+}
+// Put an item into pocket `k`. A stack or a partial magazine fills up what is
+// there, anything else changes places with it.
+export function pocketIn(p, list, from, k) {
+  const id = from.item,
+    index = +from.i,
+    { act } = from;
+  p.pockets ??= [];
+  if (!pocketFits(id)) return false;
+  if (act === "quick") {
+    const n = Math.min(stackLimit, p[id] ?? 0);
+    if (!n || !pocketAdd(p, stackId(id, n))) return false;
+    p[id] -= n;
+    return true;
+  }
+  const src = { take: list, bagItem: p.bag, mag: p.mags, pocket: p.pockets }[act];
+  if (!src || src[index] !== id) return false;
+  const old = p.pockets[k];
+  if (src === p.pockets) {
+    if (!old || k === index) return false;
+    if (items[id].stackBase && baseId(old) === baseId(id) && count(old) < stackLimit) {
+      const n = Math.min(count(id), stackLimit - count(old));
+      p.pockets[k] = stackId(id, count(old) + n);
+      putBack(p, list, src, index, n === count(id) ? null : stackId(id, count(id) - n));
+    } else [p.pockets[k], p.pockets[index]] = [id, old];
+    return true;
+  }
+  if (!old || (items[id].stackBase && baseId(old) === baseId(id))) {
+    if (!pocketAdd(p, id)) return false;
+    putBack(p, list, src, index, null);
+    return true;
+  }
+  if (src === p.mags && !isMag(old)) return false;
+  p.pockets[k] = id;
+  putBack(p, list, src, index, old);
+  return true;
+}
 export function moveItem(p, list, from, to) {
   const id = from.item,
     index = Number(from.i),
     external = to.drop === "loot";
   if (!items[id] || (external ? !list : to.drop !== "bag")) return false;
   const src =
-    from.act === "take" ? list : from.act === "bagItem" ? p.bag : null;
+    from.act === "pocket" ? p.pockets : from.act === "take" ? list : from.act === "bagItem" ? p.bag : null;
   if (src && src[index] !== id) return false;
   const dst = external ? list : p.bag;
   const slots = external ? storageGrid(list, to.minimum) : arrange(p);
@@ -542,8 +617,7 @@ export function moveItem(p, list, from, to) {
     if (!n) return false;
     dst[dest] = stackId(id, count(dst[dest]) + n);
     (external ? positions.get(list) : p.cells)[cell] = dst[dest];
-    if (n === count(id)) src.splice(index, 1);
-    else src[index] = stackId(id, count(id) - n);
+    putBack(p, list, src, index, n === count(id) ? null : stackId(id, count(id) - n));
     return true;
   }
   // Dropping a partial magazine on another pours its rounds over.
@@ -554,8 +628,7 @@ export function moveItem(p, list, from, to) {
   if (merged) {
     dst[dest] = merged[0];
     (external ? positions.get(list) : p.cells)[cell] = dst[dest];
-    if (merged[1]) src[index] = merged[1];
-    else src.splice(index, 1);
+    putBack(p, list, src, index, merged[1]);
     return true;
   }
   const cells = external ? positions.get(list) : p.cells;
@@ -610,11 +683,11 @@ export function moveItem(p, list, from, to) {
     } else {
       const old = dst[dest];
       if (!external && dest < 0 && !room(dst, [id], capacity(p))) return false;
-      const origin = (src === list ? storageGrid(list) : arrange(p)).indexOf(
-        index,
-      );
-      const oldCells = src === list ? positions.get(list) : p.cells;
-      oldCells[origin] = old ?? null;
+      if (src !== p.pockets) {
+        const origin = (src === list ? storageGrid(list) : arrange(p)).indexOf(index);
+        const oldCells = src === list ? positions.get(list) : p.cells;
+        oldCells[origin] = old ?? null;
+      }
       if (dest >= 0) {
         src[index] = old;
         dst[dest] = id;
@@ -646,13 +719,13 @@ export function fitsMod(p, id, target) {
     slot = items[id]?.slot;
   if (index == null || !mounts.includes(slot) || !compatible(index, id))
     return false;
-  return !(target.act === "gun" ? p.mods[index] : items[target.item].mods)?.[
-    slot
-  ];
+  return modsOf(p, target)?.[slot] !== id;
 }
+const modsOf = (p, { act, item }) =>
+  act === "gun" ? p.mods[items[item].gun] : items[item].mods;
 export function cargoAction(p, loot, cmd, from, to, ground) {
   const list = loot?.loot,
-    src = from.act === "take" ? list : from.act === "bagItem" ? p.bag : null;
+    src = from.act === "pocket" ? p.pockets : from.act === "take" ? list : from.act === "bagItem" ? p.bag : null;
   const id = from.item,
     i = +from.i,
     key = baseId(id),
@@ -682,13 +755,25 @@ export function cargoAction(p, loot, cmd, from, to, ground) {
       gun = items[to.item].gun;
     const bag = to.act === "take" ? list : p.bag;
     if (to.act !== "gun" && bag[+to.i] !== to.item) return false;
-    if (src) src.splice(i, 1);
-    else if (from.owner != null && view.mods[view.index][slot] === id)
-      delete view.mods[view.index][slot];
-    else return false;
+    // The part that was there takes the place of the new one.
+    const old = modsOf(p, to)?.[slot];
+    if (src) {
+      const limit = src === p.bag ? capacity(p) : cargoLimit(src);
+      if (old && !room(src.filter((_, k) => k !== i), [old], limit)) return false;
+      const same = old && width(old) === width(id) && height(old) === height(id);
+      putBack(p, list, src, i, same ? old : null);
+      if (old && !same) src.push(old);
+    } else if (from.owner != null && view.mods[view.index][slot] === id) {
+      const back = old && compatible(view.index, old);
+      if (old && !back && !room(p.bag, [old], capacity(p))) return false;
+      if (back) view.mods[view.index][slot] = old;
+      else delete view.mods[view.index][slot];
+      if (old && !back) p.bag.push(old);
+    } else return false;
     if (to.act === "gun") p.mods[gun][slot] = id;
     else {
-      const j = +to.i - Number(src === bag && i < +to.i);
+      const gone = src === bag && src[i] !== old ? 1 : 0,
+        j = +to.i - (gone && i < +to.i ? 1 : 0);
       bag[j] = packedGun(gun, { ...items[to.item].mods, [slot]: id });
       const cells = bag === list ? positions.get(list) : p.cells;
       if (cells && to.cell != null) cells[+to.cell] = bag[j];
@@ -703,7 +788,9 @@ export function cargoAction(p, loot, cmd, from, to, ground) {
       bag = src ?? p.bag;
     if (
       !n ||
-      !room(bag, [stackId(id, n)], bag === p.bag ? capacity(p) : cargoLimit(bag))
+      (bag === p.pockets
+        ? bag.length >= pocketSlots(p)
+        : !room(bag, [stackId(id, n)], bag === p.bag ? capacity(p) : cargoLimit(bag)))
     )
       return false;
     if (quick) p[key] -= n;

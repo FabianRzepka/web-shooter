@@ -32,8 +32,8 @@ export const skills = [
   skill(1, 3, "Second wind", "Sprint again at half the wait", { restart: 15 }),
   skill(2, 0, "Scrounger", "Some containers hold one more item", { extra: 0.1 }),
   skill(2, 1, "Light fingers", "Search big gear faster", { bigSearch: 0.7 }),
-  skill(2, 1, "Appraiser", "See rarity before searching", { appraise: true }),
-  skill(2, 2, "Night shift", "Base works 10% faster", { craft: 0.9 }),
+  skill(2, 1, "Mag work", "Handle magazines twice as fast", { magazines: 0.5 }),
+  skill(2, 2, "Big pockets", "3 more pockets", { pockets: 6 }),
   skill(2, 2, "Extra shelf", "18 more stash cells", {}),
   skill(2, 3, "Safe pocket", "One small item survives death", { pocket: true }),
 ];
@@ -79,7 +79,11 @@ export function resetSkills(account) {
   return true;
 }
 // Skills that got another name keep their place in a saved tree.
-const renamed = { "Mission sense": "Scrounger" };
+const renamed = {
+  "Mission sense": "Scrounger",
+  Appraiser: "Mag work",
+  "Night shift": "Big pockets",
+};
 // Replay the saved list, so a changed tree never leaves an impossible set.
 export function readSkills(saved, xp) {
   const trial = { xp, skills: [] };

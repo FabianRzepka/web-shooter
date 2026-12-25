@@ -7950,34 +7950,7 @@ input:focus-visible {
   font-size: 14px;
 }
 
-/* Missions in raids */
-#itemMarker {
-  position: absolute;
-  top: 32%;
-  transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
-  background: #101e2ee8;
-  color: #7fe3cf;
-  border: 1px solid #7fe3cf77;
-  font: 700 15px barlow-condensed;
-  white-space: nowrap;
-}
-#itemMarker[hidden] {
-  display: none;
-}
-.match #itemMarker {
-  display: none;
-}
-#itemMarker i {
-  width: 14px;
-  height: 14px;
-}
-#modal .mapLegend .senseDot {
-  color: #7fe3cf;
-}
+/* Missions in raids: a dot on the items they ask for */
 .pocket.wanted::before {
   content: "";
   position: absolute;
@@ -7990,14 +7963,6 @@ input:focus-visible {
   transform: rotate(45deg) scale(0.8);
   box-shadow: 0 0 0 2px #10181b;
 }
-#modal .pocket.searching:is(.green, .blue, .violet, .gold) {
-  border-color: var(--rarity);
-  background: color-mix(in srgb, var(--rarity) 34%, #151b1e);
-}
-.pocket.searching.green { --rarity: #65d997; }
-.pocket.searching.blue { --rarity: #65baff; }
-.pocket.searching.violet { --rarity: #ba99ff; }
-.pocket.searching.gold { --rarity: var(--gold); }
 .msReport {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -9019,4 +8984,122 @@ input:focus-visible {
   #mapMissions {
     display: none;
   }
+}
+/* Tabs inside Operator and Weapons: one large strip, in the same place on
+   every operator screen. */
+:is(#lookTabs, .skills .msHead > div) {
+  gap: 0;
+}
+:is(#lookTabs, .skills .msHead > div) button {
+  min-height: 52px;
+  margin-left: -1px;
+  padding: 0 26px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #ffffff4d;
+  color: #f0f1f1;
+  background: #0e1315f2;
+  font: 700 24px/1 barlow-condensed, sans-serif;
+  text-transform: uppercase;
+}
+:is(#lookTabs, .skills .msHead > div) button:hover {
+  z-index: 1;
+  border-color: var(--gold);
+}
+:is(#lookTabs, .skills .msHead > div) [aria-pressed="true"] {
+  border-color: var(--gold);
+  color: #13181b;
+  background: var(--gold-fill);
+}
+#lookTabs b {
+  min-width: 24px;
+  padding: 4px 6px;
+  color: #13181b;
+  background: #7fe3cf;
+  font: 700 17px/1 barlow-condensed, sans-serif;
+}
+@media (min-width: 751px) {
+  #uniform.operator #lookTabs {
+    right: auto;
+    left: 260px;
+  }
+  .skills .msHead {
+    gap: 16px 0;
+    padding-top: 17px;
+  }
+  #modal .skills .msHead h2 {
+    width: 260px;
+  }
+}
+@media (max-width: 1300px) {
+  :is(#lookTabs, .skills .msHead > div) button {
+    min-height: 46px;
+    padding: 0 17px;
+    font-size: 20px;
+  }
+}
+/* Pockets under the backpack. */
+#modal .pocketTitle {
+  margin: 10px 0 6px;
+}
+#modal.wide .workshop .pockets {
+  flex: none;
+  max-height: none;
+  overflow: hidden;
+}
+/* A rare find in a container: a flash and light that runs over the tile. */
+.lootList .pocket.shine {
+  --rarity: #ba99ff;
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  animation: rareGlow 1.6s ease-out var(--age) both;
+}
+.lootList .pocket.shine.gold {
+  --rarity: var(--gold);
+}
+.lootList .pocket.shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 32%, #ffffffd0 50%, transparent 68%) no-repeat;
+  background-size: 240% 100%;
+  animation: rareSweep 0.8s ease-in-out var(--age) 2 both;
+}
+@keyframes rareGlow {
+  0% {
+    transform: scale(1.14);
+    background-color: var(--rarity);
+    box-shadow: 0 0 0 2px #fff, 0 0 46px 14px var(--rarity);
+  }
+  25% {
+    transform: none;
+    box-shadow: 0 0 0 2px var(--rarity), 0 0 34px 8px var(--rarity);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent;
+  }
+}
+@keyframes rareSweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lootList .pocket.shine {
+    transform: none;
+    animation: none;
+    box-shadow: 0 0 0 2px var(--rarity);
+  }
+  .lootList .pocket.shine::after {
+    display: none;
+  }
+}
+.skills .msHead .skReset {
+  margin-left: 22px;
 }
