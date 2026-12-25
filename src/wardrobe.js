@@ -24,6 +24,7 @@ import {
   itemLevel,
   lockedLooks,
   lookState,
+  featNames,
   skinKills,
   skinState,
 } from "./unlocks.js";
@@ -82,9 +83,13 @@ const carriers = {
 const bareName = (part) => (part === "Goggles" ? "Standard" : "None");
 const lock = (text) => icon("lock") + text;
 // What is still missing for a locked skin.
-function missing({ level, need, kills }, reached) {
+function missing({ level, need, kills, feat }, reached) {
   const count = need && kills + " / " + need + " kills";
-  return [level > reached && "Level " + level, kills < need && count]
+  return [
+    level > reached && "Level " + level,
+    kills < need && count,
+    feat && feat.have < feat.need && feat.have + " / " + feat.need + " " + featNames[feat.on],
+  ]
     .filter(Boolean)
     .join(" · ");
 }
@@ -281,7 +286,7 @@ export function wardrobePanel({
           next[0] +
           (kills < next[1].need
             ? " at " + next[1].need
-            : " at level " + next[1].level)
+            : " • " + missing(next[1], level()))
         : "All skins earned") +
       "</p>";
   }
@@ -319,7 +324,9 @@ export function wardrobePanel({
             ? "Unlocked"
             : state.level > level()
               ? "Level " + state.level
-              : state.kills + " / " + state.need,
+              : state.kills < state.need
+                ? state.kills + " / " + state.need
+                : state.feat.have + " / " + state.feat.need + (state.feat.on === "heads" ? " heads" : " raiders"),
         {
           chosen: skin === current.name,
           worn: skin === worn.name,
@@ -329,7 +336,10 @@ export function wardrobePanel({
       holder.style.backgroundImage = skinSwatch(skin);
       if (state.level > 1) holder.parentElement.classList.add("rare");
       if (!state.open)
-        holder.style.setProperty("--done", Math.min(1, state.kills / state.need));
+        holder.style.setProperty(
+          "--done",
+          Math.min(1, state.kills / state.need, state.feat ? state.feat.have / state.feat.need : 1),
+        );
     }
     const state = skinState(account, current.name, gun);
     const same = current.name === worn.name && current.mask === worn.mask;
@@ -340,6 +350,7 @@ export function wardrobePanel({
           ? "Unlocked with " +
             state.need +
             " kills" +
+            (state.feat ? " and " + state.feat.need + " " + featNames[state.feat.on] : "") +
             (state.level > 1 ? " and level " + state.level : "")
           : ""
         : lock("Unlocks with: " + missing(state, level())),

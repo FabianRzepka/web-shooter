@@ -2541,9 +2541,12 @@ function damageBot(
       practice || match ? null : p,
       killXP(bot.raider, head),
     );
-    if (kill && match) match.guns.push(type);
+    if (kill && match) {
+      match.guns.push(type);
+      match.heads.push(head);
+    }
     if (kill && !practice && !match) {
-      for (const won of thrown ? [] : countKill(account, type)) {
+      for (const won of thrown ? [] : countKill(account, type, { head, raider: bot.raider })) {
         stats.skins.push(won);
         notify("Skin unlocked • " + skinWonText(won));
       }
@@ -4544,7 +4547,7 @@ function matchStep(dt) {
     match.winner === home ? 960 : 54,
   );
   const before = account.xp ?? 0,
-    result = settleMatch(account, match.guns, match.winner === home);
+    result = settleMatch(account, match.guns, match.winner === home, Date.now(), match.heads);
   countMatch(account, match.winner === home, match.guns.length);
   save();
   modal.innerHTML = matchReport(

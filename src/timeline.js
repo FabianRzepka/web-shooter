@@ -13,6 +13,8 @@ import { icon } from "./hud.js";
 import {
   describe,
   outfitColors,
+  featNames,
+  skinFeats,
   skinKills,
   trackFill,
   trackLevels,
@@ -42,7 +44,9 @@ function facts({ kind, id }) {
   if (kind === "item") return itemFacts(id).join(" · ");
   if (kind === "skin") {
     const [many, few] = skinKills[id];
-    return `Each weapon also needs ${many} kills, the Kite P9 and SRR-200 only ${few}. Kills count from the first one`;
+    const [on, more, less] = skinFeats[id] ?? [];
+    const also = (n) => (on ? ` and ${n} ${featNames[on]}` : "");
+    return `Each weapon also needs ${many} kills${also(more)}, the Kite P9 and SRR-200 only ${few}${also(less)}. Kills count from the first one`;
   }
   if (kind === "outfit") {
     const names = outfitColors(id).map((key) => {

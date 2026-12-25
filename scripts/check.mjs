@@ -82,7 +82,7 @@ try {
   await page.click("#lookList [data-gun='1']");
   await page.click('#lookTiles [value="Gold Prestige"]');
   assert.ok(await page.isDisabled("#lookEquip"));
-  assert.match(await page.textContent("#lookState"), /Level 45 · 0 \/ 300 kills/);
+  assert.match(await page.textContent("#lookState"), /Level 45 · 0 \/ 300 kills · 0 \/ 75 headshot kills/);
   await page.dblclick('#lookTiles [value="Gold Prestige"]');
   await run(() => (debugGame.state.account.kills.kite = 125));
   await page.click('#lookTiles [value="Matte Black"]');

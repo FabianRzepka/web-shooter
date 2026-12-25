@@ -10,6 +10,7 @@ import {
   openedBetween,
   outfitColors,
   secondLevels,
+  skinFeats,
   skinKills,
   skinState,
   trackFill,
@@ -38,6 +39,11 @@ import { operator } from "../src/profile.js";
 
 const atLevel = (level, kills = {}) =>
   Object.assign(starter(), { xp: levelStart(level), kills });
+// Enough headshots and raiders for every skin.
+const skilled = (account) => {
+  const all = Object.fromEntries(gunIds.map((id) => [id, 999]));
+  return Object.assign(account, { feats: { heads: { ...all }, raiders: { ...all } } });
+};
 const load = (saved) =>
   readProfile({
     getItem: (key) => (key === profileKey ? JSON.stringify(saved) : null),
@@ -123,8 +129,8 @@ test("Skins count kills per gun and the pistol and sniper need fewer", () => {
       [summit, few],
     ]) {
       const id = gunIds[gun];
-      assert.equal(skinState(atLevel(50, { [id]: need - 1 }), name, gun).open, false);
-      const ready = atLevel(1, { [id]: need });
+      assert.equal(skinState(skilled(atLevel(50, { [id]: need - 1 })), name, gun).open, false);
+      const ready = skilled(atLevel(1, { [id]: need }));
       assert.equal(skinState(ready, name, gun).open, true);
       assert.equal(skinState(ready, name, gun === ak ? spark : ak).open, false);
     }
@@ -137,7 +143,7 @@ test("Forest Grid and Gold Prestige need a level and the kills of that gun", () 
     ["Forest Grid", 25, 300, 150],
     ["Gold Prestige", 45, 600, 300],
   ]) {
-    const open = (level, kills, gun) => skinState(atLevel(level, kills), name, gun).open;
+    const open = (level, kills, gun) => skinState(skilled(atLevel(level, kills)), name, gun).open;
     assert.equal(open(level, { spark: many - 1 }, spark), false);
     // Kills count below the level too.
     assert.equal(open(level - 1, { spark: many }, spark), false);
@@ -146,6 +152,51 @@ test("Forest Grid and Gold Prestige need a level and the kills of that gun", () 
     assert.equal(open(level, { spark: many }, ak), false);
     assert.equal(open(level, { kite: few }, kite), true);
   }
+});
+
+test("The later skins also need headshots or raiders with the same gun", () => {
+  assert.deepEqual(
+    Object.keys(skinKills).filter((name) => !skinFeats[name]),
+    ["Desert Dune", "Sunset Tiger", "Urban Shard", "Matte Black", "Forest Grid"],
+  );
+  for (const [name, [on, many, few]] of Object.entries(skinFeats))
+    for (const [gun, need] of [
+      [spark, many],
+      [kite, few],
+    ]) {
+      const id = gunIds[gun],
+        account = atLevel(50, { [id]: 999 });
+      account.feats[on][id] = need - 1;
+      assert.equal(skinState(account, name, gun).open, false, name);
+      // The headshots of another gun do not help.
+      account.feats[on].ak = 999;
+      assert.equal(skinState(account, name, gun).open, false, name);
+      const won = countKill(account, gun, { head: on === "heads", raider: on === "raiders" });
+      assert.ok(won.some((skin) => skin.name === name && skin.gun === gun), name);
+      assert.ok(skinState(load(account), name, gun).open, name);
+    }
+});
+
+test("Headshots of a match count for the gun, and its enemies are no raiders", () => {
+  const account = atLevel(1);
+  settleMatch(account, [spark, kite, spark], true, 0, [true, false, true]);
+  assert.deepEqual(account.feats, { heads: { spark: 2 }, raiders: {} });
+});
+
+test("Skins that kills alone had opened stay open", () => {
+  const old = atLevel(45, { spark: 610, ak: 299 });
+  delete old.feats;
+  const account = load(old);
+  for (const name of ["Jungle Tiger", "Amber Fade", "Frost Circuit", "Gold Prestige"])
+    assert.ok(skinState(account, name, spark).open, name);
+  // Nobody had this one, and the AK had not made it.
+  assert.equal(skinState(account, "Arctic White", spark).open, false);
+  account.kills.ak = 999;
+  assert.equal(skinState(load(account), "Jungle Tiger", ak).open, false);
+  assert.deepEqual(load({ ...account, feats: { heads: { ak: "x", foo: 3 } } }).feats, {
+    heads: {},
+    raiders: {},
+  });
 });
 
 test("The kill that meets a condition reports the skin once", () => {

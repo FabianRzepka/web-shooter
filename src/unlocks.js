@@ -152,29 +152,55 @@ export const skinKills = {
   "Forest Grid": [300, 150],
   "Gold Prestige": [600, 300],
 };
+// The later skins also ask how the kills were made, with the same gun: the
+// counter in `account.feats`, then the number for both groups of guns.
+export const skinFeats = {
+  "Jungle Tiger": ["heads", 50, 25],
+  "Arctic White": ["raiders", 25, 12],
+  "Amber Fade": ["heads", 100, 50],
+  "Frost Circuit": ["raiders", 50, 25],
+  "Gold Prestige": ["heads", 150, 75],
+};
+export const featNames = { heads: "headshot kills", raiders: "raider kills" };
 const fewer = ["kite", "summit"];
 export function skinState(account, name, gun) {
   const id = gunIds[gun],
     key = "skin:" + name,
     level = looks.get(key) ?? 1,
-    need = skinKills[name]?.[Number(fewer.includes(id))] ?? 0,
+    group = Number(fewer.includes(id)),
+    need = skinKills[name]?.[group] ?? 0,
     kills = account.kills?.[id] ?? 0;
+  const [on, ...needs] = skinFeats[name] ?? [];
+  const feat = on
+    ? { on, need: needs[group], have: account.feats?.[on]?.[id] ?? 0 }
+    : null;
   return {
     level,
     need,
     kills,
+    feat,
     open:
       name === "Default" ||
       [name, ...formerNames(name)].some((x) => account.unlocked.includes("skin:" + x + ":" + id)) ||
-      (progress(account.xp).level >= level && kills >= need),
+      (progress(account.xp).level >= level &&
+        kills >= need &&
+        (!feat || feat.have >= feat.need)),
   };
 }
-// Skins of this gun that its last kill has just opened.
-export const skinsWon = (account, gun) =>
-  Object.keys(skinKills).filter((name) => {
-    const { open, need, kills } = skinState(account, name, gun);
-    return open && need === kills;
+export const openSkins = (account, gun) =>
+  Object.keys(skinKills).filter((name) => skinState(account, name, gun).open);
+// Kills alone opened these skins before the second condition. Whatever a
+// profile had earned by then stays open. Arctic White is newer than that.
+export function keepEarned(account) {
+  const { level: reached } = progress(account.xp);
+  gunIds.forEach((id, gun) => {
+    for (const name of Object.keys(skinFeats)) {
+      const { open, level, need, kills } = skinState(account, name, gun);
+      if (name !== "Arctic White" && !open && reached >= level && kills >= need)
+        account.unlocked.push("skin:" + name + ":" + id);
+    }
   });
+}
 // Looks that no level opens. One counts extractions, the other lies in the
 // sealed room of the bunker. `note` is short enough for a tile.
 export const deeds = {
