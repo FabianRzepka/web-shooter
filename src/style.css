@@ -61,7 +61,7 @@ body {
 #boot .scene {
   position: absolute;
   inset: 0;
-  background: var(--loading-art) 62% 30% / cover;
+  background: var(--loading-art) 50% 35% / cover;
   animation: bootDrift 24s cubic-bezier(0.2, 0.5, 0.4, 1) both;
 }
 #boot .scene::after {
@@ -69,8 +69,8 @@ body {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(0deg, #040608 2%, #040608b8 20%, transparent 52%),
-    linear-gradient(90deg, #040608d9, transparent 55%);
+    linear-gradient(0deg, #040608 2%, #040608cc 16%, #04060840 34%, transparent 50%),
+    linear-gradient(90deg, #04060873, transparent 35%);
 }
 @keyframes bootDrift {
   from {
@@ -98,7 +98,7 @@ body {
 #boot strong {
   display: block;
   margin: 10px 0 14px -0.03em;
-  font: 700 clamp(64px, 10.5vw, 196px)/0.86 barlow-condensed, sans-serif;
+  font: 700 clamp(52px, 6vw, 116px)/0.86 barlow-condensed, sans-serif;
   letter-spacing: -0.005em;
   text-transform: uppercase;
 }
