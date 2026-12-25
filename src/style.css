@@ -4525,6 +4525,7 @@ button .bar {
 
 #dummyStats:not(:empty) {margin-top:8px; padding:5px 10px; background:#0a192bea; color:var(--mint); width:fit-content; font-variant-numeric:tabular-nums;}
 #safeMarker,
+#doorMarker,
 #alarm {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -4539,7 +4540,8 @@ button .bar {
   font: 700 15px barlow-condensed;
   white-space: nowrap;
 }
-#safeMarker {
+#safeMarker,
+#doorMarker {
   top: 18%;
   max-width: 14vw;
 }
@@ -4585,7 +4587,7 @@ button .bar {
 .mapLegend span:nth-child(2) {
   color: var(--mint);
 }
-.mapLegend span:nth-child(3) {
+.mapLegend span:nth-child(n + 3) {
   color: var(--gold);
 }
 .keyRack {
@@ -4982,7 +4984,7 @@ body.fallen #game {
 #tdm { color: var(--gold); }
 #matchHud { display: none; }
 .match #matchHud { display: block; }
-.match #hud :is(#brand, #compass, #waypoint, #hints, #safeMarker),
+.match #hud :is(#brand, #compass, #waypoint, #hints, #safeMarker, #doorMarker),
 .downed #hud :is(#reticle, #ammoArc, #vitals, #gear, #lens, #blocked, #stance, #damageArc) {
   display: none !important;
 }

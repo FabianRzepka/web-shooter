@@ -262,19 +262,28 @@ export function lockPuzzle(rng = Math.random) {
   const teeth = target.map((n) => (n + 1 + Math.floor(rng() * 4)) % 5);
   return { target, teeth, selected: 0 };
 }
-export function turnKey(safe, puzzle, bag) {
-  const index = bag.indexOf("goldKey");
-  if (
-    safe.phase !== "locked" ||
-    index < 0 ||
-    puzzle.target.some((n, i) => n !== puzzle.teeth[i])
-  )
-    return false;
+// Uses up one key and starts the alarm of a lock.
+function unlock(lock, bag, id, seconds) {
+  const index = bag.indexOf(id);
+  if (lock.phase !== "locked" || index < 0) return false;
   bag.splice(index, 1);
-  safe.phase = "opening";
-  safe.remaining = 30;
+  lock.phase = "opening";
+  lock.remaining = seconds;
   return true;
 }
+export const turnKey = (safe, puzzle, bag) =>
+  puzzle.target.every((n, i) => n === puzzle.teeth[i]) &&
+  unlock(safe, bag, "goldKey", 30);
+// The card reader of the sealed room in the bunker.
+export const newCardLock = () => ({ phase: "locked", remaining: 0 });
+export const swipeCard = (lock, bag) => unlock(lock, bag, "keycard", 20);
+// Where the backup of the bunker waits, out of sight of its corridor. They
+// find their own way when the alarm starts.
+export const backupPosts = [
+  [48, 66],
+  [98, 48],
+  [46, 82],
+];
 export function tickSafe(safe, dt) {
   if (safe.phase !== "opening") return false;
   safe.remaining = Math.max(0, safe.remaining - dt);

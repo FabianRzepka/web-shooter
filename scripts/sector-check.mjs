@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
   spawnPoints,
   exits,
-  farExit,
   itemInfo,
   items,
   ammoPool,
@@ -56,7 +55,7 @@ try {
   await key("Tab");
   // The first raid enters in the south, the second one in the north.
   const start = spawnPoints[0];
-  await run(() => debugGame.enter(0));
+  await run(() => debugGame.enter(0, 0));
   for (const id of ["start", "outpost", "deploy"]) await click("#" + id);
   await page.waitForFunction(() => debugGame.state.mode === "play");
   const info = await run(() => {
@@ -72,7 +71,7 @@ try {
     ];
   });
   console.log("Deployment", info);
-  assert.deepEqual(info, [["goldKey"], 0, start.x, start.z, 38, 19]);
+  assert.deepEqual(info, [["goldKey"], 0, start.x, start.z, 35, 19]);
   // Check real interaction prompts at unobstructed approaches to every place,
   // over as many draws as it takes to see them all.
   const [blocked, tried] = await run(async () => {
@@ -121,7 +120,8 @@ try {
     return [failures, seen.size];
   });
   assert.deepEqual(blocked, []);
-  assert.equal(tried, places.length);
+  // The cases of the sealed rooms join a raid only with a keycard.
+  assert.equal(tried, places.filter((p) => p.type !== "vault").length);
   await snap("start");
   await run(() => {
     debugGame.state.pos.set(10, 0, 43);
@@ -390,7 +390,7 @@ try {
     const s = debugGame.state;
     s.pos.set(x, 0, z);
     for (let j = 0; j < 242; j++) debugGame.step(1 / 60);
-  }, farExit(start));
+  }, exits[0]);
   assert.equal(
     await run(
       () =>
@@ -406,7 +406,7 @@ try {
     2 * items.bullion.value + items.core.value,
   );
   await key("Tab");
-  await run(() => debugGame.enter(5));
+  await run(() => debugGame.enter(5, 1));
   for (const id of ["start", "outpost", "deploy"]) await click("#" + id);
   await page.waitForFunction(
     () =>
@@ -463,7 +463,7 @@ try {
     const s = debugGame.state;
     s.pos.set(x, 0, z);
     for (let i = 0; i < 242; i++) debugGame.step(1 / 60);
-  }, farExit(spawnPoints[5]));
+  }, exits[1]);
   assert.equal(await run(() => debugGame.state.mode), "end");
   assert.match(await page.locator("#modal h2").innerText(), /Extracted/i);
   assert.deepEqual(errors, []);

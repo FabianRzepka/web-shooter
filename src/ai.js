@@ -380,7 +380,8 @@ export function tactics(
     if (!choices.length) b.visited = [];
     const ranked = choices.map((c) => ({
       c,
-      score: distance(q, c) * (0.65 + rng()),
+      // The gold zone draws rivals from farther away.
+      score: distance(q, c) * (0.65 + rng()) * (c.golden ? 0.45 : 1),
     }));
     ranked.sort((a, b) => a.score - b.score);
     for (const { c } of ranked.slice(0, 5)) {

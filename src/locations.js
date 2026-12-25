@@ -75,7 +75,7 @@ export const locations = [
     w: 52,
     d: 54,
     color: 0x3e6f9a,
-    active: 7,
+    active: 6,
     roadside: 2,
     posts: [
       [86, -19],
@@ -137,15 +137,15 @@ export const locations = [
   },
   {
     id: "bunker",
-    // The yard and the building, see bunkerPlan.js. The last three places
-    // belong to the rooms that can be locked.
+    // The yard and the building, see bunkerPlan.js. The last six places belong
+    // to the rooms that can be locked. The case only stands in the locked one.
     name: "BUNKER",
     x: 80,
     z: 93.5,
     w: 28,
     d: 29,
     color: 0xb08a3c,
-    active: 6,
+    active: 5,
     roadside: 1,
     posts: [
       [74, 82.5],
@@ -170,6 +170,9 @@ export const locations = [
       [92.7, 101.7, "arms", false, "A"],
       [82.7, 101.7, "medical", false, "B"],
       [72.9, 101.7, "field", false, "C"],
+      [89.7, 104.6, "vault", false, "A"],
+      [80, 104.6, "vault", false, "B"],
+      [70.4, 104.6, "vault", false, "C"],
     ],
     signs: [[86, 80.6, Math.PI]],
   },
@@ -182,7 +185,7 @@ export const cabins = [
   [48, -58, 10, 8],
 ];
 export const wild = {
-  active: 7,
+  active: 6,
   places: [
     ...cabins.map(([x, z]) => [x, z, "cabin", true]),
     [-104, -72, "field"],
@@ -351,8 +354,12 @@ function shuffled(list, rng) {
   }
   return out;
 }
-// The places that hold supplies in one raid. The locked room of the bunker
-// has none.
+// The location with the richest supplies of a raid.
+export const drawGoldZone = (rng = Math.random) =>
+  locations[Math.floor(rng() * locations.length)].id;
+// The supplies in the locked room of the bunker, for whoever opens it.
+export const lockedPlaces = (sealed) => places.filter((p) => p.room === sealed);
+// The other places that hold supplies in one raid.
 export function drawPlaces(
   rng = Math.random,
   insertion = spawnPoints[0],
@@ -363,7 +370,9 @@ export function drawPlaces(
     ...locations,
     { id: "wild", active: wild.active, roadside: 0 },
   ]) {
-    const own = places.filter((p) => p.at === id && p.room !== sealed);
+    const own = places.filter(
+      (p) => p.at === id && p.room !== sealed && p.type !== "vault",
+    );
     const chosen = own.filter((p) => p.always);
     let left = near;
     for (const p of shuffled(own, rng)) {

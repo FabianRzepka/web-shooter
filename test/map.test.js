@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Box3, Vector3 } from "three";
 import {
+  drawGoldZone,
   drawPlaces,
+  lockedPlaces,
   locationAt,
   locations,
   places,
@@ -11,7 +13,8 @@ import {
   warehouses,
   wild,
 } from "../src/locations.js";
-import { exits, farExit, spawnPoints } from "../src/rules.js";
+import { rollSupply, stockPlace } from "../src/loot.js";
+import { cargoLimit, drawExit, exits, items, spawnPoints } from "../src/rules.js";
 import { barricades, fence, limit, sandbags, tunnels, vehicles } from "../src/sector.js";
 import { cargoWalls, deliveries, sandbagStack } from "../src/freight.js";
 import { bunkerWalls } from "../src/bunkerPlan.js";
@@ -42,12 +45,13 @@ test("Insertions lie far from the exits and the bunker", () => {
   for (const p of spawnPoints) {
     for (const target of [...mouths, bunker])
       assert.ok(between(p, target) >= 60, JSON.stringify([p, target]));
-    const way = farExit(p);
-    assert.ok(exits.every((e) => between(p, e) <= between(p, way)));
-    assert.ok(between(p, way) > 200);
     for (const [x, z] of posts) assert.ok(between(p, { x, z }) > 35);
   }
-  assert.equal(new Set(spawnPoints.map(farExit)).size, 2);
+  // Either tunnel, whatever the start.
+  assert.equal(drawExit(() => 0), exits[0]);
+  assert.equal(drawExit(() => 0.499), exits[0]);
+  assert.equal(drawExit(() => 0.5), exits[1]);
+  assert.equal(drawExit(() => 0.999), exits[1]);
 });
 
 test("Every raid draws the planned supplies, mostly away from the roads", () => {
@@ -57,7 +61,7 @@ test("Every raid draws the planned supplies, mostly away from the roads", () => 
     const start = spawnPoints[i % spawnPoints.length];
     const active = drawPlaces(rng, start);
     assert.equal(new Set(active).size, active.length);
-    assert.equal(active.length, 38);
+    assert.equal(active.length, 35);
     for (const l of [...locations, { id: "wild", active: wild.active }])
       assert.equal(active.filter((p) => p.at === l.id).length, l.active);
     const starter = active.filter((p) => p.at === "start");
@@ -67,8 +71,41 @@ test("Every raid draws the planned supplies, mostly away from the roads", () => 
     assert.ok(near.length <= active.length / 4);
     assert.equal(active.filter((p) => p.type === "cabin").length, 2);
     active.forEach((p) => seen.add(p));
+    for (const id of ["A", "B", "C"]) lockedPlaces(id).forEach((p) => seen.add(p));
   }
   assert.equal(seen.size, places.length);
+});
+
+test("The gold zone is far richer, and a whole map is worth as much as before", () => {
+  const rng = random(9173),
+    raids = 6000,
+    sums = { all: 0, gold: 0, plain: 0 };
+  const drawn = new Set();
+  for (let i = 0; i < raids; i++) {
+    const golden = drawGoldZone(rng);
+    drawn.add(golden);
+    for (const place of drawPlaces(rng, spawnPoints[i % 8])) {
+      let worth = 0;
+      for (const id of stockPlace(place, golden, rng)) worth += items[id].value ?? 0;
+      sums.all += worth;
+      if (place.at === golden) sums.gold += worth;
+      else if (place.at !== "wild" && place.at !== "start") sums.plain += worth / 4;
+    }
+  }
+  assert.equal(drawn.size, 5);
+  // 154,000 cr before the bunker and the zone, see docs/ECONOMY.md.
+  const all = sums.all / raids;
+  assert.ok(all > 146000 && all < 160000, String(all));
+  assert.ok(sums.gold > 2.5 * sums.plain, JSON.stringify(sums));
+});
+
+test("Trunks keep their size, and entry crates and weapon cases their contents", () => {
+  for (const golden of ["barracks", "works"]) {
+    const trunk = stockPlace({ type: "trunk", at: "barracks" }, golden, () => 0);
+    assert.equal(cargoLimit(trunk), 12);
+    for (const [type, at] of [["starter", "start"], ["cabin", "wild"], ["vault", "bunker"]])
+      assert.deepEqual(stockPlace({ type, at }, golden, () => 0), rollSupply(type, () => 0));
+  }
 });
 
 test("Single caches stand off the roads and at least 15 m apart", () => {

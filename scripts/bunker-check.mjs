@@ -178,6 +178,60 @@ try {
     console.log("Camera", sealed, JSON.stringify(views));
     assert.equal(views.bad, 0);
   }
+  // A card opens the locked room after the alarm, and the backup runs in.
+  for (const [k, sealed] of Object.keys(doors).entries()) {
+    await page.evaluate((id) => {
+      const s = debugGame.state;
+      do s.world.arrange(s.insertion, s.way);
+      while (s.world.bunker.sealed !== id);
+      s.cardLock.phase = "locked";
+      for (const b of s.bots) if (b.start) b.root.position.set(b.start[0], 0, b.start[1]);
+      s.p.bag.splice(0, 99, ...(id === "C" ? [] : ["keycard"]));
+      s.p.pockets.splice(0, 99, ...(id === "C" ? ["keycard"] : []));
+    }, sealed);
+    await place(doors[sealed], 100.2, Math.PI);
+    await page.evaluate(() => debugGame.step(1 / 60));
+    await page.waitForFunction(() =>
+      document.querySelector("#action").textContent.includes("Use keycard"),
+    );
+    await page.keyboard.press("KeyE");
+    const run = await page.evaluate(() => {
+      const s = debugGame.state,
+        team = s.bots.filter((b) => b.start),
+        { bunker, containers } = s.world;
+      const before = [s.cardLock.phase, s.p.bag.length + s.p.pockets.length, team.filter((b) => b.hp > 0).length, containers.length];
+      const far = team.map((b) => Math.hypot(b.root.position.x - s.pos.x, b.root.position.z - s.pos.z));
+      const arrive = team.map(() => 0);
+      let opened = 0;
+      for (let i = 1; i <= 60 * 40; i++) {
+        s.p.hp = 100;
+        for (const b of s.bots) b.wait = 999;
+        debugGame.step(1 / 60);
+        team.forEach((b, j) => {
+          if (!arrive[j] && b.hp > 0 && !b.route) arrive[j] = i / 60;
+        });
+        if (!opened && !bunker.doors.isShut(bunker.sealed)) opened = i / 60;
+      }
+      const vault = containers.filter((c) => c.type === "vault");
+      return { before, far, arrive, opened, phase: debugGame.state.cardLock.phase, joined: containers.length - before[3], vault: vault.map((c) => c.loot), mode: debugGame.state.mode };
+    });
+    console.log("Alarm", sealed, JSON.stringify(run));
+    assert.deepEqual(run.before.slice(0, 3), ["opening", 0, 3]);
+    assert.ok(run.far.every((d) => d > 25));
+    assert.ok(run.arrive.every((t) => t > 5 && t < 25));
+    assert.ok(Math.abs(run.opened - 20) < 1);
+    assert.equal(run.joined, 2);
+    assert.ok(run.vault[0].includes("militaryCrate"));
+    await page.evaluate(() => {
+      for (const b of debugGame.state.bots) if (b.start) b.route = null;
+    });
+    await place(doors[sealed], 99.3, Math.PI);
+    const end = await walk(1);
+    assert.ok(end.z > 102, JSON.stringify(end));
+    await page.evaluate(() => debugGame.step(1 / 60));
+    assert.equal(await page.evaluate(() => debugGame.state.near?.type), "vault");
+    if (!k && process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  }
   // Up the bank, over the grass roof and down the other side.
   await place(62.6, 93, Math.PI / 2, 4.6);
   const roof = await walk(7);

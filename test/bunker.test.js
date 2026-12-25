@@ -19,7 +19,13 @@ import {
   vaultWalls,
 } from "../src/bunkerPlan.js";
 import { doorSet } from "../src/doors.js";
-import { drawPlaces, locations } from "../src/locations.js";
+import { posts as allPosts } from "../src/ai.js";
+import { cardLocations, dropsCard, rollSupply, stockPlace } from "../src/loot.js";
+import { items } from "../src/rules.js";
+import { readProfile } from "../src/profile.js";
+import { spares } from "../src/missions.js";
+import { backupPosts, newCardLock, swipeCard, tickSafe } from "../src/sector.js";
+import { drawPlaces, lockedPlaces, locationAt, locations } from "../src/locations.js";
 import { navigation } from "../src/navigation.js";
 import { pushOutside } from "../src/collision.js";
 import { elevation, surface } from "../src/terrain.js";
@@ -72,15 +78,19 @@ test("The bunker keeps the size of its floor plan", () => {
       );
 });
 
-test("Any of the three rooms can be locked, and a locked one holds no supplies", () => {
+test("Any of the three rooms can be locked, and its supplies stay out of the raid", () => {
   const seen = new Set(Array.from({ length: 30 }, (_, i) => drawSealed(() => i / 30)));
   assert.deepEqual([...seen].sort(), ["A", "B", "C"]);
   for (const { id } of vaults)
     for (let i = 0; i < 40; i++) {
       const own = drawPlaces(undefined, undefined, id).filter((p) => p.at === "bunker");
-      assert.equal(own.length, 6);
-      assert.ok(own.every((p) => p.room !== id));
-      assert.equal(own.filter((p) => p.room).length, 2);
+      assert.equal(own.length, 5);
+      assert.ok(own.every((p) => p.room !== id && p.type !== "vault"));
+      assert.ok(own.filter((p) => p.room).length <= 2);
+      const kept = lockedPlaces(id);
+      assert.equal(kept.length, 2);
+      assert.equal(kept.filter((p) => p.type === "vault").length, 1);
+      assert.ok(kept.every((p) => p.at === "bunker" && p.room === id));
     }
 });
 
@@ -187,6 +197,65 @@ test("Furniture leaves the doorways free", () => {
         Math.abs(w.x - gate.x) > w.w / 2 + 0.9 || Math.abs(w.z - gate.z) > w.d / 2 + 1.1,
         w.id + JSON.stringify(gate),
       );
+});
+
+test("One keycard opens the sealed room after 20 seconds of alarm", () => {
+  const lock = newCardLock(),
+    bag = ["gear", "keycard", "keycard"];
+  assert.ok(!swipeCard(lock, ["goldKey"]));
+  assert.equal(lock.phase, "locked");
+  assert.ok(swipeCard(lock, bag));
+  assert.ok(!swipeCard(lock, bag));
+  assert.deepEqual(bag, ["gear", "keycard"]);
+  for (let i = 0; i < 1199; i++) assert.ok(!tickSafe(lock, 1 / 60));
+  assert.ok(tickSafe(lock, 1 / 60));
+  assert.equal(lock.phase, "open");
+  assert.ok(!swipeCard(lock, bag));
+});
+
+test("Keycards come from guards away from the bunker and the safe", () => {
+  const at = allPosts.map(([x, z]) => locationAt(x, z).id);
+  assert.equal(at.filter((id) => dropsCard(id, null, () => 0)).length, 8);
+  for (const id of ["bunker", "barracks", undefined])
+    assert.ok(!dropsCard(id, id, () => 0));
+  for (const id of cardLocations) {
+    assert.ok(!dropsCard(id, "barracks", () => 0.04));
+    assert.ok(dropsCard(id, id, () => 0.04) && !dropsCard(id, id, () => 0.08));
+  }
+  // The bulk sale keeps the card for a later raid.
+  const account = readProfile({ getItem: () => null });
+  account.stash = ["keycard", "silverCase"];
+  assert.ok(items.keycard.value > 0);
+  assert.ok(spares(account).every(({ id }) => id !== "keycard"));
+  // Keys to the safe do not lie in the barracks.
+  for (const [at, found] of [["barracks", false], ["works", true]])
+    assert.equal(stockPlace({ type: "arms", at }, at, () => 0).includes("goldKey"), found);
+});
+
+test("The case in the sealed room is worth a trip, but less than the safe", () => {
+  const sum = (type) => {
+    let total = 0;
+    for (let i = 0; i < 4000; i++)
+      for (const id of rollSupply(type)) total += items[id].value ?? 0;
+    return total / 4000;
+  };
+  const vault = sum("vault");
+  assert.ok(vault > 120000 && vault < 155000, String(vault));
+  assert.ok(vault < sum("safe") / 2);
+});
+
+test("The backup reaches the door of any sealed room from outside", () => {
+  for (const { id, x, z } of vaults) {
+    const { walls, doors } = building();
+    doors.seal(id);
+    const nav = navigation(walls);
+    for (const [a, b] of backupPosts) {
+      assert.ok(!indoors(a, b));
+      assert.ok(Math.hypot(a - x, b - z) > 30);
+      const path = nav.route({ x: a, z: b }, { x: x - 0.4, z: z - 1.75 });
+      assert.ok(path?.length, [id, a, b].join());
+    }
+  }
 });
 
 // Two surfaces of different paint in one plane flicker against each other.

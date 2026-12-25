@@ -204,6 +204,19 @@ const models = {
     for (const y of [-0.14, 0.12]) block(0x1b2024, -0.785, y, 0.03, 0.02, 0.14, 0.18);
     block(0xe6b93c, 0.1, -0.4, -0.09, 0.62, 0.12, 0.045);
   },
+  // A door card with a chip, a magnetic strip and a punched corner.
+  keycard(g, block) {
+    block(0xd9a92c, 0, 0, 0, 1.24, 0.8, 0.05);
+    block(0x20272a, 0, 0.23, 0.028, 1.24, 0.16, 0.012);
+    block(0xf3ead0, 0.16, -0.12, 0.028, 0.72, 0.34, 0.012);
+    for (const [y, w] of [[-0.03, 0.56], [-0.12, 0.44], [-0.21, 0.5]])
+      block(0x4a5a5c, 0.12, y, 0.036, w, 0.045, 0.01);
+    block(0xc8d0d2, -0.41, -0.1, 0.03, 0.22, 0.18, 0.016);
+    for (const y of [-0.145, -0.1, -0.055]) block(0x7d6420, -0.41, y, 0.04, 0.2, 0.012, 0.008);
+    for (let i = 0; i < 5; i++)
+      block(i % 2 ? 0xd9a92c : 0x20272a, -0.5 + i * 0.25, -0.35, 0.028, 0.25, 0.09, 0.012);
+    block(0x20272a, 0.5, 0.35, 0.02, 0.2, 0.05, 0.03);
+  },
   damagedKey(g, block) {
     const gold = 0xb58a35,
       rust = 0x6d4a2a;

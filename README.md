@@ -18,9 +18,11 @@ Choose **TDM 8 vs 8** in the main menu, pick a helmet and body armor, then a cla
 
 ## Your first raid
 
-You enter at one of eight points along the edge of the map, drawn for each raid. Press **M** for the raid map with the five locations: Barracks, Hospital, Works, Depot and Bunker. Only the tunnel farther from your start is open, either the north-east or the south-west one. The HUD points to it, and a shutter closes the other. Hold the circle around the green flare for four seconds to extract before the twelve-minute timer expires. The chest near your start contains pistol ammo, a medkit, a bandage and one extra supply. Open it with **E**, select **Take all**, then press **Tab** to continue. You can extract without loot.
+You enter at one of eight points along the edge of the map, drawn for each raid. Press **M** for the raid map with the five locations: Barracks, Hospital, Works, Depot and Bunker. One of the two tunnels is open, the north-east or the south-west one, drawn for each raid. The HUD points to it, and a shutter closes the other. Hold the circle around the green flare for four seconds to extract before the twelve-minute timer expires. The chest near your start contains pistol ammo, a medkit, a bandage and one extra supply. Open it with **E**, select **Take all**, then press **Tab** to continue. You can extract without loot.
 
-Each raid draws 38 containers from 74 places, so a crate you found last time may be missing. Most stand inside the locations: medical supplies in the Hospital, tools in the Works, weapons in the Barracks. The rest are caches in the woods and between the hills. In the Bunker one of three back rooms, a different one each raid, stays behind a sealed door that needs a keycard. Keycards are not in the game yet.
+Each raid draws 35 containers from 74 places, so a crate you found last time may be missing. Most stand inside the locations: medical supplies in the Hospital, tools in the Works, weapons in the Barracks. The rest are caches in the woods and between the hills. One location of every raid, drawn at random, is the gold zone. The map shows it in gold, its containers hold more, and rivals like to go there.
+
+In the Bunker one of three back rooms, a different one each raid, stays behind a sealed door. A **Bunker keycard** opens it once. Guards of the Hospital, the Works and the Depot rarely carry one (4% each, 8% in the gold zone), and a card you extract with works in any later raid. Swiping it starts a 20-second alarm: the guards who are left come to the door and three more run in from outside. The room holds a case with valuables worth about 137,000 credits on average.
 
 Two abandoned cabins stand away from the locations, one south-west and one north-east of the Depot. Enter them from the south. Each weapon case holds a primary rifle with matching ammunition. Patrols do not visit the cabins. Use the concrete barriers and parked vehicles for cover when crossing the outpost. Approach the back of a Humvee and press **E** to search its three-cell trunk.
 
@@ -36,7 +38,7 @@ Both groups look for cover, peek and try to flank. They turn towards a target be
 
 ### Barracks safe
 
-Buy a **Golden key** in **Shop → Valuables** for 200,000 credits from level 32. Move it from the Stash to your backpack before deployment. Medical, maintenance, armory and supply crates each have a 0.4% chance of containing a key. A key found in the field works immediately.
+Buy a **Golden key** in **Shop → Valuables** for 200,000 credits from level 32. Move it from the Stash to your backpack before deployment. Medical, maintenance, armory and supply crates outside the barracks each have a 0.4% chance of containing a key. A key found in the field works immediately.
 
 Carrying the key marks the safe on the HUD and map. Go northwest to **North Military Base**. Use the south gate beside the Humvee, the east gate by the tower or the breach in the western fence. The armory and aid tents flank the barracks. Enter **B–09** from the south and take the stairs to the upper floor. Turn right at the landing. Press **E** at the safe. Select a tooth with **← / →** and adjust its height with **↑ / ↓** to align its tip with the white line. Press **Enter** to turn the key or **Esc** to cancel. A correct fit consumes one key and triggers a 30-second alarm. Three reinforcements approach from separate directions. Return to the open safe and press **E** to collect its contents. Extract and sell the two gold bars for 6,000 credits each.
 

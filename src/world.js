@@ -5,7 +5,7 @@ import { groundWidth, groundDepth, elevation } from "./terrain.js";
 import { soil, finish } from "./surfaces.js";
 import { spawnPoints } from "./rules.js";
 import { orient, setWall } from "./collision.js";
-import { drawPlaces, locations, places, roads, warehouses } from "./locations.js";
+import { drawGoldZone, drawPlaces, lockedPlaces, locations, places, roads, warehouses } from "./locations.js";
 import { supplyTypes } from "./loot.js";
 import { outskirts } from "./outskirts.js";
 import { signs } from "./signs.js";
@@ -979,7 +979,7 @@ export async function createWorld(scene, loading) {
       0.052,
       0.026,
     );
-    glow(fx, 0, h * 0.72, 0.577, locker ? 0.849 : 1.94, 0xb2cfc0, 0.22);
+    const halo = glow(fx, 0, h * 0.72, 0.577, locker ? 0.849 : 1.94, 0xb2cfc0, 0.22);
     const sparkles = [];
     for (let i = 0; i < 6; i++)
       sparkles.push(
@@ -997,7 +997,7 @@ export async function createWorld(scene, loading) {
     // The lamps glow, so they cast no shadow.
     fx.traverse((node) => (node.castShadow = false));
     const crate = { mesh: root.children.at(-1), level: levels[0] };
-    caches.push({ x, z, type, locker, h, fx, sparkles, loot: [], place, wall, crate });
+    caches.push({ x, z, type, locker, h, fx, sparkles, loot: [], place, wall, crate, halo });
   }
   for (const place of places) if (place.type !== "trunk") cache(place);
   const gates = gateways(scene, stat, { block, label });
@@ -1110,16 +1110,23 @@ export async function createWorld(scene, loading) {
     bunker.sealed = sealed;
     bunker.reader = bunker.readerAt(sealed);
     bunker.doors.seal(sealed);
-    const chosen = new Set(drawPlaces(rng, insertion, sealed));
+    const chosen = new Set(drawPlaces(rng, insertion, sealed)),
+      kept = new Set(lockedPlaces(sealed));
+    this.golden = drawGoldZone(rng);
     containers.length = 0;
+    // Nobody can reach these before the door opens.
+    bunker.locked = caches.filter((c) => kept.has(c.place));
     const rows = new Map();
     for (const c of caches) {
-      const on = chosen.has(c.place);
+      const locked = kept.has(c.place),
+        on = locked || chosen.has(c.place);
       if (c.wall) {
         setWall(c.wall, on);
       }
-      c.fx.visible = on;
-      if (on) containers.push(c);
+      c.golden = c.place.at === this.golden && !locked;
+      c.halo?.material.color.setHex(c.golden ? 0xffc53d : 0xb2cfc0);
+      c.fx.visible = on && !locked;
+      if (on && !locked) containers.push(c);
       else c.loot = [];
       if (!on || !c.crate) continue;
       // Single caches stand too far apart to share a mesh.
@@ -1130,8 +1137,18 @@ export async function createWorld(scene, loading) {
     crates.show([...rows.values()]);
     gates.open(exit);
   }
+  // Slides the door of the sealed room open, and its supplies join the raid.
+  function openRoom() {
+    bunker.doors.set(bunker.sealed, false);
+    for (const c of bunker.locked) {
+      c.fx.visible = true;
+      containers.push(c);
+    }
+    return bunker.locked.splice(0);
+  }
   return {
     arrange,
+    openRoom,
     walls,
     containers,
     trees,

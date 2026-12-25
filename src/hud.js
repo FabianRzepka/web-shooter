@@ -434,7 +434,7 @@ export function mapDraw(trees) {
     t.stroke();
   }
   const mini = $("map").getContext("2d");
-  return function (x, z, yaw, exit, markSafe, canvas) {
+  return function (x, z, yaw, exit, golden, markSafe, canvas) {
     const full = !!canvas,
       c = full ? canvas.getContext("2d") : mini;
     c.save();
@@ -452,6 +452,12 @@ export function mapDraw(trees) {
       );
     }
     c.drawImage(tex, left, top, width, height);
+    const zone = locations.find((l) => l.id === golden);
+    c.fillStyle = "#ffc53d66";
+    c.strokeStyle = "#ffd157";
+    c.lineWidth = 1.2;
+    for (const paint of ["fillRect", "strokeRect"])
+      c[paint](zone.x - zone.w / 2, zone.z - zone.d / 2, zone.w, zone.d);
     c.strokeStyle = "#b9ffdf";
     c.lineWidth = 0.42;
     c.setLineDash([1.5, 1.6]);
@@ -471,7 +477,9 @@ export function mapDraw(trees) {
       c.fillText(text, a, b + 0.3);
     }
     if (full) {
-      for (const { name, x, z, d } of locations) tag(name, x, z - d / 2 - 4);
+      for (const l of locations)
+        tag(l.name, l.x, l.z - l.d / 2 - 4, l === zone ? "#ffd157" : undefined);
+      tag("GOLD ZONE", zone.x, zone.z + zone.d / 2 + 7, "#ffd157");
       for (const [cx, cz] of cabins) tag("CABIN", cx, cz - 9);
       for (const [i, t] of tunnels.entries()) {
         const open = exits[i] === exit;

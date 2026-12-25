@@ -385,13 +385,13 @@ export function needs(account) {
   return list;
 }
 // Valuables the bulk sale may take. It leaves what missions still ask for and
-// what the base can use.
+// what the base or a locked door can use.
 export function spares(account) {
   const keep = needs(account);
   return account.stash
     .map((id, i) => ({ id, i }))
     .filter(({ id }) => {
-      if (!items[id].value || items[id].forBase) return false;
+      if (!items[id].value || items[id].forBase || items[id].kept) return false;
       if (!(keep[id] > 0)) return true;
       keep[id]--;
       return false;
