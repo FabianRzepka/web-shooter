@@ -382,6 +382,9 @@ try {
   assert.equal(await page.locator(".vault [data-item]").count(), 0);
   await run(() => {
     const { stash } = debugGame.state.account;
+    // A crate may have left a bandage, and its stack would take another one.
+    for (let i = stash.length; i--; )
+      if (stash[i].startsWith("bandage")) stash.splice(i, 1);
     for (let i = 0; i < 144; i++) stash.push("coin");
   });
   await page.click("[data-tab=shop]");
