@@ -2777,13 +2777,16 @@ body:not(.hub) #topbar {
   height: 21px;
   border-radius: 50%;
   border: 2px solid #ff5745;
-  background: linear-gradient(
-    -45deg,
-    transparent 44%,
-    #ff5745 45% 55%,
-    transparent 56%
-  );
   filter: drop-shadow(0 1px 2px #050b10);
+}
+/* A plain bar. A gradient in a circle stalls a new browser for 0.1 s, just when
+   the gun meets a wall. */
+#blocked::after {
+  content: "";
+  position: absolute;
+  inset: 42.2% 0;
+  background: #ff5745;
+  transform: rotate(-45deg);
 }
 #feedback,
 .scoped #feedback {
@@ -5687,12 +5690,16 @@ body.fallen #game {
 #slots .slot.active span {
   color: #fff;
 }
+/* Fade the colours, not the opacity. An opacity fade gets a layer of its own,
+   and a new browser stalls for 0.1 s to compile the first one. */
 #gunName {
-  opacity: 0;
-  transition: opacity 0.4s;
+  color: #fff0;
+  text-shadow: 0 2px 3px #12203600;
+  transition: color 0.4s, text-shadow 0.4s;
 }
 #gunName.fresh {
-  opacity: 1;
+  color: #ffffffb8;
+  text-shadow: 0 2px 3px #12203699;
   transition-duration: 0.1s;
 }
 
