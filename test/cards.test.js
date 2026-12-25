@@ -54,7 +54,7 @@ test("A clock moved back never makes the wait longer than four hours", () => {
   assert.equal(refill(cards, t0 - 4 * cardTime).count, 2);
 });
 
-test("A match with a card gives capped experience and weapon kills", () => {
+test("A match with a card gives capped experience and every weapon kill", () => {
   const account = starter();
   const win = settleMatch(account, guns(35), true, t0);
   assert.equal(win.gained, 150);
@@ -62,21 +62,26 @@ test("A match with a card gives capped experience and weapon kills", () => {
     kills: { count: 20, xp: 100 },
     win: { count: 1, xp: 50 },
   });
-  assert.deepEqual(account.kills, { spark: 20 });
-  // Only the first twenty kills count, each for its own gun. Fists have none.
+  assert.deepEqual(account.kills, { spark: 35 });
+  // Each kill counts for its own gun. Fists have none.
   const loss = settleMatch(account, [1, 5, ...guns(17, 4), 1, 1, 1], false, t0);
   assert.equal(loss.gained, 20 * 5 + 25);
-  assert.deepEqual(account.kills, { spark: 20, kite: 2, badger: 17 });
+  assert.deepEqual(account.kills, { spark: 35, kite: 4, badger: 17 });
   assert.equal(account.xp, 150 + 125);
   assert.equal(account.credits, 0);
 });
 
-test("A match without a card changes nothing", () => {
+test("A match without a card still counts kills and opens skins", () => {
   const account = starter();
   account.cards = { count: 0, since: t0 };
   const before = structuredClone(account);
-  assert.equal(settleMatch(account, guns(12), true, t0 + 1), null);
-  assert.deepEqual(account, before);
+  account.kills = { spark: 95 };
+  assert.deepEqual(settleMatch(account, guns(12), true, t0 + 1), {
+    earned: null,
+    gained: 0,
+    skins: [{ name: "Desert Dune", gun: 0 }],
+  });
+  assert.deepEqual(account, { ...before, kills: { spark: 107 } });
 });
 
 test("Raid kills count without a limit, also in a lost raid", () => {

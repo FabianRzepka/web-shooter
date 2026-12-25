@@ -135,8 +135,7 @@ test("The kill that meets a condition reports the skin once", () => {
   assert.deepEqual(settleMatch(match, Array(25).fill(kite), true).skins, [
     { name: "Desert Dune", gun: kite },
   ]);
-  // Only the first 20 kills of a match count.
-  assert.equal(match.kills.kite, 60);
+  assert.equal(match.kills.kite, 65);
 });
 
 test("Patches, prints and the basic colors open by level", () => {

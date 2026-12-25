@@ -13,7 +13,7 @@ import {
 
 export const supplyTypes = {
   starter: ["Entry supplies", 0x997356],
-  trunk: ["Vehicle trunk · 3 slots", 0x5e6a51],
+  trunk: ["Vehicle trunk", 0x5e6a51],
   cabin: ["Abandoned weapon case", 0x6a7263],
   safe: ["Barracks safe", 0xeac254],
   vault: ["Sealed room case", 0xb08a3c],
@@ -260,16 +260,17 @@ export const cardLocations = ["hospital", "works", "depot"];
 export const dropsCard = (post, golden, rng = Math.random) =>
   cardLocations.includes(post) &&
   rng() < cardChance * (post === golden ? 2 : 1);
-// One location of every raid is the gold zone. Half of its containers hold one
-// more find, and a fifth a prize as well. Elsewhere a part of the valuables is
-// missing, so that a whole map is worth as much as before.
+// Some raids have a gold zone, see `goldChance` in locations.js. Half of its
+// containers hold one more find, and a fifth a prize as well. Everywhere else,
+// in raids without a zone too, a part of the valuables is missing, so that an
+// average map is worth as much as before.
 export const goldZone = {
   extra: 0.5,
   prize: 0.2,
   prizes: ["watch", "drive", "surgicalKit", "silverCase", "documents"],
-  missing: 0.3,
+  missing: 0.1,
 };
-// What one place holds in a raid.
+// What one place holds in a raid. `golden` is null without a gold zone.
 export function stockPlace({ type, at }, golden, rng = Math.random) {
   const list = rollSupply(type, rng);
   // Remove in place, because a trunk keeps its size with the list.

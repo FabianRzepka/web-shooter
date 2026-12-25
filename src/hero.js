@@ -413,7 +413,9 @@ function swingArm(limb, s, target, share, pitch, spread, flex, turn) {
   elbow.divide(space);
   placeArm(limb, s, target);
 }
-export function hero(world, isBot = false, weaponIndex = 0) {
+// A bot carries only the guns it may use, and starts with the first one.
+export function hero(world, isBot = false, botGuns = [0]) {
+  let weaponIndex = botGuns[0];
   const root = group(world);
   root.userData.simple = isBot;
   root.userData.tailored = !isBot;
@@ -489,7 +491,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
   if (isBot) torso = patrolBody(body, pelvis, chest, head, arms, legs);
   const hold = group(chest),
     guns = isBot ? [] : weapons.map((_, i) => rifle(hold, i));
-  if (isBot) guns[weaponIndex] = rifle(hold, weaponIndex);
+  if (isBot) for (const i of botGuns) guns[i] = rifle(hold, i);
   let pistol = false,
     activeGun = null,
     unarmed = false,
@@ -1704,18 +1706,19 @@ const uniforms = [
   [0x67463f, 0xa83d2d, 0x463b38],
 ];
 const armband = 0x72392f;
-const sharedBotMeshes = [];
+const sharedBotMeshes = {};
 export function enemy(world, index = 0, raider = false, look = {}) {
-  const weaponIndex =
-    look.gun ?? (index === 8 ? 2 : index % 3 === 2 || index === 9 ? 3 : 0);
-  const bot = hero(world, true, weaponIndex);
-  bot.weaponIndex = weaponIndex;
+  const guns = look.guns ?? [
+    index === 8 ? 2 : index % 3 === 2 || index === 9 ? 3 : 0,
+  ];
+  const bot = hero(world, true, guns);
+  bot.weaponIndex = guns[0];
   const meshes = [];
   bot.root.traverse((node) => {
     if (node.isMesh) meshes.push(node);
   });
   const variant = look.variant ?? (raider ? 3 : index % 3);
-  const key = variant * weapons.length + weaponIndex;
+  const key = variant + ":" + guns;
   if (!sharedBotMeshes[key]) {
     const palette = uniforms[variant];
     const colors = new Map([
@@ -1725,7 +1728,7 @@ export function enemy(world, index = 0, raider = false, look = {}) {
       [canvas.base, palette[2]],
     ]);
     for (const m of meshes) {
-      // Compact only the template retained by this team/weapon combination.
+      // Compact only the template retained by this team and set of weapons.
       if (m.geometry.userData.operator || m.geometry.userData.equipment)
         indexOperator(m.geometry);
       const attribute = m.geometry.attributes.color;

@@ -22,13 +22,18 @@ import { createArena, teammateMark } from "./arena.js";
 import {
   armorChoice,
   away,
+  choicesOf,
   classes,
   classKit,
   createMatch,
+  drawClasses,
+  editLoadout,
   eliteAim,
   goals,
   home,
   kindChoice,
+  loadoutChoice,
+  newLoadout,
   arenaStep,
   highRoute,
   navWalls,
@@ -47,6 +52,7 @@ import {
   cardStatus,
   classPicker,
   clearMatch,
+  loadoutEditor,
   matchReport,
   reportKill,
   showBoard,
@@ -421,11 +427,18 @@ const raidWalls = wallIndex(raid.walls),
   arenaWalls = wallIndex(arena.walls);
 // Team deathmatch state, or null outside that mode.
 const armorKey = "outpost-tdm-armor",
-  kindKey = "outpost-tdm-mode";
+  kindKey = "outpost-tdm-mode",
+  loadoutKey = "outpost-tdm-loadouts";
 let match = null,
   classIndex = 0,
   armor = armorChoice(),
-  matchKind = kindChoice();
+  matchKind = kindChoice(),
+  loadouts = loadoutChoice(),
+  // The loadout open in the editor, or null.
+  editing = null;
+try {
+  loadouts = loadoutChoice(JSON.parse(localStorage.getItem(loadoutKey)));
+} catch {}
 try {
   matchKind = kindChoice(localStorage.getItem(kindKey));
   armor = armorChoice(JSON.parse(localStorage.getItem(armorKey)));
@@ -464,14 +477,18 @@ const guards = Array.from(
 let bots = guards;
 // Allies and opponents for team deathmatch. They join the scene
 // only during a match, so raids do not pay for them.
-const squad = roster.map(({ name, team, gun }, i) => {
-  const b = enemy(scene, i, true, { gun, variant: team === home ? 4 : 5 });
+const squad = roster.map(({ name, team }, i) => {
+  const b = enemy(scene, i, true, {
+    guns: classes.map((c) => c.gun),
+    variant: team === home ? 4 : 5,
+  });
   if (team === home) b.mark = teammateMark(b.root);
   return Object.assign(b, { i, name, team, raider: true, x: 0, z: 0, hp: 0 });
 });
 // Where the player and the rivals enter, and the only open exit.
 let entry = Math.random,
   exitDraw = Math.random,
+  zoneDraw,
   insertion = spawnPoints[0],
   way = drawExit();
 for (const b of [...guards, ...squad]) {
@@ -975,7 +992,7 @@ function reset() {
   way = drawExit(exitDraw);
   airdrop = planDrop(dropDraw);
   dropView.hide();
-  raid.arrange(start, way);
+  raid.arrange(start, way, undefined, zoneDraw);
   ai.nav.refresh();
   raidFalls.refresh();
   sunlight.refresh();
@@ -3150,6 +3167,7 @@ function closeWindow(escape = false) {
   if ($("crateOpen")) return $("crateOpen").click();
   if (mode === "guide" || mode === "options") return back();
   if (mode === "lock" || mode === "tactical") return play();
+  if (mode === "classes" && editing !== null) return chooseClass();
   if (menuScreen()) return screen !== "play" && stepBack();
   if (mode === "classes") return match.winner ? leaveMatch() : pause();
   if (mode === "play" || mode === "quit") return pause();
@@ -3287,7 +3305,7 @@ function tacticalMap() {
     missionList(account, carried(p)) +
     "</div></aside></div>" +
     '<div class="mapLegend"><span>▲ You</span><span>◇ Open exit · 4 s</span>' +
-    "<span>■ Gold zone · Richer loot</span>" +
+    (raid.golden ? "<span>■ Gold zone · Richer loot</span>" : "") +
     (dropMarked() ? "<span>◓ Supply drop</span>" : "") +
     (safeMarked() ? "<span>● Barracks safe · 2F</span>" : "") +
     (doorMarked() ? "<span>● Sealed room · Bunker</span>" : "") +
@@ -3990,14 +4008,16 @@ function finish(result) {
     "</footer>";
   countReport({ onDone: tally }, before, gained, 1300, stats.skins);
 }
+function showSkinsWon(skins, after) {
+  if (!skins.length) return;
+  const line = document.createElement("p");
+  line.className = "skinsWon";
+  line.textContent = "Skin unlocked: " + skins.map(skinWonText).join(", ");
+  modal.querySelector(after).after(line);
+}
 // Runs the counters and the experience bar. Leaving the screen stops both.
 function countReport(options, before, gained, delay, skins = []) {
-  if (skins.length) {
-    const line = document.createElement("p");
-    line.className = "skinsWon";
-    line.textContent = "Skin unlocked: " + skins.map(skinWonText).join(", ");
-    modal.querySelector(".xpReport").after(line);
-  }
+  showSkinsWon(skins, ".xpReport");
   const stopNumbers = countUp(modal, options);
   const stopXP = playXP(modal, before, gained, {
     host: $("veil"),
@@ -4290,7 +4310,7 @@ function spawnFighter(b, fighters = alive()) {
   b.kit = {
     worn: b.worn,
     mods: {
-      [b.weaponIndex]: classMods(classes.find((c) => c.gun === b.weaponIndex)),
+      [b.weaponIndex]: classMods(b.kind),
     },
     index: b.weaponIndex,
   };
@@ -4315,6 +4335,7 @@ function spawnFighter(b, fighters = alive()) {
     carried: ["bandage"],
   });
 }
+const chosenClass = (i) => choicesOf(loadouts)[i] ?? classes[0];
 function spawnPlayer(fighters = alive()) {
   const kills = p?.kills ?? 0;
   falls.recall(actor);
@@ -4322,9 +4343,9 @@ function spawnPlayer(fighters = alive()) {
   match.downed = false;
   match.attacker = null;
   document.body.classList.remove("downed");
-  showRespawn(match);
+  showRespawn(match, loadouts);
   const spot = pickSpawn(home, fighters, clearSight);
-  p = classKit(classes[match.classIndex], armor);
+  p = classKit(chosenClass(match.classIndex), armor);
   p.kills = kills;
   p.time = match.time;
   jump = jumpState();
@@ -4407,8 +4428,11 @@ function startMatch(index, kind = matchKind) {
   hitstop = comboWait = 0;
   setMatch(createMatch(index, kind));
   p.kills = 0;
+  const drawn = drawClasses();
   squad.forEach((b, i) => {
     b.line = match.lines[i];
+    b.kind = drawn[i];
+    b.weaponIndex = b.kind.gun;
   });
   fillBases();
   play();
@@ -4436,7 +4460,7 @@ function matchStep(dt) {
       soundEffect("hurt", 0.4, 0, 0.6);
       scoreKill(match, by?.line, match.player);
       reportKill(by?.line, match.player, type, zone);
-      showRespawn(match, by?.name);
+      showRespawn(match, loadouts, by?.name);
     }
   } else if (!match.rounds && (match.wait -= dt) <= 0) spawnPlayer();
   p.time = match.time;
@@ -4468,12 +4492,15 @@ function matchStep(dt) {
   save();
   modal.innerHTML = matchReport(
     match,
-    result && xpReport(result.earned, before, result.gained),
+    result.earned && xpReport(result.earned, before, result.gained),
     cardStatus(account.cards),
   );
-  if (result) countReport({}, before, result.gained, 700, result.skins);
+  if (result.earned)
+    countReport({}, before, result.gained, 700, result.skins);
+  else showSkinsWon(result.skins, ".noCard");
 }
 function chooseClass() {
+  editing = null;
   state("classes");
   modal.innerHTML = classPicker(
     match?.classIndex ?? classIndex,
@@ -4481,7 +4508,32 @@ function chooseClass() {
     armor,
     match && !match.winner ? match.kind : matchKind,
     refill(account.cards),
+    loadouts,
   );
+}
+function saveLoadout(i, loadout) {
+  loadouts[i] = loadout;
+  try {
+    localStorage.setItem(loadoutKey, JSON.stringify(loadouts));
+  } catch {}
+}
+function openLoadout(i) {
+  if (!loadouts[i]) saveLoadout(i, newLoadout());
+  editing = i;
+  modal.innerHTML = loadoutEditor(i, loadouts[i]);
+}
+// Redraw after a change, but keep the scroll position and the focus.
+function setLoadout({ gun, slot, id, side }) {
+  const change = slot ? { slot, id, side } : { gun: +gun };
+  saveLoadout(editing, editLoadout(loadouts[editing], change));
+  const at = [...modal.querySelectorAll("button")].indexOf(
+      document.activeElement,
+    ),
+    top = modal.scrollTop;
+  openLoadout(editing);
+  // Another gun has other rows, but its own button stays in place.
+  modal.querySelectorAll("button")[at]?.focus();
+  modal.scrollTop = top;
 }
 function pickKind(id) {
   matchKind = kindChoice(id);
@@ -4498,7 +4550,7 @@ function pickArmor(slot, id) {
   chooseClass();
 }
 function pickClass(i) {
-  if (!classes[i]) return;
+  if (!choicesOf(loadouts)[i]) return;
   if (!match || match.winner) return startMatch(i);
   classIndex = match.classIndex = i;
   play();
@@ -4562,8 +4614,8 @@ $("deploy").onclick = async () => {
     save();
     boot.close();
     await play();
-    const { name } = locations.find((l) => l.id === raid.golden);
-    message("Gold zone • " + name, 5);
+    const zone = locations.find((l) => l.id === raid.golden);
+    if (zone) message("Gold zone • " + zone.name, 5);
   } catch (error) {
     console.error(error);
     boot.close();
@@ -4649,6 +4701,9 @@ modal.onclick = (e) => {
     return state("menu");
   }
   if (a === "pickClass") return pickClass(i);
+  if (a === "editLoadout") return openLoadout(i);
+  if (a === "setLoadout") return setLoadout(b.dataset);
+  if (a === "playLoadout") return pickClass(classes.length + editing);
   if (a === "pickKind") return pickKind(b.dataset.id);
   if (a === "pickArmor") return pickArmor(b.dataset.slot, b.dataset.id);
   if (a === "matchClass") return chooseClass();
@@ -4740,7 +4795,7 @@ window.onkeydown = (e) => {
     }
     return;
   }
-  if (mode === "classes" && /^Digit[1-9]$/.test(k))
+  if (mode === "classes" && editing === null && /^Digit[1-9]$/.test(k))
     return pickClass(+k.at(-1) - 1);
   if (mode !== "play") return;
   keys.add(k);
@@ -4748,9 +4803,9 @@ window.onkeydown = (e) => {
     if (k === "Tab") return showBoard(match, true);
     if (match.downed) {
       const pick = /^Digit[1-9]$/.test(k) ? +k.at(-1) - 1 : -1;
-      if (classes[pick]) {
+      if (choicesOf(loadouts)[pick]) {
         classIndex = match.classIndex = pick;
-        showRespawn(match, match.attacker?.by?.name);
+        showRespawn(match, loadouts, match.attacker?.by?.name);
       }
       return;
     }
@@ -5032,8 +5087,10 @@ if (__DEV__)
       airdrop = { phase: "waiting", at: Infinity, spot: null, fall: 0 };
       return () => airdrop;
     },
-    // Fix the insertion of the next raids, for tests.
-    enter(index, exit) {
+    // Fix the insertion of the next raids, for tests. `zone` is the id of the
+    // gold zone or null for none, and undefined draws it as usual.
+    enter(index, exit, zone) {
+      zoneDraw = zone;
       entry = () => (index + 0.5) / spawnPoints.length;
       if (exit != null) exitDraw = () => (exit + 0.5) / 2;
     },

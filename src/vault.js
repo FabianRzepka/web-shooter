@@ -9,6 +9,8 @@ export const vaultLevels = [
   { level: 10, price: 80000, from: { gear: 2 }, shape: [2, 1] },
   { level: 25, price: 350000, from: { gear: 5, weaponParts: 5 }, shape: [2, 2] },
 ];
+// Columns and rows of the case as it is drawn. Smaller ones show the rest locked.
+export const caseShape = vaultLevels.at(-1).shape;
 // Seconds to put something in during a raid. The operator stands still meanwhile.
 export const vaultTime = 5;
 export const rentPrice = 15000;

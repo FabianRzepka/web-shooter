@@ -55,7 +55,7 @@ try {
   await key("Tab");
   // The first raid enters in the south, the second one in the north.
   const start = spawnPoints[0];
-  await run(() => debugGame.enter(0, 0));
+  await run(() => debugGame.enter(0, 0, null));
   for (const id of ["start", "outpost", "deploy"]) await click("#" + id);
   await page.waitForFunction(() => debugGame.state.mode === "play");
   const info = await run(() => {
@@ -458,6 +458,22 @@ try {
       debugGame.look(0, 0.02);
     });
     await snap("cabin");
+  }
+  // The map draws with a gold zone and without one, and the halos follow it.
+  for (const zone of [null, "works"]) {
+    await page.evaluate((zone) => {
+      const { world, insertion, way } = debugGame.state;
+      world.arrange(insertion, way, undefined, zone);
+    }, zone);
+    await key("m");
+    await page.waitForSelector("#chart");
+    await snap(zone ? "chart-zone" : "chart-plain");
+    const seen = await run(() => ({
+      legend: document.querySelector(".mapLegend").textContent.includes("Gold zone"),
+      golden: [...new Set(debugGame.state.world.containers.filter((c) => c.golden).map((c) => c.place.at))],
+    }));
+    assert.deepEqual([seen.legend, seen.golden], zone ? [true, [zone]] : [false, []]);
+    await key("m");
   }
   await page.evaluate(({ x, z }) => {
     const s = debugGame.state;

@@ -32,7 +32,7 @@ Show overlapping `Player` and `Bot` collections separately. Check all three helm
 
 Scenery includes `crate`, `medical`, `locker`, `armory`, `humvee`, `safe`, `woodCrate` and `shippingContainer`. Most use `Model`. Keep the safe's `Frame` and `Door` separate. JavaScript controls the hinge, lamp, gold, loot, collisions and interaction. Check [prop loading](../src/assets/props.js) and test opening and searching the safe.
 
-The [freight kit](../assets/source/environment/freight.blend) contains seven overlapping collections. Show one at a time. Sealed and Through are 8 × 3 × 2.8 m at unit scale, Gangway has its origin on the walking surface, and Flight has 16 risers. The Sandbags module has a six-course crouch shelter and a four-course firing rest. Scale the width along local X while preserving their 2:1 split. Hall and Canopy are separate so daylight reaches the floor. Use `npm run assets:props` after edits. [freight.py](../scripts/freight.py) recreates the kit and manifest entry from scratch and overwrites manual edits.
+The [freight kit](../assets/source/environment/freight.blend) contains seven overlapping collections. Show one at a time. Sealed and Through are 8 × 3 × 2.8 m at unit scale, Gangway has its origin on the walking surface, and Flight has 16 risers. The Sandbags module has a six-course crouch shelter and a four-course firing rest. Scale the width along local X while preserving their 2:1 split. Hall and Canopy are separate so daylight reaches the floor. Their size `W` × `D` in [freight.py](../scripts/freight.py) must match `arenaWidth` × `arenaDepth` in [tdm.js](../src/tdm.js), 52 × 64 m. Use `npm run assets:props` after edits. [freight.py](../scripts/freight.py) recreates the kit and manifest entry from scratch and overwrites manual edits.
 
 The [assembled hall](../assets/source/environment/freight-hall.blend) is an editable overview with the ceiling hidden. Run Blender in background mode with `--factory-startup -P scripts/freight-hall.py` to refresh it from the kit, existing woodCrate and [TDM layout](../src/tdm.js). Changes to this overview do not propagate back into gameplay. Keep [collision footprints and raid placements](../src/freight.js) aligned with the modules. Run `node --test test/tdm.test.js` and `node scripts/sector-check.mjs` after changing placements.
 
@@ -50,8 +50,8 @@ The [assembled hall](../assets/source/environment/freight-hall.blend) is an edit
 
 Regenerate after model, color, item, socket, attachment or compatibility edits. The exporter gathers full-detail meshes including procedural items, renders transparent orthographic images in Eevee and encodes WebP in Chrome. Keep the complete [image set and JSON](../assets/build/thumbnails/) together.
 
-- [Inventory](../previews/blender-thumbs-stash.png) uses a shared atlas for base items, stacks and worn equipment. [Custom previews](../src/thumbnails.js) are cached on demand for modified weapons and skins in the inventory and shop.
-- [HUD](../previews/blender-hud-attachments.png) uses five white base images, two empty-slot outlines and aligned cyan attachment layers. Check mounting and removing parts without switching weapons. Verify empty slots, changing weapons and offline decoding. HUD icons use images throughout.
+- Inventory uses a shared atlas for base items, stacks and worn equipment. [Custom previews](../src/thumbnails.js) are cached on demand for modified weapons and skins in the inventory and shop.
+- HUD uses five white base images, two empty-slot outlines and aligned cyan attachment layers. Check mounting and removing parts without switching weapons. Verify empty slots, changing weapons and offline decoding. HUD icons use images throughout.
 
 ## Verification
 

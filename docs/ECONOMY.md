@@ -12,7 +12,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 | Catalog, quantities, purchase | [shop.js](../src/shop.js) — `categories`, `offer`, `batches`, `trade` |
 | What every level opens | [unlocks.js](../src/unlocks.js) — `unlocks`, `itemLevel`, `openedBetween`, `nextUnlocks` |
 | Conditions of skins and clothes | [unlocks.js](../src/unlocks.js) — `skinKills`, `skinState`, `lookState`, `keepWorn` |
-| TDM cards and kills per weapon | [cards.js](../src/cards.js) — `cardLimit`, `cardTime`, `cardXP`, `cardKills`, `refill`, `settleMatch`, `countKill` |
+| TDM cards and kills per weapon | [cards.js](../src/cards.js) — `cardLimit`, `cardTime`, `cardXP`, `refill`, `settleMatch`, `countKill` |
 | Loot pools and key chance | [loot.js](../src/loot.js) — `rollSupply`, `finds`, `tagChance` |
 | Missions and their rewards | [missions.js](../src/missions.js) — `story`, `pools`, `taskPay`, `record`, `handIn`, `collect`, `renew`. Screens in [missionView.js](../src/missionView.js) |
 | Skills and contact perks | [skills.js](../src/skills.js) — `skills`, `contactPerks`, `resetPrice`, `perksOf`. Screen in [skillView.js](../src/skillView.js), plain values in `plainPerks` of [rules.js](../src/rules.js) |
@@ -35,7 +35,7 @@ Use this page for design targets, prices, loot values, XP and the reasons behind
 
 ## Shop levels
 
-Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, Medkit, Plate, Bandage, Gold token, Microchip, Aurora core. After that a level opens one item at a time. The levels missing in this table open skins and clothes, listed [below](#skins-and-clothes).
+Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, Medkit, Plate, Bandage, Gold token, Microchip, Aurora core. After that a level opens one item at a time. The levels missing in this table open skins and clothes, listed [below](#skins-and-clothes). Rooms, base levels and decorations open beside these items, see [Base](#base).
 
 | Level | Total XP | New in the shop |
 |---:|---:|---|
@@ -173,7 +173,7 @@ Storage is a grid filled row by row: six cells wide for the backpack and contain
 
 Pockets without a pack are one row (6×1), so rifles, SMGs, vests and helmets need a pack. The Scout pack has two rows (12 cells), the Field pack has four (24), and the Military pack has seven (42). Rarity controls the inventory glow. The black Field pack has a violet glow and the olive Military pack has a gold glow. The 4.5 kg Military pack costs more in the shop for its extra 18 cells over the Field pack.
 
-Lockers upgrade 12% of Field pack rolls to a Military pack. The base Field pack roll is 1 in 12, giving a 1% Military pack chance per locker. A raid on Outpost has 6.5 lockers on average, and searching all containers gives about a 6.2% chance of at least one (30,000 simulated raids). This keeps the total backpack chance unchanged. Other containers and raiders do not drop the Military pack.
+Lockers upgrade 12% of Field pack rolls to a Military pack. The base Field pack roll is 1 in 12, giving a 1% Military pack chance per locker. A raid on Outpost has 7.6 lockers on average, and searching all containers gives about a 7% chance of at least one (30,000 simulated raids). This keeps the total backpack chance unchanged. Other containers and raiders do not drop the Military pack.
 
 Lockers, armory crates and supply crates each have an 8% chance of an extra Combat knife. It comes on top of the other rolls. The knife has its own slot beside quick use (`p.worn.melee`), so it takes no backpack cell while worn.
 
@@ -206,7 +206,7 @@ These totals use current unit prices.
 | Successful extraction | 250 | 0 |
 | Extracted bag contents | 1 per full 1,000 cr of sale value | 0 |
 
-Death or timeout retains earned kill XP and gives no extraction bonus. Eight patrol and three raider kills give 240 base XP, excluding headshot bonuses. A successful extraction with 50–100 loot XP and 60–100 search XP gives 360–450 XP before kills. This example uses the original raid population.
+Death or timeout retains earned kill XP and gives no extraction bonus. Eight patrol and three raider kills give 240 base XP, excluding headshot bonuses. A successful extraction with 50–100 loot XP and 60–100 search XP gives 360–450 XP before kills. This example uses the population before the bigger map. A raid now has 16 guards and three raiders.
 
 ## Levels and ranks
 
@@ -238,7 +238,7 @@ The firing range gives no XP. Reloading the page during a raid loses the XP of t
 
 ## Missions
 
-The story has 36 missions from six contacts and pays 200–1,800 XP each, about 630 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Hash power* from Volt is a side mission that opens nothing: extract with a graphics card found in that raid, which the player keeps. Five more side missions belong to one location each: *Ward round* (Hospital), *Stocktaking* (Depot), *Night shift* (Works), *Inspection* (Barracks) and *Going under* (Bunker). Searches and kills count only there (`goal.at`). They pay 500 to 700 XP and 20,000 to 60,000 cr, and *Stocktaking* from Broker also gives one Bunker keycard, the only mission that pays with an item (`gives`). Four of the ten simple daily missions name a location too. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. The golden operator in the base raises the credits of both to 11,000 and 55,000 cr. A finished mission that nobody collected is paid when the list changes.
+The story has 36 missions from six contacts and pays 200–1,800 XP each, about 620 XP on average, plus credits. Each contact except Relay forks into a path with items and a path with raids; either opens the last mission. *Hash power* from Volt is a side mission that opens nothing: extract with a graphics card found in that raid, which the player keeps. Five more side missions belong to one location each: *Ward round* (Hospital), *Stocktaking* (Depot), *Night shift* (Works), *Inspection* (Barracks) and *Going under* (Bunker). Searches and kills count only there (`goal.at`). They pay 500 to 700 XP and 20,000 to 60,000 cr, and *Stocktaking* from Broker also gives one Bunker keycard, the only mission that pays with an item (`gives`). Four of the ten simple daily missions name a location too. *Signal* needs one finished contact, *Black box* two and *Last broadcast* four. Three daily missions pay 250 XP and 10,000 cr each and change at local midnight. Three weekly missions pay 1,000 XP and 50,000 cr each and change on Monday. The golden operator in the base raises the credits of both to 11,000 and 55,000 cr. A finished mission that nobody collected is paid when the list changes.
 
 All open missions move on at once. Kills, first searches of containers, healing and extractions count in raids only, not in TDM or on the firing range, and stay after death. Items are handed in from the stash, a few at a time. The rewards wait until the player collects them. The profile keeps everything in `account.missions`.
 
@@ -391,11 +391,11 @@ The bulk sale in the stash leaves enough parts for the biggest recipe and the ne
 | Sealed crate | `sealedCrate` | 5,000 | supply crates 8%, armory crates 5%, lockers 2% |
 | Military crate | `militaryCrate` | 20,000 | armory crates 2%, supply crates 0.5% |
 | Fuel canister | `fuel` | 6,000 | maintenance crates, 12%; Production bench from 2 Gun oil and Copper wire |
-| Bunker keycard | `keycard` | 20,000 | guards of the Hospital, Works and Depot, 4%, or 8% in the gold zone |
+| Bunker keycard | `keycard` | 20,000 | guards of the Hospital, Works and Depot, 4%, or 8% where the gold zone is |
 
 They sell at full value, but the bulk sale leaves them alone. Opened crates are worth more than sealed ones: about 7,200 cr and 24,000 cr when everything inside is sold. A Military crate always ends with something violet or gold.
 
-**Effect on raids.** Measured before the fuel canister replaced a part of the wire and the CPUs in maintenance crates, about 300 cr more per crate. Simulated with 30,000 rolls per container on the current map (41 containers, barracks safe and tags left out):
+**Effect on raids.** Measured before the fuel canister replaced a part of the wire and the CPUs in maintenance crates, about 300 cr more per crate. Simulated with 30,000 rolls per container on the map of that time (41 containers, barracks safe and tags left out):
 
 | Full map, everything extracted | Before | After |
 |---|---:|---:|
@@ -404,7 +404,7 @@ They sell at full value, but the bulk sale leaves them alone. Opened crates are 
 | Sealed / Military crates | — | 1.13 / 0.18 |
 | Golden keys | 0.09 | 0.09 |
 
-The 13% more is mostly the graphics card, and it gets spent in the base. A successful average raid takes only a part of the map. The CPU chance in supply crates went from 13% to 10% to make room.
+The 13% more is mostly the graphics card, and it gets spent in the base. The current map draws 35 containers and has a gold zone in 35% of the raids. A full clear holds about 151,000 cr of valuables, 0.34 graphics cards and 1.02 Sealed and 0.13 Military crates (30,000 raids, without the safe, opponents and the sealed room). A successful average raid takes only a part of the map. The CPU chance in supply crates went from 13% to 10% to make room.
 
 ## Skills and perks
 
@@ -412,15 +412,15 @@ A skill costs one point, and the ten points of level 50 do not cover all 18. In 
 
 Extra shelf adds 18 stash cells. Volt's perk speeds up crates in [the base](#work). Every operator has 3 pockets under the backpack for single-cell items or stacks, and Big pockets makes it 6. Locksmith keeps one golden key or keycard in four.
 
-**Weight.** An operator moves at full speed up to 18 kg, with Mule up to 22 kg, and the gym adds 2 kg. Every kilogram above takes 1.2% of the speed, at most 20% (`loadPace` in [rules.js](../src/rules.js)). The starting kit weighs about 1.5 kg, a middle one 15 kg and the heaviest with an empty Military pack 22 kg. Empty packs weigh 1, 2.5 and 4.5 kg. Weight counts only in raids, not in TDM or on the range, and bots ignore it.
+**Weight.** An operator moves at full speed up to 18 kg, with Mule up to 22 kg, and the gym adds 2 kg. Every kilogram above takes 1.2% of the speed, at most 20% (`loadPace` in [rules.js](../src/rules.js)). The starting kit weighs about 1 kg, a middle one 15 kg and the heaviest with an empty Military pack 22 kg. Empty packs weigh 1, 2.5 and 4.5 kg. Weight counts only in raids, not in TDM or on the range, and bots ignore it.
 
 ## TDM cards
 
-A card makes one TDM match count. A profile holds at most 3 cards and a new or older profile starts with 3. One card returns every 4 hours, also while the game is closed. The timer runs only below 3 cards, and a clock moved back restarts the wait of 4 hours at most.
+A card makes one TDM match count towards the level. A profile holds at most 3 cards and a new or older profile starts with 3. One card returns every 4 hours, also while the game is closed. The timer runs only below 3 cards, and a clock moved back restarts the wait of 4 hours at most.
 
 - A finished match spends one card. Leaving early spends nothing and gives nothing. Without a card TDM stays playable and gives no XP.
 - XP: 5 per kill for up to 20 kills, plus 50 for a win or 25 for a loss or a draw. The maximum is 150 XP, a little under half of an average raid (335 XP). TDM gives no credits.
-- The first 20 kills of a match with a card count towards weapon skins, each for the gun that made it. Raid kills count without a limit, also in a lost raid. The counters are in `account.kills`. Kills made before the counters existed were not recorded.
+- Every kill of a finished match counts towards weapon skins, with or without a card, each for the gun that made it. Raid kills count without a limit, also in a lost raid. The counters are in `account.kills`. Kills made before the counters existed were not recorded.
 
 Six cards a day, the most that four-hour refills allow, give at most 900 XP. A player who uses three cards a day gets at most 450 XP.
 
@@ -487,6 +487,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-25** — The level of the stash became the level of the base. It asks for rooms and changes the hall, which followed the player level before. The gym and the motorcycle, for a few hours a free part of stash levels 4 and 5, are for sale again with a neon sign and a golden statue, because nothing big was left to buy after level 30.
 - **2026-12-25** — The black market, statistics and stash rows per room arrived. Upgrades of modules ask for different parts, handguard modules for one Microchip instead of two, and guns, drives and documents got a use in the base. Rounds without a magazine from old saves, which the HUD counted but no slot showed, become magazines in the stash.
 - **2026-12-24** — Three skills were replaced after a play test: Mission sense by Scrounger, Appraiser by Mag work and Night shift by Big pockets. Saved trees keep the new ones in the same places. Raids no longer mark containers with mission items; the items carry a dot in the inventory.
+- **2026-12-25** — Fabian wanted more TDM kills for skins. Every kill of a finished match counts now, with or without a card; before, the first 20 with a card did. XP keeps its card and its limit of 20 kills.
 - **2026-12-24** — Handguard modules gave Weapon parts and Microchips a late use. They stay out of random loot, so Barrel's story is the only way to them.
 - **2026-12-24** — Modules started to work. Crates, graphics cards and damaged keys joined the loot. The first drop chances (Sealed crates worth 7,000 cr, more Military crates) raised the valuables of a map by 18%, so both were cut.
 - **2026-12-24** — The base opened and gave the stash a size. Rooms and stash levels are the first large use for credits besides gear.
@@ -495,15 +496,16 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — The bunker holds 6 containers instead of 2, so a raid draws 38 instead of 34. Valuables of a full clear, counted as above with the current loot tables, went from about 154,000 to 169,000 cr. The bunker holds 26,000 cr of them instead of 11,000. Prices and loot tables stayed the same.
 - **2026-12-25** — Fabian asked for a gold zone and for the earnings of the whole map to be balanced again. A raid draws 35 containers instead of 38 (one less in the Works, in the bunker and in the woods). In the gold zone half of the containers hold one more find of their own pool and 20% a prize worth 11,000 to 20,000 cr. In all other containers with finds each valuable is missing with a chance of 30%, except things for the base. A full clear is worth about 153,000 cr, counted as above over 20,000 raids: 154,000 before the bunker, 169,000 with it.
 - **2026-12-25** — The sealed room of the bunker opens with a keycard. Its case holds about 137,000 cr, two fifths of the barracks safe, and one golden key in ten cases. Killing all eight guards who may carry a card gives one in 28% of raids, or in 34 to 37% when the gold zone is at one of their locations. Keys and damaged keys no longer lie in the barracks beside the safe.
+- **2026-12-25** — Fabian wanted the gold zone in some raids only, so 35% of them have one (`goldChance`). Valuables elsewhere are now missing with a chance of 10% instead of 30%, in raids with and without a zone. A full clear, counted as above over 20,000 raids, is worth about 174,000 cr with a zone, 138,000 without and 151,000 on average, against 153,000 before. Killing all eight guards who may carry a card gives one in 28% of the raids without a zone and in 29.5% of all raids, computed from the chances.
 
 Valuables of a location by the zone, without opponents and the sealed room:
 
 | Location | Usual (cr) | As the gold zone (cr) |
 |---|---:|---:|
-| Barracks | 10,000 | 48,000 |
-| Hospital | 12,000 | 52,000 |
-| Works | 41,000 | 95,000 |
-| Depot | 15,000 | 50,000 |
-| Bunker | 16,000 | 51,000 |
+| Barracks | 13,000 | 48,000 |
+| Hospital | 15,000 | 51,000 |
+| Works | 52,000 | 96,000 |
+| Depot | 19,000 | 51,000 |
+| Bunker | 20,000 | 51,000 |
 
 After changing this system, run `node --test test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

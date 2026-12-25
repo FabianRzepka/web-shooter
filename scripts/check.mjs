@@ -470,6 +470,38 @@ try {
   assert.deepEqual(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).kit.vault), ["coin"]);
   await page.click(".vault [data-item=coin]");
   assert.equal(await page.locator(".vault [data-item]").count(), 0);
+  // The case is drawn in two columns. Every size opens the cells in reading order.
+  const small = ["coin", "watch", "keycard", "cpu"];
+  for (const level of [1, 2, 3]) {
+    await page.evaluate((level) => (debugGame.state.account.base.vault = level), level);
+    await page.click("[data-tab=play]");
+    await page.click("[data-tab=stash]");
+    const tiles = await page.locator(".vault > *").evaluateAll((list) => {
+      const [first] = list.map((el) => el.getBoundingClientRect());
+      return list.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [Math.round((r.x - first.x) / r.width), Math.round((r.y - first.y) / r.height), el.classList.contains("locked")];
+      });
+    });
+    const open = [1, 2, 4][level - 1];
+    assert.deepEqual(tiles, [[0, 0], [1, 0], [0, 1], [1, 1]].map((at, k) => [...at, k >= open]));
+  }
+  // The biggest one takes four different things, by the menu and by dragging, and gives them back.
+  await page.evaluate((ids) => debugGame.state.account.stash.unshift(...ids), small);
+  await page.click("[data-tab=play]");
+  await page.click("[data-tab=stash]");
+  for (const [k, id] of small.entries()) {
+    const from = page.locator(".cargo [data-item=" + id + "]").first();
+    if (k % 2) await from.dragTo(page.locator(".vault > *").nth(k));
+    else {
+      await from.click({ button: "right" });
+      await page.click("[data-cmd=vaultIn]");
+    }
+  }
+  assert.deepEqual(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).kit.vault), small);
+  for (const id of small) await page.click(".vault [data-item=" + id + "]");
+  assert.equal(await page.locator(".vault [data-item]").count(), 0);
+  await run(() => (debugGame.state.account.base.vault = 1));
   await run(() => {
     const { stash } = debugGame.state.account;
     // A crate may have left a bandage, and its stack would take another one.
@@ -1326,8 +1358,8 @@ try {
   await click(".lootList .gold[data-item=militaryPack]");
   assert.equal(await bagRows(), 7);
   await page.waitForSelector(".bagGrid [data-cell='41']");
-  // A finished match spends one card and pays experience and weapon kills, for
-  // at most 20 kills.
+  // A finished match spends one card and pays experience for at most 20 kills.
+  // Every kill counts for the skins, also without a card.
   const settled = await run(() => {
     const { account } = debugGame.state;
     account.cards = { count: 1, since: Date.now() };
@@ -1354,17 +1386,33 @@ try {
   });
   assert.equal(settled.xp, 20 * 5 + 50);
   assert.equal(settled.later, settled.xp);
-  assert.equal(settled.spark, 20);
+  assert.equal(settled.spark, 50);
   assert.equal(settled.count, 0);
   assert.match(settled.paid, /\+150 XP/);
   assert.match(settled.free, /No card, no XP/);
   await click('[data-act="leaveMatch"]');
+  // An own loadout: build it, change a part, go back with Escape and play it.
+  await click("#tdm");
+  await click('[data-act="editLoadout"][data-i="0"]');
+  await click('[data-act="setLoadout"][data-gun="2"]');
+  await click('[data-act="setLoadout"][data-id="quickBolt"]');
+  await snap("loadout-editor");
+  await page.keyboard.press("Escape");
+  await snap("classes");
+  await click('[data-act="pickClass"][data-i="4"]');
+  const own = await run(() => {
+    const { p, bots } = debugGame.state;
+    return { gun: p.index, bolt: p.mods[2].bolt, bots: bots.map((b) => b.weaponIndex) };
+  });
+  assert.deepEqual([own.gun, own.bolt], [2, "quickBolt"]);
+  assert.equal(own.bots.length, 15);
+  assert.ok(new Set(own.bots).size >= 3);
   // Sprint beside the freight stairs and alternate jump bindings on descent.
   const hop = await run(() => {
     debugGame.startMatch(0, "respawn");
     const { pos, jump, velocity, bots } = debugGame.state;
     for (const bot of bots) bot.wait = 999;
-    pos.set(-9, 0, 21);
+    pos.set(-11, 0, 21);
     debugGame.look(0, 0);
     const key = (code, down) => window.dispatchEvent(
       new KeyboardEvent(down ? "keydown" : "keyup", { code, shiftKey: true }),
