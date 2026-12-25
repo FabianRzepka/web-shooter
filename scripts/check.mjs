@@ -1215,6 +1215,8 @@ try {
       q = b.root.position;
     b.worn.helmet = "helmetHP15";
     q.set(1, 0, 23);
+    // A crouched guard would duck under the bullet.
+    b.duck = b.duckTime = 0;
     b.wait = 10;
     state.shots.push({
       position: q.clone().add({ x: 0, y: 1.62, z: 0.7 }),

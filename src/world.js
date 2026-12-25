@@ -14,6 +14,8 @@ import { dropSpots } from "./airdrop.js";
 import { crateSize } from "./airdropScene.js";
 import { bunkerWalls, corridor, drawSealed, east, front, indoors, onRoof } from "./bunkerPlan.js";
 import { crateRows } from "./crates.js";
+import { setMood, skyUniforms } from "./mood.js";
+import { hospitalLamps } from "./hospitalLamps.js";
 import { skyShader, cloudTexture, boulder, ridges } from "./landscape.js";
 import * as T from "three";
 import {
@@ -296,7 +298,7 @@ export async function createWorld(scene, loading) {
       depthWrite: false,
       vertexShader:
         "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      uniforms: { clouds: { value: cloudTexture() } },
+      uniforms: { ...skyUniforms, clouds: { value: cloudTexture() } },
       fragmentShader: skyShader,
     }),
     0,
@@ -305,29 +307,20 @@ export async function createWorld(scene, loading) {
   );
   sky.castShadow = false;
   sky.renderOrder = 10;
-  scene.fog = new T.FogExp2(0xb8bcb4, 0.0088);
-  const hemi = new T.HemisphereLight(0xc0dfff, 0xffd7b6, 1.53);
+  // mood.js holds the colours and the direction of all of these.
+  scene.fog = new T.FogExp2();
+  const hemi = new T.HemisphereLight();
   scene.add(hemi);
-  const sun = new T.DirectionalLight(0xffe3be, 3.64);
-  sun.position.set(-61, 69, -50).multiplyScalar(1.42);
+  const sun = new T.DirectionalLight();
   sun.castShadow = true;
-  Object.assign(sun.shadow.camera, {
-    left: -180,
-    right: 180,
-    top: 128,
-    bottom: -128,
-    near: 0.1,
-    far: 292,
-  });
-  sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.00014;
-  sun.shadow.normalBias = 0.018;
   sun.shadow.radius = 1.45;
   scene.add(sun);
-  const fill = new T.DirectionalLight(0xe3f5ff, 0.86);
+  const fill = new T.DirectionalLight();
   fill.position.set(4, 2, 3);
   scene.add(fill);
+  const lights = { sun, hemi, fill };
+  setMood("dusk", scene, lights);
   function label(text, x, y, z, w, h, bg = "#24353a", fg = "#fff3ce") {
     const can = document.createElement("canvas");
     const scale = text.length > 10 ? 2 : 1;
@@ -740,6 +733,7 @@ export async function createWorld(scene, loading) {
   await loading(40, "Building the outpost…");
   const vault = structures(scene, stat, { block, shadow, label });
   outskirts(stat, { shadow, block, label });
+  hospitalLamps(scene, stat);
   // Observation post, antenna and windsock.
   function watch(x, z) {
     const dark = 0x424454;
@@ -1161,6 +1155,7 @@ export async function createWorld(scene, loading) {
     trees,
     sky,
     sun,
+    lights,
     vault,
     bunker,
     animateFlares: gates.animate,

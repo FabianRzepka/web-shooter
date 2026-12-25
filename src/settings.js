@@ -3,7 +3,12 @@ const sections = {
     ["fov", "Field of view", 80, 75, 95, 1, "°"],
     ["quality", "Render scale", 1, [0.65, 0.82, 1, 1.25], ["65%", "82%", "100%", "125%"]],
     ["shadows", "Shadow quality", "Auto", ["Auto", "Low", "High", "Ultra"]],
+    ["farShadows", "Character shadows", "Far", ["Far", "Near"]],
     ["effects", "Screen effects", "Auto", ["Auto", "On", "Off"]],
+    ["film", "Cinematic look", true],
+    ["glow", "Lamp glow", true],
+    ["rays", "Sun rays", "Soft", ["Off", "Soft", "Strong"]],
+    ["brightness", "Brightness", 100, 80, 140, 5, "%"],
   ],
   Controls: [
     ["sensitivity", "Mouse speed", 1, 0.2, 2, 0.05, "×"],
