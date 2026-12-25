@@ -1,3 +1,4 @@
+import { restHiddenParts } from "./detail.js";
 import { fieldCare } from "./fieldCare.js";
 import { knifeModel } from "./knife.js";
 import { fabricNormals, indexOperator } from "./operatorBuffers.js";
@@ -491,7 +492,13 @@ export function hero(world, isBot = false, botGuns = [0]) {
   if (isBot) torso = patrolBody(body, pelvis, chest, head, arms, legs);
   const hold = group(chest),
     guns = isBot ? [] : weapons.map((_, i) => rifle(hold, i));
-  if (isBot) for (const i of botGuns) guns[i] = rifle(hold, i);
+  if (isBot)
+    for (const i of botGuns) {
+      guns[i] = rifle(hold, i);
+      // A fighter carries the guns of every class with all their parts, but
+      // shows one. The others must not cost anything in a match.
+      restHiddenParts(guns[i].root);
+    }
   let pistol = false,
     activeGun = null,
     unarmed = false,

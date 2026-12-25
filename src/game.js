@@ -497,6 +497,9 @@ let entry = Math.random,
   way = drawExit();
 for (const b of [...guards, ...squad]) {
   b.detail = operatorDetail(b.root);
+  // Build the distant shapes now. Otherwise the first fighters that walk away
+  // stall the match for 10 to 20 ms each.
+  for (const far of [30, 60, 0]) b.detail(far * far, 1);
   b.loose = new T.Group();
   b.loose.visible = false;
   scene.add(b.loose);
