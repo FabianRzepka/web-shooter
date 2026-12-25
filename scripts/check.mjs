@@ -1157,7 +1157,7 @@ try {
   await click("#storage");
   await click(".lootList [data-item=scout]");
   await page.mouse.move(10, 10);
-  const bagRows = () => page.locator(".bagGrid").evaluate(
+  const bagRows = () => page.locator(".bagGrid[data-drop=bag]").evaluate(
     (grid) => getComputedStyle(grid).gridTemplateRows.split(" ").length,
   );
   assert.equal(await bagRows(), 2);
