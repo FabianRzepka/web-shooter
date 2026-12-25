@@ -221,6 +221,45 @@ function releaseRidgeParts(profile) {
   if (Array.isArray(profile.stash))
     profile.stash.push(...freed.filter((id) => Object.hasOwn(items, id)));
 }
+// Another build of the game can save things that this one does not know, because
+// every offline file shares one save. They wait in `profile.aside` until a build
+// that knows them reads the profile, and never stop the game from loading.
+function setAside(profile) {
+  const { kit } = profile,
+    known = (id) => typeof id === "string" && Object.hasOwn(items, id),
+    waiting = Array.isArray(profile.aside) ? profile.aside : [],
+    aside = [];
+  const sift = (list) =>
+    list.filter((id) => {
+      if (known(id)) return true;
+      if (typeof id === "string") aside.push(id);
+      return false;
+    });
+  profile.stash = [...sift(profile.stash), ...sift(waiting)];
+  for (const key of ["bag", "pockets", "mags", "vault"])
+    if (Array.isArray(kit[key])) kit[key] = sift(kit[key]);
+  for (const cells of [profile.stashCells, kit.cells])
+    if (Array.isArray(cells))
+      cells.forEach((id, i) => {
+        if (id && !known(id)) cells[i] = null;
+      });
+  for (const slots of [kit.worn, ...(Array.isArray(kit.mods) ? kit.mods : [])])
+    for (const [slot, id] of Object.entries(slots ?? {}))
+      if (id && !sift([id]).length) delete slots[slot];
+  if (Array.isArray(kit.quickSlots)) {
+    for (const id of new Set(kit.quickSlots))
+      if (!known(id) && Number.isInteger(kit[id])) {
+        aside.push(...Array(Math.max(0, Math.min(99, kit[id]))).fill(id));
+        delete kit[id];
+      }
+    // Every slot of this build once, in the order of the player.
+    kit.quickSlots = [
+      ...new Set([...kit.quickSlots.filter((id) => quickItems.includes(id)), ...quickItems]),
+    ];
+  }
+  if (aside.length) profile.aside = aside;
+  else delete profile.aside;
+}
 export function readProfile(storage) {
   const saved = storage.getItem(profileKey);
   if (!saved) {
@@ -270,13 +309,9 @@ export function readProfile(storage) {
       });
   if (result.kit?.worn?.vest)
     result.kit.worn.vest = restoreVest(result.kit.worn.vest);
-  if (
-    !Array.isArray(result.stash) ||
-    !result.stash.every((id) => Object.hasOwn(items, id)) ||
-    !Number.isFinite(result.credits) ||
-    !result.kit
-  )
+  if (!Array.isArray(result.stash) || !Number.isFinite(result.credits) || !result.kit)
     throw new Error("Invalid profile");
+  setAside(result);
   if (!result.economyVersion) {
     result.credits = Math.round(result.credits * economyScale);
     result.economyVersion = 2;
@@ -371,11 +406,6 @@ export function readProfile(storage) {
     }
   // Quick-use slots used to hold any amount. Move the surplus to the stash.
   fitQuick(kit, result.stash, perksOf(result));
-  // The grenade came later and takes the last slot.
-  if (Array.isArray(kit.quickSlots))
-    kit.quickSlots = [
-      ...new Set([...kit.quickSlots.filter((id) => quickItems.includes(id)), ...quickItems]),
-    ];
   if (Array.isArray(result.stashCells))
     positions.set(result.stash, result.stashCells);
   setColumns(result.stash, STASH_COLUMNS);
