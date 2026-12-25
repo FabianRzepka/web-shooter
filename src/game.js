@@ -291,7 +291,7 @@ import {
 import { lensState, stepLens, showLens, turnZoom } from "./lens.js";
 import { boom, hipFov, lookState, stepLook, turnLook, viewFov } from "./view.js";
 import { breathState, stepBreath } from "./breath.js";
-import { $, gear, resizeHud, mapDraw, icon, useSlotArt } from "./hud.js";
+import { $, gear, resizeHud, mapDraw, icon, useSlotArt, useSlotPaint } from "./hud.js";
 
 import { inventory, bindInventory, magLists } from "./inventory.js";
 import { studio } from "./inspect.js";
@@ -5142,6 +5142,7 @@ wardrobe = wardrobePanel({
     ),
 });
 useSlotArt(thumbnailArt.hud);
+useSlotPaint(paintItems);
 reset();
 await loading(88, "Compiling shaders…");
 cameraStep();

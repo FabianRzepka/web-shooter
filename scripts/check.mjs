@@ -360,7 +360,7 @@ try {
     const { account } = debugGame.state;
     account.base.stash = 3;
     account.credits += 40000;
-    account.stash.push("wire", "wire", "wire", "cpu");
+    account.stash.push("wire", "wire", "wire", "cpu", "cpu", "gear", "gear");
   });
   await page.click("[data-tab=play]");
   await page.click("[data-tab=base]");

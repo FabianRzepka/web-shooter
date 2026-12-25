@@ -73,7 +73,7 @@ import {
   weapon,
   loadout,
 } from "./rules.js";
-import { $, icon, quickIcon, plateMeter, weaponArt } from "./hud.js";
+import { $, icon, plateMeter, weaponArt } from "./hud.js";
 
 function conditionMeters(data) {
   return (data.plates ? plateMeter(data) : "") + meter(data.durability);
@@ -629,7 +629,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
   const quick = p.quickSlots
     .map(
       (id, i) =>
-        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""} title="${items[id].name} · Right-click to change"><i>${quickIcon(id)}</i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p, id)}</b></button>`,
+        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : 'data-product="' + id + '"'} title="${items[id].name} · Right-click to change"><i></i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p, id)}</b></button>`,
     )
     .join("");
   const title = base

@@ -75,10 +75,6 @@ const shapes = {
     '<g transform="rotate(-45 16 16)"><rect x="1" y="9" width="30" height="14" rx="6" fill="#ffe1b3"/><rect x="10" y="10" width="12" height="12" rx="2" fill="#fff"/><path fill="#dc4141" d="M15 12h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></g>',
   frag: '<path fill-rule="evenodd" d="M12 2H20V5H26V8L23 9V17H20V8H12ZM16 10A10 10 0 1 1 15.9 10ZM10 18V20H22V18ZM10 23V25H22V23Z"/>',
   can: '<path fill-rule="evenodd" d="M10 1H22V4L25 7V26L22 31H10L7 26V7L10 4ZM17 9L11 19H15L14 26 21 15H17Z"/>',
-  pills:
-    '<path fill="#f5f1e6" d="M8 2H24V9H8Z"/><path fill="#ee9a3a" d="M6 11H26V31H6Z"/><path fill="#f5f1e6" d="M9 15H23V26H9Z"/><path fill="#dc4141" d="M14.500 16.500h3v2.500h2.500v3h-2.500v2.500h-3v-2.500h-2.500v-3h2.500z"/>',
-  surgical:
-    '<rect x="1" y="8" width="30" height="21" rx="4" fill="#9a6cf0"/><path d="M9 9V4H23V9H20V7H12V9ZM13 11H19V15H23V21H19V25H13V21H9V15H13Z"/>',
   repair:
     '<path fill="#ffc15a" d="M2 25l13-13a9 9 0 0 1 11-11l-6 6 5 5 6-6a9 9 0 0 1-11 11L7 30z"/><circle cx="7" cy="25" r="2" fill="#343742"/>',
   med: '<rect x="1" y="8" width="30" height="21" rx="4" fill="#ff5750"/><path d="M9 9V4H23V9H20V7H12V9ZM13 11H19V15H23V21H19V25H13V21H9V15H13Z"/>',
@@ -125,9 +121,6 @@ const shapes = {
   bullion:
     '<path d="M2 23l4-9h13l-4 9zm16-9 4-5h6l-6 5zm0 9 5-7 6-5 2 6-9 6zM7 12l6-5h8l-5 5z"/>',
 };
-// The treatments share a sign in the lists. Quick slots need to tell them apart.
-export const quickIcon = (id) =>
-  icon({ antibiotics: "pills", surgicalKit: "surgical" }[id] ?? items[id].icon);
 export function icon(name) {
   return (
     '<svg aria-hidden="true" viewBox="0 0 ' +
@@ -287,22 +280,27 @@ export function gear(p, supply, fragOut = false) {
       (active === 2 ? " active" : "") +
       '" title="' +
       (knife?.name ?? "Fists") +
-      '"><span>3</span>' +
-      icon(knife?.icon ?? "fist") +
+      '"' +
+      (knife ? ' data-product="' + p.worn.melee + '"' : "") +
+      '><span>3</span>' +
+      (knife ? "<i></i>" : icon("fist")) +
       "</div>",
     ...(looseFrags ? [...quickItems, "frag"] : quickItems).map(
       (id, i) =>
         '<div class="slot' +
         (id === "frag" && fragOut ? " active" : "") +
+        ((id === "frag" ? p.frag || looseFrags : p[id]) ? "" : " spent") +
+        '" data-product="' +
+        id +
         '"><span>' +
         (id === "frag" ? "G" : i + quickKey) +
-        "</span>" +
-        quickIcon(id) +
+        "</span><i></i>" +
         "<b>" +
         (id === "frag" ? p.frag || looseFrags : p[id]) +
         "</b></div>",
     ),
   ].join("");
+  slotPaint?.($("slots"));
 }
 
 // The name shows for a moment after a swap, then leaves only the numbers.
@@ -316,6 +314,12 @@ function nameGun(name) {
   nameTimer = setTimeout(() => label.classList.remove("fresh"), 2200);
 }
 
+// Quick slots show the same pictures as the inventory. game.js brings the painter.
+let slotPaint = null;
+export function useSlotPaint(paint) {
+  slotPaint = paint;
+  $("slots").dataset.key = "";
+}
 // The white base and its mounted parts share a projection, independent of skins.
 let slotArt = null;
 export function useSlotArt(images) {
