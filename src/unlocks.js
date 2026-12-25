@@ -28,7 +28,7 @@ const main = [
   ].map((id) => item(1, id)),
   item(2, "knife"),
   item(3, "badger", "badgerMag"),
-  item(4, "repair", "frag"),
+  item(4, "repair"),
   look(5, "outfit", "Night Watch"),
   item(6, "angle"),
   item(7, "spark", "energy"),

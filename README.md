@@ -56,7 +56,7 @@ Your profile is local to this browser and origin. Credits from earlier builds ar
 | 2 | Select the pistol, or fists when no pistol is equipped |
 | 3 | Put the weapon away and fight with fists, or with the combat knife when one is equipped. Press again to bring the same weapon back. |
 | 4, 5, 6 | Use medkit, plate or bandage. Drag supplies to rearrange these slots. Press X to cancel. |
-| G, 7 | Throw a frag grenade |
+| G, 7 | Take out a frag grenade. Hold the left mouse button to draw the arm back and let go to throw, or just click. The right one changes between a far and a near throw. G again, 1, 2 or 3 put it away unused. |
 | R | Reload |
 | M | Open or close the raid map. The raid pauses while the map is open. |
 | E, Tab | Search a container, open or close inventory |
@@ -77,7 +77,7 @@ Mouse lock allows continuous rotation. If the browser blocks it, move the cursor
 - A combat knife goes into its own slot beside quick use and replaces the fists: 55 damage instead of 30, a reach of 1.75 m instead of 1.52 m and 0.6 seconds between attacks. Two hits to the torso stop a target without a vest. Buy it in the shop or look in lockers, armory crates and supply crates.
 - A medkit restores up to 50 health in 3 seconds. One plate fills one slot in 2 seconds. Movement slows to 25% while using supplies. Items are consumed only on completion. Cancel with X, the same shortcut, sprint, jump, aim, fire, reload, switching weapons or opening the inventory. Using an item directly from a chest requires staying near it.
 
-- A frag grenade explodes 2.6 seconds after the throw, kills within about 3 m and hurts up to 7 m away, the thrower too. A quick slot holds two. Bots run from it. The firing range has no limit on grenades.
+- A frag grenade is drawn first and thrown when you let go of the button. The far throw goes overhand, the near one from below and less than half as far. A dotted arc shows its way and a ring the place where it ends. It explodes 2.6 seconds after it leaves the hand, kills within about 3 m and hurts up to 7 m away, the thrower too. A quick slot holds two. Bots run from it. It is a rare find in raids: in the barracks safe, the sealed room of the bunker, supply drops and, seldom, armory crates or the packs of rivals. The firing range has no limit on grenades. Team deathmatch has none.
 - An energy drink takes 1.6 seconds and gives 40 more stamina with 50% faster recovery for 90 seconds. Find one in most containers or make two from Antibiotics in the base.
 - The Extended mag holds 45 rounds for the Spark and the Ember, with 20% longer reloads and 10% slower aiming while it is loaded. R takes the magazine with the most rounds. Click another magazine in the inventory to choose it. **Unload** on the weapon card takes the magazine out.
 - One raid in five has a supply drop about halfway through. Violet smoke and the map show where the crate lands.

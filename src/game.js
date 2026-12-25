@@ -140,12 +140,28 @@ import { aimedShot, advance, zoneDamage } from "./flight.js";
 import {
   blastNoise,
   blastPower,
+  committed,
+  drawHand,
+  emptyHand,
+  fragLeft,
+  fragPlace,
   fuse,
+  newFrag,
+  newHand,
+  newPath,
   reach as blastReach,
   stepFrag,
+  aiming,
+  handShare,
+  pressHand,
+  releaseHand,
+  stepHand,
+  stowHand,
+  switchHand,
   throwFrag,
-  windup,
+  tracePath,
 } from "./frag.js";
+import { throwArc } from "./throwArc.js";
 import { valuableModel } from "./valuables.js";
 import { planDrop, dropSpots, tickDrop } from "./airdrop.js";
 import { airdropScene } from "./airdropScene.js";
@@ -1065,11 +1081,11 @@ function reset() {
     s.life = 0;
     s.mesh.visible = false;
   }
-  actor.dress(p);
+  wearKit();
   actor.resetShot();
   actor.animate(0, gait, { pitch });
   $("feedback").textContent = $("action").textContent = "";
-  gear(p, supply);
+  gear(p, supply, fragOut());
 }
 function angle(a) {
   return Math.atan2(Math.sin(a), Math.cos(a));
@@ -1333,7 +1349,7 @@ function trace(a, vec, limit = 150, shooter = null) {
   return { dist, bot, zone, contact: dist < limit || ground <= limit };
 }
 function obstructed() {
-  if (p.index === FISTS) return false;
+  if (p.index === FISTS || fragOut()) return false;
   actor.tip.getWorldPosition(origin);
   shoulderPoint.copy(pos);
   shoulderPoint.y += 1.325 - 0.38 * stance.crouch;
@@ -1439,7 +1455,7 @@ function hud() {
       " s";
   const blocked = !supply && reload <= 0 && fx.swap <= 0 && obstructed();
   $("blocked").hidden = !blocked;
-  showMagazine(p, reload);
+  showMagazine(p, reload, fragOut());
   // Keep the last sight while it lowers, also after a weapon swap.
   if (hasLens()) lensFixed = p.index === 2;
   showLens($("lens"), lens, {
@@ -1456,8 +1472,9 @@ function hud() {
   }
   $("waypoint").hidden ||= scoped;
   $("hud").classList.toggle("scoped", scoped);
+  $("hud").classList.toggle("lobbing", fragOut());
   $("reticle").className =
-    p.index === FISTS ? "hands" : ads > 0.7 ? "aimed" : "";
+    p.index === FISTS || fragOut() ? "hands" : ads > 0.7 ? "aimed" : "";
   const projection =
     innerHeight /
     (2 *
@@ -1503,6 +1520,12 @@ function hud() {
       Math.max(0, 4 - p.escape).toFixed(1) +
       " s<br>Stay by the flare";
   else if (supply || reload > 0 || scoped) prompt = "";
+  else if (fragOut())
+    prompt = !aiming(grip)
+      ? ""
+      : "<b>" + (grip.near ? "NEAR" : "FAR") + " THROW</b> · <kbd>LMB</kbd> " +
+        (grip.phase === "pull" && grip.pressed ? "Let go" : "Hold, let go") +
+        " · <kbd>RMB</kbd> " + (grip.near ? "Far" : "Near") + " · <kbd>G</kbd> Put away";
   else if (near === safe && safe.phase !== "open")
     prompt =
       safe.phase === "opening"
@@ -1539,7 +1562,7 @@ function hud() {
   else if (!p.ammo[p.index])
     prompt = spare(p) ? "<kbd>R</kbd>" : "Out of ammo • Switch weapon or <kbd>3</kbd> Fists";
   if ($("action").innerHTML !== prompt) $("action").innerHTML = prompt;
-  if (frame % 4 === 0) gear(p, supply);
+  if (frame % 4 === 0) gear(p, supply, fragOut());
 }
 function animate(ms) {
   if (mode === "menu" || mode === "base") {
@@ -1580,6 +1603,7 @@ function animate(ms) {
     countXP(dt);
     if (match?.downed) matchCamera(dt);
     else cameraStep();
+    previewThrow();
     lensStep(dt);
     sightRay(aimDirection);
     // Ease visual aim across abrupt depth changes at doorways. Projectiles
@@ -1611,9 +1635,10 @@ function animate(ms) {
         dt,
         crouch: stance.crouch,
         side: stance.shoulder,
-        swap: Math.sin((pi * fx.swap) / (0.29 * perk(p, "swap"))),
+        swap: gunDip(),
         aimPoint: focusPoint,
         supply,
+        grenade: fragOut() ? grip : null,
       });
     // The detail distances were tuned at a vertical angle of 56 degrees.
     const zoom = Math.max(1, 56 / camera.fov);
@@ -1760,13 +1785,19 @@ function message(text, duration = 1.5) {
 // The gun the hands key returns to.
 let lastGun = null;
 function changeGun(i) {
-  if (i == null) return notify("Primary slot empty");
-  if (p.index === i) return;
+  if (throwing()) return;
+  if (i == null) {
+    stowFrag();
+    return notify("Primary slot empty");
+  }
+  if (p.index === i) return stowFrag();
   if (p.index !== FISTS) lastGun = p.index;
+  if (fragOut()) return stowFrag(i);
   p.index = i;
   weaponChanged();
 }
 function weaponChanged() {
+  dropHand();
   if (practice) showRangeGun(p.index);
   aim = false;
   fx.lag = fx.recoil = fx.rise = fx.tap = fx.yaw = fx.hold = 0;
@@ -1785,19 +1816,39 @@ function weaponChanged() {
   fx.swap = 0.29 * swap;
   shotQueued = 0;
   trigger = false;
-  actor.dress(p);
+  wearKit();
   soundEffect("latch", 0.32, 0, 0.84);
-  gear(p, supply);
+  gear(p, supply, fragOut());
 }
 // Grenades in the air and the blasts that fade out.
 const frags = [];
-let toss = 0;
-const throwing = () => toss > 0;
-const firstFrag = { made: null };
+// The hand with a grenade that is not thrown yet, the gun that comes after it
+// and the preview of its way.
+const grip = newHand();
+let nextGun = null,
+  // The gun rises from below after a grenade instead of dipping first.
+  rising = false;
+const fragOut = () => grip.phase !== "";
+const throwing = () => committed(grip);
+const throwPath = newPath();
+const arc = throwArc(scene, throwPath);
+const wearKit = () => actor.dress(p, fragOut() && grip.phase !== "away");
+// How far the gun is down.
+function gunDip() {
+  if (grip.phase === "away") return Math.sin((pi / 2) * handShare(grip));
+  const left = fx.swap / (0.29 * perk(p, "swap"));
+  if (left <= 0) rising = false;
+  return Math.sin(rising ? (pi / 2) * left : pi * left);
+}
+// Hidden in the scene from the start, so that its shader is ready before the
+// first throw.
+const flyingFrag = valuableModel("frag");
+flyingFrag.scale.setScalar(0.125);
+flyingFrag.visible = false;
+scene.add(flyingFrag);
 function fragModel() {
-  firstFrag.made ??= valuableModel("frag");
-  const model = firstFrag.made.clone();
-  model.scale.setScalar(0.13);
+  const model = flyingFrag.clone();
+  model.visible = true;
   scene.add(model);
   return model;
 }
@@ -1815,55 +1866,96 @@ scene.add(fireball);
 let blastAge = 9;
 function clearFrags() {
   for (const f of frags.splice(0)) scene.remove(f.model);
-  toss = 0;
+  dropHand();
   blastAge = 9;
   fireball.visible = dust.visible = false;
 }
+// Take the grenade out. The same key puts it back.
 function readyFrag() {
   if (match || mode !== "play" || throwing() || p.hp <= 0) return;
+  if (fragOut()) return stowFrag();
   if (!practice && !p.frag) return message("No grenades", 0.9);
-  if (supply) cancelSupply();
-  if (reload > 0 || bolt > 0) return;
-  toss = windup;
-  trigger = false;
-  shotQueued = 0;
-  // The gun dips out of the way of the arm.
-  fx.swap = 0.29 * perk(p, "swap");
+  if (supply) return notify("Finish the treatment first");
+  if (reload > 0) return notify("Finish reloading first");
+  nextGun = p.index;
+  drawHand(grip, perk(p, "swap"), p.index === FISTS);
+  // A bolt that was not worked yet waits until the gun is back.
+  aim = trigger = flashPending = false;
+  bolt = shotQueued = fx.flash = 0;
+  wearKit();
   soundEffect("latch", 0.3, 0, 1.7);
+  gear(p, supply, true);
+}
+// Back to a gun without using the grenade up.
+function stowFrag(i = nextGun) {
+  if (!fragOut() || throwing()) return;
+  nextGun = i;
+  arc.hide();
+  // The gun has not left the hands yet.
+  if (grip.phase === "away") gunBack();
+  else if (stowHand(grip)) soundEffect("latch", 0.2, 0, 1.5);
+}
+function gunBack() {
+  p.index = nextGun;
+  if (practice && arms[nextGun]) p[gunSlot(nextGun)] = nextGun;
+  weaponChanged();
+  rising = true;
+}
+function dropHand() {
+  emptyHand(grip);
+  arc.hide();
 }
 const freeWay = (at, way, length) =>
   Math.min(
     wallDistance(at, way, length),
     way.y < 0 ? Math.max(0, at.y - groundAt(at)) : Infinity,
   );
+// The throw and its preview start here, so both take the same way.
+const throwBase = new V(),
+  throwSide = new V(),
+  throwWay = new V(),
+  throwPush = new V(),
+  sketch = newFrag();
+function launch(frag) {
+  const { near, point: from } = grip;
+  throwBase.copy(pos);
+  throwBase.y += near ? 0.98 - 0.24 * stance.crouch : 1.6 - 0.4 * stance.crouch;
+  // The hand at arm's length, or closer before a wall.
+  throwSide.copy(front).multiplyScalar(0.44).addScaledVector(right, 0.2 * (Math.sign(stance.side) || 1));
+  const length = throwSide.length(),
+    room = wallDistance(throwBase, throwSide.divideScalar(length), length + 0.12);
+  from.copy(throwBase).addScaledVector(throwSide, Math.max(0, Math.min(length, room - 0.12)));
+  return throwFrag(from, sightRay(throwWay), throwPush.copy(velocity).multiplyScalar(0.5), frag, near);
+}
+function previewThrow() {
+  // The arm follows through from the place of the release.
+  if (grip.phase === "follow") launch(sketch);
+  if (!aiming(grip) && grip.phase !== "swing") return arc.hide();
+  tracePath(throwPath, launch(sketch), freeWay);
+  arc.show(camera.position);
+}
 function releaseFrag() {
   if (!practice) p.frag--;
-  const from = pos.clone();
-  from.y += 1.62 - 0.4 * stance.crouch;
-  const hand = right.clone().multiplyScalar(0.28 * stance.side);
-  const side = hand.length();
-  if (wallDistance(from, hand.clone().normalize(), side + 0.1) > side + 0.09)
-    from.add(hand);
-  const f = throwFrag(from, sightRay(new V()));
-  f.velocity.addScaledVector(velocity, 0.5);
+  cameraStep();
+  const f = launch(newFrag());
   f.model = fragModel();
+  actor.frag.getWorldQuaternion(f.model.quaternion);
+  f.model.position.copy(f.position);
   frags.push(f);
+  arc.hide();
   soundEffect("whiz", 0.2, 0, 0.6);
-  gear(p, supply);
+  gear(p, supply, true);
 }
 function stepFrags(dt) {
-  if (toss > 0) {
-    toss -= dt;
-    if (toss <= 0) {
-      toss = 0;
-      cool = Math.max(cool, 0.25);
-      releaseFrag();
-    }
-  }
+  const event = stepHand(grip, dt);
+  if (event === "drawn") wearKit();
+  if (event === "pin") soundEffect("latch", 0.16, 0, 2.4);
+  if (event === "release") releaseFrag();
+  if (event === "empty") gunBack();
   for (let i = frags.length; i--; ) {
     const f = frags[i];
     const done = stepFrag(f, dt, freeWay);
-    f.model.position.copy(f.position);
+    fragPlace(f, f.model.position);
     f.model.rotation.x += dt * f.velocity.length();
     f.model.rotation.z += dt * f.velocity.length() * 0.6;
     if (f.bounce > 1.5) {
@@ -1871,7 +1963,7 @@ function stepFrags(dt) {
       soundEffect("latch", Math.min(0.4, f.bounce * 0.05) / (1 + gap * 0.1), 0, 1.9);
     }
     // Whoever sees it land beside them runs, after a moment to react.
-    if (!practice && f.left < fuse - 0.7)
+    if (!practice && fragLeft(f) < fuse - 0.7)
       for (const b of bots) {
         if (b.hp <= 0 || f.seen?.has(b)) continue;
         if (b.root.position.distanceTo(f.position) > blastReach) continue;
@@ -2012,7 +2104,7 @@ function dropOnGround(dropped) {
 }
 function recharge() {
   if (p.index === FISTS) return;
-  if (reload > 0 || throwing() || !canReload(p)) return;
+  if (reload > 0 || fragOut() || !canReload(p)) return;
   reload = weapon(p.index, p.mods, p.loaded).load;
   bolt = 0;
   for (const b of bots)
@@ -2023,7 +2115,7 @@ function recharge() {
 function attack() {
   if (match?.downed || match?.phase === "intro") return;
   const gun = weapon(p.index, p.mods, p.loaded);
-  if (supply || throwing() || cool > 0 || reload > 0 || bolt > 0) return;
+  if (supply || fragOut() || cool > 0 || reload > 0 || bolt > 0) return;
   if (p.index !== FISTS && gait.carry > 0) return;
   if (p.index === FISTS) {
     const blow = melee(p);
@@ -2099,7 +2191,7 @@ function attack() {
     .add(camera.position);
   shots.push(aimedShot(p.index, origin, destination, gun.power, gun));
   if (!practice) stats.shots++;
-  gear(p, supply);
+  gear(p, supply, fragOut());
 }
 function updateShots(dt) {
   for (let i = shots.length - 1; i >= 0; i--) {
@@ -2231,7 +2323,7 @@ function updateShots(dt) {
       shot.by,
     );
   }
-  gear(p, supply);
+  gear(p, supply, fragOut());
 }
 const hitMarker = $("hit");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -2300,14 +2392,14 @@ function hurtPlayer(zone, dir, type, by, distance = 0, at = null, power = null) 
     guarded ? (head ? "#ffbe3f8f" : "#55bde489") : "#d82412b0",
   );
   if (result.broken) {
-    actor.dress(p);
+    wearKit();
     crack(result.slot, true);
     soundEffect("ownBreak", 1.04, 0, result.slot === "helmet" ? 1 : 0.8);
   } else if (guarded) soundEffect("ping", 0.29, 0, head ? 1.1 : 0.8);
   else soundEffect("hurt", 0.29);
   red = guarded ? 0.63 : 0.9;
   pressure(pin, 0, 1, 0.7);
-  gear(p, supply);
+  gear(p, supply, fragOut());
 }
 function damageBot(
   bot,
@@ -2425,7 +2517,7 @@ function damageBot(
     });
     if (credited) p.kills++;
   }
-  gear(p, supply);
+  gear(p, supply, fragOut());
 }
 function botEffects(b, dt) {
   if (b.loose.visible && b.loose.position.y > groundAt(b.loose.position) + 0.085) {
@@ -2621,7 +2713,8 @@ function step(dt) {
   if (keys.has("ArrowUp")) pitch = clamp(pitch + dt, -1.05, 0.894);
   if (keys.has("ArrowDown")) pitch = clamp(pitch - dt, -1.05, 0.894);
   updateStance(stance, dt, jump.grounded);
-  const engaging = aim || trigger || shotQueued > 0 || fx.ready > 0;
+  const engaging = aim || trigger || shotQueued > 0 || fx.ready > 0 || throwing() || grip.phase === "pull";
+  const handed = p.index === FISTS || fragOut();
   const wantsSprint =
     jump.grounded &&
     !stance.low &&
@@ -2643,7 +2736,7 @@ function step(dt) {
     gait,
     dt,
     sprint && gait.speed > 2.8,
-    engaging && p.index !== FISTS,
+    engaging && !handed,
     held.raise ?? 1,
   );
   // Changing the magazine of a bolt rifle takes the eye off the scope.
@@ -2669,7 +2762,7 @@ function step(dt) {
         ? 2.77
         : sprint
           ? 6.45
-          : engaging && p.index !== FISTS
+          : engaging && !handed
             ? 3.25
             : 4.13;
   const target = new V(
@@ -2794,7 +2887,7 @@ function step(dt) {
     if (!reload) {
       const dropped = [];
       reloadMagazine(p, dropped);
-      actor.dress(p);
+      wearKit();
       if (dropped.length && !practice) {
         dropOnGround(dropped);
         notify("Backpack full · magazine dropped");
@@ -2869,9 +2962,9 @@ function step(dt) {
       if (c?.fx) c.fx.visible = stocked(c);
       cancelSupply();
       if (result === "complete") {
-        actor.dress(p);
+        wearKit();
         beep(542, 0.16, 0.069, "sine", 900);
-        gear(p, supply);
+        gear(p, supply, fragOut());
         if (items[id].heal) missionEvent({ on: "heal" });
       }
     }
@@ -2924,7 +3017,14 @@ function notify(text) {
   noticeTimer = setTimeout(() => ($("notice").textContent = ""), 2400);
 }
 function state(next) {
-  if (next !== "play") cancelSupply();
+  if (next !== "play") {
+    cancelSupply();
+    // Pausing, the inventory or death: the grenade goes back unused.
+    if (fragOut()) {
+      if (next === "dead") dropHand();
+      else gunBack();
+    }
+  }
   if (mode === "bag" && next !== "bag") {
     modal.ondragend?.();
     modal.replaceChildren();
@@ -3403,7 +3503,9 @@ function guide() {
         ["Fists or knife / back to weapon", "3"],
         ["Search · inventory · map", "E · Tab · M"],
         ["Quick use · drag to rearrange", "4 · 5 · 6 · 7"],
-        ["Throw a grenade", "G"],
+        ["Take out a grenade · put it away", "G"],
+        ["Throw it: draw back · throw", "Hold LMB · let go"],
+        ["Far or near throw", "RMB"],
         ["Cancel treatment", "X"],
         ["Pause · back", "Esc"],
       ]
@@ -3510,8 +3612,8 @@ function renderBag() {
   modal.scrollTop = scroll;
   if (modal.querySelector(".lootList"))
     modal.querySelector(".lootList").scrollTop = offset;
-  actor.dress(p);
-  gear(p, supply);
+  wearKit();
+  gear(p, supply, fragOut());
   preview ??= studio(renderer, actor);
   preview(p, account.skins);
 }
@@ -3650,7 +3752,7 @@ function inventoryAction(a, i, slot, owner) {
       if (!(p.ammo[g] > 0)) return notify("Weapon is empty");
       return startInvTask("Unloading " + arms[g].name, 1.5, () => {
         if (!unloadGun(p, g)) return notify("No room for the magazine");
-        actor.dress(p);
+        wearKit();
       });
     }
     // `slot` is the magazine dragged onto the weapon, if any.
@@ -3665,7 +3767,7 @@ function inventoryAction(a, i, slot, owner) {
       const dropped = [];
       if (!loadGun(p, g, list && j >= 0 ? list : null, j, dropped))
         return notify("No magazine to load");
-      actor.dress(p);
+      wearKit();
       if (dropped.length && !practice) dropOnGround(dropped);
     });
   }
@@ -3802,13 +3904,15 @@ function cancelSupply() {
   $("hud").classList.remove("treating");
 }
 function consume(id, list = null, index = -1, container = null) {
-  if (id === "frag") return notify("Throw grenades with G or " + (p.quickSlots.indexOf(id) + quickKey));
+  if (id === "frag") return notify("Take a grenade out with G or " + (p.quickSlots.indexOf(id) + quickKey) + ", hold the left mouse button and let go to throw");
   const next = beginSupply(p, id, list, index, container);
   if (next.error) return notify(next.error);
   if (reload > 0) return notify("Finish reloading first");
+  if (throwing()) return;
+  if (fragOut()) gunBack();
   if (mode === "bag") play();
   supply = next;
-  gear(p, supply);
+  gear(p, supply, fragOut());
   shotQueued = 0;
   trigger = aim = false;
   const med = !!items[id].heal;
@@ -3832,7 +3936,7 @@ function consume(id, list = null, index = -1, container = null) {
 function finish(result) {
   const win = result === "won";
   const worth = saleValue(carried(p));
-  gear(p, supply);
+  gear(p, supply, fragOut());
   if (win) {
     const reward = extractionXP(p);
     p.xp += reward;
@@ -4086,6 +4190,7 @@ function resetDummy(b) {
 }
 function resetPractice() {
   clearCombat();
+  clearFrags();
   lastMarker = null;
   rangeClock = 0;
   bots.forEach(resetDummy);
@@ -4662,17 +4767,20 @@ window.onkeydown = (e) => {
         "Digit6",
         "Digit7",
         "KeyR",
-      ].includes(k)
+      ].includes(k) &&
+      quick !== "frag"
     )
       cancelSupply();
   }
   if (practice) {
     if (k === "Tab") return bag(null);
     if (k === "KeyE" && near) return bag(near);
-    if (/^Digit[1-5]$/.test(k)) return practiceGun(rangeGuns[+k.at(-1) - 1]);
+    if (/^Digit[1-5]$/.test(k)) return fragOut()
+      ? stowFrag(rangeGuns[+k.at(-1) - 1])
+      : practiceGun(rangeGuns[+k.at(-1) - 1]);
     if (k === "Digit6") return changeGun(toggleHands(p, lastGun));
     if (k === "KeyX") return resetPractice();
-    if (k === "KeyT" && p.index !== FISTS) {
+    if (k === "KeyT" && p.index !== FISTS && !fragOut()) {
       if (!compatible(p.index, "reflex")) return message("Fixed scope", 0.8);
       // Cycle iron sights, red dot, green dot and, where it fits, the scope.
       const mod = p.mods[p.index];
@@ -4682,7 +4790,7 @@ window.onkeydown = (e) => {
       const next = sights[(sights.indexOf(mod.optic) + 1) % sights.length];
       if (next) mod.optic = next;
       else delete mod.optic;
-      actor.dress(p);
+      wearKit();
       return message(
         (next ? items[next].name : "Iron sights") +
           " · " +
@@ -4752,6 +4860,12 @@ canvas.onmousedown = (e) => {
   if (fallback) lockCursor();
   if (match?.downed) return e.button === 0 ? watchNext() : undefined;
   if (supply && (e.button === 0 || e.button === 2)) cancelSupply();
+  // The buttons belong to the grenade until the gun is back.
+  if (fragOut()) {
+    if (e.button === 0) pressHand(grip);
+    if (e.button === 2 && switchHand(grip)) soundEffect("latch", 0.12, 0, 2);
+    return;
+  }
   if (e.button === 0) {
     trigger = true;
     shotQueued =
@@ -4765,7 +4879,10 @@ canvas.onmousedown = (e) => {
 };
 window.onmouseup = (e) => {
   if (e.button === 1) keys.delete("MouseMiddle");
-  if (e.button === 0) trigger = false;
+  if (e.button === 0) {
+    trigger = false;
+    releaseHand(grip);
+  }
   if (e.button === 2) aim = false;
 };
 window.oncontextmenu = (e) => e.preventDefault();
@@ -4896,6 +5013,10 @@ if (__DEV__)
         audio,
         fallback,
         shots,
+        frags,
+        grip,
+        throwPath,
+        arc,
         flashing: star.visible,
         reload,
         supply,

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  addStack, canReload, combineMags, equipGun, fresh, gunCap, items, loadGun, magRounds, mergeMags,
+  addStack, canReload, combineMags, equipGun, fresh, gunCap, items, loadGun, magRounds, magSlots, capacity, mergeMags,
   reloadMagazine, spare, unloadGun, weapon, weight,
 } from "../src/rules.js";
 import { kitOf, operator, starter } from "../src/profile.js";
@@ -75,6 +75,29 @@ test("The magazine in the gun survives the save, and older saves start with the 
   assert.equal(gunCap(operator(account), 0), 45);
   delete account.kit.loaded;
   assert.equal(gunCap(operator(account), 0), 30);
+});
+test("With full magazine slots both magazines go to a free cell of the backpack", () => {
+  for (const endless of [false, true])
+    for (const big of [false, true]) {
+      const p = armed();
+      if (endless) p.reserve.fill(Infinity);
+      p.mags = Array(magSlots(p)).fill("pulse");
+      p.bag.splice(0);
+      p.loaded[0] = big ? "bigMag" : null;
+      p.ammo[0] = big ? 45 : 30;
+      assert.ok(unloadGun(p, 0));
+      assert.deepEqual([...p.bag], [big ? "bigMag" : "energy"]);
+      assert.equal(p.ammo[0], 0);
+      assert.equal(p.loaded[0], null);
+      // Without a free cell the magazine stays in the gun.
+      p.loaded[0] = big ? "bigMag" : null;
+      p.ammo[0] = 20;
+      p.bag.splice(0, Infinity, ...Array(capacity(p)).fill("tag"));
+      p.pockets?.splice(0, Infinity, ...Array(9).fill("tag"));
+      assert.equal(unloadGun(p, 0), false);
+      assert.equal(p.ammo[0], 20);
+      assert.equal(p.loaded[0], big ? "bigMag" : null);
+    }
 });
 test("The firing range with its endless ammunition lets a gun be unloaded too", () => {
   const p = armed();

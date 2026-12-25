@@ -30,8 +30,8 @@ function setCapacity(capacity) {
   );
   rounds.replaceChildren(...ticks);
 }
-export function showMagazine(p, reload) {
-  const g = arms[p.index];
+export function showMagazine(p, reload, away = false) {
+  const g = !away && arms[p.index];
   arc.hidden = !g;
   if (!g) {
     previous = "";

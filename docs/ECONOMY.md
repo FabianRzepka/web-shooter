@@ -41,7 +41,7 @@ Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, M
 |---:|---:|---|
 | 2 | 300 | Combat knife |
 | 3 | 655 | Honey Badger |
-| 4 | 1,065 | Repair kit, Frag grenade |
+| 4 | 1,065 | Repair kit |
 | 6 | 2,050 | Angled grip |
 | 7 | 2,625 | Spark AR |
 | 8 | 3,255 | Light vest |
@@ -64,7 +64,7 @@ Level 1 opens Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, M
 | 37 | 45,450 | Light bolt |
 | 41 | 54,900 | Phantom suppressor |
 
-Magazines go on sale with their first gun and are not listed as a separate unlock: Pistol mag with the Kite P9, SMG mag with the Honey Badger, Rifle mag with the Spark AR and Sniper mag with the SRR-200. The Frag grenade comes with the Repair kit and the Extended mag with the Ember K7. One table, `unlocks`, feeds the shop, the next five unlocks on the Play tab, the ranks view and the level-up screen. The first test build with levels opened some items earlier. Its profiles (`economyVersion` 3) keep what their level had already opened.
+Magazines go on sale with their first gun and are not listed as a separate unlock: Pistol mag with the Kite P9, SMG mag with the Honey Badger, Rifle mag with the Spark AR and Sniper mag with the SRR-200. The Extended mag comes with the Ember K7. One table, `unlocks`, feeds the shop, the next five unlocks on the Play tab, the ranks view and the level-up screen. The first test build with levels opened some items earlier. Its profiles (`economyVersion` 3) keep what their level had already opened.
 
 ## Shop catalog
 
@@ -128,7 +128,7 @@ Handguard modules (Range chip `rangeChip`, Quick chip `quickChip`, Stable chip `
 | Sniper mag | `ridge` | 2,400 | 20 | 240 | 20 |
 | SMG mag | `badgerMag` | 4,000 | 3 | 400 | — |
 | Extended mag | `bigMag` | 9,000 | 15 | 900 | — |
-| Frag grenade | `frag` | 9,000 | 4 | 900 | — |
+| Frag grenade | `frag` | not for sale | — | 900 | — |
 
 ### Valuables
 
@@ -179,11 +179,11 @@ Lockers, armory crates and supply crates each have an 8% chance of an extra Comb
 
 A vehicle trunk is 6×2. Other containers add rows until their loot fits. Magazine slots sit above quick use and take only magazines, one per slot: 1 slot without a pouch, 2 with a Mag pouch, 4 with a Chest rig (`magSlots`, `p.mags`). Picked-up magazines fill free slots first. Reloads take from the slots before the backpack, and the spent magazine returns to a free slot. A smaller pouch spills extra magazines to the backpack. Quick-use slots hold up to `quickLimit` (4) units each, and the surplus goes to the backpack. Old saves move items that no longer fit in the backpack, plus quick-use surplus, to the stash. Search time grows with an item's area (`searchTime` in [loot](../src/loot.js)).
 
-Frag grenades have their own quick slot for two (`fragLimit`). An extra roll puts one into 18% of armory crates and 7% of field containers, and a fifth of the raiders with room in their pack carry one. An Extended mag lies in 12% of armory crates.
+Frag grenades decide fights, so they are a rare find of violet grade. No shop sells them, the base has no recipe and its crates never hold one. They have their own quick slot for two (`fragLimit`). An extra roll (`fragChance`) puts one into 3% of armory crates, 25% of the barracks safes and 20% of the sealed rooms in the bunker. A supply drop always holds one, and 3% of the raiders carry one (`raiderFrag`). The price of 9,000 cr in the rules only sets what a found one sells for. Older profiles keep their grenades and finished work on the Production bench. An Extended mag lies in 12% of armory crates.
 
 ## Supply drop
 
-One raid in five has a supply drop (`dropChance` in [airdrop.js](../src/airdrop.js)). A plane leaves a crate with 44 to 56% of the raid time left. It falls for 24 seconds onto one of ten open spots, 35 to 150 m from the player, and violet smoke and a marker on the map show it. It holds a Military crate, one of Old watch, Hard drive, Silver case, Surgical kit or Secret documents, two Frag grenades, an Energy drink, one good piece of gear and in 15% a handguard module. That sells for about 43,000 cr, averaged over 20,000 rolls without the module, or 9,000 cr per raid once the chance is counted in.
+One raid in five has a supply drop (`dropChance` in [airdrop.js](../src/airdrop.js)). A plane leaves a crate with 44 to 56% of the raid time left. It falls for 24 seconds onto one of ten open spots, 35 to 150 m from the player, and violet smoke and a marker on the map show it. It holds a Military crate, one of Old watch, Hard drive, Silver case, Surgical kit or Secret documents, a Frag grenade, an Energy drink, one good piece of gear and in 15% a handguard module. That sells for about 42,000 cr, averaged over 40,000 rolls without the module, or 8,500 cr per raid once the chance is counted in.
 
 ## Example loadouts
 
@@ -287,7 +287,7 @@ Work runs in real time, also while the game is closed. Jobs of one module wait f
 |---|---:|---|
 | Crate bench | 10 / 15 min | opens a Sealed crate (3 items) or a Military crate (4 items) |
 | Workshop | 12 min | attachments from Weapon parts, Gun oil, Copper wire and Optical lenses, handguard modules after Masterpiece |
-| Production bench | 8 min | magazines, bandages, medkits, plates, repair kits and Energy drinks, at level 2 also Frag grenades and Extended mags, at level 3 the Surgical kit (full health, stops bleeding, 5 s) |
+| Production bench | 8 min | magazines, bandages, medkits, plates, repair kits and Energy drinks, at level 2 also Extended mags, at level 3 the Surgical kit (full health, stops bleeding, 5 s) |
 | Armor bench | 10 min | repairs a vest or helmet from the stash for 40% of the value it lost, strips a gun into 1 to 4 Weapon parts and gives its attachments back |
 | Credit rig | — | 1,000 / 1,750 / 2,500 cr per hour with 1 / 2 / 3 graphics cards, full after 8 hours |
 
@@ -393,7 +393,7 @@ The bulk sale in the stash leaves enough parts for the biggest recipe and the ne
 | Fuel canister | `fuel` | 6,000 | maintenance crates, 12%; Production bench from 2 Gun oil and Copper wire |
 | Bunker keycard | `keycard` | 20,000 | guards of the Hospital, Works and Depot, 4%, or 8% in the gold zone |
 
-They sell at full value, but the bulk sale leaves them alone. Opened crates are worth more than sealed ones: about 7,300 cr and 24,000 cr when everything inside is sold. A Military crate always ends with something violet or gold.
+They sell at full value, but the bulk sale leaves them alone. Opened crates are worth more than sealed ones: about 7,200 cr and 24,000 cr when everything inside is sold. A Military crate always ends with something violet or gold.
 
 **Effect on raids.** Measured before the fuel canister replaced a part of the wire and the CPUs in maintenance crates, about 300 cr more per crate. Simulated with 30,000 rolls per container on the current map (41 containers, barracks safe and tags left out):
 
@@ -482,6 +482,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
 - **2026-12-25** — Fabian asked for Frag grenades, an Energy drink, a rare supply drop, more reinforcements after the safe and the keycard door (five instead of three) and 45-round magazines for the Spark and the Ember. Handguard modules got stronger effects on both sides and a rare drop behind the two locked doors and in the supply drop. The Workshop still makes them. The numbers are first proposals.
+- **2026-12-25** — The Frag grenade left the shop (level 4), the Production bench, the crates of the base and the field containers, because it changes fights a lot. It is violet now and lies only in raids, at the chances given under the containers.
 - **2026-12-25** — The neon sign, the motorcycle and the golden operator got a bonus: a fifth offer on the black market, rounds of 2 h 30 min instead of 3 h, and 11,000 / 55,000 cr instead of 10,000 / 50,000 cr for daily and weekly missions. Gold Prestige moved from level 50 to 45 with the same kills, because the last level left too little time to enjoy it. Level 50 keeps the golden operator. Level 4 of the base got a light floor and walls, since it looked almost like level 3.
 - **2026-12-25** — The level of the stash became the level of the base. It asks for rooms and changes the hall, which followed the player level before. The gym and the motorcycle, for a few hours a free part of stash levels 4 and 5, are for sale again with a neon sign and a golden statue, because nothing big was left to buy after level 30.
 - **2026-12-25** — The black market, statistics and stash rows per room arrived. Upgrades of modules ask for different parts, handguard modules for one Microchip instead of two, and guns, drives and documents got a use in the base. Rounds without a magazine from old saves, which the HUD counted but no slot showed, become magazines in the stash.

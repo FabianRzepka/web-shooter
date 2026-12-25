@@ -2475,7 +2475,8 @@ body:not(.hub) #topbar {
 .scoped aside {
   visibility: hidden;
 }
-.scoped #action {
+.scoped #action,
+.lobbing #action {
   top: 84%;
 }
 .scoped #feedback {

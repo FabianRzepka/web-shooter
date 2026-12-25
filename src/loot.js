@@ -28,8 +28,10 @@ export const supplyTypes = {
 // the supply drop. Everyone else builds them in the Workshop.
 export const moduleChance = { safe: 0.25, vault: 0.12, airdrop: 0.15 };
 const chips = ["rangeChip", "quickChip", "stableChip"];
-// An extra roll for a grenade.
-export const fragChance = { arms: 0.18, field: 0.07 };
+// An extra roll for a grenade. It decides fights, so it stays rare: no shop,
+// recipe or crate from the base has one. The supply drop always holds one.
+export const fragChance = { arms: 0.03, safe: 0.25, vault: 0.2 };
+export const raiderFrag = 0.03;
 const pick = (rng, pool) => pool[Math.floor(rng() * pool.length)];
 function worn(rng, id) {
   if (items[id].plates) return id;
@@ -134,6 +136,7 @@ export function rollSupply(type, rng = Math.random) {
   if (type === "cabin") return weaponLoot(rng, choose(["spark", "ak", "badger"]), false);
   // A roll of its own on top of everything else.
   const module = () => (rng() < moduleChance[type] ? [choose(chips)] : []);
+  const frag = () => (rng() < fragChance[type] ? ["frag"] : []);
   if (type === "safe")
     return [
       "bullion",
@@ -141,6 +144,7 @@ export function rollSupply(type, rng = Math.random) {
       "core",
       choose(["scope", "silencer", "heavyHelmet", "greenDot", "heavyStock", "quickBolt", "phantom"]),
       ...module(),
+      ...frag(),
     ];
   // Behind the locked door of the bunker, about two fifths of the safe.
   if (type === "vault") {
@@ -149,7 +153,7 @@ export function rollSupply(type, rng = Math.random) {
     if (rng() < 0.5) out.push("core");
     out.push(choose(["scope", "silencer", "greenDot", "quickBolt", "heavyStock"]));
     if (rng() < 0.1) out.push("goldKey");
-    out.push(...module());
+    out.push(...module(), ...frag());
     return out;
   }
   // A rare event in the open, worth about a quarter of the safe.
@@ -157,7 +161,7 @@ export function rollSupply(type, rng = Math.random) {
     out.push(
       "militaryCrate",
       choose(["watch", "drive", "silverCase", "surgicalKit", "documents"]),
-      "frag~2",
+      "frag",
       "energyDrink",
     );
     const gear = choose(["heavyHelmet", "vest", "scope", "silencer", "grip", "quickBolt", "summit"]);
@@ -240,7 +244,7 @@ export function rollSupply(type, rng = Math.random) {
   }
   addFind(out, type, rng);
   if (type === "arms" && rng() < 0.12) out.push("bigMag");
-  if (rng() < (fragChance[type] ?? 0)) out.push("frag");
+  if (type === "arms") out.push(...frag());
   if (type !== "locker" && rng() < 0.004) out.push("goldKey");
   if (["locker", "arms", "field"].includes(type) && rng() < 0.08)
     out.push("knife");
@@ -295,7 +299,8 @@ export function patrolKit(index, raider, rng = Math.random) {
   } else if (rng() < 0.15) mods.grip = "angle";
   const carried = [magazines[ammoPool(index)]];
   if (rng() < (raider ? 0.5 : 0.25)) carried.push(pick(rng, treatments));
-  if (raider && carried.length < 2 && rng() < 0.2) carried.push("frag");
+  // It takes the place of a treatment, as nobody carries more than two things.
+  if (raider && rng() < raiderFrag) carried[1] = "frag";
   if (raider && arms[index]?.auto && rng() < 0.4)
     mods.stock = rng() < 0.3 ? "heavyStock" : "lightStock";
   return { mods, carried };

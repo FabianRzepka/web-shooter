@@ -133,9 +133,17 @@ export function grasp(limb, side, name, anchor, hold, solve) {
     const bend = arm.angleTo(along);
     if (bend > limit) give.slerp(turn.setFromUnitVectors(arm, along), 1 - limit / bend);
     wrist.copy(knuckles).applyQuaternion(give).add(pivot);
+    if (limb.late) {
+      // The hand is still on its way to the gun.
+      offset.copy(limb.from).multiply(metres).sub(wrist).addScaledVector(along, -cuff);
+      offset.multiplyScalar(limb.late);
+      pivot.add(offset);
+      wrist.add(offset);
+    }
     solve(offset.copy(along).multiplyScalar(cuff).add(wrist).divide(metres), pass === 1);
     along.copy(lower.position).multiply(metres).sub(wrist).negate().normalize();
   }
+  if (limb.late) metric.setPosition(pivot);
   turnAbout(metric, pivot, give);
   lower.updateMatrix();
   inverse.copy(lower.matrix).invert().multiply(slim);

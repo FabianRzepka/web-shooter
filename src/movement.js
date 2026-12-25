@@ -126,12 +126,17 @@ export function impulseState() {
     single: false,
     // Speed at which that spread settles, set by every shot.
     settle: 0,
+    // Seconds after that shot before it does.
+    calm: 0,
   };
 }
 // A shot this many cycles after the last one counts as a single shot. Its
 // spread starts to settle at once, while a burst waits for the reset pause.
 export const singleGap = 1.5;
 export const singleCalm = 0.16;
+// Never before the next round of full fire, with a frame to spare. The slow
+// pistol needs longer than the others.
+const singleRest = 1.15;
 // Random share added to each round of a recoil pattern.
 export const patternJitter = 0.6;
 // A brief impulse with a smooth, frame-independent return.
@@ -174,6 +179,7 @@ export function impulse(
   fx.step++;
   fx.single = fx.since > singleGap * (gun.delay ?? 0);
   fx.settle = gun.settle ?? 0;
+  fx.calm = Math.max(singleCalm, singleRest * (gun.delay ?? 0));
   fx.since = 0;
   // Ease the camera into each new angle without displacing the HUD.
   fx.lag = fx.rise - fx.recoil;
@@ -207,7 +213,7 @@ export function recover(fx, dt) {
   const settle = Math.max(0, dt - fx.wait);
   // Only the part of this step past the calm, and before the full reset.
   const calm = fx.single
-    ? Math.max(0, Math.min(dt, fx.wait) - Math.max(0, singleCalm - fx.since))
+    ? Math.max(0, Math.min(dt, fx.wait) - Math.max(0, fx.calm - fx.since))
     : 0;
   fx.since += dt;
   fx.wait = Math.max(0, fx.wait - dt);

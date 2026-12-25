@@ -404,9 +404,10 @@ export const items = {
   },
   frag: {
     name: "Frag grenade",
-    effect: "Throw with G · Deadly within 3 m, hurts up to 7 m, also you",
+    effect: "Take out with G, throw with LMB · Deadly within 3 m, hurts up to 7 m, also you",
     icon: "frag",
-    grade: "blue",
+    grade: "violet",
+    exclusive: true,
   },
   bandage: {
     name: "Bandage",
@@ -1618,6 +1619,7 @@ const prices = {
   repair: 14000,
   med: 6500,
   armor: 6500,
+  // Not for sale either. The price sets what a found one sells for.
   frag: 9000,
   lightHelmet: 14000,
   heavyHelmet: 68000,

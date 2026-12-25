@@ -876,6 +876,53 @@ try {
       actor.guns[p.index].setSkin("Default");
     });
   }
+  // The grenade is drawn, shows its way, goes back unused or flies along it.
+  const hand = () => run(() => {
+    const { grip, arc, frags, actor, p } = debugGame.state;
+    return [grip.phase, arc.parts.some((x) => x.visible), frags.length, !!actor.guns[p.index].root.visible];
+  });
+  const mouse = (button) => page.evaluate((button) => {
+    document.querySelector("#game").dispatchEvent(new MouseEvent("mousedown", { button }));
+    window.dispatchEvent(new MouseEvent("mouseup", { button }));
+  }, button);
+  const drawFrag = async () => {
+    await page.keyboard.press("g");
+    await page.waitForFunction(() => debugGame.state.grip.phase === "hold" && debugGame.state.arc.parts[0].visible);
+    assert.deepEqual(await hand(), ["hold", true, 0, false]);
+  };
+  const press = (type) => page.evaluate((type) =>
+    (type === "mousedown" ? document.querySelector("#game") : window).dispatchEvent(new MouseEvent(type, { button: 0 })), type);
+  for (const away of ["g", "1"])
+    for (const held of [false, true]) {
+      await drawFrag();
+      // Also with the arm drawn back.
+      if (held) await press("mousedown");
+      await page.keyboard.press(away);
+      await page.waitForFunction(() => !debugGame.state.grip.phase);
+      await press("mouseup");
+      assert.deepEqual(await hand(), ["", false, 0, true]);
+    }
+  await drawFrag();
+  await snap("grenade");
+  // The right button makes it a near throw and back, and the arc follows.
+  const reachOf = () => run(() => {
+    const { throwPath, pos } = debugGame.state;
+    return Math.hypot(throwPath.end.x - pos.x, throwPath.end.z - pos.z);
+  });
+  const farther = await reachOf();
+  await mouse(2);
+  await page.waitForTimeout(300);
+  assert.ok((await reachOf()) < farther);
+  assert.match(await page.textContent("#action"), /NEAR/);
+  await mouse(2);
+  await page.waitForTimeout(300);
+  const target = await run(() => debugGame.state.throwPath.end.toArray());
+  await mouse(0);
+  await page.waitForFunction(() => debugGame.state.frags.length === 1);
+  await run(() => (window.thrown = debugGame.state.frags[0]));
+  await page.waitForFunction(() => !debugGame.state.grip.phase && !debugGame.state.frags.length);
+  assert.deepEqual(await hand(), ["", false, 0, true]);
+  assert.ok(await page.evaluate((end) => window.thrown.position.distanceTo({ x: end[0], y: end[1], z: end[2] }) < 0.1, target));
   await page.keyboard.press("x");
   await page.keyboard.press("Escape");
   await click('[data-act="leaveRange"]');

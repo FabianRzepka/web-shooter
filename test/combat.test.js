@@ -223,6 +223,28 @@ test("Calm single shots settle before the reset pause, bursts do not", () => {
   assert.ok(Math.abs(fx.bloom - bloom) < 1e-9);
 });
 
+test("Full fire and quick bursts spread exactly as without the calm of single shots", () => {
+  // The calm works through `settle` only, so a gun without it is the reference.
+  for (const i of [0, 1, 3, 4])
+    for (const fps of [60, 144])
+      for (const size of [3, arms[i].capacity]) {
+        const g = arms[i],
+          states = [impulseState(), impulseState()];
+        let cool = 0,
+          rest = 0;
+        for (let fired = 0; fired < arms[i].capacity; ) {
+          cool = cool > 0 ? cool - 1 / fps : 0;
+          rest -= 1 / fps;
+          for (const fx of states) recover(fx, 1 / fps);
+          if (cool > 0 || rest > 0) continue;
+          assert.equal(states[0].bloom, states[1].bloom, g.name + " round " + fired);
+          cool = g.delay + Math.min(0, cool);
+          impulse(states[0], g.kick, 1, 0, 0.5, g);
+          impulse(states[1], g.kick, 1, 0, 0.5, { ...g, settle: 0 });
+          if (++fired % size === 0) rest = 0.4;
+        }
+      }
+});
 test("The spread is a number from the first frame, before any shot", () => {
   const fx = impulseState();
   for (let i = 0; i < 30; i++) recover(fx, 1 / 60);

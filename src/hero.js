@@ -22,6 +22,7 @@ import { valuableModel } from "./valuables.js";
 import { fitPelvis, placeLeg, terrainDrop } from "./legIK.js";
 import { bindSeat, bindWaist, collarRim, plates, pressedJacket, straps, wearOver } from "./waist.js";
 import { leapPose } from "./leap.js";
+import { lobPose, newLob } from "./lob.js";
 import { stepOnStairs } from "./stairs.js";
 import { footwork } from "./footwork.js";
 import { magazineMotion } from "./magazine.js";
@@ -87,6 +88,9 @@ const knifeGrip = {
   at: [0.008, -0.302, 0.026],
   turn: [Math.PI / 2, -0.55, -Math.PI / 2],
 };
+// The grenade in the same frame. The fuse and the ring stand out over the
+// thumb, where the camera behind the player sees them.
+const fragGrip = { at: [0.05, -0.345, 0.04], turn: [0.5, 0, -Math.PI / 2], size: 0.125 };
 const elbows = [0, 0, 0, 0];
 function settleElbows(table, stances) {
   elbows.fill(0);
@@ -313,6 +317,7 @@ const down = new V(0, -1, 0),
   bend = new V(),
   hand = new V(),
   shoulder = new V(),
+  pole = new V(),
   goal = new V(),
   elbow = new V();
 function reach(
@@ -352,6 +357,7 @@ function reach(
       target.copy(shoulder).addScaledVector(dir, length).divide(space);
     }
     bend.set(s * (0.46 + flare), -1, 0.49 - swing).multiply(space);
+    if (limb.late) bend.normalize().lerp(pole.copy(limb.pole).multiply(space).sub(shoulder).normalize(), limb.late);
     bend.addScaledVector(dir, -bend.dot(dir)).normalize();
     const along = (near ** 2 - far ** 2 + length ** 2) / (2 * length);
     elbow
@@ -385,6 +391,7 @@ function placeArm(limb, s, target, draw = true) {
     joint.scale.y = dir.length() / 0.305;
     joint.quaternion.setFromUnitVectors(down, dir.normalize());
   }
+  limb.at?.copy(target);
   if (sleeve && draw) fitHand(limb, s);
 }
 // An empty arm swings from the shoulder and carries its forearm along. Angles
@@ -450,8 +457,27 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     wearOver(harness, torso, jacket, straps);
   }
   const trousers = !isBot && bindSeat(playerPart(pelvis, "pelvis", "jacket"), pelvis, legs);
+  // Where each hand is, and where it was when a grenade came out.
+  if (!isBot)
+    for (const limb of arms) {
+      limb.at = new V();
+      // Where the hand comes from, and how much of the way there is left.
+      limb.start = new V();
+      limb.from = new V();
+      limb.elbow = new V();
+      limb.pole = new V();
+      limb.late = 0;
+    }
   // The knife belongs to the right hand, whichever shoulder holds a gun.
   const knife = isBot ? null : knifeModel();
+  const frag = isBot ? null : valuableModel("frag");
+  if (frag) {
+    frag.scale.setScalar(fragGrip.size);
+    frag.position.set(...fragGrip.at);
+    frag.rotation.set(...fragGrip.turn);
+    frag.visible = false;
+    arms[1].hand.palm.add(frag);
+  }
   if (knife) {
     knife.position.set(...knifeGrip.at);
     knife.rotation.set(...knifeGrip.turn);
@@ -470,6 +496,11 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     punchTime = 0,
     punchSide = 1,
     armed = false,
+    // A grenade is in the hand instead of a gun.
+    lobbing = false,
+    // From the last pose of the hands to the first one with it.
+    lobTime = 1,
+    stowing = false,
     // The fists come up when they are drawn and after every punch.
     guardTime = 0,
     guard = 0;
@@ -504,15 +535,48 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     // Room that the front plate takes behind the stock, on top of 2 cm.
     plated = 0,
     mount = null;
-  function dress(p) {
-    const kit = p.worn;
-    pistol = p.index === 1;
-    if (p.index === FISTS && !unarmed) guardTime = guardHold;
-    unarmed = p.index === FISTS;
-    armed = !!knife && !!kit.melee;
-    if (activeGun !== guns[p.index]) resetShot();
-    activeGun = guns[p.index];
-    weaponIndex = p.index;
+  // Between the gun and a grenade the torso, the head and the hands start from
+  // where they were. The hands are kept in metres of the body, as the torso turns.
+  const chestFrom = new T.Quaternion(),
+    headFrom = new T.Quaternion(),
+    posed = new T.Quaternion(),
+    back = new T.Matrix4();
+  function changeHands() {
+    if (isBot) return;
+    lobTime = 0;
+    chest.updateMatrix();
+    for (const limb of arms) {
+      limb.start.copy(limb.at).applyMatrix4(chest.matrix);
+      limb.elbow.copy(limb.lower.position).applyMatrix4(chest.matrix);
+    }
+    chestFrom.copy(chest.quaternion);
+    headFrom.copy(head.quaternion);
+  }
+  function keepHands(share) {
+    chest.quaternion.slerpQuaternions(chestFrom, posed.copy(chest.quaternion), share);
+    head.quaternion.slerpQuaternions(headFrom, posed.copy(head.quaternion), share);
+    chest.updateMatrix();
+    back.copy(chest.matrix).invert();
+    for (const limb of arms) {
+      limb.from.copy(limb.start).applyMatrix4(back);
+      limb.pole.copy(limb.elbow).applyMatrix4(back);
+      limb.late = 1 - share;
+    }
+  }
+  // With a grenade in the hand the gun is away.
+  function dress(p, grenade = false) {
+    const kit = p.worn,
+      index = grenade ? FISTS : p.index;
+    pistol = index === 1;
+    if (index === FISTS && (!unarmed || lobbing) && !grenade) guardTime = guardHold;
+    if (grenade) guardTime = 0;
+    unarmed = index === FISTS;
+    if (grenade !== lobbing) changeHands();
+    lobbing = grenade;
+    armed = !!knife && !!kit.melee && !grenade;
+    if (activeGun !== guns[index]) resetShot();
+    activeGun = guns[index];
+    weaponIndex = index;
     if (unarmed) {
       gripped = false;
       mount = null;
@@ -530,12 +594,12 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     if (pressed) torso.geometry = kit.vest ? pressed : jacket;
     plated = isBot || !kit.vest ? 0 : vest.visible ? 0.02 : 0.005;
     guns.forEach((g, i) => {
-      g.root.visible = i === p.index;
+      g.root.visible = i === index;
       g.update(p.mods[i]);
       g.extend(!!p.loaded?.[i]);
     });
     if (unarmed) return;
-    const mods = p.mods[p.index];
+    const mods = p.mods[index];
     gripped = !!mods.grip;
     mount = mods.grip;
     tip.position.copy(activeGun.sockets.Muzzle);
@@ -550,6 +614,33 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     const c = Math.cos(chest.rotation.y),
       s = Math.sin(chest.rotation.y);
     return targetLocal.set(x * c - z * s, y, x * s + z * c).divide(limb.space);
+  }
+  const lobState = newLob(),
+    release = new V(),
+    held = new V(),
+    slack = new V();
+  // The arm with the grenade. Around the release it brings the grenade itself
+  // to the start of the flight.
+  function throwArm(limb, sign, point) {
+    const { swing, flare, roll, bend, held: near } = lobState;
+    const solve = () => {
+      reach(limb, sign, hand, 0, swing, 0, 0, flare);
+      bendWrist(limb.hand, roll, bend);
+    };
+    solve();
+    if (!near) return;
+    chest.updateWorldMatrix(true, false);
+    chest.worldToLocal(release.copy(point));
+    const path = slack.copy(hand);
+    for (let pass = 0; pass < 4; pass++) {
+      limb.lower.updateMatrix();
+      held.copy(frag.position)
+        .applyMatrix4(limb.hand.palm.matrix)
+        .applyMatrix4(limb.lower.matrix);
+      hand.add(held.subVectors(release, held));
+      if (pass === 3) hand.lerpVectors(path, hand, near);
+      solve();
+    }
   }
   const carryAngles = new T.Euler(0, 0, 0, "YXZ");
   const carryRotation = new T.Quaternion();
@@ -579,9 +670,15 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       stagger = 0,
       aimPoint = null,
       supply = null,
+      grenade = null,
     } = {},
   ) {
     const { phase, speed, stairs } = gait;
+    const lobShare = lobbing && grenade ? Math.min(1, grenade.clock / grenade.span) : 0;
+    const lob = lobbing && grenade ? lobPose(grenade.phase, lobShare, grenade.low, lobState) : null;
+    if (grenade?.phase === "stow" && !stowing) changeHands();
+    stowing = grenade?.phase === "stow";
+    lobTime = Math.min(1, lobTime + dt / (stowing ? 0.17 : 0.22));
     torso.apron?.settle(dt);
     body.position.y = gait.elevation;
     const climb =
@@ -808,6 +905,14 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       0.055 * plant +
       pitch * (0.36 - 0.16 * low) +
       (isBot ? 0 : 0.026 * weight * forward + 0.085 * sprint + 0.06 * plant + 0.054 * settled);
+    // A throw loads the back foot and goes over to the front one.
+    if (lob) {
+      const plant = (0.35 + 0.65 * brace) * (1 - airBlend);
+      pelvis.position.y -= lob.drop * plant;
+      pelvis.position.z += lob.shift * plant;
+      chest.position.y -= lob.drop * plant;
+      chest.position.z += lob.shift * plant;
+    }
     // Aiming turns the whole player sideways, from the feet to the shoulders. On
     // the move the hips turn less, as they already follow a sidestep.
     const aiming = isBot ? 0 : side * ads * (pistol || unarmed ? 0.5 : 1),
@@ -824,7 +929,8 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       0.81 * lag +
       gait.hipLag * weight +
       0.14 * cut +
-      0.13 * airBlend * lead * leap.split;
+      0.13 * airBlend * lead * leap.split +
+      (lob ? handed * lob.hips * (0.3 + 0.7 * brace) : 0);
     pelvis.rotation.z =
       (0.043 - 0.019 * stride) * sway + 0.009 * twist + 0.036 * transfer +
       side * 0.024 * settled;
@@ -1232,6 +1338,13 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       punchTime ? 24 : 9,
       dt,
     );
+    if (frag) {
+      const palm = arms[handed > 0 ? 1 : 0].hand.palm;
+      if (frag.parent !== palm) palm.add(frag);
+      // It comes out of the pouch with the hand.
+      frag.visible =
+        !!lob && !supply && (grenade.phase === "draw" ? lobShare > 0.36 : grenade.phase !== "follow");
+    }
     if (unarmed) {
       chest.rotation.y =
         -shoulders * 0.18 * (1 - 0.6 * guard) +
@@ -1243,8 +1356,14 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         (armed ? 0.12 : handed * 0.3) * guard;
       chest.rotation.x -= 0.07 * guard;
       head.rotation.x += 0.05 * guard;
+      if (lob) {
+        // The torso turns under a level head.
+        chest.rotation.y += handed * lob.turn;
+        chest.rotation.x += lob.lean;
+        head.rotation.x -= lob.lean;
+      }
       head.rotation.y =
-        -chest.rotation.y * 0.8 + 0.06 * Math.sin(t * 1.1) * rest;
+        -chest.rotation.y * (lob ? 1 : 0.8) + 0.06 * Math.sin(t * 1.1) * rest;
     }
     const phaseUse = supply ? supply.elapsed / supply.duration : 0;
     const treating = !!supply && !!supplies;
@@ -1259,7 +1378,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
       // Relaxed fingers, unless they hold a dressing or are about to hit.
       const relaxed = !supply && punchTime === 0 && guard < 0.3;
       arms.forEach(({ hand }, i) => {
-        if (hand) showHand(hand, relaxed && !(armed && i) ? "open" : "fist");
+        if (hand) showHand(hand, relaxed && !(armed && i) && !(frag?.visible && (sides[i] === handed || (lob.stage > 1.5 && lob.stage < 3))) ? "open" : "fist");
       });
     }
     if (knife) knife.visible = armed && unarmed && !supply;
@@ -1327,6 +1446,10 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     if (plated && !pistol) {
       hold.translateZ(-0.02 - plated * liftGun);
       hold.position.z -= (0.015 + plated) * (tuckGun + pace * patrol);
+    }
+    if (!isBot) {
+      if (lobTime < 1) keepHands(T.MathUtils.smoothstep(lobTime, 0, 1));
+      else for (const limb of arms) limb.late = 0;
     }
     fitHood?.();
     if (!isBot)
@@ -1403,14 +1526,29 @@ export function hero(world, isBot = false, weaponIndex = 0) {
         }
         // A punch lands straight ahead, however far the chest has turned.
         hand.lerp(inFront(sign * 0.03, 0.46, -0.57, limb), extend);
+        // The grenade has poses of its own. They start where the hands were.
+        const throws = sign === handed;
+        let lift = 0;
+        if (lob) {
+          lift = 1 - (throws ? 0.45 : 0.85) * sprint * (1 - T.MathUtils.smoothstep(lob.stage, 1, 2));
+          const bob = 0.01 * breath + 0.012 * bounce;
+          hand.lerp(
+            throws
+              ? inFront(sign * lob.x, lob.y + bob, lob.z, limb)
+              : inFront(sign * lob.ox, lob.oy + bob, lob.oz, limb),
+            lift,
+          );
+        }
+        if (limb.late) hand.lerp(limb.from, limb.late);
+        if (lob && throws) return throwArm(limb, sign, grenade.point);
         // Resting arms hang with the elbow behind the line of the arm.
-        const free = Math.max(weight, airBlend) * (1 - guard) * (1 - extend);
+        const free = Math.max(weight, airBlend) * (1 - guard) * (1 - extend) * (1 - lift) * (1 - (limb.late ?? 0));
         reach(
           limb,
           sign,
           hand,
           0,
-          0.15 * settled - 0.12 * guard,
+          0.15 * settled - 0.12 * guard + (lob ? 0.1 * lift : 0),
           0,
           extend,
           -0.42 * settled,
@@ -1550,6 +1688,7 @@ export function hero(world, isBot = false, weaponIndex = 0) {
     dress,
     dye,
     animate,
+    frag,
   };
 }
 // Patrols use the same local meshes. Only the joint transforms vary per bot.

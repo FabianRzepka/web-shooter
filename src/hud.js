@@ -166,7 +166,7 @@ export function plateMeter(vest) {
     "</em>"
   );
 }
-export function gear(p, supply) {
+export function gear(p, supply, fragOut = false) {
   $("timer").textContent = [Math.floor(p.time / 60), Math.floor(p.time % 60)]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
@@ -206,14 +206,16 @@ export function gear(p, supply) {
     $("bleeding").textContent =
       "BLEEDING · [" + (quickItems.indexOf("bandage") + quickKey) + "] Bandage";
   $("lifeNum").textContent = p.hp;
-  $("count").textContent = p.ammo[p.index] ?? "";
+  // A grenade in the hand shows how many are left, without end on the range.
+  const endless = p.reserve[0] === Infinity;
+  $("count").textContent = fragOut ? (endless ? "∞" : p.frag) : (p.ammo[p.index] ?? "");
   $("stock").textContent =
-    p.index === FISTS ? "" : spare(p) === Infinity ? "∞" : spare(p);
+    p.index === FISTS || fragOut ? "" : spare(p) === Infinity ? "∞" : spare(p);
   const gun = arms[p.index],
     rounds = p.ammo[p.index],
     size = gunCap(p, p.index);
   // One mark per magazine, as high as it is full.
-  const marks = spare(p) === Infinity ? [] : magRounds(p),
+  const marks = fragOut || spare(p) === Infinity ? [] : magRounds(p),
     tallest = Math.max(size, ...marks),
     look = p.index + ":" + size + ":" + marks.join();
   if ($("mags").dataset.look !== look) {
@@ -224,14 +226,14 @@ export function gear(p, supply) {
         .map((n) => '<i style="--full:' + n / tallest + '"></i>')
         .join("") + (marks.length > 6 ? "<b>+" + (marks.length - 6) + "</b>" : "");
   }
-  $("ammo").dataset.level = !gun
+  $("ammo").dataset.level = !gun || fragOut
     ? ""
     : rounds === 0
       ? "empty"
       : rounds <= size * 0.2
         ? "low"
         : "";
-  nameGun(gun?.name ?? items[p.worn.melee]?.name ?? "Fists");
+  nameGun(fragOut ? items.frag.name : gun?.name ?? items[p.worn.melee]?.name ?? "Fists");
   const breath = staminaMax(p);
   $("stamina").style.width = (100 * p.stamina) / breath + "%";
   $("stamina").classList.toggle("tired", p.exhausted);
@@ -253,10 +255,11 @@ export function gear(p, supply) {
     ...quickItems,
     ...quickItems.map((id) => p[id]),
     !!slotArt,
+    !!fragOut,
   ].join();
   if ($("slots").dataset.key === key) return;
   $("slots").dataset.key = key;
-  const active = p.index === FISTS ? 2 : p.index === 1 ? 1 : 0;
+  const active = fragOut ? -1 : p.index === FISTS ? 2 : p.index === 1 ? 1 : 0;
   const knife = items[p.worn.melee];
   $("slots").innerHTML = [
     weaponSlot(0, p.primary, active === 0, p.mods?.[p.primary]),
@@ -270,7 +273,9 @@ export function gear(p, supply) {
       "</div>",
     ...quickItems.map(
       (id, i) =>
-        '<div class="slot"><span>' +
+        '<div class="slot' +
+        (id === "frag" && fragOut ? " active" : "") +
+        '"><span>' +
         (id === "frag" ? "G" : i + quickKey) +
         "</span>" +
         icon(items[id].icon) +
