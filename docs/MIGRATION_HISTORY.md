@@ -58,8 +58,6 @@ HTML reached 6 333 887 B. All 132 tests passed. Eight offline views differed by 
 
 The first 15 props matched procedural colors with a maximum position error near 0.004 mm. The wooden crate and shipping container used TDM dimensions. The four weapon sources and exports retained their checksums during final LOD work. At that point Spark, Kite, Ridge and Ember had 5 124, 3 834, 18 882 and 4 262 triangles respectively.
 
-[Front](../previews/blender-equipment-gear.jpg) · [Back](../previews/blender-equipment-back.jpg)
-
 Triangle counts at normal zoom follow. At 60 m, 3.5× zoom restored full detail for all eight items. The debug player with gear and no weapon had roughly 102 000 triangles.
 
 | Bot equipment | 5 m | 30 m | 60 m |
@@ -85,7 +83,7 @@ Three extended runs per version at 960 × 600 produced the following medians. P9
 
 ## 4. Inventory and original HUD
 
-The 36-image atlas dropped from 312 310 B and 11.25 MiB RGBA at 256 px per cell to 207 412 B and 4.39 MiB at 160 px (1440 × 800). [Five white images and two outlines](../previews/blender-thumbs-hud.png) used 44 432 B and 1.06 MiB decoded. These estimates count pixels only. HTML grew from 7 347 560 to 7 684 759 B. Atlas decoding began during equipment loading.
+The 36-image atlas dropped from 312 310 B and 11.25 MiB RGBA at 256 px per cell to 207 412 B and 4.39 MiB at 160 px (1440 × 800). Five white images and two outlines used 44 432 B and 1.06 MiB decoded. These estimates count pixels only. HTML grew from 7 347 560 to 7 684 759 B. Atlas decoding began during equipment loading.
 
 Chrome at 1440 × 900 opened each offline build on three fresh pages. Display time includes decoding and two frames. Some runs overlapped other tests. The empty stash displayed more slowly despite a faster click handler.
 
@@ -117,9 +115,9 @@ Zoom at 3.5× restored all five weapons at 60 m. After 20 warm-up frames and 100
 
 ## 5. Production operator and HUD attachments
 
-The [player](../previews/blender-operator-player.png) matched all seven original PNG checksums across bare, equipped, ADS, crouch, reload, run and fall views. The equipped player retained 23 calls, 135 208 triangles and 5 536 940 visible buffer bytes.
+The player matched all seven original PNG checksums across bare, equipped, ADS, crouch, reload, run and fall views. The equipped player retained 23 calls, 135 208 triangles and 5 536 940 visible buffer bytes.
 
-Compare the [original bot](../previews/blender-operator-bot-before.png), [updated bot](../previews/blender-operator-bot-light.png) and [equipped bot](../previews/blender-operator-bot.png). Changes included face and neck coverings, headphones, long sleeves, gloves, pockets, knees and boots. Patrol and team colors remained intact. Skinning reduced calls from 14 to 2 bare and 18 to 6 equipped. At 5 m the equipped bot increased from 17 628 to 18 948 triangles and 726 304 to 976 312 visible buffer bytes. Shared buffers make per-bot multiplication unreliable for GPU memory estimates.
+Changes to the bot included face and neck coverings, headphones, long sleeves, gloves, pockets, knees and boots. Patrol and team colors remained intact. Skinning reduced calls from 14 to 2 bare and 18 to 6 equipped. At 5 m the equipped bot increased from 17 628 to 18 948 triangles and 726 304 to 976 312 visible buffer bytes. Shared buffers make per-bot multiplication unreliable for GPU memory estimates.
 
 Chrome at 960 × 600 measured 15 stationary equipped bots over three extended runs. The 100 m rows cover only the new version. Zoom changed LOD selection with camera framing held fixed.
 
@@ -133,7 +131,7 @@ Chrome at 960 × 600 measured 15 stationary equipped bots over three extended ru
 
 Draw calls fell 66.7% in the group. Frame times did not establish an FPS gain. One zoomed 100 m run reached 13.4 ms P95. The extended raid recorded 268 / 151 / 105 calls with 7 ms median and P95.
 
-The operator GLB occupied 3 022 856 B, or 624 007 B after Meshopt and gzip before base64. The [HUD update](../previews/blender-hud-attachments.png) added 32 compatible weapon and attachment layers totaling 53 148 B. Combined HTML grew from 7 685 998 to 8 576 940 B. Three offline Chrome launches per build yielded median readiness of 4 992 → 3 531 ms, equipment preparation of 585 → 477 ms and operator creation of 1 243 → 416 ms. These timings cover complete loading steps.
+The operator GLB occupied 3 022 856 B, or 624 007 B after Meshopt and gzip before base64. The HUD update added 32 compatible weapon and attachment layers totaling 53 148 B. Combined HTML grew from 7 685 998 to 8 576 940 B. Three offline Chrome launches per build yielded median readiness of 4 992 → 3 531 ms, equipment preparation of 585 → 477 ms and operator creation of 1 243 → 416 ms. These timings cover complete loading steps.
 
 All 169 tests passed alongside lossless validation of 28 parts, HUD, falls, recovery, TDM, LOD, browser and offline checks. An incorrect `Player_chest` count in a test copy blocked publication and left the previous GLB byte-identical.
 

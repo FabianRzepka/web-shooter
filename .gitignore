@@ -11,16 +11,4 @@ assets/build/**/*.tmp.glb
 
 # Keep only illustrations linked by the documentation.
 /previews/*
-!/previews/backpacks.jpg
-!/previews/blender-equipment-back.jpg
-!/previews/blender-equipment-gear.jpg
-!/previews/blender-hud-attachments.png
-!/previews/blender-operator-bot-before.png
-!/previews/blender-operator-bot-light.png
-!/previews/blender-operator-bot.png
-!/previews/blender-operator-player.png
-!/previews/blender-thumbs-hud.png
-!/previews/blender-thumbs-stash.png
-!/previews/freight-deck.jpg
 !/previews/freight-plan.jpg
-!/previews/military-pack-inventory.jpg
