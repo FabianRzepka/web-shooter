@@ -59,6 +59,7 @@ import {
   supplyTypes,
   beginSearch,
   advanceSearch,
+  rareGrades,
   resetSearch,
   searching,
   stocked,
@@ -80,7 +81,10 @@ import {
   alertRadius,
   reloadMagazine,
   canReload,
-  combineMags,
+  combineAll,
+  carried,
+  pocketFits,
+  partMags,
   addStack,
   baseId,
   quickItems,
@@ -128,6 +132,8 @@ import {
   readProfile,
   deploy,
   fitQuick,
+  pocketIn,
+  pourMag,
   pocketed,
   settle,
   profileKey,
@@ -880,7 +886,7 @@ function reset() {
   sunlight.refresh();
   p = operator(account);
   stats = raidStats();
-  stats.brought = [...p.bag];
+  stats.brought = carried(p);
   raidStart = p.time;
   lastHit = null;
   safe = newSafe();
@@ -1267,32 +1273,9 @@ function safeMarked() {
   return (
     !practice &&
     (safe.phase === "locked"
-      ? p.bag.includes("goldKey")
+      ? carried(p).includes("goldKey")
       : safe.phase === "opening" || stocked(safe))
   );
-}
-// Containers and bodies nearby that hold what missions still ask for.
-let sensed = [],
-  senseTime = 0;
-function senseItems() {
-  if (practice || match) return (sensed = []);
-  if (time < senseTime && senseTime - time < 1) return sensed;
-  senseTime = time + 0.4;
-  const missing = needs(account);
-  for (const id of [...p.bag, ...account.stash])
-    if (missing[baseId(id)]) missing[baseId(id)] -= Math.min(count(id), missing[baseId(id)]);
-  const wanted = (id) => missing[baseId(id)] > 0;
-  return (sensed = world.containers
-    .filter(
-      (c) =>
-        Math.hypot(c.x - pos.x, c.z - pos.z) < 25 &&
-        (c.loot.some(wanted) || c.hidden?.some(wanted)),
-    )
-    .sort(
-      (a, b) =>
-        Math.hypot(a.x - pos.x, a.z - pos.z) -
-        Math.hypot(b.x - pos.x, b.z - pos.z),
-    ));
 }
 function markerLeft(angle) {
   return (
@@ -1337,19 +1320,6 @@ function hud() {
       (bearing < -0.8 ? "‹ " : "") +
       "SAFE  2F · " +
       Math.ceil(Math.hypot(dx, dz)) +
-      " m" +
-      (bearing > 0.8 ? " ›" : "");
-  }
-  const [find] = senseItems(),
-    sense = $("itemMarker");
-  sense.hidden = !find || scoped || near === find;
-  if (!sense.hidden) {
-    const bearing = angle(Math.atan2(find.x - pos.x, pos.z - find.z) - heading);
-    sense.style.left = markerLeft(bearing);
-    sense.lastElementChild.textContent =
-      (bearing < -0.8 ? "‹ " : "") +
-      "Mission item · " +
-      Math.ceil(Math.hypot(find.x - pos.x, find.z - pos.z)) +
       " m" +
       (bearing > 0.8 ? " ›" : "");
   }
@@ -1414,7 +1384,7 @@ function hud() {
       );
     }
   } else if (!practice && (frame % 3 === 0 || frame === 1))
-    drawMap(pos.x, pos.z, yaw, way, safeMarked(), undefined, sensed);
+    drawMap(pos.x, pos.z, yaw, way, safeMarked());
   if (mode !== "play") return;
   let prompt = "";
   if (p.escape > 0)
@@ -1427,7 +1397,7 @@ function hud() {
     prompt =
       safe.phase === "opening"
         ? ""
-        : p.bag.includes("goldKey")
+        : carried(p).includes("goldKey")
           ? "<kbd>E</kbd> Fit golden key"
           : "Safe locked · Golden key required";
   else if (near?.reader) prompt = "Sealed door · Keycard required";
@@ -2292,8 +2262,11 @@ function searchStep(dt) {
     releaseCells(loot.loot);
     pinCell(loot.loot, held.cell, found);
     loot.found = held.cell;
+    if (rareGrades.includes(items[found].grade))
+      loot.shine = { cell: held.cell, id: found, start: performance.now() };
   }
-  beep(searching(loot) ? 880 : 1040, 0.05, 0.03, "triangle", 1200);
+  if (rareGrades.includes(items[found].grade)) levelSounds.find(items[found].grade);
+  else beep(searching(loot) ? 880 : 1040, 0.05, 0.03, "triangle", 1200);
   if (loot.fx) loot.fx.visible = stocked(loot);
   renderBag();
 }
@@ -2778,14 +2751,13 @@ function tacticalMap() {
     '<header><h2>OUTPOST 07</h2><button data-act="play"><kbd>M</kbd> Close</button></header>' +
     '<div class="mapBody"><canvas id="chart" width="1600" height="1360" aria-label="Raid map"></canvas>' +
     '<aside class="mapMissions" aria-label="Missions"><h3>Missions</h3><div>' +
-    missionList(account, p.bag) +
+    missionList(account, carried(p)) +
     "</div></aside></div>" +
     '<div class="mapLegend"><span>▲ You</span><span>◇ Open exit · 4 s</span>' +
     (safeMarked() ? "<span>● Barracks safe · 2F</span>" : "") +
-    (sensed.length ? '<span class="senseDot">● Mission item</span>' : "") +
     "</div>";
   paintItems(modal);
-  drawMap(pos.x, pos.z, yaw, way, safeMarked(), $("chart"), sensed);
+  drawMap(pos.x, pos.z, yaw, way, safeMarked(), $("chart"));
 }
 function interact() {
   if (near.reader) {
@@ -2794,7 +2766,7 @@ function interact() {
   }
   if (near !== safe || safe.phase === "open") return bag(near);
   if (safe.phase === "opening") return;
-  if (!p.bag.includes("goldKey")) return message("Golden key required");
+  if (!carried(p).includes("goldKey")) return message("Golden key required");
   state("lock");
   puzzle ??= lockPuzzle();
   showLock();
@@ -2842,7 +2814,7 @@ function showLock(error = false) {
 function adjustKey(action) {
   const n = puzzle.selected;
   if (action === "turn") {
-    if (!turnKey(safe, puzzle, p.bag)) return showLock(true);
+    if (!turnKey(safe, puzzle, p.bag.includes("goldKey") ? p.bag : p.pockets)) return showLock(true);
     for (const b of bots)
       if (b.route) {
         b.root.visible = b.shadow.visible = b.alert = true;
@@ -2882,7 +2854,7 @@ function pause() {
   ui(
     "Pause",
     "<p>Search containers and reach the green marker. Stay by the flare for 4 seconds before time runs out.</p>" +
-      row("Loot value", credits(saleValue(p.bag))) +
+      row("Loot value", credits(saleValue(carried(p)))) +
       row("Time remaining", $("timer").textContent),
     btn("play", "Resume", true) +
       btn("guide", "Controls") +
@@ -3007,15 +2979,22 @@ function warmBag() {
 let invTask = null;
 function startInvTask(label, seconds, done) {
   if (invTask) return notify("Finish the current action first");
+  seconds *= perk(p, "magazines");
   const task = { label, seconds, start: performance.now() };
-  task.timer = setTimeout(() => {
+  const finish = () => {
     if (invTask !== task) return;
+    // A redraw would take the dragged tile away and leave the drag hanging.
+    if (modal.classList.contains("dragging")) {
+      task.timer = setTimeout(finish, 100);
+      return;
+    }
     invTask = null;
     if (mode !== "bag") return;
     done();
     if (loot?.fx) loot.fx.visible = stocked(loot);
     renderBag();
-  }, seconds * 1000);
+  };
+  task.timer = setTimeout(finish, seconds * 1000);
   invTask = task;
   renderBag();
 }
@@ -3074,9 +3053,35 @@ function inventoryAction(a, i, slot, owner) {
     );
   const source = a === "take" ? loot?.loot : a === "bagItem" ? p.bag : null;
   const gun = items[source?.[i]]?.gun;
+  // The list that a dragged or clicked item lies in.
+  const listOf = (act) =>
+    ({ mag: p.mags, pocket: p.pockets, take: loot?.loot, bagItem: p.bag })[act];
+  if (a === "pocketIn") {
+    if (!pocketFits(i.item)) return notify("Only small items fit in a pocket");
+    if (!pocketIn(p, loot?.loot, i, slot)) return notify("Pockets full");
+    if (loot?.fx) loot.fx.visible = stocked(loot);
+    return renderBag();
+  }
+  // A click takes an item out: supplies to their quick slot, the rest to the open
+  // container or the backpack.
+  if (a === "pocket") {
+    const id = p.pockets?.[i];
+    if (!id) return notify("Drag a small item here");
+    if (quickItems.includes(baseId(id)) && !loot && transfer(p, p.pockets, i)) return renderBag();
+    if (!cargoAction(p, loot, "fast", { act: "pocket", i, item: id })) return notify("Inventory full");
+    if (loot?.fx) loot.fx.visible = stocked(loot);
+    return renderBag();
+  }
+  // Wear an item from a pocket: the backpack is on the way.
+  if (a === "pocketWear") {
+    if (!room(p.bag, [i.item], capacity(p))) return notify("Free space in the backpack first");
+    p.pockets.splice(+i.i, 1);
+    p.bag.push(i.item);
+    return inventoryAction("bagItem", p.bag.length - 1, undefined, owner);
+  }
   // Magazine slots beside the pouch: drop a magazine in, click one to put it away.
   if (a === "magIn") {
-    const list = i.act === "take" ? loot?.loot : i.act === "bagItem" ? p.bag : null;
+    const list = i.act === "mag" ? null : listOf(i.act);
     if (!list || list[+i.i] !== i.item) return;
     if (!magOf(i.item)) return notify("Only magazines fit here");
     if (!slotMags(p, list, +i.i)) return notify("Magazine slots full");
@@ -3096,7 +3101,7 @@ function inventoryAction(a, i, slot, owner) {
     return renderBag();
   }
   if (a === "assignQuick") {
-    const list = i.act === "take" ? loot?.loot : p.bag;
+    const list = listOf(i.act);
     if (!i.quick && list?.[+i.i] !== i.item) return;
     if (!i.quick && !quickRoom(p, i.item))
       return notify("Quick slot full · max " + quickMax(p));
@@ -3106,20 +3111,21 @@ function inventoryAction(a, i, slot, owner) {
     return renderBag();
   }
   if (a === "combine") {
-    const list = i.act === "take" ? loot?.loot : p.bag,
-      mag = items[i.item]?.magBase;
-    if (!list || list.filter((x) => items[x]?.magBase === mag).length < 2)
-      return;
-    return startInvTask("Combining magazines", 2.5, () =>
-      combineMags(list, mag),
-    );
+    const mag = items[i.item]?.magBase,
+      lists = i.act === "take" ? [loot?.loot] : [p.mags ?? [], p.pockets ?? [], p.bag];
+    if (!mag || !lists[0] || partMags(lists, mag) < 2) return;
+    return startInvTask("Combining magazines", 2.5, () => combineAll(lists, mag));
   }
-  // Dropping a partial magazine on another pours its rounds over, slowly.
-  if (a === "mergeMag")
+  // Dropping a partial magazine on another pours its rounds over, slowly. The
+  // raid goes on meanwhile, so both are looked up again at the end.
+  if (a === "mergeMag") {
+    const from = listOf(i.act),
+      to = listOf(slot.act);
+    if (!from || !to) return;
     return startInvTask("Combining magazines", 2.5, () => {
-      if (!moveItem(view, loot?.loot, i, { ...slot, minimum: loot && minCells(loot) }))
-        notify("Magazine moved · combine again");
+      if (!pourMag(p, from, i, to, slot)) notify("The magazine is not there any more");
     });
+  }
   if (a === "unloadGun" || a === "loadGun") {
     const g = items[i.item]?.gun;
     if (g == null || p[gunSlot(g)] !== g)
@@ -3132,13 +3138,7 @@ function inventoryAction(a, i, slot, owner) {
     }
     // `slot` is the magazine dragged onto the weapon, if any.
     const from = slot;
-    const list = from
-      ? from.act === "mag"
-        ? p.mags
-        : from.act === "take"
-          ? loot?.loot
-          : p.bag
-      : null;
+    const list = from ? listOf(from.act) : null;
     if (from && magOf(from.item) !== magazines[ammoPool(g)])
       return notify("Wrong magazine for " + arms[g].name);
     if (p.ammo[g] >= arms[g].capacity) return notify("Weapon is already loaded");
@@ -3155,7 +3155,7 @@ function inventoryAction(a, i, slot, owner) {
     const container = i.act === "take" ? loot : null;
     return consume(
       baseId(i.item),
-      i.quick ? null : (container?.loot ?? p.bag),
+      i.quick ? null : (container?.loot ?? listOf(i.act)),
       +i.i,
       container,
     );
@@ -3192,7 +3192,8 @@ function inventoryAction(a, i, slot, owner) {
     }
   } else if (a === "unload" && loot?.global) {
     p.bag.splice(0, p.bag.length, ...storeAll(account, p.bag));
-    if (p.bag.length) notify("Stash full • The rest stays in your backpack");
+    p.pockets.splice(0, p.pockets.length, ...storeAll(account, p.pockets));
+    if (p.bag.length || p.pockets.length) notify("Stash full • The rest stays with you");
   } else if (a === "drag") {
     if (
       !moveItem(view, loot?.loot, i, {
@@ -3306,7 +3307,7 @@ function consume(id, list = null, index = -1, container = null) {
 }
 function finish(result) {
   const win = result === "won";
-  const carried = saleValue(p.bag);
+  const worth = saleValue(carried(p));
   gear(p, supply);
   if (win) {
     const reward = extractionXP(p);
@@ -3314,16 +3315,16 @@ function finish(result) {
     credit(stats.earned, "extract", xpRewards.extract);
     credit(stats.earned, "loot", reward - xpRewards.extract);
     const brought = [...stats.brought];
-    const found = p.bag.filter((id) => {
+    const found = carried(p).filter((id) => {
       const i = brought.indexOf(id);
       if (i >= 0) brought.splice(i, 1);
       return i < 0;
     });
-    missionEvent({ on: "extract", value: carried, found });
+    missionEvent({ on: "extract", value: worth, found });
   }
   const before = account.xp ?? 0,
     gained = p.xp,
-    kept = !win && perk(p, "pocket") ? pocketed(p.bag) : null;
+    kept = !win && perk(p, "pocket") ? pocketed(carried(p)) : null;
   settle(account, p, win);
   const bank = account.credits,
     saved = save();
@@ -3341,7 +3342,7 @@ function finish(result) {
   if (!win)
     return fallen(result, {
       ...report,
-      lost: carried - (kept ? saleValue([kept]) : 0),
+      lost: worth - (kept ? saleValue([kept]) : 0),
       kept: kept && items[kept].name.split(" •")[0],
       timeout: result === "timeout",
     });

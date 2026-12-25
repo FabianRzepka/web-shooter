@@ -49,6 +49,7 @@ import { findGun, parts, togglePart } from "./fitting.js";
 import { credits } from "./money.js";
 import { trade } from "./shop.js";
 import { contacts, storyById } from "./missions.js";
+import { freePoints } from "./skills.js";
 import { recipeMission } from "./production.js";
 import { stats } from "./inventory.js";
 import { camoPicture } from "./camo.js";
@@ -241,6 +242,7 @@ export function wardrobePanel({
           (value === chosen) +
           '">' +
           label +
+          (value === "skills" && freePoints(account) ? "<b>" + freePoints(account) + "</b>" : "") +
           "</button>",
       )
       .join("");

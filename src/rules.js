@@ -714,11 +714,11 @@ const plainPerks = {
   kg: 35,
   search: 1,
   bigSearch: 1,
-  appraise: false,
+  magazines: 1,
   extra: 0,
   pocket: false,
   buyback: 0.1,
-  craft: 1,
+  pockets: 3,
   crates: 1,
 };
 export const perk = (p, name) => p?.perks?.[name] ?? plainPerks[name];
@@ -742,6 +742,7 @@ export function fresh() {
     med: 0,
     armor: 0,
     bag: [],
+    pockets: [],
     worn: {},
     mods: arms.map(() => ({})),
     index: FISTS,
@@ -961,6 +962,26 @@ export function combineMags(list, mag = null) {
   }
   return changed;
 }
+export const partMags = (lists, mag) =>
+  lists.flat().filter((x) => items[x]?.magBase === mag).length;
+// The same over several lists, such as the magazine slots and the backpack. Full
+// ones go to the first list, which gets back at most as many as it gave.
+export function combineAll(lists, mag) {
+  const taken = lists.map((list) => list.filter((x) => items[x]?.magBase === mag)),
+    all = taken.flat();
+  if (!combineMags(all, mag)) return false;
+  const loose = all
+    .flatMap((x) => (items[x].stackBase ? Array(count(x)).fill(baseId(x)) : [x]))
+    .sort((a, b) => roundsIn(b) - roundsIn(a));
+  lists.forEach((list, k) => {
+    for (let i = list.length; i--; )
+      if (items[list[i]]?.magBase === mag) list.splice(i, 1);
+    const last = k === lists.length - 1;
+    for (const id of loose.splice(0, last ? loose.length : taken[k].length))
+      if (!last || !items[id].stackBase || !addStack(list, id)) list.push(id);
+  });
+  return true;
+}
 export function addStack(list, id, limit = Infinity) {
   limit = Math.min(limit, cargoLimit(list));
   const base = baseId(id);
@@ -983,6 +1004,20 @@ export function addStack(list, id, limit = Infinity) {
   list.push(stackId(id, left));
   return true;
 }
+// Pockets sit under the backpack. Each one holds a single-cell item or a stack.
+export const pocketSlots = (p) => perk(p, "pockets");
+export const pocketFits = (id) => !!items[id] && area(id) === 1 && items[id].gun == null;
+export const carried = (p) => [...p.bag, ...(p.pockets ?? [])];
+export function pocketAdd(p, id) {
+  if (!pocketFits(id)) return false;
+  p.pockets ??= [];
+  const base = baseId(id),
+    space = items[id].stackBase
+      ? p.pockets.reduce((n, x) => n + (baseId(x) === base ? stackLimit - count(x) : 0), 0)
+      : 0;
+  if (space < count(id) && p.pockets.length >= pocketSlots(p)) return false;
+  return addStack(p.pockets, id);
+}
 export function removeUnit(list, i) {
   const id = list[i];
   if (count(id) > 1) list[i] = stackId(id, count(id) - 1);
@@ -993,7 +1028,7 @@ export function spare(p, i = p.index) {
     id = magazines[pool];
   return (
     p.reserve[pool] +
-    [...(p.mags ?? []), ...p.bag].reduce(
+    [...(p.mags ?? []), ...carried(p)].reduce(
       (n, x) =>
         n +
         (baseId(x) === id
@@ -1045,7 +1080,7 @@ function spillMags(p) {
 // otherwise the fullest partial that holds more than the gun. null when none.
 function nextMag(p, i) {
   const mag = magazines[ammoPool(i)],
-    sources = [p.mags ?? [], p.bag];
+    sources = [p.mags ?? [], p.pockets ?? [], p.bag];
   for (const list of sources) {
     const j = list.findIndex((x) => baseId(x) === mag);
     if (j >= 0) return { list, j };
@@ -1109,6 +1144,7 @@ function stowMag(p, id, dropped = null) {
   if (p.mags.length < magSlots(p)) p.mags.push(id);
   else if (items[id].stackBase && addStack(p.bag, id, capacity(p))) return true;
   else if (!items[id].stackBase && room(p.bag, [id], capacity(p))) p.bag.push(id);
+  else if (pocketAdd(p, id)) return true;
   else if (dropped) dropped.push(id);
   else return false;
   return true;
@@ -1146,13 +1182,14 @@ export function transfer(p, loot, i) {
       return true;
     }
     loot[i] = stackId(base, left);
-    if (loot === p.bag || !addStack(p.bag, loot[i], capacity(p))) return n > 0;
+    if ([p.bag, p.pockets].includes(loot) || !addStack(p.bag, loot[i], capacity(p))) return n > 0;
   } else if (loot !== p.bag && magOf(id)) {
     // Picked-up magazines fill free slots first; the rest goes to the backpack.
     const n = slotMags(p, loot, i);
     if (n === count(id)) return true;
     if (!addStack(p.bag, loot[i], capacity(p))) return n > 0;
-  } else if (!addStack(p.bag, id, capacity(p))) return false;
+  } else if (!addStack(p.bag, id, capacity(p)) && (loot === p.pockets || !pocketAdd(p, id)))
+    return false;
   loot.splice(i, 1);
   return true;
 }
@@ -1346,7 +1383,7 @@ export function use(p, id, list, index) {
   return true;
 }
 export function value(p) {
-  return p.bag.reduce((sum, id) => sum + (items[id].value || 0), 0);
+  return carried(p).reduce((sum, id) => sum + (items[id].value || 0), 0);
 }
 // Valuables sell at full value. Anything the shop stocks sells at a small fraction of
 // its worn price, so found weapons and ammo never outearn the valuables.
@@ -1370,7 +1407,7 @@ export const killXP = (raider, head) =>
   (raider ? xpRewards.raider : xpRewards.patrol) +
   (head ? xpRewards.headshot : 0);
 export const extractionXP = (p) =>
-  xpRewards.extract + Math.floor(saleValue(p.bag) / xpRewards.lootStep);
+  xpRewards.extract + Math.floor(saleValue(carried(p)) / xpRewards.lootStep);
 
 const kg = {
   goldKey: 0.06,
@@ -1510,7 +1547,7 @@ export function itemInfo(id) {
 const roundKg = [0.015, 0.012, 0.03, 0.009];
 export function weight(p) {
   const ids = [
-    ...p.bag,
+    ...carried(p),
     ...(p.mags ?? []),
     ...Object.values(p.worn),
     ...p.mods.flatMap((m) => Object.values(m)),

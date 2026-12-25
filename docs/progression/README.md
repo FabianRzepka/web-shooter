@@ -202,10 +202,10 @@ Skills cost 1 point. The fork allows one of two. The last skill needs 4 points i
 
 | Step | Survival | Mobility | Scavenger |
 |---|---|---|---|
-| Start | Calm hands: healing 10% faster | Deep breath: stamina returns after 0.75 s (0.95) | Scrounger: 1 container in 10 holds one more find. It replaced Mission sense on Fabian's wish, because mission items within 25 m are now marked for everybody |
+| Start | Calm hands: healing 10% faster | Deep breath: stamina returns after 0.75 s (0.95) | Scrounger: 1 container in 10 holds one more find. It replaced Mission sense on Fabian's wish, who found it wrong as a skill. Mission items only carry a dot in the inventory |
 | Middle | Field walk: 40% walking speed while healing (25%) | Second lung: stamina returns 10% faster | Light fingers: vests, helmets and packs search faster |
-| Middle | Thick skin: bleeding takes 1 HP per 1.5 s (1 s) | Quick draw: weapon swap 10% faster | Appraiser: rarity colour shows before the item |
-| Fork | Plate carrier: plates 15% faster | Runner: sprint costs 8% less | Night shift: base works 10% faster |
+| Middle | Thick skin: bleeding takes 1 HP per 1.5 s (1 s) | Quick draw: weapon swap 10% faster | Mag work: magazines are combined, loaded and unloaded twice as fast (replaced Appraiser) |
+| Fork | Plate carrier: plates 15% faster | Runner: sprint costs 8% less | Big pockets: 6 pockets instead of 3 (replaced Night shift, Fabian's idea) |
 | Fork | Deep pouch: 5 per quick slot (4) | Mule: 38 kg limit (35) | Extra shelf: 18 stash cells |
 | End | Field kit: medkits stop bleeding | Second wind: sprint again at 15 stamina (30) | Safe pocket: one 1x1 item survives death, no gold |
 
@@ -240,7 +240,7 @@ Modules (one per room, 3 levels except the Credit rig): Crate bench (10 or 15 mi
 | 2 | 3,500 | 28,000 |
 | 3 | 5,000 | 40,000 |
 
-It stops after 8 hours until collected, so a full rig stays below an average raid (about 45,000 cr with failed raids included). An installed card cannot be taken out and stays in the rig when the module is swapped. Installing a card first pays out what the rig has earned at the old rate. It has no queue, and Night shift does not speed it up.
+It stops after 8 hours until collected, so a full rig stays below an average raid (about 45,000 cr with failed raids included). An installed card cannot be taken out and stays in the rig when the module is swapped. Installing a card first pays out what the rig has earned at the old rate. It has no queue.
 
 **Graphics card** (`gpu`): 2x1, value 30,000 cr, not sold in the shop. It can be sold or put into the rig. Its home will be the works, a location of the planned larger map: a rare find on the guards there and in technical crates. Until that map exists, maintenance crates hold it. Start with 6% per crate, in place of the crate's other find. There are 5 such crates, so a raid that searches 3 of them finds one about 17% of the time. This is an estimate, so check it against the loot value of an average raid in `docs/ECONOMY.md`.
 

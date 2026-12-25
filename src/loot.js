@@ -259,6 +259,8 @@ export function searchTime(id, p) {
   if (["vest", "helmet", "pack"].includes(data.slot)) t *= perk(p, "bigSearch");
   return Math.round(t * 100) / 100;
 }
+// Finds that get a shine and a sound.
+export const rareGrades = ["violet", "gold"];
 export const searching = (c) => !!c?.hidden?.length;
 export const stocked = (c) => !!c && (c.loot.length > 0 || searching(c));
 // One more find of the container's own pool.

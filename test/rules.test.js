@@ -43,9 +43,10 @@ test("Quick supplies bypass pockets while magazines take space", () => {
   assert.equal(p.med, 3);
   assert.equal(p.reserve[0], 120);
 });
-test("A full bag preserves the original item", () => {
+test("A full bag and full pockets preserve the original item", () => {
   const p = fresh(),
     loot = ["reflex", "armor"];
+  p.pockets = ["gear", "gear", "gear"];
   p.bag = Array(capacity(p)).fill("gear");
   assert.equal(transfer(p, loot, 0), false);
   assert.equal(transfer(p, loot, 1), true);

@@ -14,8 +14,8 @@ const skillIcons = {
   "Second wind": '<path d="M13 2L5 13h6l-1 9 9-12h-6Z"/>',
   Scrounger: '<path d="M4 10l8-4 8 4v8l-8 4-8-4Z"/><path d="M4 10l8 4 8-4M12 14v8"/><path d="M19 1v6M16 4h6"/>',
   "Light fingers": '<path d="M8 12V5a1.500 1.500 0 0 1 3 0v6V3.500a1.500 1.500 0 0 1 3 0V11V5a1.500 1.500 0 0 1 3 0v9c0 4-2 7-6 7-3 0-4-1-5.500-3.500L3.500 14c1-1.500 2.500-1 4.500 1Z"/>',
-  Appraiser: '<path d="M7 5h10l4 5-9 10L3 10ZM3 10h18M9 10l3 10 3-10-3-5Z"/>',
-  "Night shift": '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500Z"/><path d="M16 4v4h4"/>',
+  "Mag work": '<path d="M8 3h8l2 17-8 1Z"/><path d="M9 7h7M9.500 11h7M10 15h7"/>',
+  "Big pockets": '<path d="M4 4h16v10c0 4-3 6-8 7-5-1-8-3-8-7Z"/><path d="M4 9l8 3 8-3M12 15v3"/>',
   "Extra shelf": '<path d="M4 3v18M20 3v18M4 9h16M4 17h16M7 5h4v4M13 12h4v5M8 13h3v4"/>',
   "Safe pocket": '<path d="M12 3l8 3v6c0 5-3 8-8 9.500C7 20 4 17 4 12V6Z"/><path d="M9 11h6v5H9zM10 11V9.500a2 2 0 0 1 4 0V11"/>',
 };

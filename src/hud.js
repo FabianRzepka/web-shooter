@@ -434,7 +434,7 @@ export function mapDraw(trees) {
     t.stroke();
   }
   const mini = $("map").getContext("2d");
-  return function (x, z, yaw, exit, markSafe, canvas, finds = []) {
+  return function (x, z, yaw, exit, markSafe, canvas) {
     const full = !!canvas,
       c = full ? canvas.getContext("2d") : mini;
     c.save();
@@ -522,16 +522,6 @@ export function mapDraw(trees) {
       c.fill();
       c.fillRect(-0.49, -0.42, 0.98, 2.18);
       c.restore();
-    }
-    // Containers with items for missions.
-    for (const { x, z } of finds) {
-      c.fillStyle = "#7fe3cf";
-      c.strokeStyle = "#12302c";
-      c.lineWidth = 0.7;
-      c.beginPath();
-      c.arc(x, z, 2.1, 0, 7);
-      c.fill();
-      c.stroke();
     }
     for (const point of exits) {
       c.save();
