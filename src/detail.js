@@ -17,6 +17,13 @@ export function restHidden(node) {
   };
 }
 
+// The same for every group inside, such as the spare parts of a gun.
+export function restHiddenParts(root) {
+  root.traverse((node) => {
+    if (node.children.length) restHidden(node);
+  });
+}
+
 export function updateStaticDetail(levels, camera, zoom) {
   for (const cell of levels) {
     const { center, radius } = cell.bounds;

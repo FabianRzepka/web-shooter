@@ -7,6 +7,7 @@ import {
   detailLevel,
   operatorDetail,
   restHidden,
+  restHiddenParts,
   updateStaticDetail,
 } from "../src/detail.js";
 import { crateRows } from "../src/crates.js";
@@ -232,6 +233,33 @@ test("Hidden objects rest and catch up on the first visible frame", () => {
   root.visible = true;
   scene.updateMatrixWorld();
   assert.equal(child.matrixWorld.elements[12], 6);
+});
+
+test("Hidden guns and parts of a fighter cost nothing until they are shown", () => {
+  const hold = new T.Group(),
+    guns = [0, 1].map(() => {
+      const root = new T.Group(),
+        parts = [0, 1].map(() => new T.Group().add(new T.Mesh()));
+      hold.add(root.add(...parts));
+      restHiddenParts(root);
+      return { root, parts };
+    });
+  const [shown, spare] = guns;
+  spare.root.visible = shown.parts[1].visible = false;
+  const x = (part) => part.children[0].matrixWorld.elements[12];
+  hold.position.x = 3;
+  hold.updateMatrixWorld();
+  assert.deepEqual([shown, spare].map((g) => g.parts.map(x)), [[3, 0], [0, 0]]);
+  // The next frame after a respawn with the other gun is already right.
+  shown.root.visible = false;
+  spare.root.visible = true;
+  hold.updateMatrixWorld();
+  assert.deepEqual(spare.parts.map(x), [3, 3]);
+  // The same for a part that a new kit adds.
+  shown.root.visible = shown.parts[1].visible = true;
+  hold.position.x = 4;
+  hold.updateMatrixWorld();
+  assert.deepEqual(shown.parts.map(x), [4, 4]);
 });
 
 test("Crates of one location share a mesh and keep their detail sections", () => {
