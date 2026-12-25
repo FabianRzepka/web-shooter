@@ -60,3 +60,17 @@ test("A plain save has nothing set aside, and missing quick slots come back", ()
   account.kit.quickSlots = ["armor"];
   assert.deepEqual(load(account).kit.quickSlots, ["armor", ...quickItems.filter((id) => id !== "armor")]);
 });
+
+test("Unknown things in a queue of the base wait too, and known jobs go on", () => {
+  const account = starter();
+  account.base.jobs.production = [
+    { key: "futureBomb", time: 480000, ends: 5e11, out: ["futureBomb", "futureBomb"] },
+    { key: "med", time: 480000, ends: 5e11, out: ["med"] },
+  ];
+  account.base.drone.load = ["coin", "futureThing"];
+  const next = load(account);
+  assert.deepEqual([...next.aside].sort(), ["futureBomb", "futureBomb", "futureThing"]);
+  assert.deepEqual(next.base.drone.load, ["coin"]);
+  assert.deepEqual(next.base.jobs.production.map(({ out }) => out), [["med"]]);
+  assert.deepEqual(load(next).aside, next.aside);
+});
