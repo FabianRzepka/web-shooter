@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { cargoAction, closeVault, deploy, operator, profileKey, readProfile, rememberStorage, settle, starter, vaultIn } from "../src/profile.js";
 import { carried, items, vaultFits } from "../src/rules.js";
 import { levelStart } from "../src/ranks.js";
-import { nextVault, rentLeft, rentState, rentTime, rentVault, upgradeVault, vaultCells } from "../src/vault.js";
+import { caseShape, nextVault, rentLeft, rentState, rentTime, rentVault, upgradeVault, vaultCells, vaultLevels } from "../src/vault.js";
 
 const T0 = 1e12;
 const rented = (account = starter()) => {
@@ -34,6 +34,30 @@ test("The case holds one thing at first, and a second one changes places with it
   assert.ok(carried(p).includes("keycard"));
   assert.ok(cargoAction(p, null, "fast", { act: "vault", i: 0, item: "keycard" }));
   assert.deepEqual(p.vault, []);
+});
+
+test("The biggest case takes four different things and returns them, also after a reload", () => {
+  const things = ["goldKey", "keycard", "watch", "coin"];
+  const account = rented();
+  account.base.vault = 3;
+  const p = operator(account);
+  p.bag = [...things, "cpu"];
+  for (const [k, item] of things.entries())
+    assert.ok(vaultIn(p, null, { act: "bagItem", i: p.bag.indexOf(item), item }, k), item);
+  assert.equal(vaultIn(p, null, { act: "bagItem", i: 0, item: "cpu" }, 4), false);
+  account.kit.vault = [...p.vault];
+  const again = operator(load(account));
+  assert.deepEqual(again.vault, things);
+  again.bag = [];
+  for (const item of things) assert.ok(cargoAction(again, null, "fast", { act: "vault", i: 0, item }), item);
+  assert.deepEqual(again.vault, []);
+  assert.deepEqual([...again.bag, ...again.pockets].sort(), [...things].sort());
+});
+
+test("Every size of the case is a corner of the drawn one", () => {
+  assert.deepEqual(caseShape, [2, 2]);
+  // The open tiles run row by row, so a size must fill whole rows of the drawing or stay in the first one.
+  for (const { shape: [w, h] } of vaultLevels) assert.ok(w <= caseShape[0] && h <= caseShape[1] && (h === 1 || w === caseShape[0]));
 });
 
 test("The case survives death, extraction and a closed tab", () => {

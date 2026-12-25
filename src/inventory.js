@@ -41,6 +41,7 @@ function meter(n, max = 100) {
   return `<em class="bar ${n > max ? "heavy" : ""}"><u style="width:${Math.min(100, (n / max) * 100)}%"></u></em>`;
 }
 import { waitText } from "./cards.js";
+import { caseShape } from "./vault.js";
 import {
   weight,
   gunIds,
@@ -588,7 +589,8 @@ function vaultTiles(p, rent) {
       (rent?.state === "menu" ? "" : " disabled") +
       ' title="Keys, cards and small valuables in the case survive your death"><b>Not rented</b><small>Rent it at the computer in the Base tab</small></button>'
     );
-  return Array.from({ length: 4 }, (_, k) =>
+  const [columns, rows] = caseShape;
+  return Array.from({ length: columns * rows }, (_, k) =>
     k >= p.vaultCells
       ? '<div class="pocket locked" title="Upgrade the case at the computer of the base"><i>' + icon("lock") + "</i></div>"
       : item(p.vault?.[k], k, "vault").replace('class="pocket', 'data-vault="' + k + '" class="pocket'),
@@ -630,8 +632,8 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
  <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem")}</div>
  <h3 class="pocketTitle">Pockets <small>${(p.pockets ?? []).length} / ${pocketSlots(p)}</small></h3>
  <div class="bagGrid pockets">${pocketTiles(p)}</div>
- <h3 class="pocketTitle vaultTitle">${icon("shield")}Safe case ${p.vaultCells ? `<small>${(p.vault ?? []).length} / ${p.vaultCells}</small>` : ""}${rent && p.vaultCells ? `<em>${rent.state === "raid" ? "Survives death" : waitText(rent.left) + " left"}</em>` : "<em>Survives death</em>"}</h3>
- <div class="bagGrid pockets vault">${vaultTiles(p, rent)}</div></div></section>
+ <div class="caseRow${p.vaultCells ? " rented" : ""}"><h3 class="pocketTitle vaultTitle">${icon("shield")}Safe case ${p.vaultCells ? `<small>${(p.vault ?? []).length} / ${p.vaultCells}</small>` : ""}${rent && p.vaultCells ? `<em>${rent.state === "raid" ? "Survives death" : waitText(rent.left) + " left"}</em>` : "<em>Survives death</em>"}</h3>
+ <div class="bagGrid pockets vault"${p.vaultCells ? ` style="--cols:${caseShape[0]}"` : ""}>${vaultTiles(p, rent)}</div></div></div></section>
  <div hidden id="weaponStats" role="tooltip"></div>
  <section class="cargo" ${loot ? "" : "hidden"}>${
    loot
