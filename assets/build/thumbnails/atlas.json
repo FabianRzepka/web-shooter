@@ -152,25 +152,25 @@
       160,
       160
     ],
-    "sealedCrate": [
+    "fuel": [
       960,
       480,
       160,
       160
     ],
-    "militaryCrate": [
+    "sealedCrate": [
       1120,
       480,
       160,
       160
     ],
-    "keycard": [
+    "militaryCrate": [
       1280,
       480,
       160,
       160
     ],
-    "damagedKey": [
+    "keycard": [
       0,
       640,
       160,
