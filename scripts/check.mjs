@@ -56,6 +56,9 @@ try {
   await page.goto(process.env.RAID_URL ?? "http://127.0.0.1:3000");
   await page.waitForFunction(
     () => window.debugGame && !document.querySelector("#deploy").disabled,
+    null,
+    // A new browser compiles every shader first.
+    { timeout: 60000 },
   );
   await snap("menu");
   const tab = () =>
