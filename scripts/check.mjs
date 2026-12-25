@@ -79,7 +79,7 @@ try {
   await page.click("#lookList [data-gun='1']");
   await page.click('#lookTiles [value="Gold Prestige"]');
   assert.ok(await page.isDisabled("#lookEquip"));
-  assert.match(await page.textContent("#lookState"), /Level 50 · 0 \/ 300 kills/);
+  assert.match(await page.textContent("#lookState"), /Level 45 · 0 \/ 300 kills/);
   await page.dblclick('#lookTiles [value="Gold Prestige"]');
   await run(() => (debugGame.state.account.kills.kite = 125));
   await page.click('#lookTiles [value="Matte Black"]');
@@ -155,8 +155,10 @@ try {
   assert.equal(await page.textContent(".tlPick h2"), "Combat knife");
   assert.match(await page.textContent(".tlState"), /Opens at level 2300 XP to go/);
   await page.keyboard.press("End");
+  assert.equal(await page.textContent(".tlPick h2"), "Golden operator");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowLeft");
   assert.equal(await page.textContent(".tlPick h2"), "Gold Prestige");
-  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowRight");
   assert.equal(await page.textContent(".tlPick h2"), "Ace patch");
   await page.click(".tlPick button");
   assert.equal(await tab(), "operator");
@@ -379,6 +381,35 @@ try {
   await page.locator("[data-offer]").first().click();
   assert.equal(await page.locator(".dkOffers .sold").count(), 1);
   assert.ok(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).market.sold.length === 1));
+  // The neon sign bought now adds a fifth offer in the same row, the rest stays.
+  await run(() => {
+    const { account } = debugGame.state;
+    window.kept = { xp: account.xp, credits: account.credits, items: [...account.market.items] };
+    account.xp = 79380;
+    account.credits = 3e5;
+    account.stash.push("powerCell", "powerCell", "powerCell", "wire", "wire", "wire", "wire");
+  });
+  await page.click(".dkTabs [data-app=decor]");
+  await page.click("[data-decor=neon]");
+  assert.ok(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).market.items.length === 5));
+  await page.click(".dkTabs [data-app=market]");
+  assert.equal(await page.locator(".dkOffers .sold").count(), 1);
+  assert.deepEqual(await run(() => {
+    const cards = [...document.querySelectorAll(".dkOffers article")],
+      { items } = debugGame.state.account.market;
+    return [
+      cards.length,
+      new Set(cards.map((card) => card.getBoundingClientRect().top)).size,
+      cards.filter((card) => card.scrollWidth > card.clientWidth).length,
+      window.kept.items.every((id, i) => id === items[i]),
+    ];
+  }), [5, 1, 0, true]);
+  await run(() => {
+    const { account } = debugGame.state,
+      { xp, credits } = window.kept;
+    Object.assign(account, { xp, credits });
+    account.base.decor = [];
+  });
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(".desk").count(), 0);
   assert.equal(await tab(), "base");

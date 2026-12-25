@@ -69,11 +69,12 @@ const main = [
   look(42, "patch", "Wolf"),
   look(43, "print", "Skull"),
   look(44, "outfit", "Night Raid"),
+  look(45, "skin", "Gold Prestige"),
   look(46, "patch", "Skull"),
   look(47, "patch", "Ace"),
   look(48, "outfit", "Deep Woods"),
   look(49, "patch", "Reaper"),
-  look(50, "skin", "Gold Prestige"),
+  // Level 50 opens the golden operator of the base, see decor.js.
 ];
 // A level lists its own item first and then what it opens in the base.
 const inBase = (kind, table) =>
@@ -274,14 +275,17 @@ const lookTypes = {
 // Name, kind of thing and rarity for the menu and the level-up screen.
 export function describe(entry) {
   const { kind, id } = entry;
-  if (kind === "decor")
+  if (kind === "decor") {
+    // The statue is the high point of the last level.
+    const last = id === "statue";
     return {
       name: decor[id].name,
       type: "Base",
-      grade: "violet",
+      grade: last ? "gold" : "violet",
       note: "For sale at the computer",
-      star: false,
+      star: last,
     };
+  }
   if (built.includes(entry)) {
     return {
       name: (kind === "stash" ? "Base level " : "Base room ") + id,

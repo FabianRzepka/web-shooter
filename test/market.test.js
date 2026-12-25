@@ -6,6 +6,7 @@ import {
   lotOf,
   lots,
   marketAt,
+  marketEvery,
   marketLeft,
   marketPrice,
   marketState,
@@ -41,11 +42,65 @@ test("The market opens with the third bought room and turns every three hours", 
   const first = marketAt(account, T0);
   assert.equal(new Set(first.items).size, 4);
   assert.equal(marketAt(account, T0 + marketTime - 1), first);
-  assert.equal(marketLeft(T0 + 1000), marketTime - 1000);
+  assert.equal(marketLeft(account, T0 + 1000), marketTime - 1000);
   assert.deepEqual(marketAt(load(account), T0), first);
   const next = marketAt(account, T0 + marketTime);
   assert.ok(!next.items.some((id) => first.items.includes(id)));
   assert.notEqual(next.wanted, first.wanted);
+});
+
+test("The neon sign adds a fifth offer, also in the middle of a round", () => {
+  const account = dealer();
+  const { items: four, wanted } = structuredClone(marketAt(account, T0));
+  assert.ok(buyMarket(account, 1, T0));
+  account.stash.push(wanted);
+  assert.ok(sellWanted(account, T0));
+  // A save from before the sign keeps its four offers.
+  const old = load(account);
+  assert.deepEqual(marketAt(old, T0).items, four);
+  old.base.decor = ["neon"];
+  const five = marketAt(old, T0 + 1);
+  assert.deepEqual(five.items.slice(0, 4), four);
+  assert.equal(five.items.length, 5);
+  assert.ok(lots[five.items[4]] && !four.includes(five.items[4]));
+  assert.deepEqual([five.sold, five.wanted, five.left], [[1], wanted, 2]);
+  assert.equal(marketAt(old, T0 + 2).items.length, 5, "asking again adds nothing");
+  assert.ok(buyMarket(old, 4, T0 + 2));
+  assert.deepEqual(marketAt(load(old), T0 + 3), old.market);
+  assert.deepEqual(old.market.sold, [1, 4]);
+  for (let i = 1; i < 200; i++) {
+    const { items: list } = marketAt(old, T0 + i * marketTime);
+    assert.equal(new Set(list).size, 5);
+    assert.equal(list.filter((id) => lots[id]).length, 2);
+  }
+  // Damaged saves roll a new round, and a sale of an offer that is gone is dropped.
+  for (const items of [four.slice(1), [...five.items, "oil"]]) {
+    account.market = { ...five, items };
+    assert.equal(load(account).market, null);
+  }
+  account.market = { ...five, items: four, sold: [1, 4] };
+  assert.deepEqual(load(account).market.sold, [1]);
+});
+
+test("The motorcycle shortens a round to two and a half hours", () => {
+  const account = dealer(),
+    first = marketAt(account, T0),
+    short = 2.5 * 60 * 60 * 1000;
+  assert.equal(marketEvery(account), marketTime);
+  account.base.decor = ["bike"];
+  assert.equal(marketEvery(account), short);
+  // New offers come once with the purchase and then stay for the whole round.
+  const second = marketAt(account, T0);
+  assert.notEqual(second, first);
+  const end = T0 + marketLeft(account, T0);
+  assert.equal(marketAt(account, end - 1), second);
+  assert.equal(marketAt(load(account), end - 1).slot, second.slot);
+  for (let i = 0; i < 50; i++) {
+    const round = marketAt(account, end + i * short);
+    assert.equal(round.slot, second.slot + 1 + i);
+    assert.equal(marketLeft(account, end + i * short), short);
+    assert.equal(marketAt(account, end + (i + 1) * short - 1), round);
+  }
 });
 
 test("Offers respect the level, sell once and never include keys", () => {

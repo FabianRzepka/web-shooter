@@ -269,7 +269,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
             raise: nextStash(account).state === "open",
           }) +
           label("generator", "-3.1 2.5 -2.8", "Generator", fuelNote(), account.base.fuel ? "work" : "stuck") +
-          label("computer", "0.8 2.75 -2.9", "Computer", marketOpen(account) ? "Market · " + waitText(marketLeft(Date.now())) : "Turn on", "mint")
+          label("computer", "0.8 2.75 -2.9", "Computer", marketOpen(account) ? "Market · " + waitText(marketLeft(account, Date.now())) : "Turn on", "mint")
         : state === "mine"
           ? id
             ? moduleLabel(number, id)
@@ -856,6 +856,8 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         changed("case");
       } else if (piece) {
         if (!buyDecor(account, piece)) return;
+        // The neon sign and the motorcycle bring new offers, saved with the purchase.
+        marketAt(account, now);
         changed("case");
       } else if (fly !== undefined) {
         if (!sendDrone(account, now)) return;

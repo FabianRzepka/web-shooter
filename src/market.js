@@ -1,12 +1,15 @@
 // The black market on the computer of the base: four offers that change every
-// three hours and one thing that the dealer wants to buy. No DOM here, and
-// callers pass the time. Keys and keycards never turn up, so raids keep them.
+// three hours and one thing that the dealer wants to buy. The neon sign adds a
+// fifth offer, the motorcycle shortens the round. No DOM here, and callers pass
+// the time. Keys and keycards never turn up, so raids keep them.
 import { stashFits } from "./base.js";
+import { decorBonus } from "./decor.js";
 import { addStack, baseId, itemInfo, items, removeUnit } from "./rules.js";
 import { categories, offer } from "./shop.js";
 
 export const marketRoom = 4;
 export const marketTime = 3 * 60 * 60 * 1000;
+export const offerCount = 4;
 export const marketRate = 0.75;
 export const wantedRate = 1.4;
 export const wantedCount = 3;
@@ -45,7 +48,8 @@ export function readMarket(saved) {
   if (
     !Number.isInteger(saved?.slot) ||
     !Array.isArray(saved.items) ||
-    saved.items.length !== 4 ||
+    // The fifth one came with the neon sign.
+    ![offerCount, offerCount + 1].includes(saved.items.length) ||
     !saved.items.every(known) ||
     !wantedPool.includes(saved.wanted)
   )
@@ -53,33 +57,43 @@ export function readMarket(saved) {
   return {
     slot: saved.slot,
     items: [...saved.items],
-    sold: [0, 1, 2, 3].filter((i) => saved.sold?.includes?.(i)),
+    sold: saved.items.map((_, i) => i).filter((i) => saved.sold?.includes?.(i)),
     wanted: saved.wanted,
     left: [0, 1, 2, 3].includes(saved.left) ? saved.left : wantedCount,
   };
 }
 
-const slotAt = (now) => Math.floor(now / marketTime);
-export const marketLeft = (now) => marketTime - (now % marketTime);
+// Length of a round. Another length numbers the slots anew, so the motorcycle,
+// bought once and for good, brings new offers at once.
+export const marketEvery = (account) => marketTime - decorBonus(account, "marketMinutes") * 60 * 1000;
+export const marketLeft = (account, now) => marketEvery(account) - (now % marketEvery(account));
 // The offers of this moment. Another time slot rolls new ones, without those of
 // the last round where possible.
 export function marketAt(account, now, rng = Math.random) {
   if (!marketOpen(account)) return null;
-  const slot = slotAt(now),
-    old = account.market;
-  if (old?.slot === slot) return old;
-  const list = [];
+  const slot = Math.floor(now / marketEvery(account)),
+    old = account.market,
+    same = old?.slot === slot,
+    fifth = decorBonus(account, "offers") > 0;
+  if (same && (!fifth || old.items.length > offerCount)) return old;
+  // The neon sign bought during a round only adds its offer.
+  const list = same ? old.items : [];
   const take = (pool) => {
     const free = pool.filter((id) => !list.includes(id)),
       fresh = free.filter((id) => !old?.items.includes(id)),
       from = fresh.length ? fresh : free;
     list.push(from[Math.floor(rng() * from.length)]);
   };
+  if (same) {
+    take(Object.keys(lots));
+    return old;
+  }
   const gear = stocked.filter((id) => offer(account, id).open);
   take(Object.keys(lots));
   take(gear);
   take(gear);
   take(Object.keys(rares));
+  if (fifth) take(Object.keys(lots));
   const wanted = wantedPool.filter((id) => id !== old?.wanted);
   return (account.market = {
     slot,

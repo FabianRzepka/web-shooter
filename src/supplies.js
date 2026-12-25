@@ -12,7 +12,7 @@ export function beginSupply(p, id, list = null, index = -1, container = null) {
     container,
     elapsed: 0,
     duration:
-      { med: 3, armor: 1.6, bandage: 2, antibiotics: 2.5, surgicalKit: 5, repair: 6 }[id] *
+      { med: 3, armor: 2, bandage: 2, antibiotics: 2.5, surgicalKit: 5, repair: 6 }[id] *
       (paces[id] ? perk(p, paces[id]) : 1),
   };
 }

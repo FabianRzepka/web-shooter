@@ -167,6 +167,31 @@ test("Daily missions change at midnight and pay what was finished", () => {
   assert.ok(tasksOf(account, "daily").every((x) => x.state === "open"));
 });
 
+test("The golden operator raises the credits of daily and weekly missions only", () => {
+  const account = starter();
+  renew(account, noon);
+  const pay = () => [...tasksOf(account, "daily"), ...tasksOf(account, "weekly")].map((m) => [m.xp, m.credits]);
+  const told = () => story.map(({ id }) => missionAt(account, "story:" + id)).map((m) => [m.xp, m.credits]);
+  const tale = told();
+  assert.deepEqual(pay(), [...Array(3).fill([250, 10000]), ...Array(3).fill([1000, 50000])]);
+  account.base.decor = ["statue"];
+  assert.deepEqual(pay(), [...Array(3).fill([250, 11000]), ...Array(3).fill([1000, 55000])]);
+  assert.deepEqual(told(), tale);
+  const complete = (key) => {
+    const [kind, i] = key.split(":");
+    account.missions[kind].n[i] = missionAt(account, key).goals.map((goal) => goal.n);
+  };
+  const before = account.credits;
+  complete("daily:0");
+  assert.equal(collect(account, "daily:0").credits, 11000);
+  assert.equal(account.credits, before + 11000);
+  // What nobody collected pays the same when the week changes.
+  complete("daily:1");
+  complete("weekly:2");
+  assert.deepEqual(renew(account, noon + 7 * day), { xp: 1250, credits: 66000 });
+  assert.equal(account.credits, before + 77000);
+});
+
 test("Progress survives saving, damaged saves and older profiles", () => {
   const account = starter();
   renew(account);

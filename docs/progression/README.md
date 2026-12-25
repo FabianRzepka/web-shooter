@@ -77,12 +77,12 @@ Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit
 | 17 | Concrete outfit | 42 | Wolf patch |
 | 18 | Echo suppressor, room 5 | 43 | Skull balaclava print |
 | 19 | Stitched Smile balaclava print | 44 | Night Raid outfit |
-| 20 | SRR-200, base level 4 | 45 | nothing yet |
+| 20 | SRR-200, base level 4 | 45 | Gold Prestige skin (with kills) |
 | 21 | Heavy vest | 46 | Skull patch |
 | 22 | Rust Belt outfit | 47 | Ace patch |
 | 23 | Vertical grip | 48 | Deep Woods outfit |
 | 24 | Dead Smile patch | 49 | Reaper patch |
-| 25 | Forest Grid skin (with kills) | 50 | Gold Prestige skin (with kills) |
+| 25 | Forest Grid skin (with kills) | 50 | Golden operator for the base |
 | 26 | K-3 helmet, room 6 | | |
 
 Points still come every 5 levels. Magazines follow their gun and are not listed as a separate unlock.
@@ -125,7 +125,7 @@ Kills are counted per weapon from raids and from TDM matches with a card (see st
 | Amber Fade | 400 kills | 200 kills |
 | Frost Circuit | 500 kills | 250 kills |
 | Forest Grid | level 25 and 300 kills | level 25 and 150 kills |
-| Gold Prestige | level 50 and 600 kills | level 50 and 300 kills |
+| Gold Prestige | level 45 and 600 kills | level 45 and 300 kills |
 
 Two groups only: seven skins for kills alone, and two that also need a level (Forest Grid and Gold Prestige). Kills count towards the second group below its level too. The first 20 kills of a TDM match with a card count.
 

@@ -38,14 +38,15 @@ export const spots = {
 };
 const middle = new T.Vector3(size - 0.4, 0, size / 2 - 0.4);
 // How the bunker looks at every base level, see `look` of stashLevels. `light`
-// scales the lamps of the rooms, `tube` and `wash` light the hall. The paint of a
-// room does not belong here, it follows its module.
+// scales the lamps of the rooms, `tube`, `wash` and `front` light the hall, `edge`
+// is what the dark corners of the picture leave of it. The paint of a room does
+// not belong here, it follows its module.
 const styles = [
   { light: 0.62, bulb: 0xffb066, tube: 0.5, wash: 5 },
   { light: 0.88, tube: 1.5, wash: 11 },
   { light: 1, tube: 3, wash: 29, lines: 0xc79a2a },
-  { light: 1, tube: 3, wash: 21, lines: 0xc79a2a, clean: true },
-  { light: 1, tube: 3, wash: 21, lines: 0xe0a52c, clean: true, gold: true },
+  { light: 1, tube: 2.4, wash: 14, front: 17, edge: 0.65, lines: 0xc79a2a, clean: true },
+  { light: 1, tube: 2.4, wash: 14, front: 17, edge: 0.65, lines: 0xe0a52c, clean: true, gold: true },
 ];
 let look = 1,
   style = styles[look];
@@ -123,9 +124,16 @@ function hall(parent) {
     solid = group(root),
     { tube: power, lines, clean, gold } = style;
   const far = -7.4;
-  for (let i = -4; i < 6; i++)
-    for (let j = -4; j < 6; j++) {
-      const shade = clean ? 0x35444a + ((i + j) & 1) * 0x040506 : 0x1c2528 + ((i * 7 + j * 13) & 3) * 0x020202;
+  // The light at the front reaches further, so the renewed floor does too.
+  const reach = clean ? 10 : 6;
+  for (let i = -4; i < reach; i++)
+    for (let j = -4; j < reach; j++) {
+      // Even epoxy without joints. Canvas is the finish without rust or cracks.
+      if (clean) {
+        slab(solid, 0x626f7c, finish.canvas, i * 4, -0.2, j * 4, 4, 0.2, 4);
+        continue;
+      }
+      const shade = 0x1c2528 + ((i * 7 + j * 13) & 3) * 0x020202;
       slab(solid, shade, finish.concrete, i * 4, -0.2, j * 4, 3.95, 0.2, 3.95);
     }
   slab(solid, 0x0b0f10, 0, 4, -0.33, 4, 60, 0.02, 60);
@@ -143,11 +151,14 @@ function hall(parent) {
     for (let i = -4; i < 8; i++) {
       const u = i * 3 + 1;
       at(clean ? 0x2a383d : 0x1a2427, finish.concrete, u, 4, 0.2, 0.42, 9, 0.5);
-      // Worn siding here and there, later a whole row of clean panels.
-      if (clean) {
-        at(0x24494c, 0, u + 1.5, 2.05, 0.06, 2.44, 2.3, 0.1);
-        at(0x3b6c6c, 0, u + 1.5, 3.23, 0.07, 2.44, 0.06, 0.12);
-      } else if (i % 2) at(0x26343a, finish.siding, u + 1.5, 2.1, 0.06, 2.3, 2.7, 0.1);
+      // Worn siding here and there, later a whole row of clean light panels.
+      if (clean) at(0x7b8a90, finish.canvas, u + 1.5, 2.05, 0.06, 2.44, 2.3, 0.1);
+      else if (i % 2) at(0x26343a, finish.siding, u + 1.5, 2.1, 0.06, 2.3, 2.7, 0.1);
+    }
+    // A line of light along the upper edge of the panels, the ribs divide it.
+    if (clean) {
+      const [x, z, w, d] = across ? [far + 0.12, 6, 0.05, 40] : [6, far + 0.12, 40, 0.05];
+      bright(root, cool, 1.1, x, 3.24, z, w, 0.06, d);
     }
     for (const [y, r, color] of [
       [4.5, 0.12, 0x6b3a1e],
@@ -193,13 +204,17 @@ function hall(parent) {
   freight(-6.1, 9.6, 0x8a3c22, 0.05);
   if (!gold) freight(16.4, -4.7, 0x7a3620, -0.05, false);
   put(solid, "humvee", 11.7, -0.1, 11.4, 0.55, 1, 0x7a6135);
-  for (const [id, x, z, turn] of [
+  // The renewed hall is tidy: nothing loose in front of the rooms or by the left wall.
+  const loose = [
     ["woodCrate", -4.6, 14.2, 0.3],
     ["woodCrate", -2.7, 12.7, 1.1],
     ["crate", 0.6, 11.4, 0.4],
     ["crate", 6.3, 12.6, 1.4],
     ["woodCrate", -6, 4.6, 0.1],
     ["crate", -6, 2.9, 0],
+  ];
+  for (const [id, x, z, turn] of [
+    ...(clean ? [] : loose),
     ...(gold ? [] : [["woodCrate", 6.6, -5.6, 0.1], ["woodCrate", 8.1, -5.7, -0.05], ["crate", 4.9, -5.6, 1.5]]),
   ])
     put(solid, id, x, -0.1, z, turn);
@@ -752,7 +767,7 @@ const developed = `uniform sampler2D frame, glow; varying vec2 at;
     color=mix(color*vec3(.82,1.04,1.02),color,smoothstep(.02,.42,luma));
     gl_FragColor=vec4(pow(color,vec3(1./2.2)),1.);
   }`;
-const shown = `uniform sampler2D steady, marks; uniform float time; varying vec2 at;
+const shown = `uniform sampler2D steady, marks; uniform float time, edge; varying vec2 at;
   float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -765,7 +780,7 @@ const shown = `uniform sampler2D steady, marks; uniform float time; varying vec2
     color*=.93+.15*haze;
     color+=vec3(.006,.014,.013)*haze;
     vec2 v=(at-vec2(.47,.52))*vec2(1.,.95);
-    color*=mix(1.,.3,smoothstep(.12,.62,dot(v,v)*1.75));
+    color*=mix(1.,edge,smoothstep(.12,.62,dot(v,v)*1.75));
     color+=(hash(gl_FragCoord.xy+fract(time)*61.)-.5)*.014;
     gl_FragColor=vec4(max(color,0.),1.);
   }`;
@@ -817,6 +832,13 @@ export function baseScene(renderer) {
     root.add(wash);
     return wash;
   });
+  // Even light over the floor in front of the rooms, only in the renewed hall.
+  const fronts = [[-3.5, 10.5], [3.5, 12], [11, 12], [16.5, 7], [16, 0], [2, 18], [18, 13]].map(([x, z]) => {
+    const light = new T.PointLight(0xcfe4f6, 0, 10, 1.3);
+    light.position.set(x, 4.2, z);
+    root.add(light);
+    return light;
+  });
   const prize = new T.PointLight(0xffe2a8, 0, 5, 1.6);
   prize.position.set(trophyAt[0], 3.1, trophyAt[1] + 1.2);
   root.add(prize);
@@ -833,6 +855,7 @@ export function baseScene(renderer) {
       around = hall(root);
       aroundLook = look;
       for (const wash of washes) wash.intensity = style.wash;
+      for (const light of fronts) light.intensity = style.front ?? 0;
       prize.intensity = style.gold ? 7 : 0;
     }
     clear(content);
@@ -910,6 +933,7 @@ export function baseScene(renderer) {
     steady: { value: steady.texture },
     marks: { value: marks.texture },
     time: { value: 0 },
+    edge: { value: 0.3 },
   });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), show),
     ortho = new T.OrthographicCamera();
@@ -1011,6 +1035,7 @@ export function baseScene(renderer) {
   const build = (base) => {
     look = base.stash - 1;
     style = styles[look];
+    show.uniforms.edge.value = style.edge ?? 0.3;
     const key = JSON.stringify([base.pad, base.levels, base.rooms, base.stash, base.modules, base.cards, Math.ceil(base.fuel / fuelTime), base.decor]);
     if (key !== built) furnish(base);
     built = key;
