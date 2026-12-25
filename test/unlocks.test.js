@@ -68,7 +68,6 @@ test("A level opens one thing, sometimes with a patch or goggles, and the only g
       "14 patch:Gas Mask",
       "19 patch:Night Owl",
       "23 goggles:Blue",
-      "28 patch:Visitor",
       "32 goggles:Green",
       "37 patch:Oni",
       "43 patch:Phoenix",
@@ -114,7 +113,9 @@ test("Skins count kills per gun and the pistol and sniper need fewer", () => {
   const byKills = Object.entries(skinKills).filter(
     ([name]) => skinState(starter(), name, spark).level === 1,
   );
-  assert.equal(byKills.length, 8);
+  assert.equal(byKills.length, 9);
+  assert.equal(Object.keys(skinKills)[3], "Forest Grid");
+  assert.equal(Object.keys(skinKills).at(-1), "Gold Prestige");
   // Arctic White lies halfway between the first and the last skin.
   assert.deepEqual(skinKills["Arctic White"], [350, 175]);
   let last = 0;
@@ -138,9 +139,8 @@ test("Skins count kills per gun and the pistol and sniper need fewer", () => {
   assert.ok(skinState(starter(), "Default", spark).open);
 });
 
-test("Forest Grid and Gold Prestige need a level and the kills of that gun", () => {
+test("Gold Prestige needs a level and the kills of that gun", () => {
   for (const [name, level, many, few] of [
-    ["Forest Grid", 25, 300, 150],
     ["Gold Prestige", 45, 600, 300],
   ]) {
     const open = (level, kills, gun) => skinState(skilled(atLevel(level, kills)), name, gun).open;
@@ -157,7 +157,7 @@ test("Forest Grid and Gold Prestige need a level and the kills of that gun", () 
 test("The later skins also need headshots or raiders with the same gun", () => {
   assert.deepEqual(
     Object.keys(skinKills).filter((name) => !skinFeats[name]),
-    ["Desert Dune", "Sunset Tiger", "Urban Shard", "Matte Black", "Forest Grid"],
+    ["Desert Dune", "Sunset Tiger", "Urban Shard", "Forest Grid", "Matte Black"],
   );
   for (const [name, [on, many, few]] of Object.entries(skinFeats))
     for (const [gun, need] of [
