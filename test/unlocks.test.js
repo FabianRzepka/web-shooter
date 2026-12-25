@@ -42,7 +42,7 @@ const load = (saved) =>
   });
 const [spark, kite, summit, ak, badger] = [0, 1, 2, 3, 4];
 
-const inBase = ({ kind }) => kind === "room" || kind === "stash";
+const inBase = ({ kind }) => ["room", "stash", "decor"].includes(kind);
 test("Apart from the base no level opens two things and the gaps are known", () => {
   const levels = unlocks
     .filter((entry) => !inBase(entry))
@@ -65,6 +65,8 @@ test("Apart from the base no level opens two things and the gaps are known", () 
       "20 stash:4",
       "26 room:6",
       "30 stash:5",
+      "38 decor:gym",
+      "41 decor:bike",
     ],
   );
   const keys = unlocks.map(unlockKey);

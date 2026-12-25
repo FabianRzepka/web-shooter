@@ -2,6 +2,9 @@
 // for the chosen room. The rules live in base.js and production.js, the picture in
 // baseScene.js.
 import {
+  buildLeft,
+  buildMinutes,
+  buildShare,
   busy,
   buyRoom,
   buyStash,
@@ -20,6 +23,7 @@ import {
   rooms,
   stashCells,
   stashLevels,
+  stashMinutes,
 } from "./base.js";
 import {
   choices,
@@ -37,9 +41,11 @@ import { buyMarket, marketAt, marketLeft, marketOpen, marketRoom, nameOf as good
 import { waitText } from "./cards.js";
 import { contacts, storyById } from "./missions.js";
 import { floorOf, lookAt, roomCentre, spots } from "./baseScene.js";
-import { boosted, fuelled, fuelSpeed, fuelTime, refuel, spareFuel, speedOf, tankSize, tankState } from "./generator.js";
+import { boosted, buyFuel, fuelled, fuelOffer, fuelPrice, fuelSpeed, fuelTime, refuel, spareFuel, speedOf, tankSize, tankState } from "./generator.js";
 import { progress } from "./ranks.js";
-import { upgradeVault } from "./vault.js";
+import { buyDecor } from "./decor.js";
+import { chargeTime, droneLevel, droneLevels, droneState, droneStash, hasDrone, sendDrone, takeLoad } from "./drone.js";
+import { rentVault, upgradeVault } from "./vault.js";
 import { baseId, count, items, used } from "./rules.js";
 import { credits } from "./money.js";
 import { icon } from "./hud.js";
@@ -90,6 +96,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let fresh = null,
     choosing = false;
+  if (picked === "drone" && !hasDrone(account)) picked = "stash";
   const roomOf = (id) => (typeof id === "number" ? id : 1);
   let hovered = null;
   const moduleIn = (room) => account.base.modules[room - 2];
@@ -103,7 +110,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
     const w = beside ? panel.left - box.left : box.width,
       h = beside ? box.height : panel.top - box.top;
     const unit = Math.min(w / 19.4, h / 14);
-    scene.prepare(account.base, {
+    scene.prepare({ ...account.base, pad: droneState(account, Date.now()).state }, {
       height: innerHeight / unit,
       aspect: innerWidth / innerHeight,
       x: (box.left + w / 2) / innerWidth,
@@ -194,12 +201,36 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
           : { state: "ready", note: "Full · " + credits(earned) };
     }
     if (ready(id)) return { state: "ready", note: id === "crate" ? "Ready to open" : "Ready to collect" };
+    if (account.base.building[id])
+      return { state: "work", note: buildNote(id), share: buildShare(account, id, now) };
     const job = jobsOf(account, id, now).find((x) => x.active);
     return job
       ? { state: "work", note: clock(boosted(account, id, job.left)) + " left", share: jobShare(job) }
       : { state: "idle", note: "Idle" };
   }
   const fuelNote = () => (account.base.fuel ? clock(account.base.fuel) + " of fuel" : "No fuel");
+  const buildNote = (id) => "Upgrading · " + clock(buildLeft(account, id, Date.now()));
+  const stashNote = () =>
+    account.base.building.stash ? buildNote("stash") : used(account.stash) + " of " + stashCells(account) + " cells";
+  function droneStatus() {
+    const { state, left, share, flights } = droneState(account, Date.now());
+    if (state !== "loaded" && account.base.building.drone)
+      return { state: "work", note: buildNote("drone"), share: buildShare(account, "drone", Date.now()) };
+    return {
+      flying: { state: "work", note: "Back in " + clock(left), share },
+      charging: { state: "work", note: "Charging · " + clock(left), share },
+      loaded: { state: "ready", note: "Load to open" },
+      ready: { state: "idle", note: flights + (flights === 1 ? " flight" : " flights") + " ready" },
+    }[state];
+  }
+  function droneLabel() {
+    const { state, note, share } = droneStatus();
+    return label("drone", "1.4 2 -5.9", "Drone", note, state, {
+      share,
+      raise: nextUpgrade(account, "drone")?.state === "open",
+      bars: pips(moduleLevel(account, "drone"), moduleLimit),
+    });
+  }
   function moduleLabel(number, id) {
     const status = statusOf(id);
     return label(number, "0 3.25 -0.6", modules[id].name, status.note, status.state, {
@@ -221,7 +252,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       (roomOf(picked) === number ? " picked" : "") +
       (fresh === number ? " fresh" : "") +
       '">' +
-      (number === 1 ? Object.keys(spots) : [number])
+      (number === 1 ? Object.keys(spots).filter((x) => x !== "drone" || hasDrone(account)) : [number])
         .map(
           (pick) =>
             '<button class="bsFloor" tabindex="-1" aria-hidden="true" data-pick="' +
@@ -232,10 +263,12 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         )
         .join("") +
       (number === 1
-        ? label("stash", "-3.4 2.75 1.2", "Stash", used(account.stash) + " of " + stashCells(account) + " cells", "", {
+        ? label("stash", "-3.4 2.75 1.2", "Stash", stashNote(), account.base.building.stash ? "work" : "", {
+            share: account.base.building.stash ? buildShare(account, "stash", Date.now()) : undefined,
             bars: pips(account.base.stash, stashLevels.length),
             raise: nextStash(account).state === "open",
           }) +
+          (hasDrone(account) ? droneLabel() : "") +
           label("generator", "-3.1 2.5 -2.8", "Generator", fuelNote(), account.base.fuel ? "work" : "stuck") +
           label("computer", "0.8 2.75 -2.9", "Computer", marketOpen(account) ? "Market · " + waitText(marketLeft(Date.now())) : "Turn on", "mint")
         : state === "mine"
@@ -318,6 +351,8 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
     const cells = stashCells(account),
       full = used(account.stash),
       offer = nextStash(account);
+    const { kept, stash: level } = account.base,
+      gain = offer.cells - Math.max(kept, stashLevels[level - 1].cells);
     return (
       '<h3>Stash</h3><div class="bsLevel"><b>Level ' +
       account.base.stash +
@@ -334,15 +369,37 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       ')"></i></span></div><button data-stash>Open stash</button>' +
       (offer.state === "done"
         ? '<p class="bsNote">The stash has its full size.</p>'
+        : offer.state === "building"
+          ? '<section class="bsDeal"><h4>Upgrading to level ' + offer.number + "</h4><p>The stash stays open meanwhile.</p>" + buildBar("stash") + "</section>"
         : deal(
             offer,
             "Level " + offer.number + " · " + n(offer.cells) + " cells",
-            offer.cells > cells
-              ? n(offer.cells - stashLevels[account.base.stash - 1].cells) + " more than now."
-              : "You already have this much space.",
+            (gain > 0 ? n(gain) + " more cells than now." : "You already have this much space.") + (offer.number === droneStash ? " It also brings the drone." : "") + " Takes " + stashMinutes + " min.",
             "stash",
           )) +
       '<p class="bsNote">Raid loot that does not fit stays in your backpack.</p>'
+    );
+  }
+  function drone() {
+    const { state, left, share, flights } = droneState(account, Date.now()),
+      { time, load, flights: most } = droneLevel(account),
+      level = moduleLevel(account, "drone");
+    return (
+      '<h3>Drone</h3><div class="bsLevel"><b>Level ' + level + "</b><span>of " + moduleLimit + "</span>" + pips(level, moduleLimit) + "</div>" +
+      "<p>It looks for small finds around the outpost and brings them home.</p>" +
+      '<div class="msGoal"><span>Battery<em>' + flights + " / " + most + " flights</em></span><span class=\"xpBar\"><i style=\"transform:scaleX(" + flights / most + ")\"></i></span></div>" +
+      (state === "ready"
+        ? '<button class="primary" data-fly>Send out · ' + time / 60000 + " min</button>"
+        : state === "loaded"
+          ? '<button class="primary" data-load>Open the load</button>'
+          : '<div class="msGoal"><span>' +
+            (state === "flying" ? "In the air" : "Charging") +
+            '<em data-drone="text">' + clock(left) + '</em></span><span class="xpBar"><i data-drone="bar" style="transform:scaleX(' + share + ')"></i></span></div>') +
+      '<ul class="bsRooms bsBoost">' +
+      droneLevels
+        .map((x, i) => "<li" + (i < level ? ' class="mine"' : "") + "><b>Level " + (i + 1) + "</b><span>" + x.time / 60000 + " min · " + x.flights + " flights · " + x.load + " items</span></li>")
+        .join("") +
+      '</ul><p class="bsNote">It carries ' + load + " items. After " + most + " flights the battery charges for " + clock(chargeTime) + ". Flights and charging go on in raids and while the game is closed.</p>"
     );
   }
   function generator() {
@@ -359,6 +416,10 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       (state === "open" ? "" : " disabled") +
       ">" +
       (state === "full" ? "Tank is full" : "Pour in a canister · " + spare + " in stash") +
+      '</button><button data-fill' +
+      (fuelOffer(account) === "open" ? "" : " disabled") +
+      ">Buy one · " +
+      credits(fuelPrice) +
       "</button>" +
       '<ul class="bsRooms bsBoost">' +
       fuelled
@@ -372,7 +433,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       '</ul><p class="bsNote">A higher module level gets more out of the same fuel, up to ×' +
       fuelSpeed.at(-1) +
       ".</p>" +
-      '<p class="bsNote">One canister lasts ' + fuelTime / 60000 + " minutes. They turn up in maintenance crates, and the Production bench makes them from Gun oil and Copper wire.</p>"
+      '<p class="bsNote">One canister lasts ' + fuelTime / 60000 + " minutes. They turn up in maintenance crates, and the Production bench makes them for less than the price here.</p>"
     );
   }
   const fuelText = () => {
@@ -484,14 +545,24 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       "</div>"
     );
   }
+  const buildBar = (id) =>
+    '<div class="msGoal"><span>Ready in<em data-build="text">' + clock(buildLeft(account, id, Date.now())) + '</em></span><span class="xpBar"><i data-build="bar" style="transform:scaleX(' + buildShare(account, id, Date.now()) + ')"></i></span></div>';
   // The next level of a module, in its own box beside the list.
   function upgrade(id) {
     const next = nextUpgrade(account, id);
     if (!next) return "";
+    const minutes = buildMinutes[next.level - 2];
+    if (next.state === "building")
+      return (
+        '<aside class="bsNext"><h4>Upgrading to level ' + next.level + '</h4><p>' +
+        (id === "drone" ? "The drone flies on meanwhile." : "The module works on at its old level.") +
+        "</p>" + buildBar(id) + "</aside>"
+      );
     const recipes = ["workshop", "production"].includes(id)
       ? choices(account, id).filter((x) => x.level === next.level).length
       : 0;
-    const gains = [
+    const better = droneLevels[next.level - 1];
+    const gains = id === "drone" ? [better.time / 60000 + " min per flight", better.flights + " flights", better.load + " items"] : [
       "+1 queue place",
       Math.round((1 - levelSpeed[next.level - 1]) * 100) + "% faster",
       recipes && recipes + " new items",
@@ -500,7 +571,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       '<aside class="bsNext"><h4>Upgrade to level ' +
       next.level +
       "</h4><p>" +
-      gains.join(" · ") +
+      gains.join(" · ") + ". Takes " + minutes + " min." +
       '</p><small class="bsHint">Parts from raids, taken from the stash</small><div class="bsCost">' +
       Object.entries(next.from)
         .map(([item, need]) => {
@@ -516,6 +587,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       (next.state === "open" ? "" : " disabled") +
       ">Upgrade · " +
       credits(next.price) +
+
       "</button>" +
       (next.state === "credits"
         ? '<p class="bsMissing">' + credits(next.price - account.credits) + " missing</p>"
@@ -581,7 +653,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         ".</p>" +
         (id === "rig" ? rig() : queue(id) + menu(id)) +
         (busy(account, id)
-          ? '<p class="bsNote">Collect its work before you change this module.</p>'
+          ? '<p class="bsNote">' + (account.base.building[id] ? "This module stays here until its upgrade is done." : "Collect its work before you change this module.") + "</p>"
           : "<button data-choose>Change module</button>")
       );
     return (
@@ -626,11 +698,11 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
           ? !!rigState(account, Date.now()).earned
           : id && jobsOf(account, id, Date.now()).map((job) => [job.ready, job.active]).join(),
       )
-      .join("|") + marketAt(account, Date.now())?.slot + "|" + Math.ceil(account.base.fuel / fuelTime);
+      .join("|") + JSON.stringify([account.base.building, account.base.levels, account.base.stash, droneState(account, Date.now()).state]) + marketAt(account, Date.now())?.slot + "|" + Math.ceil(account.base.fuel / fuelTime);
   let shownPhase, ticked;
   function tick() {
     if (phase() !== shownPhase) return draw();
-    if (app !== null) tickDesktop(root, Date.now());
+    if (app !== null) tickDesktop(root, Date.now(), account);
     account.base.modules.forEach((id, i) => {
       const tag = id && root.querySelector('.bsLabel[data-pick="' + (i + 2) + '"]');
       if (!tag) return;
@@ -638,6 +710,30 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       tag.querySelector("small").textContent = note;
       if (share !== undefined) tag.querySelector(".xpBar i").style.transform = "scaleX(" + share + ")";
     });
+    const fill = (selector, note, share) => {
+      const tag = root.querySelector(selector);
+      if (!tag) return;
+      tag.querySelector("small").textContent = note;
+      if (share !== undefined) tag.querySelector(".xpBar i").style.transform = "scaleX(" + share + ")";
+    };
+    if (hasDrone(account)) {
+      const { note, share } = droneStatus();
+      fill('.bsLabel[data-pick="drone"]', note, share);
+    }
+    if (account.base.building.stash)
+      fill('.bsLabel[data-pick="stash"]', stashNote(), buildShare(account, "stash", Date.now()));
+    const building = picked === "stash" || picked === "drone" ? picked : moduleIn(picked),
+      buildText = root.querySelector('[data-build="text"]');
+    if (buildText && account.base.building[building]) {
+      buildText.textContent = clock(buildLeft(account, building, Date.now()));
+      root.querySelector('[data-build="bar"]').style.transform = "scaleX(" + buildShare(account, building, Date.now()) + ")";
+    }
+    const droneText = picked === "drone" && root.querySelector('[data-drone="text"]');
+    if (droneText) {
+      const { left, share } = droneState(account, Date.now());
+      droneText.textContent = clock(left);
+      root.querySelector('[data-drone="bar"]').style.transform = "scaleX(" + share + ")";
+    }
     const fuelLabel = root.querySelector('.bsLabel[data-pick="generator"] small');
     if (fuelLabel) fuelLabel.textContent = fuelNote();
     if (picked === "generator") {
@@ -672,9 +768,9 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       '<div class="base">' +
       rooms.map((_, i) => room(i + 1)).join("") +
       '<aside class="bsPanel">' +
-      (picked === "computer" ? computer() : picked === "stash" ? stash() : picked === "generator" ? generator() : moduleRoom(picked)) +
+      (picked === "computer" ? computer() : picked === "stash" ? stash() : picked === "generator" ? generator() : picked === "drone" ? drone() : moduleRoom(picked)) +
       "</aside>" +
-      (id ? upgrade(id) : "") +
+      (id || picked === "drone" ? upgrade(id || "drone") : "") +
       (app === null ? "" : desktop(account, app, Date.now(), { held, status: statusOf, roomDeal, deal, pips })) +
       "</div>";
     fresh = null;
@@ -704,6 +800,13 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       draw();
       return true;
     },
+    // Straight to a tab of the computer.
+    open(tab) {
+      picked = "computer";
+      app = tab;
+      draw();
+      root.querySelector('.dkTabs [data-app="' + app + '"]')?.focus({ preventScroll: true });
+    },
     // A module from the shop looks for its room: an empty one if there is any.
     offer(id) {
       const empty = account.base.modules.indexOf(null);
@@ -713,7 +816,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       root.querySelector('[data-module="' + id + '"]')?.focus({ preventScroll: true });
     },
     act(button) {
-      const { pick, buy, module, shop, stash: open, start, take, upgrade: raise, cash, card, app: program, power, offer, wanted, refuel: pour, vaultUp } = button.dataset,
+      const { pick, buy, module, shop, stash: open, start, take, upgrade: raise, cash, card, app: program, power, offer, wanted, refuel: pour, vaultUp, decor: piece, rent, fill, fly, load } = button.dataset,
         now = Date.now(),
         id = moduleIn(picked);
       if (open !== undefined) return openStash();
@@ -733,9 +836,26 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         const paid = sellWanted(account, now);
         if (!paid) return;
         changed("cash", credits(paid));
+      } else if (rent !== undefined) {
+        if (!rentVault(account, now)) return;
+        changed("case");
       } else if (vaultUp !== undefined) {
         if (!upgradeVault(account)) return;
         changed("case");
+      } else if (piece) {
+        if (!buyDecor(account, piece)) return;
+        changed("case");
+      } else if (fly !== undefined) {
+        if (!sendDrone(account, now)) return;
+        changed("start");
+      } else if (load !== undefined) {
+        const out = takeLoad(account, now);
+        if (!out) return changed("full");
+        changed("open");
+        reveal("Drone load", out);
+      } else if (fill !== undefined) {
+        if (!buyFuel(account)) return;
+        changed("place");
       } else if (pour !== undefined) {
         if (!refuel(account)) return;
         changed("place");
@@ -750,7 +870,6 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         changed("buy");
       } else if (buy === "stash") {
         if (!buyStash(account)) return;
-        fresh = 1;
         changed("buy");
       } else if (module) {
         choosing = false;
@@ -768,8 +887,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         changed(id === "crate" ? "open" : "take", madeText(out));
         if (id === "crate") reveal(nameOf(key), out);
       } else if (raise) {
-        if (!upgradeModule(account, raise)) return;
-        fresh = picked;
+        if (!upgradeModule(account, raise, now)) return;
         changed("buy");
       } else if (cash !== undefined) {
         const paid = cashRig(account, now);

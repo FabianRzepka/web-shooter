@@ -1,6 +1,5 @@
 import {
   cargoLimit,
-  itemInfo,
   equipGun,
   gunIds,
   packedGun,
@@ -37,7 +36,6 @@ import {
   quickMax,
   perk,
   mergeMags,
-  loose,
   vaultFits,
   vaultKeeps,
   isMag,
@@ -56,7 +54,7 @@ import { firstLevels, keepWorn, renamePatches, secondLevels } from "./unlocks.js
 import { newMissions, readMissions } from "./missions.js";
 import { perksOf, readSkills } from "./skills.js";
 import { vaultCells } from "./vault.js";
-import { newBase, readBase, refundDecoder, sizeStash, stashFits, storeAll } from "./base.js";
+import { newBase, readBase, refundDecoder, sizeStash, storeAll } from "./base.js";
 import { readOutfits } from "./dyes.js";
 
 export const profileKey = "outpost.profile.v1";
@@ -381,6 +379,13 @@ export function readProfile(storage) {
   for (const id of inside) if (!addStack(result.stash, id)) result.stash.push(id);
   return result;
 }
+// Without rent the case is closed and its things wait in the stash.
+export function closeVault(profile, now = Date.now()) {
+  const { kit, stash } = profile;
+  if (profile.inRaid || !kit.vault?.length || vaultCells(profile, now)) return false;
+  for (const id of kit.vault.splice(0)) if (!addStack(stash, id)) stash.push(id);
+  return true;
+}
 export function deploy(profile) {
   // No live raid is resumed after a reload. Only the deployed kit is at risk.
   profile.inRaid = true;
@@ -391,11 +396,6 @@ export function deploy(profile) {
   profile.kit.vault = [...(vault ?? [])];
   if (order) profile.kit.quickSlots = [...order];
 }
-// The Safe pocket keeps the most valuable small item, but nothing legendary.
-export const pocketed = (bag) =>
-  bag
-    .filter((id) => area(id) === 1 && items[id].grade !== "gold")
-    .sort((a, b) => itemInfo(b).price - itemInfo(a).price)[0] ?? null;
 export function settle(profile, p, won) {
   if (!profile.inRaid) return 0;
   profile.inRaid = false;
@@ -406,11 +406,7 @@ export function settle(profile, p, won) {
     ...storeAll(profile, (p.vault ?? []).filter((id) => !vaultKeeps(id))),
   ];
   profile.kit.vault = vault;
-  if (!won) {
-    const saved = perk(p, "pocket") ? pocketed(loose(p)) : null;
-    if (saved) (stashFits(profile, saved) ? profile.stash : profile.kit.bag).push(saved);
-    return 0;
-  }
+  if (!won) return 0;
   const kept = (id) => items[id].stackBase || items[id].magBase;
   // Loot that finds no place in the stash stays in the backpack.
   const bag = [

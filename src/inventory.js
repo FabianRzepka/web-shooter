@@ -18,6 +18,7 @@ import {
   magSlots,
   magOf,
   roundsIn,
+  loadPace,
   weightLimit,
   sellPrice,
   partMags,
@@ -36,6 +37,7 @@ import {
 function meter(n, max = 100) {
   return `<em class="bar ${n > max ? "heavy" : ""}"><u style="width:${Math.min(100, (n / max) * 100)}%"></u></em>`;
 }
+import { waitText } from "./cards.js";
 import {
   weight,
   gunIds,
@@ -575,7 +577,14 @@ function pocketTiles(p) {
   }).join("");
 }
 // The safe case has up to four cells. The base opens the rest.
-function vaultTiles(p) {
+function vaultTiles(p, rent) {
+  // The computer of the base rents it out. Here stands only where to go.
+  if (!p.vaultCells)
+    return (
+      '<button class="noCase" data-act="toCase"' +
+      (rent?.state === "menu" ? "" : " disabled") +
+      ' title="Keys, cards and small valuables in the case survive your death"><b>Not rented</b><small>Rent it at the computer in the Base tab</small></button>'
+    );
   return Array.from({ length: 4 }, (_, k) =>
     k >= p.vaultCells
       ? '<div class="pocket locked" title="Upgrade the case at the computer of the base"><i>' + icon("lock") + "</i></div>"
@@ -584,7 +593,7 @@ function vaultTiles(p) {
 }
 // `needs` are the items that missions ask for. `spare` is the value of the
 // valuables that the bulk sale takes.
-export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0 } = {}) {
+export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, rent } = {}) {
   searcher = p;
   wanted = needs;
   const base = !!loot?.global;
@@ -592,7 +601,8 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0 } 
 
   const sort = (dest) =>
     `<button class="tidy" data-act="sort" data-dest="${dest}" title="Sort and merge stacks">⇅ Sort</button>`;
-  const mass = weight(p);
+  const mass = weight(p),
+    slower = Math.round((1 - loadPace(p)) * 100);
   const quick = p.quickSlots
     .map(
       (id, i) =>
@@ -608,7 +618,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0 } 
         : (supplyTypes[loot?.type]?.[0] ?? "Chest");
   return `<div class="floatBar"><strong title="${money(credits)}">◈ &nbsp;${money(credits, true)}</strong><button data-act="play"><kbd>ESC</kbd> Close</button></div>
  <div class="workshop">
- <section class="kitPanel"><div class="equipmentRail"><h3>Equipment <small class="mass">${mass.toFixed(1)} / ${weightLimit(p)} kg ${meter(mass, weightLimit(p))}</small></h3>
+ <section class="kitPanel"><div class="equipmentRail"><h3>Equipment <small class="mass" title="Every kilogram above ${weightLimit(p)} kg slows you down in raids">${slower ? `<b>−${slower}% speed</b> ` : ""}${mass.toFixed(1)} / ${weightLimit(p)} kg ${meter(mass, weightLimit(p))}</small></h3>
  <div class="pair">${equippedSlot(p, "primary")}${equippedSlot(p, "sidearm")}</div>
  <div class="sockets">${["helmet", "pack", "vest"].map((k) => slot(p, k)).join("")}</div>
  <div class="hotbar magBar"><h3>Magazines <small>${(p.mags ?? []).length} / ${magSlots(p)}</small>${pourable(magLists(p, loot)).length ? '<button class="tidy" data-act="combineMags" title="Pour partial magazines together">Combine</button>' : ""}</h3>${slot(p, "pouch")}${magTiles(p)}</div>
@@ -617,8 +627,8 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0 } 
  <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem")}</div>
  <h3 class="pocketTitle">Pockets <small>${(p.pockets ?? []).length} / ${pocketSlots(p)}</small></h3>
  <div class="bagGrid pockets">${pocketTiles(p)}</div>
- <h3 class="pocketTitle vaultTitle">${icon("shield")}Safe case <small>${(p.vault ?? []).length} / ${p.vaultCells}</small><em>Survives death</em></h3>
- <div class="bagGrid pockets vault">${vaultTiles(p)}</div></div></section>
+ <h3 class="pocketTitle vaultTitle">${icon("shield")}Safe case ${p.vaultCells ? `<small>${(p.vault ?? []).length} / ${p.vaultCells}</small>` : ""}${rent && p.vaultCells ? `<em>${rent.state === "raid" ? "Survives death" : waitText(rent.left) + " left"}</em>` : "<em>Survives death</em>"}</h3>
+ <div class="bagGrid pockets vault">${vaultTiles(p, rent)}</div></div></section>
  <div hidden id="weaponStats" role="tooltip"></div>
  <section class="cargo" ${loot ? "" : "hidden"}>${
    loot

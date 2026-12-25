@@ -1,10 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cargoAction, deploy, operator, profileKey, readProfile, rememberStorage, settle, starter, vaultIn } from "../src/profile.js";
+import { cargoAction, closeVault, deploy, operator, profileKey, readProfile, rememberStorage, settle, starter, vaultIn } from "../src/profile.js";
 import { carried, items, vaultFits } from "../src/rules.js";
 import { levelStart } from "../src/ranks.js";
-import { nextVault, upgradeVault, vaultCells } from "../src/vault.js";
+import { nextVault, rentLeft, rentState, rentTime, rentVault, upgradeVault, vaultCells } from "../src/vault.js";
 
+const T0 = 1e12;
+const rented = (account = starter()) => {
+  account.base.rent = Date.now() + rentTime;
+  return account;
+};
 const load = (account) => {
   rememberStorage(account);
   const saved = JSON.stringify(account);
@@ -18,7 +23,7 @@ test("Only small precious things fit in the safe case", () => {
 });
 
 test("The case holds one thing at first, and a second one changes places with it", () => {
-  const p = operator(starter());
+  const p = operator(rented());
   p.bag = ["coin", "scope", "keycard"];
   assert.equal(vaultIn(p, null, { act: "bagItem", i: 1, item: "scope" }, 0), false);
   assert.ok(vaultIn(p, null, { act: "bagItem", i: 0, item: "coin" }, 0));
@@ -33,7 +38,7 @@ test("The case holds one thing at first, and a second one changes places with it
 
 test("The case survives death, extraction and a closed tab", () => {
   for (const won of [false, true]) {
-    const account = Object.assign(starter(), { xp: levelStart(30) });
+    const account = Object.assign(rented(), { xp: levelStart(30) });
     account.base.vault = 3;
     account.kit.vault = ["keycard"];
     const p = operator(account);
@@ -49,19 +54,45 @@ test("The case survives death, extraction and a closed tab", () => {
   }
 });
 
-test("The Safe pocket does not save a second copy from the case", () => {
-  const account = starter();
-  const p = operator(account);
-  deploy(account);
-  p.perks = { ...p.perks, pocket: true };
-  p.vault = ["silverCase"];
-  p.pockets = ["cpu"];
-  settle(account, p, false);
-  assert.deepEqual([...account.stash].sort(), ["cpu", "silverCase"]);
+test("The case is rented by the day, at most two days ahead", () => {
+  const account = starter(100000);
+  assert.equal(vaultCells(account, T0), 0);
+  assert.ok(rentVault(account, T0));
+  assert.equal(account.credits, 85000);
+  assert.equal(vaultCells(account, T0 + rentTime - 1), 1);
+  assert.equal(vaultCells(account, T0 + rentTime), 0);
+  assert.ok(rentVault(account, T0));
+  assert.equal(rentLeft(account, T0), 2 * rentTime);
+  assert.equal(rentState(account, T0), "paid");
+  assert.equal(rentVault(account, T0), false);
+  // An older rent does not count, and neither does a clock that was moved back.
+  assert.ok(rentVault(account, T0 + 5 * rentTime));
+  assert.equal(rentLeft(account, T0 + 5 * rentTime), rentTime);
+  assert.equal(rentLeft(account, T0), 2 * rentTime);
+  account.credits = 14999;
+  assert.equal(rentState(account, T0 + 9 * rentTime), "credits");
+});
+
+test("Without rent the case empties into the stash, but never in a raid", () => {
+  const account = rented();
+  account.kit.vault = ["keycard"];
+  assert.equal(closeVault(account), false);
+  account.base.rent = 0;
+  account.inRaid = true;
+  assert.equal(closeVault(account), false);
+  account.inRaid = false;
+  assert.ok(closeVault(account));
+  assert.deepEqual([...account.stash], ["keycard"]);
+  assert.deepEqual(account.kit.vault, []);
+  // The loader does the same.
+  const old = starter();
+  old.kit.vault = ["goldKey"];
+  const back = load(old);
+  assert.deepEqual([back.kit.vault, [...back.stash]], [[], ["goldKey"]]);
 });
 
 test("The case grows by level for credits and parts", () => {
-  const account = starter(1e6);
+  const account = rented(starter(1e6));
   assert.equal(nextVault(account).state, "level");
   account.xp = levelStart(10);
   assert.equal(nextVault(account).state, "items");

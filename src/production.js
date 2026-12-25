@@ -1,10 +1,12 @@
 // What the modules of the base do: queues that run in real time, also while
 // the game is closed, crates, repairs and module levels. No DOM here, and
 // callers pass the time, so tests set the clock. Rooms live in base.js.
-import { cashRig, moduleLevel, moduleLimit, modules, stashFits, storeAll } from "./base.js";
+import { cashRig, startBuilding, moduleLevel, moduleLimit, modules, stashFits, storeAll } from "./base.js";
 import { baseId, count, itemInfo, items, perk, removeUnit } from "./rules.js";
 import { perksOf } from "./skills.js";
 import { nextVault } from "./vault.js";
+import { droneState, hasDrone } from "./drone.js";
+import { decor, decorState } from "./decor.js";
 
 const minute = 60000;
 const times = (n, id) => Array(n).fill(id);
@@ -99,8 +101,9 @@ export const levelSpeed = [1, 0.9, 0.8];
 // Every module asks for other parts, so none of them holds up the whole base.
 export const upgradePrices = [40000, 100000];
 export const upgradeParts = {
-  crate: [{ weaponParts: 3, oil: 2 }, { powerCell: 1, silverCase: 1 }],
-  workshop: [{ weaponParts: 3, oil: 3 }, { lens: 2, powerCell: 1 }],
+  drone: [{ wire: 3, cpu: 1 }, { cpu: 2, powerCell: 2 }],
+  crate: [{ weaponParts: 3, oil: 2 }, { powerCell: 1, silverCase: 1, documents: 1 }],
+  workshop: [{ weaponParts: 3, oil: 3 }, { lens: 2, powerCell: 1, drive: 1 }],
   production: [{ wire: 3, blood: 3 }, { powerCell: 1, surgicalKit: 1 }],
   armor: [{ weaponParts: 3, wire: 3 }, { weaponParts: 5, tag: 2 }],
 };
@@ -177,7 +180,7 @@ export function choices(account, id) {
               : "open",
   }));
 }
-const running = (account, id) => account.base.modules.includes(id);
+const running = (account, id) => (id === "drone" ? hasDrone(account) : account.base.modules.includes(id));
 
 // One thing at a time: a job starts when the one before it ends. A clock that
 // was moved back never makes the wait longer than the work itself.
@@ -222,18 +225,21 @@ export function nextUpgrade(account, id) {
   return {
     ...next,
     level: level + 1,
-    state: missing(account, next.from)
+    state: account.base.building[id]
+      ? "building"
+      : missing(account, next.from)
       ? "items"
       : account.credits < next.price
         ? "credits"
         : "open",
   };
 }
-export function upgradeModule(account, id) {
+// The work takes some minutes. The module goes on at its old level meanwhile.
+export function upgradeModule(account, id, now = Date.now()) {
   const next = nextUpgrade(account, id);
   if (account.inRaid || !running(account, id) || next?.state !== "open") return false;
   pay(account, next);
-  account.base.levels[id] = next.level;
+  startBuilding(account, id, now);
   return true;
 }
 // A card pays out what the rig has earned so far and then stays in it.
@@ -253,17 +259,22 @@ export function installCard(account, now) {
   return true;
 }
 // What the modules of the player may still use: enough for the biggest recipe or
-// the next level, and for the next safe case. The bulk sale leaves it alone.
+// the next level, for the next safe case and for decorations. The bulk sale leaves it alone.
 export function baseNeeds(account) {
   const keep = {},
     next = nextVault(account);
   if (next && next.state !== "level") Object.assign(keep, next.from);
-  for (const id of account.base.owned)
-    for (const { from, mission } of [...(recipes[id] ?? []), nextUpgrade(account, id) ?? { from: {} }])
+  for (const [id, { from }] of Object.entries(decor))
+    if (!["owned", "level"].includes(decorState(account, id)))
+      for (const [item, n] of Object.entries(from)) keep[item] = Math.max(keep[item] ?? 0, n);
+  for (const id of [...account.base.owned, ...(hasDrone(account) ? ["drone"] : [])])
+    for (const { from, mission } of [...(recipes[id] ?? []), account.base.building[id] ? { from: {} } : (nextUpgrade(account, id) ?? { from: {} })])
       if (!mission || account.missions.done.includes(mission))
         for (const [item, n] of Object.entries(from)) keep[item] = Math.max(keep[item] ?? 0, n);
   return keep;
 }
-// Modules with something to collect.
+// Modules with something to collect, and the drone with its load.
 export const readyModules = (account, now) =>
-  account.base.modules.filter((id) => id && jobsOf(account, id, now).some((job) => job.ready));
+  account.base.modules
+    .filter((id) => id && jobsOf(account, id, now).some((job) => job.ready))
+    .concat(droneState(account, now).state === "loaded" ? ["drone"] : []);

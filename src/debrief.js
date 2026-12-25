@@ -114,7 +114,6 @@ export function deathReport({
   timeout,
   icon,
   experience,
-  kept,
   secured,
 }) {
   const k = stats.killer;
@@ -149,9 +148,6 @@ export function deathReport({
     num(lost, "cr") +
     "</div>" +
     (secured ? '<div class="dLine"><span>Safe case</span><b>' + secured + "</b></div>" : "") +
-    (kept
-      ? '<div class="dLine"><span>Safe pocket</span><b>' + kept + "</b></div>"
-      : "") +
     "</div>" +
     experience +
     "</div>"

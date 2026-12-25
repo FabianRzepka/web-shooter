@@ -15,6 +15,7 @@ import { contacts } from "../src/missions.js";
 import { levelStart } from "../src/ranks.js";
 import {
   arms,
+  loadPace,
   fresh,
   perk,
   quickMax,
@@ -22,6 +23,7 @@ import {
   staminaStep,
   tick,
   use,
+  weight,
   weightLimit,
 } from "../src/rules.js";
 import { beginSupply } from "../src/supplies.js";
@@ -32,7 +34,8 @@ import {
   rollSupply,
   searchTime,
 } from "../src/loot.js";
-import { operator, pocketed, settle, starter } from "../src/profile.js";
+import { newCardLock, swipeCard } from "../src/sector.js";
+import { operator, starter } from "../src/profile.js";
 import { classes, classKit } from "../src/tdm.js";
 
 const at = (level) => Object.assign(starter(100000), { xp: levelStart(level) });
@@ -111,7 +114,7 @@ test("Survival perks work", () => {
   assert.equal(p.hp, 64);
   assert.equal(quickMax(p), 5);
   assert.equal(quickMax(fresh()), 4);
-  assert.equal(weightLimit(withPerks({ kg: 38 })), 38);
+  assert.equal(weightLimit(withPerks({ kg: 22 })), 22);
   assert.equal(sellPrice("spark", 0.12), 6240);
 });
 
@@ -148,16 +151,30 @@ test("Every new item has a container it comes from", () => {
     assert.ok(found.has(id), id);
 });
 
-test("The Safe pocket saves one small item, but nothing legendary", () => {
-  assert.equal(pocketed(["documents", "watch", "surgicalKit", "wire"]), "watch");
-  assert.equal(pocketed(["documents"]), null);
-  for (const [perks, kept] of [[{ pocket: true }, ["watch"]], [{}, []]]) {
-    const account = starter();
-    account.inRaid = true;
-    const p = Object.assign(operator(account), { bag: ["watch", "wire"], perks });
-    settle(account, p, false);
-    assert.deepEqual([...account.stash], kept);
-  }
+test("Locksmith keeps some keys and cards", () => {
+  assert.deepEqual(readSkills([...["Scrounger", "Light fingers", "Mag work", "Big pockets"], "Safe pocket"], levelStart(50)).at(-1), "Locksmith");
+  assert.equal(perk(withPerks({ keep: 0.25 }), "keep"), 0.25);
+  const open = (keep, roll) => {
+    const bag = ["keycard"];
+    assert.ok(swipeCard(newCardLock(), bag, keep, () => roll));
+    return bag.length;
+  };
+  assert.equal(open(0.25, 0.2), 1);
+  assert.equal(open(0.25, 0.3), 0);
+  assert.equal(open(0, 0), 0);
+});
+
+test("Weight above the limit slows down, and Mule moves the limit", () => {
+  const p = withPerks({});
+  Object.assign(p, { bag: [], pockets: [], vault: [] });
+  assert.equal(loadPace(p), 1);
+  while (weight(p) < 23) p.bag.push("fuel");
+  const over = weight(p) - 18;
+  assert.ok(Math.abs(loadPace(p) - (1 - 0.012 * over)) < 1e-9);
+  p.perks = { kg: 22 };
+  assert.ok(Math.abs(loadPace(p) - (1 - 0.012 * (over - 4))) < 1e-9);
+  p.bag.push(...Array(20).fill("fuel"));
+  assert.equal(loadPace(p), 0.8);
 });
 
 test("Learned skills and finished contacts add up", () => {

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  finishBuilding,
   buyModule,
   buyRoom,
   buyStash,
@@ -75,6 +76,13 @@ test("Rooms and stash levels open by level and cost credits, one after another",
       account.inRaid = false;
       assert.ok(buy(account));
       assert.equal(account.credits, 0);
+      if (field === "stash") {
+        // The builders need some minutes, and nothing else can be ordered meanwhile.
+        assert.equal(account.base.stash, i + 1);
+        assert.equal(next(account).state, "building");
+        assert.equal(buy(account), false);
+        assert.deepEqual(finishBuilding(account, Date.now() + 6 * 60000), ["stash"]);
+      }
       assert.equal(account.base[field], i + 2);
     });
     assert.equal(next(account).state, "done");
@@ -89,6 +97,7 @@ test("Every stash size is a whole number of rows and the shelf adds two", () => 
     assert.equal(stashCells(account), cells);
     assert.equal(cargoLimit(account.stash), cells);
     buyStash(account);
+    finishBuilding(account, Date.now() + 6 * 60000);
   }
   account.skills = ["Extra shelf"];
   sizeStash(account);
@@ -234,6 +243,10 @@ test("A damaged save gives a valid base", () => {
       levels: { rig: 3, armor: 2, crate: 7, other: 2 },
       fuel: 1e12,
       vault: 9,
+      rent: "x",
+      decor: ["sofa", 3],
+      building: { armor: 5, rig: 6, stash: "x" },
+      drone: { flown: 99, back: "x", load: ["oil", "nothing", 4] },
       cards: 4,
     },
     [],
@@ -249,6 +262,10 @@ test("A damaged save gives a valid base", () => {
     rigSince: null,
     fuel: 0,
     vault: 1,
+    rent: 0,
+    decor: [],
+    building: { armor: 5 },
+    drone: { flown: 5, back: 0, load: ["oil"] },
     kept: 0,
   });
 });

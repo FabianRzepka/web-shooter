@@ -168,7 +168,7 @@ Storage is a grid filled row by row: six cells wide for the backpack and contain
 | 2×1 | Kite P9, medkit, gold bar, repair kit, both pouches |
 | 1×1 | Magazines, plates, bandages, attachments, combat knife, other valuables |
 
-Pockets without a pack are one row (6×1), so rifles, SMGs, vests and helmets need a pack. The Scout pack has two rows (12 cells), the Field pack has four (24), and the Military pack has seven (42). Rarity controls the inventory glow. The black Field pack has a violet glow and the olive Military pack has a gold glow. The 1.8 kg Military pack costs more in the shop for its extra 18 cells over the Field pack.
+Pockets without a pack are one row (6×1), so rifles, SMGs, vests and helmets need a pack. The Scout pack has two rows (12 cells), the Field pack has four (24), and the Military pack has seven (42). Rarity controls the inventory glow. The black Field pack has a violet glow and the olive Military pack has a gold glow. The 4.5 kg Military pack costs more in the shop for its extra 18 cells over the Field pack.
 
 Lockers upgrade 12% of Field pack rolls to a Military pack. The base Field pack roll is 1 in 12, giving a 1% Military pack chance per locker. A raid on Outpost has 6.5 lockers on average, and searching all containers gives about a 6.2% chance of at least one (30,000 simulated raids). This keeps the total backpack chance unchanged. Other containers and raiders do not drop the Military pack.
 
@@ -278,7 +278,7 @@ Work runs in real time, also while the game is closed. Jobs of one module wait f
 | Workshop | 12 min | attachments from Weapon parts, Gun oil, Copper wire and Optical lenses, handguard modules after Masterpiece |
 | Production bench | 8 min | magazines, bandages, medkits, plates and repair kits, at level 3 the Surgical kit (full health, stops bleeding, 5 s) |
 | Armor bench | 10 min | repairs a vest or helmet from the stash for 40% of the value it lost, strips a gun into 1 to 4 Weapon parts and gives its attachments back |
-| Credit rig | — | 2,000 / 3,500 / 5,000 cr per hour with 1 / 2 / 3 graphics cards, full after 8 hours |
+| Credit rig | — | 1,000 / 1,750 / 2,500 cr per hour with 1 / 2 / 3 graphics cards, full after 8 hours |
 
 Every recipe costs more than the things sell for and, apart from the handguard modules that no shop has, less than in the shop, so making gear is useful but never a way to earn. The table is `recipes`.
 
@@ -287,7 +287,7 @@ Levels 2 and 3 of a module cost 40,000 cr and 100,000 cr with parts of its own, 
 | Module | Level 2 | Level 3 |
 |---|---|---|
 | Crate bench | 3 Weapon parts, 2 Gun oil | Power cell, Silver case |
-| Workshop | 3 Weapon parts, 3 Gun oil | 2 Optical lenses, Power cell |
+| Workshop | 3 Weapon parts, 3 Gun oil | 2 Optical lenses, Power cell, Hard drive |
 | Production bench | 3 Copper wire, 3 Blood samples | Power cell, Surgical kit |
 | Armor bench | 3 Weapon parts, 3 Copper wire | 5 Weapon parts, 2 Operator tags |
 
@@ -313,11 +313,24 @@ The case under the pockets (`p.vault`, [vault.js](../src/vault.js)) survives dea
 
 | Level | Player level | Price | Size |
 |---:|---:|---|---|
-| 1 | 1 | free | 1 × 1 |
+| 1 | 1 | — | 1 × 1 |
 | 2 | 10 | 80,000 cr, 2 Microchips | 2 × 1 |
 | 3 | 25 | 350,000 cr, 5 Microchips, 5 Weapon parts | 2 × 2 |
 
-A player buys the next size at the computer, in the tab *Safe case*. The skill Safe pocket saves one more small thing from the backpack or the pockets.
+The case is rented for 15,000 cr per 24 hours of real time, at most two days ahead, and the price is the same for every size (`rentVault`). A bought size stays. The computer rents it out in the tab *Safe case*, and the inventory only says where to go. Rent that runs out during a raid still counts until the raid ends. After that the things in the case move to the stash (`closeVault`).
+
+### Decorations
+
+The computer sells them in the tab *Decorations* from level 35. They stand in the hall around the rooms and change nothing in a raid. They give credits, Hard drives, documents and gold bars a use after level 30, when every room and stash size is bought. The rules are in [decor.js](../src/decor.js).
+
+| Decoration | Player level | Price | Parts |
+|---|---:|---:|---|
+| Neon sign | 35 | 300,000 | 3 Power cells, 4 Copper wires |
+| Gym corner | 38 | 400,000 | 6 Weapon parts |
+| Motorcycle | 41 | 550,000 | 8 Weapon parts, 6 Gun oil |
+| Aquarium | 45 | 700,000 | 4 Optical lenses, 3 Power cells |
+| Holo table | 48 | 900,000 | 6 CPUs, 4 Hard drives, 2 Secret documents |
+| Golden operator | 50 | 1,500,000 | 3 Gold bars |
 
 ### Look of the bunker
 
@@ -366,7 +379,9 @@ The 13% more is mostly the graphics card, and it gets spent in the base. A succe
 
 A skill costs one point, and the ten points of level 50 do not cover all 18. In every branch the second row needs one skill, the fork two and the last skill four; only one side of the fork can be learned. A full reset costs 50,000 cr. Finishing a contact adds one more perk. `operator()` puts the sum in `p.perks`, so raids and the menu use it, while TDM and the firing range have no perks. Scrounger adds a find to one container in ten. Such a find is worth about 4,300 to 7,500 cr by container, so about 600 cr per searched container on average, computed from `finds`. None of them raises damage, armor or maximum health.
 
-Extra shelf adds 18 stash cells. Volt's perk speeds up crates in [the base](#work). Every operator has 3 pockets under the backpack for single-cell items or stacks, and Big pockets makes it 6. Mule raises the weight limit that the inventory shows, but weight itself does not slow anyone down in the current game.
+Extra shelf adds 18 stash cells. Volt's perk speeds up crates in [the base](#work). Every operator has 3 pockets under the backpack for single-cell items or stacks, and Big pockets makes it 6. Locksmith keeps one golden key or keycard in four.
+
+**Weight.** An operator moves at full speed up to 18 kg, with Mule up to 22 kg. Every kilogram above takes 1.2% of the speed, at most 20% (`loadPace` in [rules.js](../src/rules.js)). The starting kit weighs about 1.5 kg, a middle one 15 kg and the heaviest with an empty Military pack 22 kg. Empty packs weigh 1, 2.5 and 4.5 kg. Weight counts only in raids, not in TDM or on the range, and bots ignore it.
 
 ## TDM cards
 

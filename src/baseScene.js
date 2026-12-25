@@ -10,6 +10,7 @@ import { cargo } from "./freight.js";
 import { finish } from "./surfaces.js";
 import { fuelTime } from "./generator.js";
 import { newBase } from "./base.js";
+import { droneStash } from "./drone.js";
 
 // Room 1 is the far corner. Each room is one square of a 3 × 2 field.
 const size = 5;
@@ -32,6 +33,8 @@ export const spots = {
   stash: [-4.3, -1.75, -1.55, 2.3],
   generator: [-4.3, -1.75, -3.3, -1.75],
   computer: [-0.85, 2.25, -3.3, -1.05],
+  // Behind the back wall of the first room.
+  drone: [0.1, 3, -6.9, -4.5],
 };
 const middle = new T.Vector3(size - 0.4, 0, size / 2 - 0.4);
 // How the bunker looks: from these player levels on it is another place.
@@ -50,7 +53,36 @@ const styles = [
   { wall: 0x8b9691, trim: 0x9c7d2c, floor: 0x636a68, first: 0x51655f, light: 1, band: 0x2f5a55 },
   { wall: 0x96a09b, trim: 0xb98f2e, floor: 0x666c6a, first: 0x51655f, light: 1.05, band: 0x263f46 },
 ];
-let look = 2;
+let look = 2,
+  style = styles[look];
+// Every module has its own color, and its level shows how much of the room wears
+// it: raw concrete, then bands and a painted floor, then whole walls with gold.
+const tones = {
+  first: { band: 0x2f6a63, floor: 0x46605a, wall: 0x4a8a80, deep: 0x3b6a62, strip: 0x7dffe0 },
+  crate: { band: 0xa07c2a, floor: 0x5f5638, wall: 0xb8923c, deep: 0x75632c, strip: 0xffd36b },
+  workshop: { band: 0x96502a, floor: 0x5f483a, wall: 0xb0643a, deep: 0x74482f, strip: 0xff9d5a },
+  production: { band: 0x3f8f98, floor: 0x465c60, wall: 0x7cc0c4, deep: 0x3d7078, strip: 0x9df4ff },
+  armor: { band: 0x3f659a, floor: 0x434f60, wall: 0x5f8ac4, deep: 0x38537a, strip: 0x8fbaff },
+  rig: { band: 0x3d8a4c, floor: 0x425a46, wall: 0x5aa868, deep: 0x356a42, strip: 0x7dff9a },
+};
+const raw = { wall: 0x6a6d68, trim: 0x3a4041, floor: 0x55564f };
+// 1 to 3. The stash has five sizes, and its third one brings the drone instead.
+const stepOf = (base, room) => {
+  const id = base.modules[room - 2];
+  return room === 1
+    ? [1, 2, 2, 3, 3][base.stash - 1]
+    : id === "rig"
+      ? Math.max(1, base.cards)
+      : (base.levels[id] ?? 1);
+};
+function paintOf(base, room) {
+  const step = stepOf(base, room),
+    tone = tones[room === 1 ? "first" : base.modules[room - 2]];
+  if (step < 2 || !tone) return { ...raw, step: 1 };
+  return step === 2
+    ? { wall: style.wall, trim: style.trim, floor: tone.floor, band: tone.band, step }
+    : { wall: tone.wall, trim: 0xd6a02e, floor: tone.deep, band: tone.band, strip: tone.strip, step };
+}
 const cool = 0x86e8d2,
   warm = 0xffa552;
 // Lamp over each module: color and power.
@@ -158,19 +190,18 @@ function hall(root) {
   bake(solid, 200);
 }
 
-function shell(root, solid, room, owned) {
+function shell(root, solid, room, owned, paint) {
   const [col, row] = places[room - 1],
     [left, right, back, front] = floorOf(room),
-    style = styles[look],
     wide = right - left,
     deep = front - back;
   for (let i = 0; i < wide; i++)
     for (let j = 0; j < deep; j++) {
       // Raw concrete is patchy, painted floors are even.
-      const patch = ((i * 5 + j * 3) % 4) * 0x030303 + (look ? 0 : ((i * 7 + j * 11) % 5) * 0x030302);
+      const patch = ((i * 5 + j * 3) % 4) * 0x030303 + (paint.step > 1 ? 0 : ((i * 7 + j * 11) % 5) * 0x030302);
       slab(
         solid,
-        (room === 1 ? style.first : style.floor) + patch,
+        paint.floor + patch,
         finish.concrete,
         left + 0.5 + i,
         0,
@@ -181,14 +212,27 @@ function shell(root, solid, room, owned) {
       );
     }
   slab(solid, 0x15191a, 0, (left + right) / 2, -0.06, (back + front) / 2, wide, 0.08, deep);
+  // A golden line around the floor of the last level.
+  if (paint.step > 2) {
+    const inset = 0.2;
+    for (const z of [back + inset, front - inset])
+      slab(solid, paint.trim, 0, (left + right) / 2, 0.062, z, wide - inset * 2, 0.012, 0.07);
+    for (const x of [left + inset, right - inset])
+      slab(solid, paint.trim, 0, x, 0.062, (back + front) / 2, 0.07, 0.012, deep - inset * 2);
+  }
   const wall = (along, u, side, length, h) => {
     const at = (color, code, y, tall, thick, off = 0) => {
       const [x, z, w, d] = along ? [u, side + off, length, thick] : [side + off, u, thick, length];
       slab(solid, color, code, x, y, z, w, tall, d);
     };
-    at(style.wall, finish.concrete, h / 2, h, 0.14);
-    if (style.band) at(style.band, 0, Math.min(h * 0.28, 0.45), Math.min(h * 0.56, 0.9), 0.17);
-    at(style.trim, 0, h + 0.025, 0.05, 0.16);
+    at(paint.wall, finish.concrete, h / 2, h, 0.14);
+    if (paint.band) at(paint.band, 0, Math.min(h * 0.28, 0.45), Math.min(h * 0.56, 0.9), 0.17);
+    at(paint.trim, 0, h + 0.025, 0.05, 0.16);
+    if (paint.strip) {
+      const y = Math.min(h * 0.56, 0.9) + 0.05,
+        [x, z, w, d] = along ? [u, side + 0.09, length - 0.1, 0.03] : [side + 0.09, u, 0.03, length - 0.1];
+      bright(root, paint.strip, 1.1, x, y, z, w, 0.045, d);
+    }
     // Cables run along the high walls once somebody has laid them.
     if (look && h > 1) {
       at(0x2a3235, 0, 1.6, 0.09, 0.08, 0.1);
@@ -238,7 +282,7 @@ function bench(solid, color, x, z, w, d, turn = 0, h = 0.86) {
   const fresh = look > 2;
   slab(node, fresh ? 0x59656a : 0x2a2f30, 0, 0, h / 2, 0, w - 0.12, h - 0.08, d - 0.14);
   slab(node, fresh || look ? color : 0x6a5840, fresh ? 0 : finish.boards, 0, h, 0, w, 0.09, d);
-  if (fresh) slab(node, styles[look].trim, 0, 0, h - 0.07, d / 2, w, 0.035, 0.02);
+  if (fresh) slab(node, style.trim, 0, 0, h - 0.07, d / 2, w, 0.035, 0.02);
   for (let i = 0; i < 3; i++)
     slab(node, fresh ? 0x7a878c : 0x3d4446, 0, (i - 1) * (w / 3.2), h * 0.55, d / 2 - 0.05, w / 3.6, h * 0.5, 0.04);
   const top = group(node, 0, h + 0.045, 0);
@@ -310,7 +354,7 @@ function computerSpot(root, solid) {
 // What the higher levels bring into the first room.
 function comfort(root, solid) {
   if (look < 3) return;
-  const { trim } = styles[look];
+  const { trim } = style;
   slab(solid, 0x27403f, 0, 0.6, 0.065, 0.75, 2.9, 0.02, 2.3);
   slab(solid, trim, 0, 0.6, 0.063, 0.75, 3.06, 0.016, 2.46);
   // A bench to sit on and a low table.
@@ -461,6 +505,147 @@ const builders = {
       rod(solid, 0x0e1213, [-1.4 + i * 0.2, 0.1, 0.7], [1.4, 0.1, 1.5 + i * 0.1], 0.035);
   },
 };
+// Decorations stand on the strip around the rooms. `lamp` lights the piece.
+const pieces = {
+  gym: {
+    at: [-0.4, -0.1, 8.55],
+    turn: 0,
+    tall: 1.1,
+    lamp: [0xffd9a8, 7],
+    build(root, solid) {
+      slab(solid, 0x20302f, 0, 0, 0.015, 0, 3.6, 0.03, 1.7);
+      // A frame with the bag.
+      for (const x of [-1.55, -0.45]) slab(solid, 0x59666a, 0, x, 1.05, -0.35, 0.08, 2.1, 0.08);
+      slab(solid, 0x59666a, 0, -1, 2.1, -0.35, 1.2, 0.08, 0.08);
+      rod(solid, 0x8a979b, [-1, 2.08, -0.35], [-1, 1.8, -0.35], 0.02);
+      cyl(solid, 0x9b3424, -1, 1.28, -0.35, 0.2, 0.2, 1.02, 16);
+      cyl(solid, 0x1c2324, -1, 1.62, -0.35, 0.205, 0.205, 0.1, 16);
+      cyl(solid, 0x1c2324, -1, 0.94, -0.35, 0.205, 0.205, 0.1, 16);
+      // The bench with its bar.
+      slab(solid, 0x20282a, 0, 0.95, 0.24, 0.1, 0.12, 0.42, 1);
+      slab(solid, 0x9b3424, 0, 0.95, 0.48, 0.1, 0.36, 0.09, 1.25);
+      for (const x of [0.5, 1.4]) slab(solid, 0x59666a, 0, x, 0.55, -0.4, 0.07, 1.1, 0.07);
+      rod(solid, 0xb6c1c4, [0.05, 1.12, -0.4], [1.85, 1.12, -0.4], 0.025);
+      for (const x of [0.2, 0.3, 1.6, 1.7]) {
+        const disc = cyl(solid, 0x15191a, x, 1.12, -0.4, 0.26, 0.26, 0.07, 18);
+        disc.rotation.z = Math.PI / 2;
+      }
+      for (const z of [0.3, 0.6]) {
+        rod(solid, 0x8a979b, [-0.3, 0.13, z], [0.1, 0.13, z], 0.025);
+        for (const x of [-0.32, 0.12]) slab(solid, 0x15191a, 0, x, 0.13, z, 0.13, 0.2, 0.2);
+      }
+    },
+  },
+  bike: {
+    at: [13.6, -0.1, 4.6],
+    turn: 1.2,
+    tall: 0.6,
+    lamp: [0xffe0b8, 9],
+    build(root, solid) {
+      cyl(solid, 0x232b2d, 0, 0.05, 0, 1.35, 1.35, 0.1, 32);
+      const rim = cyl(solid, 0x8c6a1c, 0, 0.075, 0, 1.38, 1.38, 0.03, 32);
+      rim.userData.finish = 0;
+      const wheel = (x) => {
+        for (const [color, r, w] of [[0x101415, 0.34, 0.16], [0x8a979b, 0.22, 0.17], [0x1b2122, 0.17, 0.175], [0xb98f2e, 0.06, 0.2]]) {
+          const disc = cyl(solid, color, x, 0.44, 0, r, r, w, 24);
+          disc.rotation.x = Math.PI / 2;
+        }
+      };
+      wheel(-0.72);
+      wheel(0.76);
+      const part = (color, x, y, w, h, d, tilt = 0) => {
+        const m = slab(solid, color, 0, x, y, 0, w, h, d);
+        m.rotation.z = tilt;
+        return m;
+      };
+      part(0x4c585c, 0.02, 0.5, 0.52, 0.36, 0.3);
+      for (let i = 0; i < 4; i++) part(0x7a878c, 0.06, 0.62 + i * 0.05, 0.3, 0.022, 0.32);
+      part(0x9b3424, 0.16, 0.92, 0.56, 0.24, 0.26, 0.08);
+      part(0xb98f2e, 0.16, 0.93, 0.5, 0.035, 0.27, 0.08);
+      part(0x15191a, -0.38, 0.87, 0.6, 0.11, 0.24, -0.08);
+      part(0x9b3424, -0.72, 0.86, 0.36, 0.06, 0.2, -0.3);
+      part(0x9b3424, 0.76, 0.82, 0.4, 0.04, 0.18);
+      for (const z of [-0.1, 0.1]) {
+        rod(solid, 0xb6c1c4, [0.76, 0.44, z], [0.5, 1.12, z], 0.03);
+        rod(solid, 0x59666a, [-0.72, 0.44, z], [-0.15, 0.5, z], 0.03);
+        rod(solid, 0x59666a, [-0.72, 0.44, z], [-0.42, 0.84, z], 0.022);
+      }
+      rod(solid, 0x20282a, [0.42, 1.16, -0.34], [0.42, 1.16, 0.34], 0.022);
+      rod(solid, 0xa9b4b7, [0.1, 0.36, 0.2], [-0.95, 0.46, 0.2], 0.05);
+      const lampShell = cyl(solid, 0x20282a, 0.62, 1.03, 0, 0.11, 0.09, 0.14, 16);
+      lampShell.rotation.z = Math.PI / 2;
+      bright(root, 0xfff0cf, 1.8, 0.7, 1.03, 0, 0.02, 0.14, 0.14);
+      bright(root, 0xff3a2a, 1.2, -0.91, 0.92, 0, 0.02, 0.05, 0.14);
+    },
+  },
+};
+// The light of the pad tells from afar what the drone does.
+const padLight = {
+  ready: [0x6dff9f, 13],
+  charging: [0xffa030, 11],
+  loaded: [0xffd34a, 18],
+  flying: [0x86e8d2, 5],
+};
+function dronePad(root, { pad = "ready", levels }) {
+  const holder = group(root, 1.4, -0.1, -5.7),
+    solid = group(holder),
+    [color] = padLight[pad],
+    level = levels.drone ?? 1;
+  const base = cyl(solid, 0x2a3336, 0, 0.09, 0, 1.12, 1.2, 0.18, 32);
+  base.userData.finish = 0;
+  cyl(solid, 0x171d1f, 0, 0.185, 0, 0.98, 0.98, 0.02, 32);
+  // A ring of lamps and the letter of a landing place.
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const dot = bright(holder, color, pad === "flying" && i % 2 ? 0.25 : 1.7, Math.cos(a) * 1.02, 0.2, Math.sin(a) * 1.02, 0.17, 0.035, 0.06);
+    dot.rotation.y = Math.PI / 2 - a;
+  }
+  for (const x of [-0.24, 0.24]) slab(solid, 0xb9c4c2, 0, x, 0.198, 0, 0.09, 0.012, 0.7);
+  slab(solid, 0xb9c4c2, 0, 0, 0.198, 0, 0.42, 0.012, 0.09);
+  // The charger with one lamp per level.
+  slab(solid, 0x30393b, 0, 1.45, 0.55, -0.6, 0.42, 1.1, 0.42);
+  slab(solid, 0x0e1213, 0, 1.45, 0.78, -0.37, 0.3, 0.4, 0.03);
+  for (let i = 0; i < 3; i++)
+    bright(holder, i < level ? color : 0x39474b, i < level ? 1.4 : 0.4, 1.45, 0.66 + i * 0.12, -0.35, 0.2, 0.06, 0.02);
+  rod(solid, 0x0e1213, [1.4, 0.1, -0.35], [0.9, 0.1, -0.1], 0.035);
+  if (pad !== "flying") {
+    const body = group(solid, 0, 0.62, 0);
+    body.rotation.y = 0.35;
+    const shine = group(holder, 0, 0.62, 0);
+    shine.rotation.y = 0.35;
+    slab(body, 0xd2d8d4, 0, 0, 0, 0, 0.5, 0.2, 0.72);
+    slab(body, 0x2a3336, 0, 0, 0.13, -0.04, 0.36, 0.09, 0.46);
+    slab(body, 0xc9682c, 0, 0, 0.02, 0.3, 0.52, 0.08, 0.1);
+    slab(body, 0x15191a, 0, 0, -0.04, 0.4, 0.2, 0.14, 0.12);
+    bright(shine, color, 1.6, 0, -0.04, 0.465, 0.1, 0.07, 0.01);
+    for (const x of [-1, 1])
+      for (const z of [-1, 1]) {
+        rod(body, 0x59666a, [x * 0.2, 0.04, z * 0.24], [x * 0.66, 0.1, z * 0.6], 0.035);
+        cyl(body, 0x20282a, x * 0.66, 0.13, z * 0.6, 0.07, 0.08, 0.16, 12);
+        cyl(body, 0x8a979b, x * 0.66, 0.225, z * 0.6, 0.35, 0.35, 0.012, 24);
+        cyl(body, 0x20282a, x * 0.66, 0.235, z * 0.6, 0.06, 0.06, 0.02, 10);
+        bright(shine, color, 1.8, x * 0.66, 0.03, z * 0.6, 0.07, 0.04, 0.07);
+      }
+    for (const x of [-0.27, 0.27]) {
+      slab(body, 0x59666a, 0, x, -0.38, 0, 0.04, 0.04, 0.8);
+      for (const z of [-0.22, 0.22]) slab(body, 0x59666a, 0, x, -0.22, z, 0.035, 0.32, 0.035);
+    }
+    // What it brought hangs in a box below.
+    if (pad === "loaded") {
+      slab(body, 0xb98f2e, 0, 0, -0.24, 0, 0.42, 0.26, 0.42);
+      bright(shine, 0xffd34a, 1.4, 0, -0.24, 0.215, 0.3, 0.05, 0.01);
+    }
+  }
+  bake(solid, 200);
+}
+function decorate(root, id) {
+  const { at, turn, build } = pieces[id];
+  const holder = group(root, ...at),
+    solid = group(holder);
+  holder.rotation.y = turn;
+  build(holder, solid);
+  bake(solid, 200);
+}
 function emptyRoom(root, solid) {
   put(solid, "woodCrate", -1.6, 0.06, -1.55, 0.2, 0.7);
   slab(solid, 0x5d4a2c, finish.wood, 0.9, 0.12, 0.7, 1.5, 0.1, 1.1);
@@ -528,6 +713,15 @@ export function baseScene(renderer) {
     root.add(light);
     return light;
   });
+  const gleams = Object.entries(pieces).map(([id, { at: [x, y, z], lamp: [color] }]) => {
+    const light = new T.PointLight(color, 0, 6, 1.6);
+    light.position.set(x, y + 2.9, z + 1.1);
+    root.add(light);
+    return [id, light];
+  });
+  const pad = new T.PointLight(0xffffff, 0, 7, 1.5);
+  pad.position.set(1.4, 2.2, -5);
+  root.add(pad);
   const spot = (color, power, from, to, angle, shadow) => {
     const light = new T.SpotLight(color, power, 0, angle, 0.8, 1.2);
     light.position.set(...from);
@@ -570,7 +764,7 @@ export function baseScene(renderer) {
       light.intensity = 0;
       if (room > base.rooms) lot(solid, room, room === base.rooms + 1);
       else {
-        shell(holder, solid, room, base.rooms);
+        shell(holder, solid, room, base.rooms, paintOf(base, room));
         trophies(solid, room);
         if (room === 1) {
           stashSpot(solid, base);
@@ -579,11 +773,23 @@ export function baseScene(renderer) {
           comfort(holder, solid);
         } else (builders[id] ?? emptyRoom)(holder, solid, base);
         const [color, power] = room === 1 ? [0xd6f1e8, 21] : (lampOf[id] ?? [0xbfd8d2, 9]);
-        light.color.setHex(styles[look].bulb ?? color);
-        light.intensity = power * styles[look].light;
+        light.color.setHex(style.bulb ?? color);
+        light.intensity = power * style.light;
       }
       bake(solid, 200);
     });
+    pad.intensity = 0;
+    if (base.stash >= droneStash) {
+      const [color, power] = padLight[base.pad ?? "ready"];
+      pad.color.setHex(color);
+      pad.intensity = power;
+      dronePad(content, base);
+    }
+    for (const [id, light] of gleams) {
+      const mine = base.decor.includes(id);
+      light.intensity = mine ? pieces[id].lamp[1] : 0;
+      if (mine) decorate(content, id);
+    }
   }
 
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 90);
@@ -721,9 +927,10 @@ export function baseScene(renderer) {
   const buffer = new T.Vector2(),
     point = new T.Vector3();
   let built = null;
-  const build = (base, style) => {
-    look = style;
-    const key = JSON.stringify([style, base.rooms, base.stash, base.modules, base.cards, Math.ceil(base.fuel / fuelTime)]);
+  const build = (base, level) => {
+    look = level;
+    style = styles[look];
+    const key = JSON.stringify([level, base.pad, base.levels, base.rooms, base.stash, base.modules, base.cards, Math.ceil(base.fuel / fuelTime), base.decor]);
     if (key !== built) furnish(base);
     built = key;
   };
@@ -759,28 +966,39 @@ export function baseScene(renderer) {
     // Picture of a module or a stash size for the unlock lists and the shop.
     picture(kind, id, w, h) {
       const base = newBase();
+      if (kind === "decor") {
+        base.decor = [id];
+        build(base, 2);
+        const [x, , z] = pieces[id].at;
+        frame(new T.Vector3(x, pieces[id].tall, z), 2.9, w / h);
+        return snapshot(w, h);
+      }
       const place = Math.min(Object.keys(builders).indexOf(id) + 2, base.modules.length + 1);
       if (kind === "module") {
         base.rooms = place;
         base.cards = 3;
         base.modules[place - 2] = id;
+        base.levels[id] = 2;
       } else base.stash = +id;
       build(base, 2);
       const [x, , z] = roomCentre(kind === "module" ? place : 1);
       frame(new T.Vector3(x - (kind === "module" ? 0 : 1), 0.55, z - (kind === "module" ? 0 : 0.4)), kind === "module" ? 5.4 : 6.8, w / h);
-      const target = new T.WebGLRenderTarget(w, h, { depthBuffer: false });
-      expose(target, w, h);
-      const bytes = new Uint8Array(w * h * 4);
-      renderer.readRenderTargetPixels(target, 0, 0, w, h, bytes);
-      target.dispose();
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const pixels = new Uint8ClampedArray(bytes.length);
-      for (let row = 0; row < h; row++)
-        pixels.set(bytes.subarray((h - 1 - row) * w * 4, (h - row) * w * 4), row * w * 4);
-      canvas.getContext("2d").putImageData(new ImageData(pixels, w, h), 0, 0);
-      return canvas.toDataURL();
+      return snapshot(w, h);
     },
   };
+  function snapshot(w, h) {
+    const target = new T.WebGLRenderTarget(w, h, { depthBuffer: false });
+    expose(target, w, h);
+    const bytes = new Uint8Array(w * h * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, w, h, bytes);
+    target.dispose();
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const pixels = new Uint8ClampedArray(bytes.length);
+    for (let row = 0; row < h; row++)
+      pixels.set(bytes.subarray((h - 1 - row) * w * 4, (h - row) * w * 4), row * w * 4);
+    canvas.getContext("2d").putImageData(new ImageData(pixels, w, h), 0, 0);
+    return canvas.toDataURL();
+  }
 }

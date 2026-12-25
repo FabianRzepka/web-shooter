@@ -6,6 +6,7 @@ import { maxLevel, progress } from "./ranks.js";
 import { skinChoice } from "./skins.js";
 import { camoOf, camoTone, garments, outfits } from "./dyes.js";
 import { rooms, stashLevels } from "./base.js";
+import { decor } from "./decor.js";
 
 // Extra ids open together with the entry and are not listed on their own.
 const item = (level, id, ...extra) => ({ level, kind: "item", id, extra });
@@ -77,7 +78,11 @@ const main = [
 // A level lists its own item first and then what it opens in the base.
 const inBase = (kind, table) =>
   table.slice(1).map(({ level }, i) => look(level, kind, String(i + 2)));
-const built = [...inBase("room", rooms), ...inBase("stash", stashLevels)];
+const built = [
+  ...inBase("room", rooms),
+  ...inBase("stash", stashLevels),
+  ...Object.entries(decor).map(([id, { level }]) => look(level, "decor", id)),
+];
 export const unlocks = [...main, ...built].sort((a, b) => a.level - b.level);
 
 const levelOf = new Map(
@@ -211,6 +216,8 @@ export function keepWorn(account) {
 }
 
 const baseField = { room: "rooms", stash: "stash" };
+const bought = ({ base }, { kind, id }) =>
+  kind === "decor" ? base?.decor.includes(id) : +id <= (base?.[baseField[kind]] ?? 1);
 // Entries after level `from`, up to and including level `to`. What a profile
 // already has the right to use is left out.
 export const openedBetween = (account, from, to) =>
@@ -219,7 +226,7 @@ export const openedBetween = (account, from, to) =>
       entry.level > from &&
       entry.level <= to &&
       !account.unlocked.includes(unlockKey(entry)) &&
-      !(built.includes(entry) && +entry.id <= (account.base?.[baseField[entry.kind]] ?? 1)),
+      !(built.includes(entry) && bought(account, entry)),
   );
 export const nextUnlocks = (account, limit = 5) =>
   openedBetween(account, progress(account.xp).level, Infinity).slice(0, limit);
@@ -234,7 +241,7 @@ export function trackLevels(account) {
       entries = unlocks.filter((entry) => entry.level === level);
     const open =
       level <= now ||
-      (entries.length > 0 &&
+      (entries.some((entry) => !built.includes(entry)) &&
         entries.every(
           (entry) =>
             built.includes(entry) || account.unlocked.includes(unlockKey(entry)),
@@ -267,6 +274,14 @@ const lookTypes = {
 // Name, kind of thing and rarity for the menu and the level-up screen.
 export function describe(entry) {
   const { kind, id } = entry;
+  if (kind === "decor")
+    return {
+      name: decor[id].name,
+      type: "Base",
+      grade: "violet",
+      note: "For sale at the computer",
+      star: false,
+    };
   if (built.includes(entry)) {
     const stash = kind === "stash";
     return {

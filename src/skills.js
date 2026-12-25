@@ -28,14 +28,14 @@ export const skills = [
   skill(1, 1, "Second lung", "Stamina returns 10% faster", { regen: 1.1 }),
   skill(1, 1, "Quick draw", "Swap weapons 10% faster", { swap: 0.9 }),
   skill(1, 2, "Runner", "Sprinting costs 8% less", { sprint: 0.92 }),
-  skill(1, 2, "Mule", "Carry 3 kg more", { kg: 38 }),
+  skill(1, 2, "Mule", "Carry 4 kg more at full speed", { kg: 22 }),
   skill(1, 3, "Second wind", "Sprint again at half the wait", { restart: 15 }),
   skill(2, 0, "Scrounger", "Some containers hold one more item", { extra: 0.1 }),
   skill(2, 1, "Light fingers", "Search big gear faster", { bigSearch: 0.7 }),
   skill(2, 1, "Mag work", "Handle magazines twice as fast", { magazines: 0.5 }),
   skill(2, 2, "Big pockets", "3 more pockets", { pockets: 6 }),
   skill(2, 2, "Extra shelf", "18 more stash cells", {}),
-  skill(2, 3, "Safe pocket", "One small item survives death", { pocket: true }),
+  skill(2, 3, "Locksmith", "Some keys and cards are not used up", { keep: 0.25 }),
 ];
 const byId = new Map(skills.map((s) => [s.id, s]));
 export const contactPerks = {
@@ -83,6 +83,7 @@ const renamed = {
   "Mission sense": "Scrounger",
   Appraiser: "Mag work",
   "Night shift": "Big pockets",
+  "Safe pocket": "Locksmith",
 };
 // Replay the saved list, so a changed tree never leaves an impossible set.
 export function readSkills(saved, xp) {

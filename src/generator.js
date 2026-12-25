@@ -48,3 +48,13 @@ export function burn(account, ms, now) {
   if (busy.length) base.fuel -= time;
   return busy.length > 0;
 }
+// A canister from the dealer goes straight into the tank. Making one is cheaper.
+export const fuelPrice = 10000;
+export const fuelOffer = (account) =>
+  account.base.fuel > (tankSize - 1) * fuelTime ? "full" : account.credits < fuelPrice ? "credits" : "open";
+export function buyFuel(account) {
+  if (account.inRaid || fuelOffer(account) !== "open") return false;
+  account.credits -= fuelPrice;
+  account.base.fuel += fuelTime;
+  return true;
+}

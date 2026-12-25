@@ -450,7 +450,7 @@ export const items = {
     width: 2,
     height: 2,
     cells: 12,
-    effect: "+6 slots · 12 total",
+    effect: "+6 slots · 12 total · 1 kg",
   },
   knife: {
     name: "Combat knife",
@@ -487,7 +487,7 @@ export const items = {
     icon: "pack",
     grade: "violet",
     slot: "pack",
-    effect: "+18 slots · 24 total",
+    effect: "+18 slots · 24 total · 2.5 kg",
   },
   militaryPack: {
     cells: 42,
@@ -497,7 +497,7 @@ export const items = {
     icon: "pack",
     grade: "gold",
     slot: "pack",
-    effect: "+36 slots · 42 total",
+    effect: "+36 slots · 42 total · 4.5 kg",
   },
   // Attachments trade aim speed against recoil control, Tarkov style. The
   // strongest parts are violet or gold and usually cost some handling.
@@ -738,12 +738,12 @@ const plainPerks = {
   swap: 1,
   load: 1,
   quick: 4,
-  kg: 35,
+  kg: 18,
   search: 1,
   bigSearch: 1,
   magazines: 1,
   extra: 0,
-  pocket: false,
+  keep: 0,
   buyback: 0.1,
   pockets: 3,
   crates: 1,
@@ -771,7 +771,7 @@ export function fresh() {
     bag: [],
     pockets: [],
     vault: [],
-    vaultCells: 1,
+    vaultCells: 0,
     worn: {},
     mods: arms.map(() => ({})),
     index: FISTS,
@@ -1051,8 +1051,7 @@ const precious = new Set(
 export const vaultFits = (id) => precious.has(id);
 // Keys stay in the case after a raid. The rest makes room for the next one.
 export const vaultKeeps = (id) => id === "goldKey" || id === "keycard";
-export const loose = (p) => [...p.bag, ...(p.pockets ?? [])];
-export const carried = (p) => [...loose(p), ...(p.vault ?? [])];
+export const carried = (p) => [...p.bag, ...(p.pockets ?? []), ...(p.vault ?? [])];
 export function pocketAdd(p, id) {
   if (!pocketFits(id)) return false;
   p.pockets ??= [];
@@ -1473,9 +1472,9 @@ const kg = {
   basicVest: 1.3,
   lightVest: 2.1,
   vest: 3.4,
-  scout: 0.55,
-  pack: 1.1,
-  militaryPack: 1.8,
+  scout: 1,
+  pack: 2.5,
+  militaryPack: 4.5,
   lightPouch: 0.25,
   chestRig: 0.6,
   knife: 0.32,
@@ -1513,7 +1512,11 @@ const kg = {
   pulse: 0.14,
   badgerMag: 0.4,
 };
+// Up to here an operator moves at full speed. Every kilogram above takes its
+// share, down to the slowest pace.
 export const weightLimit = (p) => perk(p, "kg");
+export const loadPace = (p) =>
+  Math.max(0.8, 1 - 0.012 * Math.max(0, weight(p) - weightLimit(p)));
 // Shop prices in credits. See docs/ECONOMY.md for the scale and rationale.
 const prices = {
   goldKey: 200000,

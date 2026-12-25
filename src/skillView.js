@@ -28,15 +28,15 @@ const facts = {
   "Second lung": "Stamina returns 10% faster.",
   "Quick draw": "Changing a weapon takes 10% less time.",
   Runner: "Sprinting uses 8% less stamina.",
-  Mule: "The weight limit rises from 35 to 38 kg.",
+  Mule: "You move at full speed up to 22 kg instead of 18. Every kilogram above costs 1.2% speed, at most 20%.",
   "Second wind": "After running out you can sprint again at 15 stamina instead of 30.",
   Scrounger: "One container in ten holds an additional find, usually parts or valuables.",
   "Light fingers": "Vests, helmets and packs take 30% less time to uncover.",
   "Mag work": "Combining magazines in the inventory takes 1.25 s instead of 2.5, loading or unloading a gun there 0.75 s instead of 1.5.",
   "Big pockets": "6 pockets under the backpack instead of 3. Each holds one small item or a stack.",
   "Extra shelf": "18 more cells in the stash, on top of its level.",
-  "Safe pocket":
-    "After a failed raid the most valuable 1×1 item of your backpack goes to the stash. Legendary items do not count.",
+  Locksmith:
+    "One golden key or bunker keycard in four stays with you after it opened the safe or the sealed room.",
 };
 const requirement = ({ branch, step }, state, account) => {
   if (state === "learned") return icon("check") + "Learned";

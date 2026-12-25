@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { boosted, burn, fuelSpeed, fuelTime, fuelled, refuel, speedOf, tankState } from "../src/generator.js";
+import { boosted, burn, buyFuel, fuelOffer, fuelPrice, fuelSpeed, fuelTime, fuelled, refuel, speedOf, tankState } from "../src/generator.js";
 import { modules } from "../src/base.js";
 import { jobsOf, levelSpeed, startJob } from "../src/production.js";
 import { profileKey, readProfile, rememberStorage, starter } from "../src/profile.js";
@@ -66,4 +66,18 @@ test("Fuel widens the gap between module levels and never makes credits", () => 
     assert.ok(times[i] < times[i - 1]);
     assert.ok(times[i - 1] / times[i] > levelSpeed[i - 1] / levelSpeed[i]);
   }
+});
+
+test("A bought canister goes into the tank at once", () => {
+  const account = base();
+  account.credits = 2 * fuelPrice;
+  assert.ok(buyFuel(account));
+  assert.equal(account.base.fuel, fuelTime);
+  assert.equal(account.credits, fuelPrice);
+  account.base.fuel = 2 * fuelTime + 1;
+  assert.equal(fuelOffer(account), "full");
+  assert.equal(buyFuel(account), false);
+  Object.assign(account.base, { fuel: 0 });
+  account.credits = 0;
+  assert.equal(fuelOffer(account), "credits");
 });

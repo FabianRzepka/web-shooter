@@ -16,7 +16,8 @@ import {
   wantedPrice,
 } from "./market.js";
 import { share } from "./stats.js";
-import { nextVault, vaultLevels } from "./vault.js";
+import { decor, decorState } from "./decor.js";
+import { nextVault, rentLeft, rentPrice, rentState, vaultLevels } from "./vault.js";
 import { waitText } from "./cards.js";
 import { itemFacts } from "./shop.js";
 import { gunIds, itemInfo, items, used } from "./rules.js";
@@ -39,6 +40,10 @@ export const apps = {
   vault: {
     name: "Safe case",
     art: glyph('<path d="M6 16h36v24H6z"/><path d="M17 16V9h14v7M24 24v8"/>'),
+  },
+  decor: {
+    name: "Decorations",
+    art: glyph('<path d="M14 6h20v12a10 10 0 0 1-20 0zM14 10H6c0 8 3 11 8 11M34 10h8c0 8-3 11-8 11M24 28v8M14 42h20M18 36h12v6H18z"/>'),
   },
   market: {
     name: "Black market",
@@ -186,8 +191,7 @@ function overview(account, { held, status, roomDeal, deal, pips }) {
                 })
                 .join("") +
               "</ul><small>" +
-              (next.state === "open" ? "Ready to upgrade · " : "") +
-              credits(next.price) +
+              (next.state === "building" ? "Builders at work" : (next.state === "open" ? "Ready to upgrade · " : "") + credits(next.price)) +
               "</small></button>",
           )
           .join("") +
@@ -195,13 +199,24 @@ function overview(account, { held, status, roomDeal, deal, pips }) {
       : '<p class="bsNote">' + (base.modules.some(Boolean) ? "Every module has its highest level." : "Buy a module in the shop and place it in a room.") + "</p>") +
     '</section><section class="dkDeals">' +
     roomDeal() +
-    (offer.state === "done" ? "" : deal(offer, "Stash level " + offer.number, "Basic size " + n(offer.cells) + " cells.", "stash")) +
+    (["done", "building"].includes(offer.state) ? "" : deal(offer, "Stash level " + offer.number, "Basic size " + n(offer.cells) + " cells.", "stash")) +
     "</section></div>"
   );
 }
 
+const partList = (from, held) =>
+  '<div class="dkParts"><ul>' +
+  Object.entries(from)
+    .map(([id, need]) => {
+      const have = held(id);
+      return '<li class="' + (have < need ? "short" : "") + '">' + tile(id) + "<span>" + nameOf(id) + "</span><em>" + Math.min(have, need) + " / " + need + "</em></li>";
+    })
+    .join("") +
+  "</ul></div>";
 // The safe case: its cells now and after the upgrade.
-function safeCase(account, held, pips) {
+function safeCase(account, held, pips, time) {
+  const left = rentLeft(account, time),
+    state = rentState(account, time);
   const next = nextVault(account),
     now = account.base.vault,
     inside = account.kit.vault ?? [];
@@ -214,23 +229,41 @@ function safeCase(account, held, pips) {
     '<div class="dkVault"><section><h4>Your case</h4>' +
     cells(vaultLevels[now - 1].shape, inside) +
     '<div class="bsLevel"><b>Level ' + now + "</b><span>" + size(vaultLevels[now - 1].shape) + "</span>" + pips(now, vaultLevels.length) + "</div>" +
-    "<ul><li>What lies in the case survives death.</li><li>It takes keys, keycards, chips and small valuables. Weapons, armor and graphics cards do not fit.</li><li>Putting something in takes 5 seconds in a raid. Closing the inventory stops it.</li><li>A key or a card in the case opens its door as usual.</li><li>After a raid keys and cards stay in the case, the rest goes to the stash.</li></ul></section>" +
+    '<div class="dkRent"><span>' + (left ? "Paid for <b data-rent-left>" + waitText(left) + "</b>" : "<b>Not rented</b>") + "</span>" +
+    (state === "paid"
+      ? "<button disabled>Paid ahead</button>"
+      : '<button class="primary" data-rent' + (state === "open" ? "" : " disabled") + ">" + (left ? "Add a day" : "Rent for a day") + " · " + credits(rentPrice) + "</button>") +
+    "</div><ul><li>The rent is the same for every size. If it runs out in a raid, the case still works until the raid ends.</li><li>What lies in the case survives death.</li><li>It takes keys, keycards, chips and small valuables. Weapons, armor and graphics cards do not fit.</li><li>Putting something in takes 5 seconds in a raid. Closing the inventory stops it.</li><li>A key or a card in the case opens its door as usual.</li><li>After a raid keys and cards stay in the case while it is rented, the rest goes to the stash.</li></ul></section>" +
     (next
       ? '<section class="bsDeal"><h4>Level ' + next.number + " · " + size(next.shape) + "</h4>" +
         cells(next.shape) +
-        '<div class="dkParts"><ul>' +
-        Object.entries(next.from)
-          .map(([id, need]) => {
-            const have = held(id);
-            return '<li class="' + (have < need ? "short" : "") + '">' + tile(id) + "<span>" + nameOf(id) + "</span><em>" + Math.min(have, need) + " / " + need + "</em></li>";
-          })
-          .join("") +
-        "</ul></div>" +
+        partList(next.from, held) +
         (next.state === "level"
           ? "<button disabled>" + icon("lock") + "Opens at level " + next.level + " · " + credits(next.price) + "</button>"
           : '<button class="primary" data-vault-up' + (next.state === "open" ? "" : " disabled") + ">Upgrade · " + credits(next.price) + "</button>") +
         "</section>"
       : '<p class="bsNote">The case has its full size.</p>') +
+    "</div>"
+  );
+}
+function decorations(account, held) {
+  return (
+    '<p class="dkHint">They stand in the hall beside your rooms and take no place for a module.</p><div class="dkOffers dkDecor">' +
+    Object.entries(decor)
+      .map(([id, { name, text, level, price, from }]) => {
+        const state = decorState(account, id);
+        return (
+          '<article class="violet" data-look="decor:' + id + '"><i></i><b>' + name + "</b><p>" + text + "</p>" +
+          (state === "owned" ? "" : partList(from, held)) +
+          (state === "owned"
+            ? "<button disabled>" + icon("check") + "In your base</button>"
+            : state === "level"
+              ? "<button disabled>" + icon("lock") + "Level " + level + " · " + credits(price) + "</button>"
+              : '<button class="primary" data-decor="' + id + '"' + (state === "open" ? "" : " disabled") + ">Buy · " + credits(price) + "</button>") +
+          "</article>"
+        );
+      })
+      .join("") +
     "</div>"
   );
 }
@@ -308,7 +341,8 @@ export function desktop(account, app, now, tools) {
   const body = {
     base: () => overview(account, tools),
     stats: () => statistics(account),
-    vault: () => safeCase(account, tools.held, tools.pips),
+    vault: () => safeCase(account, tools.held, tools.pips, now),
+    decor: () => decorations(account, tools.held),
     market: () => market(account, now, tools.held),
   }[app];
   const locked = account.base.rooms < marketRoom;
@@ -332,7 +366,9 @@ export function desktop(account, app, now, tools) {
   );
 }
 // Moves the clocks without drawing the window again.
-export function tickDesktop(root, now) {
+export function tickDesktop(root, now, account) {
+  const rent = root.querySelector("[data-rent-left]");
+  if (rent) rent.textContent = waitText(rentLeft(account, now));
   root.querySelector("[data-clock]").textContent = time(now);
   const left = root.querySelector("[data-market-left]");
   if (left) left.textContent = waitText(marketLeft(now));

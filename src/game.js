@@ -86,7 +86,7 @@ import {
   canReload,
   combineAll,
   carried,
-  loose,
+  loadPace,
   vaultFits,
   pocketFits,
   partMags,
@@ -140,8 +140,8 @@ import {
   fitQuick,
   pocketIn,
   vaultIn,
+  closeVault,
   pourMag,
-  pocketed,
   settle,
   profileKey,
   startingCredits,
@@ -258,10 +258,10 @@ import ridgeShot from "./assets/ridge-shot.wav?url";
 import ridgeQuiet from "./assets/ridge-quiet.wav?url";
 import { categories, shopView, trade } from "./shop.js";
 import { openedBetween, skinWonText } from "./unlocks.js";
-import { buyModule, modules, sizeStash, stashFits, storeAll } from "./base.js";
+import { buyModule, finishBuilding, moduleLevel, modules, sizeStash, stashFits, storeAll } from "./base.js";
 import { baseScene } from "./baseScene.js";
 import { burn } from "./generator.js";
-import { vaultCells, vaultTime } from "./vault.js";
+import { rentLeft, vaultCells, vaultTime } from "./vault.js";
 import { basePicture } from "./basePictures.js";
 import { showBase } from "./baseView.js";
 import { openCrate } from "./crateView.js";
@@ -717,6 +717,12 @@ setInterval(() => {
   const now = Date.now(),
     passed = now - burnt;
   burnt = now;
+  const built = finishBuilding(account, now);
+  if (built.length) {
+    save();
+    for (const id of built)
+      notify(id === "stash" ? "Stash • Level " + account.base.stash + " ready" : (modules[id]?.name ?? "Drone") + " • Level " + moduleLevel(account, id) + " ready");
+  }
   if (passed < 9e4 && burn(account, passed, now) && ++burning % 30 === 0 && !account.inRaid) save();
 }, 1000);
 // The location around something, for missions that belong to one.
@@ -742,6 +748,16 @@ function refreshPerks() {
   p.stamina = perk(p, "stamina");
   fitQuick(p, account.stash, p.perks);
   account.kit = kitOf(p);
+}
+// The rent of the safe case may have run out since the last look.
+function refreshCase() {
+  if (account.inRaid || practice || match) return;
+  p.vaultCells = vaultCells(account);
+  account.kit = kitOf(p);
+  if (!closeVault(account)) return;
+  p.vault = [];
+  save();
+  notify("Safe case expired • Its things are in the stash");
 }
 // The Missions tab and the skill tree fill the screen under the top bar.
 let page = null;
@@ -841,7 +857,7 @@ function paintItems(root) {
   for (const holder of root.querySelectorAll("[data-look] > i")) {
     const { look, worn, large } = holder.parentElement.dataset;
     const [kind, name] = look.split(":");
-    if (["room", "stash", "module"].includes(kind)) {
+    if (["room", "stash", "module", "decor"].includes(kind)) {
       holder.innerHTML = basePicture(kind, name);
       continue;
     }
@@ -889,7 +905,7 @@ function showUnlock({ kind, id }) {
       ?.scrollIntoView({ block: "center" });
     return;
   }
-  if (kind === "room" || kind === "stash") return openTab("base");
+  if (["room", "stash", "decor"].includes(kind)) return openTab("base");
   openTab(kind === "skin" ? "weapons" : "operator");
   wardrobe.point({ kind, id });
 }
@@ -2418,7 +2434,7 @@ function step(dt) {
     Math.sin(yaw) * dx - Math.cos(yaw) * dz,
   )
     .normalize()
-    .multiplyScalar(supply ? speed * perk(p, "careWalk") : speed);
+    .multiplyScalar(speed * (supply ? perk(p, "careWalk") : 1) * (account.inRaid ? loadPace(p) : 1));
   if (jump.grounded && gait.stairs)
     target.multiplyScalar(stairPace(gait, target, !!match));
   velocity.lerp(
@@ -2953,7 +2969,7 @@ function keepVault() {
 }
 function interact() {
   if (near.reader) {
-    if (swipeCard(cardLock, p.bag) || swipeCard(cardLock, p.pockets) || swipeCard(cardLock, p.vault)) {
+    if ([p.bag, p.pockets, p.vault].some((list) => swipeCard(cardLock, list, perk(p, "keep")))) {
       keepVault();
       return bunkerAlarm();
     }
@@ -3011,7 +3027,7 @@ function adjustKey(action) {
   const n = puzzle.selected;
   if (action === "turn") {
     const from = [p.bag, p.pockets, p.vault].find((list) => list.includes("goldKey"));
-    if (!turnKey(safe, puzzle, from)) return showLock(true);
+    if (!turnKey(safe, puzzle, from, perk(p, "keep"))) return showLock(true);
     keepVault();
     for (const b of bots)
       if (b.route && !b.start) {
@@ -3204,7 +3220,9 @@ function renderBag() {
   const scroll = modal.scrollTop;
   const offset = modal.querySelector(".lootList")?.scrollTop || 0;
   const raiding = !practice && !match;
+  refreshCase();
   modal.innerHTML = inventory(p, loot, account.credits, {
+    rent: { left: rentLeft(account), state: account.inRaid ? "raid" : raiding ? "menu" : "off" },
     needs: raiding ? needs(account) : {},
     spare: loot?.global
       ? spares(account, baseNeeds(account)).reduce((sum, { id }) => sum + sellPrice(id), 0)
@@ -3254,10 +3272,14 @@ function inventoryAction(a, i, slot, owner) {
   // The list that a dragged or clicked item lies in.
   const listOf = (act) =>
     ({ mag: p.mags, pocket: p.pockets, take: loot?.loot, bagItem: p.bag, vault: p.vault })[act];
+  if (a === "toCase") {
+    openTab("base");
+    return page.open("vault");
+  }
   if (a === "vaultIn") {
     if (!vaultFits(i.item)) return notify("Only keys, cards, chips and small valuables fit in the case");
     const cell = Number.isInteger(slot) ? slot : p.vault.length;
-    if (cell >= p.vaultCells) return notify("The safe case is full");
+    if (cell >= p.vaultCells) return notify(p.vaultCells ? "The safe case is full" : "Rent the safe case at the computer of the base");
     const put = () => {
       if (!vaultIn(p, loot?.loot, i, cell)) return notify("The item is not there any more");
       if (loot?.fx) loot.fx.visible = stocked(loot);
@@ -3559,7 +3581,6 @@ function finish(result) {
   }
   const before = account.xp ?? 0,
     gained = p.xp,
-    kept = !win && perk(p, "pocket") ? pocketed(loose(p)) : null,
     secured = [...p.vault];
   countRaid(account, win, { ...stats, seconds: raidStart - p.time, worth });
   settle(account, p, win);
@@ -3579,9 +3600,8 @@ function finish(result) {
   if (!win)
     return fallen(result, {
       ...report,
-      lost: worth - saleValue([...secured, ...(kept ? [kept] : [])]),
+      lost: worth - saleValue(secured),
       secured: secured.map((id) => items[id].name).join(", "),
-      kept: kept && items[kept].name.split(" •")[0],
       timeout: result === "timeout",
     });
   state("end");
@@ -4165,6 +4185,7 @@ $("deploy").onclick = async () => {
     sunlight.restore();
     await loading(100, "Ready");
     // Only put the kit at risk once the raid is ready to start.
+    refreshCase();
     deploy(account);
     save();
     boot.close();

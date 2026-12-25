@@ -3,6 +3,8 @@
 // in production.js.
 import { area, items, limitedCargo, addStack, cargoLimit, pack, setColumns, STASH_COLUMNS, used } from "./rules.js";
 import { progress } from "./ranks.js";
+import { newDrone, readDrone } from "./drone.js";
+import { readDecor } from "./decor.js";
 
 // The first room holds the stash and the computer and is there from the start.
 export const rooms = [
@@ -65,7 +67,8 @@ export const moduleLimit = 3;
 // module, so a swapped one keeps it, and so do the `cards` in the Credit rig.
 // `jobs` holds the queue of every module, `rigSince` the time from which the rig
 // earns, `fuel` the milliseconds left in the generator and
-// `vault` the level of the safe case. `kept` is the space granted to a profile that owned more than the
+// `vault` the level of the safe case and `rent` the time until which it is paid. `decor` lists the decorations,
+// `building` holds the time when an upgrade of a module, the drone or the stash ends. `kept` is the space granted to a profile that owned more than the
 // largest stash holds.
 export const newBase = () => ({
   rooms: 1,
@@ -82,6 +85,10 @@ export const newBase = () => ({
   rigSince: null,
   fuel: 0,
   vault: 1,
+  rent: 0,
+  decor: [],
+  building: {},
+  drone: newDrone(),
   kept: 0,
 });
 const hour = 3600000;
@@ -124,6 +131,12 @@ export function readBase(saved, stash) {
         .slice(0, moduleLimit)
         .map(({ key, time, ends, out }) => ({ key, time, ends, out }));
   if (between(saved.vault, 1, 3)) base.vault = saved.vault;
+  if (Number.isFinite(saved.rent)) base.rent = saved.rent;
+  base.decor = readDecor(saved.decor);
+  base.drone = readDrone(saved.drone);
+  if (between(saved.levels?.drone, 2, moduleLimit)) base.levels.drone = saved.levels.drone;
+  for (const id of ["stash", "drone", ...Object.keys(modules).filter((x) => !modules[x].cards)])
+    if (Number.isFinite(saved.building?.[id])) base.building[id] = saved.building[id];
   if (between(saved.fuel, 0, 3 * hour)) base.fuel = saved.fuel;
   if (Number.isFinite(saved.rigSince)) base.rigSince = saved.rigSince;
   // Modules were free at first. What a player already used stays theirs.
@@ -181,8 +194,10 @@ const nextOf = (account, table, owned) => {
   };
 };
 export const nextRoom = (account) => nextOf(account, rooms, account.base.rooms);
-export const nextStash = (account) =>
-  nextOf(account, stashLevels, account.base.stash);
+export function nextStash(account) {
+  const next = nextOf(account, stashLevels, account.base.stash);
+  return account.base.building.stash ? { ...next, state: "building" } : next;
+}
 export function buyRoom(account) {
   const { state, price } = nextRoom(account);
   if (state !== "open" || account.inRaid) return false;
@@ -191,12 +206,42 @@ export function buyRoom(account) {
   sizeStash(account);
   return true;
 }
-export function buyStash(account) {
+// Minutes that builders need for level 2 and 3 of a module, and for the stash.
+export const buildMinutes = [5, 10];
+export const stashMinutes = 5;
+const buildTime = ({ base }, id) =>
+  60000 * (id === "stash" ? stashMinutes : buildMinutes[(base.levels[id] ?? 1) - 1]);
+export const buildLeft = (account, id, now) =>
+  Math.min(buildTime(account, id), Math.max(0, account.base.building[id] - now));
+export const buildShare = (account, id, now) => 1 - buildLeft(account, id, now) / buildTime(account, id);
+export function startBuilding(account, id, now) {
+  account.base.building[id] = now + buildTime(account, id);
+}
+// Hands over what is ready and returns its ids. Real time counts, so the game may
+// have been closed meanwhile.
+export function finishBuilding(account, now = Date.now()) {
+  const { base } = account;
+  if (account.inRaid) return [];
+  const done = [];
+  for (const id of Object.keys(base.building)) {
+    if (base.building[id] > now) {
+      // A clock moved back never makes the work longer.
+      base.building[id] = now + buildLeft(account, id, now);
+      continue;
+    }
+    if (id === "stash") base.stash = Math.min(stashLevels.length, base.stash + 1);
+    else base.levels[id] = Math.min(moduleLimit, (base.levels[id] ?? 1) + 1);
+    delete base.building[id];
+    done.push(id);
+  }
+  if (done.includes("stash")) sizeStash(account);
+  return done;
+}
+export function buyStash(account, now = Date.now()) {
   const { state, price } = nextStash(account);
   if (state !== "open" || account.inRaid) return false;
   account.credits -= price;
-  account.base.stash++;
-  sizeStash(account);
+  startBuilding(account, "stash", now);
   return true;
 }
 
@@ -228,7 +273,7 @@ export function buyModule(account, id) {
 
 export const moduleLevel = ({ base }, id) => base.levels[id] ?? 1;
 // Credits per hour with 0 to 3 graphics cards. The rig stops when it is full.
-export const rigRates = [0, 2000, 3500, 5000];
+export const rigRates = [0, 1000, 1750, 2500];
 export const rigHours = 8;
 export function rigState({ base }, now) {
   const rate = base.modules.includes("rig") ? rigRates[base.cards] : 0,
@@ -251,10 +296,10 @@ export function cashRig(account, now) {
   return earned;
 }
 
-export const busy = ({ base }, id) => !!base.jobs[id]?.length;
+export const busy = ({ base }, id) => !!base.jobs[id]?.length || !!base.building[id];
 // Put a module in room 2 to 6, or clear the room with null. A module that
 // stands elsewhere trades places with the one it replaces. A module with work in
-// its queue stays in the base, and a rig that leaves pays out first.
+// its queue or with builders stays in the base, and a rig that leaves pays out first.
 export function placeModule(account, room, id, now = Date.now()) {
   const { base } = account,
     place = room - 2;

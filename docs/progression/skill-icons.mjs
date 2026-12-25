@@ -17,7 +17,7 @@ export const skillIcons = {
   "Mag work": '<path d="M8 3h8l2 17-8 1Z"/><path d="M9 7h7M9.500 11h7M10 15h7"/>',
   "Big pockets": '<path d="M4 4h16v10c0 4-3 6-8 7-5-1-8-3-8-7Z"/><path d="M4 9l8 3 8-3M12 15v3"/>',
   "Extra shelf": '<path d="M4 3v18M20 3v18M4 9h16M4 17h16M7 5h4v4M13 12h4v5M8 13h3v4"/>',
-  "Safe pocket": '<path d="M12 3l8 3v6c0 5-3 8-8 9.500C7 20 4 17 4 12V6Z"/><path d="M9 11h6v5H9zM10 11V9.500a2 2 0 0 1 4 0V11"/>',
+  Locksmith: '<circle cx="8" cy="8" r="5"/><path d="M11.500 11.500 20 20M16 16l3-3M18.500 18.500l2.500-2.500"/>',
 };
 export const skillIcon = (name, size = 30) =>
   `<svg viewBox="0 0 24 24" style="width:${size}px;height:${size}px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${skillIcons[name]}</svg>`;

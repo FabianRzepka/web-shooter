@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { busy, buyRoom, modules, cashRig, placeModule, rigHours, rigRates, rigState, stashCells, stashFits, sizeStash } from "../src/base.js";
+import { buildLeft, busy, buyRoom, finishBuilding, modules, cashRig, placeModule, rigHours, rigRates, rigState, stashCells, stashFits, sizeStash } from "../src/base.js";
 import {
   choices,
   cratePool,
@@ -112,7 +112,16 @@ test("Levels add places and speed, and jobs wait for each other", () => {
   assert.equal(nextUpgrade(account, "production").state, "items");
   account.stash.push(..."wire wire wire blood blood blood".split(" "));
   const before = account.credits;
-  assert.ok(upgradeModule(account, "production"));
+  assert.ok(upgradeModule(account, "production", T0 - 5 * minute));
+  assert.equal(nextUpgrade(account, "production").state, "building");
+  assert.equal(upgradeModule(account, "production", T0), false);
+  assert.equal(placeModule(account, 2, null), false, "the module stays while builders work");
+  assert.deepEqual(finishBuilding(account, T0 - 1), []);
+  assert.deepEqual(account.base.levels, {});
+  account.inRaid = true;
+  assert.deepEqual(finishBuilding(account, T0), []);
+  account.inRaid = false;
+  assert.deepEqual(finishBuilding(account, T0), ["production"]);
   assert.equal(before - account.credits, 40000);
   assert.equal(account.stash.length, 0);
   account.stash.push("oil", "oil", "oil");
@@ -127,7 +136,11 @@ test("Levels add places and speed, and jobs wait for each other", () => {
   // A clock moved back a year leaves the length of the work.
   assert.equal(jobsOf(account, "production", T0 - 365 * 24 * hour)[1].left, 2 * time);
   account.stash.push("powerCell", "surgicalKit");
-  assert.ok(upgradeModule(account, "production"));
+  assert.ok(upgradeModule(account, "production", T0));
+  // A clock moved back a year leaves the length of the work.
+  finishBuilding(account, T0 - 365 * 24 * hour);
+  assert.equal(buildLeft(account, "production", T0 - 365 * 24 * hour), 10 * minute);
+  assert.deepEqual(finishBuilding(account, T0 + hour), ["production"]);
   assert.equal(nextUpgrade(account, "production"), null);
 });
 
@@ -196,22 +209,22 @@ test("The Credit rig earns with cards and stops after eight hours", () => {
   assert.equal(rigState(account, T0 + hour).rate, 0);
   account.stash.push("gpu", "gpu", "gpu", "gpu");
   assert.ok(installCard(account, T0));
-  assert.equal(rigState(account, T0 + hour).earned, 2000);
-  assert.equal(rigState(account, T0 + 100 * hour).earned, 16000);
+  assert.equal(rigState(account, T0 + hour).earned, 1000);
+  assert.equal(rigState(account, T0 + 100 * hour).earned, 8000);
   // The second card pays out the time with one card first.
   assert.ok(installCard(account, T0 + 2 * hour));
-  assert.equal(account.credits - start, 4000);
-  assert.equal(rigState(account, T0 + 3 * hour).earned, 3500);
+  assert.equal(account.credits - start, 2000);
+  assert.equal(rigState(account, T0 + 3 * hour).earned, 1750);
   const back = load(account);
-  assert.equal(rigState(back, T0 + 3 * hour).earned, 3500);
+  assert.equal(rigState(back, T0 + 3 * hour).earned, 1750);
   assert.ok(installCard(account, T0 + 2 * hour));
   assert.equal(installCard(account, T0 + 2 * hour), false);
   assert.equal(rigState(account, T0 + 20 * hour).earned, rigRates[3] * rigHours);
-  assert.equal(cashRig(account, T0 + 20 * hour), 40000);
+  assert.equal(cashRig(account, T0 + 20 * hour), 20000);
   assert.equal(cashRig(account, T0 + 20 * hour), 0);
   // A clock moved back starts the count again.
   assert.equal(rigState(account, T0).earned, 0);
-  assert.equal(rigState(account, T0 + hour).earned, 5000);
+  assert.equal(rigState(account, T0 + hour).earned, 2500);
 });
 
 test("A rig that leaves pays out, a module with work stays", () => {
@@ -220,7 +233,7 @@ test("A rig that leaves pays out, a module with work stays", () => {
   installCard(account, T0);
   const before = account.credits;
   assert.ok(placeModule(account, 2, "crate", T0 + hour));
-  assert.equal(account.credits - before, 2000);
+  assert.equal(account.credits - before, 1000);
   assert.equal(account.base.cards, 1);
   assert.equal(rigState(account, T0 + 5 * hour).earned, 0);
   startJob(account, "workshop", "reflex", T0);
@@ -230,7 +243,7 @@ test("A rig that leaves pays out, a module with work stays", () => {
   assert.ok(placeModule(account, 2, "workshop", T0));
   assert.ok(takeJob(account, "workshop", 0, T0 + 30 * minute));
   assert.ok(placeModule(account, 2, "rig", T0 + 5 * hour));
-  assert.equal(rigState(account, T0 + 6 * hour).earned, 2000);
+  assert.equal(rigState(account, T0 + 6 * hour).earned, 1000);
 });
 
 test("A damaged save drops jobs it cannot read", () => {
@@ -288,6 +301,7 @@ test("The bulk sale leaves what the modules and the next safe case can use", () 
   const account = base("workshop");
   account.base.owned = ["workshop"];
   account.base.levels.workshop = 3;
+  account.xp = levelStart(10);
   account.stash.push("lens", "lens", "lens", "gear", "gear", "gear", "watch");
   assert.deepEqual(spares(account, baseNeeds(account)).map(({ id }) => id), ["lens", "gear", "watch"]);
 });

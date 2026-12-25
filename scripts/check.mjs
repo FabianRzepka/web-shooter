@@ -369,7 +369,15 @@ try {
   assert.equal(await page.locator(".cargo [data-cell]").evaluateAll(
     (cells) => cells.some((cell) => +cell.dataset.cell === 107),
   ), true);
-  // Something small goes into the safe case, and the profile keeps it there.
+  // The safe case is rented at the computer. The inventory leads there.
+  await page.click("[data-act=toCase]");
+  await page.click("[data-rent]");
+  assert.ok(await run(() => debugGame.state.account.base.rent > Date.now()));
+  await page.click(".dkTabs [data-app=decor]");
+  assert.equal(await page.locator(".dkDecor article").count(), 6);
+  await page.click("[data-power]");
+  await page.click("#topbar [data-tab=stash]");
+  // Something small goes into it, and the profile keeps it there.
   await page.click(".cargo [data-item=rangeChip]", { button: "right" });
   assert.equal(await page.locator("[data-cmd=vaultIn]").count(), 0);
   await run(() => debugGame.state.account.stash.unshift("coin"));
