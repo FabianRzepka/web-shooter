@@ -418,18 +418,31 @@ The case is rented for 15,000 cr per 24 hours of real time, at most two days ahe
 
 ### Decorations
 
-The computer sells them in the tab *Decorations*. They stand in the hall and give credits and parts a use after level 30, when every room and base level is bought. The rules are in [decor.js](../src/decor.js).
+The computer sells them in the tab *Decorations*. They stand in the hall and give credits and parts a use late in the game, most of them after level 30, when every room and base level is bought. Until then an outline with a lock shows their place, and a click on it opens the tab. The rules are in [decor.js](../src/decor.js).
 
 | Decoration | Player level | Price | Parts | Bonus |
 |---|---:|---:|---|---|
 | Neon sign | 35 | 300,000 | 3 Power cells, 4 Copper wires, 5 Microchips | A fifth offer on the black market |
-| Gym corner | 38 | 400,000 | 6 Weapon parts | +2 kg without slowdown, +5 stamina |
+| Gym corner | 25 | 400,000 | 6 Weapon parts | +1 kg without slowdown, +3 stamina, more after a [set](#gym) |
 | Motorcycle | 41 | 550,000 | 8 Weapon parts, 6 Gun oil, 5 CPUs | The black market changes every 2 h 30 min instead of 3 h |
 | Golden operator | 50 | 1,500,000 | 3 Gold bars | +10% credits from daily and weekly missions |
 
-They cost 2,750,000 cr together. The bonus of the gym adds to skills and contacts (`perksOf`): with Mule the limit is 24 kg instead of 22, with Hound the stamina is 120 instead of 115. TDM and the firing range use an operator without it.
+They cost 2,750,000 cr together. The bonus of the gym adds to skills and contacts (`perksOf`): with Mule the limit is 23 kg instead of 22, with Hound the stamina is 118 instead of 115. TDM and the firing range use an operator without it.
 
 The other three bonuses never reach a raid (`decorBonus`). The motorcycle turns 8 rounds of the market a day into 9.6. The golden operator adds 1,000 cr to a daily and 5,000 cr to a weekly mission. With every one of them done that is 3,000 cr a day and 15,000 cr a week, 36,000 cr a week in total, so its credits alone pay back in about 42 weeks. Story missions and all XP stay the same.
+
+### Gym
+
+A set at the bar of the gym adds a boost to the bonus of the decoration ([training.js](../src/training.js), shown by [gymView.js](../src/gymView.js)). Every push lifts the bar, and it sinks all the time, faster with each repetition and each step. Pushes less than 80 ms apart do not count. A bar that falls back costs one of three tries, and a lost set can be repeated at once. The boost lasts for the next two raids, however they end, and a new set renews it. It does not add up.
+
+| Condition | Player level | Training days | Repetitions | Boost for two raids |
+|---:|---:|---:|---:|---|
+| 1 | 25 | — | 5 | +1 kg, +3 stamina |
+| 2 | 30 | 3 | 6 | +1.5 kg, +5 stamina |
+| 3 | 35 | 7 | 7 | +2 kg, +7 stamina |
+| 4 | 40 | 14 | 8 | +3 kg, +9 stamina |
+
+One set per calendar day counts as a training day. After three days without a set the condition loses a step, and another one every two days, down to the first. The player level only holds a step back, the training days stay. The most the gym gives is +4 kg and +12 stamina: 26 kg with Mule and 127 stamina with Hound.
 
 ### Drone
 
@@ -495,7 +508,7 @@ A skill costs one point, and the ten points of level 50 do not cover all 18. In 
 
 Extra shelf adds 18 stash cells. Volt's perk speeds up crates in [the base](#work). Every operator has 3 pockets under the backpack for single-cell items or stacks, and Big pockets makes it 6. Locksmith keeps one golden key or keycard in four.
 
-**Weight.** An operator moves at full speed up to 18 kg, with Mule up to 22 kg, and the gym adds 2 kg. Every kilogram above takes 1.2% of the speed, at most 20% (`loadPace` in [rules.js](../src/rules.js)). The starting kit weighs about 1 kg, a middle one 15 kg and the heaviest with an empty Military pack 22 kg. Empty packs weigh 1, 2.5 and 4.5 kg. Weight counts only in raids, not in TDM or on the range, and bots ignore it.
+**Weight.** An operator moves at full speed up to 18 kg, with Mule up to 22 kg, the gym adds 1 kg and a set in it 1 to 3 kg more for two raids. Every kilogram above takes 1.2% of the speed, at most 20% (`loadPace` in [rules.js](../src/rules.js)). The starting kit weighs about 1 kg, a middle one 15 kg and the heaviest with an empty Military pack 22 kg. Empty packs weigh 1, 2.5 and 4.5 kg. Weight counts only in raids, not in TDM or on the range, and bots ignore it.
 
 ## TDM cards
 
@@ -612,5 +625,6 @@ Valuables of a location by the zone, without opponents and the sealed room:
 - **2026-12-26** — The stash was too small for Fabian at level 45. Stash cases arrived, as in Tarkov. Packs still hold nothing in the stash. The levels and prices of the cases are first proposals.
 - **2026-12-26** — The first cases were tabs beside the stash that filled themselves. Fabian found that weak: a case is now an item in the stash with a window of its own, and nothing is sorted for the player, also after a raid. Supply drops got better chances for a gold crate, a key and a card, and the nearest guard waits at the crate.
 - **2026-12-26** — Fabian asked for a safe case that takes anything, turned items, quick slots that look empty when they are, and icons for the kinds of things in the stash. Size is now the only limit of the safe case.
+- **2026-12-26** — Fabian asked for a minigame in the gym. Its bonus is now mostly earned by a set, and the condition grows with training days and fades without them. The gym opens at level 25 instead of 38 for the same price, because 38 was nearly the end of the game, and the better steps wait for levels 30, 35 and 40. The levels are a first proposal. Outlines show the places of decorations that are not owned.
 
 After changing this system, run `node --test test/cases.test.js test/turning.test.js test/swaps.test.js test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

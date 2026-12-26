@@ -6,6 +6,7 @@ import { store, trialOf } from "./cases.js";
 import { progress } from "./ranks.js";
 import { newDrone, readDrone } from "./drone.js";
 import { readDecor } from "./decor.js";
+import { newGym, readGym } from "./training.js";
 
 // The first room holds the stash and the computer and is there from the start.
 export const rooms = [
@@ -71,7 +72,7 @@ export const moduleLimit = 3;
 // module, so a swapped one keeps it, and so do the `cards` in the Credit rig.
 // `jobs` holds the queue of every module, `rigSince` the time from which the rig
 // earns, `fuel` the milliseconds left in the generator and
-// `vault` the level of the safe case and `rent` the time until which it is paid. `decor` lists the decorations,
+// `vault` the level of the safe case and `rent` the time until which it is paid. `decor` lists the decorations, `gym` the training,
 // `building` holds the time when an upgrade of a module, the drone or the base ("stash")
 // ends. `kept` is the space granted to a profile that owned more than the largest
 // stash holds.
@@ -92,6 +93,7 @@ export const newBase = () => ({
   vault: 1,
   rent: 0,
   decor: [],
+  gym: newGym(),
   building: {},
   drone: newDrone(),
   kept: 0,
@@ -138,6 +140,7 @@ export function readBase(saved, stash) {
   if (between(saved.vault, 1, 3)) base.vault = saved.vault;
   if (Number.isFinite(saved.rent)) base.rent = saved.rent;
   base.decor = readDecor(saved.decor);
+  base.gym = readGym(saved.gym);
   base.drone = readDrone(saved.drone);
   if (between(saved.levels?.drone, 2, moduleLimit)) base.levels.drone = saved.levels.drone;
   for (const id of ["stash", "drone", ...Object.keys(modules).filter((x) => !modules[x].cards)])

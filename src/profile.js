@@ -68,6 +68,7 @@ import { readCases, store } from "./cases.js";
 import { readSwaps } from "./swaps.js";
 import { perksOf, readSkills } from "./skills.js";
 import { vaultCells } from "./vault.js";
+import { spendBoost } from "./training.js";
 import { newBase, readBase, refundDecoder, sizeStash, storeAll } from "./base.js";
 import { readOutfits } from "./dyes.js";
 import { cardOf, issueKit, keptOf, lentGun, newPasses, readPasses, useCard } from "./issue.js";
@@ -546,6 +547,7 @@ export function deploy(profile, card = null, now = Date.now()) {
 export function settle(profile, p, won) {
   if (!profile.inRaid) return 0;
   profile.inRaid = false;
+  spendBoost(profile);
   profile.xp = (profile.xp ?? 0) + (p.xp ?? 0);
   if (!p.card) profile.kit.quickSlots = [...p.quickSlots];
   const { vault, vaultMarks } = kitOf(p);

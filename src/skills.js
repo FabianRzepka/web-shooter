@@ -5,6 +5,7 @@ import { progress } from "./ranks.js";
 import { finished } from "./missions.js";
 import { perk } from "./rules.js";
 import { decor } from "./decor.js";
+import { boostOf } from "./training.js";
 
 export const resetPrice = 50000;
 export const branches = ["Survival", "Mobility", "Scavenger"];
@@ -99,8 +100,9 @@ export function perksOf(account) {
     ...learned(account).map((id) => byId.get(id).perks),
     ...finished(account).map((id) => contactPerks[id][2]),
   );
-  // The gym adds to what skills and contacts give.
+  // The gym and the last set in it add to what skills and contacts give.
   if (account.base?.decor?.includes("gym"))
-    for (const [name, more] of Object.entries(decor.gym.bonus)) perks[name] = perk({ perks }, name) + more;
+    for (const bonus of [decor.gym.bonus, boostOf(account) ?? {}])
+      for (const [name, more] of Object.entries(bonus)) perks[name] = perk({ perks }, name) + more;
   return perks;
 }

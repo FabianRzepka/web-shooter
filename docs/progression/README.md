@@ -75,7 +75,7 @@ Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit
 | 10 | K-2 helmet | 35 | Whiteout outfit, Neon sign |
 | 11 | Timber outfit | 36 | Star patch |
 | 12 | Scope ×2.0, room 4, base level 3 | 37 | Light bolt |
-| 13 | Muzzle brake | 38 | Wasteland outfit, Gym corner |
+| 13 | Muzzle brake | 38 | Wasteland outfit |
 | 14 | Chest rig | 39 | Cobra patch |
 | 15 | Ember K7 | 40 | Crimson outfit |
 | 16 | Field pack | 41 | Phantom suppressor, Motorcycle |
@@ -87,7 +87,7 @@ Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit
 | 22 | Rust Belt outfit | 47 | Ace patch |
 | 23 | Vertical grip, Zoom optic ×6 | 48 | Deep Woods outfit |
 | 24 | Dead Smile patch | 49 | Reaper patch |
-| 25 | Visitor patch | 50 | Golden operator for the base |
+| 25 | Visitor patch, Gym corner | 50 | Golden operator for the base |
 | 26 | K-3 helmet, room 6 | | |
 
 Points still come every 5 levels. Magazines follow their gun and are not listed as a separate unlock.

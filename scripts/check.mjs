@@ -422,7 +422,7 @@ try {
   assert.equal(await page.locator(".dkRooms .mine").count(), 4);
   await page.click(".dkTabs [data-app=stats]");
   assert.equal(await page.locator(".dkGuns > div").count(), 5);
-  // The gym is for sale at level 38 and helps the operator at once.
+  // The gym is for sale from level 25 and helps the operator at once.
   const plain = await run(() => {
     const { account } = debugGame.state,
       kept = { xp: account.xp, credits: account.credits };
@@ -437,7 +437,24 @@ try {
   assert.deepEqual(await run(() => {
     const { account, p } = debugGame.state;
     return [account.base.decor, account.credits, p.perks.kg, p.stamina];
-  }), [["gym"], 0, 20, 105]);
+  }), [["gym"], 0, 19, 103]);
+  // One set at the bar: the camera goes to the bench, pushes lift it, and the
+  // finished set boosts the next two raids.
+  await page.keyboard.press("Escape");
+  await page.click(".bsLabel[data-pick=gym]");
+  await page.click("[data-train]");
+  await page.waitForFunction(() => document.querySelector(".gymHud")?.style.opacity === "1");
+  for (let i = 0; i < 300 && !(await page.locator(".gymSet.won").count()); i++) {
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(85);
+  }
+  await page.waitForFunction(() => !document.querySelector(".training"));
+  assert.deepEqual(await run(() => {
+    const { base } = JSON.parse(localStorage["outpost.profile.v1"]),
+      { p } = debugGame.state;
+    return [base.gym.days, base.gym.raids, p.perks.kg, p.stamina];
+  }), [1, 2, 20, 106]);
+  await page.click(".bsLabel[data-pick=computer]");
   await page.evaluate(({ xp, credits }) => {
     const { account } = debugGame.state;
     account.base.decor = [];

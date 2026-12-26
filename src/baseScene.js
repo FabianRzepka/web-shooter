@@ -35,6 +35,15 @@ export const spots = {
   computer: [-0.85, 2.25, -3.3, -1.05],
   // In front of the rooms.
   drone: [2.7, 5.9, 7.62, 9.95],
+  gym: [-2.35, 1.9, 7.6, 9.55],
+};
+// Where a decoration will stand: a piece of floor like in spots, or of the wall
+// as left, right, bottom and top edge. `at` is the place of its label.
+export const lots = {
+  neon: { wall: [4.05, 7.15, 2.3, 3.8], at: [5.6, 3.05, -6.8] },
+  gym: { area: spots.gym, at: [-0.2, 0, 8.6] },
+  bike: { area: [12.65, 15, 3.25, 5.95], at: [13.6, 0, 4.6] },
+  statue: { area: [12.5, 14.7, -0.7, 1.5], at: [13.6, 0, 0.4] },
 };
 const middle = new T.Vector3(size - 0.4, 0, size / 2 - 0.4);
 // How the bunker looks at every base level, see `look` of stashLevels. `light`
@@ -529,6 +538,86 @@ const builders = {
   },
 };
 // Decorations stand in the hall around the rooms. `lamp` lights the piece.
+// The bar lies on the rack and moves during a set, so it is baked on its own. A
+// better condition loads it with more plates. The man under it only shows up then.
+const benchX = 0.95,
+  rack = [1.12, -0.4],
+  top = [1.24, 0],
+  chest = [0.88, 0.04];
+let gymBar = null;
+function barbell(root, condition) {
+  const bar = group(root, benchX, ...rack),
+    half = Math.max(0.9, 0.8 + 0.1 * condition);
+  rod(bar, 0xb6c1c4, [-half, 0, 0], [half, 0, 0], 0.025);
+  for (let i = 0; i <= condition; i++)
+    for (const side of [-1, 1]) {
+      const r = i > 1 ? 0.22 : 0.26;
+      const disc = cyl(bar, i > 1 ? 0x9b3424 : 0x15191a, side * (0.65 + i * 0.1), 0, 0, r, r, 0.07, 18);
+      disc.rotation.z = Math.PI / 2;
+    }
+  bake(bar, 200);
+  const man = group(root),
+    body = group(man),
+    [skin, shirt, cloth, boot] = [0xb98a6a, 0x3f6a62, 0x3a4234, 0x1b2022];
+  slab(body, shirt, 0, benchX, 0.64, 0.06, 0.38, 0.2, 0.5);
+  slab(body, cloth, 0, benchX, 0.62, 0.4, 0.34, 0.18, 0.24);
+  slab(body, skin, 0, benchX, 0.62, -0.23, 0.12, 0.12, 0.12);
+  slab(body, skin, 0, benchX, 0.64, -0.36, 0.18, 0.2, 0.22);
+  slab(body, 0x2a1f18, 0, benchX, 0.63, -0.45, 0.19, 0.18, 0.07);
+  for (const side of [-1, 1]) {
+    rod(body, cloth, [benchX + side * 0.1, 0.62, 0.45], [benchX + side * 0.24, 0.6, 0.86], 0.08);
+    rod(body, cloth, [benchX + side * 0.24, 0.6, 0.86], [benchX + side * 0.26, 0.12, 0.9], 0.065);
+    slab(body, boot, 0, benchX + side * 0.26, 0.07, 0.96, 0.12, 0.12, 0.28);
+  }
+  bake(body, 200);
+  // Upper arm, forearm and glove of both sides, one unit long until they are posed.
+  const arms = [-1, 1].map((side) => ({
+    side,
+    upper: cyl(man, shirt, 0, 0, 0, 0.055, 0.06, 1, 10),
+    fore: cyl(man, skin, 0, 0, 0, 0.045, 0.05, 1, 10),
+    hand: slab(man, boot, 0, 0, 0, 0, 0.1, 0.1, 0.1),
+  }));
+  for (const holder of [bar, man]) holder.traverse((o) => (o.castShadow = false));
+  gymBar = { bar, man, arms };
+  poseBar(0, 0, 0);
+}
+const between = new T.Vector3(),
+  straight = new T.Vector3(0, 1, 0);
+function reach(limb, from, to) {
+  between.subVectors(to, from);
+  limb.scale.y = between.length();
+  limb.quaternion.setFromUnitVectors(straight, between.normalize());
+  limb.position.addVectors(from, to).multiplyScalar(0.5);
+}
+// `taken` leads the bar from the rack over the chest and down to it, `lift` presses
+// it up again.
+function poseBar(taken, lift, shake) {
+  if (!gymBar) return;
+  const { bar, man, arms } = gymBar,
+    mix = (a, b, t) => a + (b - a) * t,
+    low = [0, 1].map((i) => mix(chest[i], top[i], lift)),
+    [y, z] = [0, 1].map((i) =>
+      taken < 0.5 ? mix(rack[i], top[i], taken * 2) : mix(top[i], low[i], taken * 2 - 1),
+    );
+  bar.position.set(benchX, y, z);
+  bar.rotation.z = shake * 0.03;
+  man.visible = taken > 0;
+  const length = 0.31;
+  for (const { side, upper, fore, hand } of arms) {
+    const shoulder = new T.Vector3(benchX + side * 0.21, 0.67, -0.1),
+      grip = new T.Vector3(benchX + side * 0.33, y + side * 0.33 * Math.sin(bar.rotation.z), z);
+    const way = grip.clone().sub(shoulder),
+      bend = Math.sqrt(Math.max(0, length ** 2 - way.lengthSq() / 4));
+    // The elbow points outwards and down, square to the line of the arm.
+    const out = new T.Vector3(side, -0.6, 0);
+    way.normalize();
+    out.addScaledVector(way, -out.dot(way)).normalize();
+    const elbow = shoulder.clone().add(grip).multiplyScalar(0.5).addScaledVector(out, bend);
+    reach(upper, shoulder, elbow);
+    reach(fore, elbow, grip);
+    hand.position.copy(grip);
+  }
+}
 const statuePart = (node, ...at) => slab(node, 0xe0a52c, 0, ...at);
 const pieces = {
   neon: {
@@ -554,7 +643,7 @@ const pieces = {
     turn: 0,
     tall: 1.1,
     lamp: [0xffd9a8, 7],
-    build(root, solid) {
+    build(root, solid, { condition = 1 }) {
       slab(solid, 0x20302f, 0, 0, 0.015, 0, 3.6, 0.03, 1.7);
       // A frame with the bag.
       for (const x of [-1.55, -0.45]) slab(solid, 0x59666a, 0, x, 1.05, -0.35, 0.08, 2.1, 0.08);
@@ -567,11 +656,7 @@ const pieces = {
       slab(solid, 0x20282a, 0, 0.95, 0.24, 0.1, 0.12, 0.42, 1);
       slab(solid, 0x9b3424, 0, 0.95, 0.48, 0.1, 0.36, 0.09, 1.25);
       for (const x of [0.5, 1.4]) slab(solid, 0x59666a, 0, x, 0.55, -0.4, 0.07, 1.1, 0.07);
-      rod(solid, 0xb6c1c4, [0.05, 1.12, -0.4], [1.85, 1.12, -0.4], 0.025);
-      for (const x of [0.2, 0.3, 1.6, 1.7]) {
-        const disc = cyl(solid, 0x15191a, x, 1.12, -0.4, 0.26, 0.26, 0.07, 18);
-        disc.rotation.z = Math.PI / 2;
-      }
+      barbell(root, condition);
       for (const z of [0.3, 0.6]) {
         rod(solid, 0x8a979b, [-0.3, 0.13, z], [0.1, 0.13, z], 0.025);
         for (const x of [-0.32, 0.12]) slab(solid, 0x15191a, 0, x, 0.13, z, 0.13, 0.2, 0.2);
@@ -723,12 +808,12 @@ function dronePad(root, { pad = "ready", levels }) {
   }
   bake(solid, 200);
 }
-function decorate(root, id) {
+function decorate(root, id, base) {
   const { at, turn, build } = pieces[id];
   const holder = group(root, ...at),
     solid = group(holder);
   holder.rotation.y = turn;
-  build(holder, solid);
+  build(holder, solid, base);
   bake(solid, 200);
 }
 function emptyRoom(root, solid) {
@@ -850,6 +935,7 @@ export function baseScene(renderer) {
     old?.traverse((o) => o.isMesh && o.material.vertexColors && o.geometry.dispose());
   };
   function furnish(base) {
+    gymBar = null;
     if (aroundLook !== look) {
       clear(around);
       around = hall(root);
@@ -892,7 +978,7 @@ export function baseScene(renderer) {
     for (const [id, light] of gleams) {
       const mine = base.decor.includes(id);
       light.intensity = mine ? pieces[id].lamp[1] : 0;
-      if (mine) decorate(content, id);
+      if (mine) decorate(content, id, base);
     }
   }
 
@@ -944,20 +1030,33 @@ export function baseScene(renderer) {
     renderer.render(quad, ortho);
     renderer.setRenderTarget(null);
   }
-  function expose(target, w, h) {
-    const raw = new T.WebGLRenderTarget(w, h, {
+  const buffers = (w, h) => ({
+    raw: new T.WebGLRenderTarget(w, h, {
       type: T.HalfFloatType,
       generateMipmaps: true,
       minFilter: T.LinearMipmapLinearFilter,
       samples: Math.min(4, renderer.capabilities.maxSamples),
-    });
-    const glow = new T.WebGLRenderTarget(w >> 2 || 1, h >> 2 || 1, {
+    }),
+    glow: new T.WebGLRenderTarget(w >> 2 || 1, h >> 2 || 1, {
       type: T.HalfFloatType,
       depthBuffer: false,
-    });
+    }),
+  });
+  // During a set the picture changes every frame. It then keeps its buffers and
+  // the shadows, which the bar does not throw.
+  let live = null;
+  function endLive() {
+    live?.raw.dispose();
+    live?.glow.dispose();
+    live = null;
+    poseBar(0, 0, 0);
+  }
+  function expose(target, w, h, kept) {
+    const { raw, glow } = kept ?? buffers(w, h);
     const shadows = renderer.shadowMap.enabled;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.needsUpdate = true;
+    if (!kept?.used) renderer.shadowMap.needsUpdate = true;
+    if (kept) kept.used = true;
     renderer.setRenderTarget(raw);
     renderer.render(scene, camera);
     renderer.shadowMap.enabled = shadows;
@@ -968,6 +1067,7 @@ export function baseScene(renderer) {
     develop.uniforms.glow.value = glow.texture;
     pass(develop, target);
     develop.uniforms.glow.value = null;
+    if (kept) return;
     glow.dispose();
     raw.dispose();
   }
@@ -985,8 +1085,9 @@ export function baseScene(renderer) {
       old.geometry.dispose();
       old.material.dispose();
     }
-    for (const { area: [left, right, back, front], room, color, fill, low } of marked) {
-      const [x, , z] = roomCentre(room),
+    for (const { area, wall, room = 1, color, fill, low } of marked) {
+      const [left, right, back, front] = area ?? wall,
+        [x, , z] = roomCentre(room),
         w = right - left - 0.1,
         d = front - back - 0.1;
       const patch = new T.Mesh(
@@ -1007,8 +1108,11 @@ export function baseScene(renderer) {
           toneMapped: false,
         }),
       );
-      patch.rotation.x = -Math.PI / 2;
-      patch.position.set(x + (left + right) / 2, low ? -0.05 : 0.095, z + (back + front) / 2);
+      if (wall) patch.position.set((left + right) / 2, (back + front) / 2, -6.85);
+      else {
+        patch.rotation.x = -Math.PI / 2;
+        patch.position.set(x + (left + right) / 2, low ? -0.05 : 0.095, z + (back + front) / 2);
+      }
       patches.add(patch);
     }
     const { background } = scene,
@@ -1031,18 +1135,23 @@ export function baseScene(renderer) {
 
   const buffer = new T.Vector2(),
     point = new T.Vector3();
-  let built = null;
+  let built = null,
+    seen = null;
+  const [gymX, gymY, gymZ] = pieces.gym.at,
+    close = new T.Vector3(gymX + benchX, gymY + 0.72, gymZ + 0.1);
   const build = (base) => {
     look = base.stash - 1;
     style = styles[look];
     show.uniforms.edge.value = style.edge ?? 0.3;
-    const key = JSON.stringify([base.pad, base.levels, base.rooms, base.stash, base.modules, base.cards, Math.ceil(base.fuel / fuelTime), base.decor]);
+    const key = JSON.stringify([base.pad, base.levels, base.rooms, base.stash, base.modules, base.cards, Math.ceil(base.fuel / fuelTime), base.decor, base.condition]);
     if (key !== built) furnish(base);
     built = key;
   };
   return {
     // Light the rooms for this window. Afterwards `project` gives positions.
     prepare(base, view) {
+      endLive();
+      seen = view;
       build(base);
       renderer.getDrawingBufferSize(buffer);
       const scale = Math.min(1, 1440 / buffer.y);
@@ -1053,7 +1162,33 @@ export function baseScene(renderer) {
       marks.setSize(w, h);
       unmarked = true;
     },
-    // Floors to color: `area` as in floorOf and spots, `low` for an empty lot.
+    // A point in front of the bench, the strip of a set hangs below it.
+    bench: [gymX + benchX + 0.55, gymY, gymZ + 1.1],
+    // One frame of a set: `zoom` from the whole base to the bench, `lift` of the bar.
+    train({ zoom, lift, shake }) {
+      renderer.getDrawingBufferSize(buffer);
+      const scale = Math.min(1, 1080 / buffer.y),
+        w = Math.max(1, Math.round(buffer.x * scale)),
+        h = Math.max(1, Math.round(buffer.y * scale));
+      if (live?.raw.width !== w || live.raw.height !== h) {
+        endLive();
+        live = buffers(w, h);
+        marked = [];
+        unmarked = true;
+      }
+      poseBar(zoom, lift, shake);
+      const mix = (a, b) => a + (b - a) * zoom;
+      frame(
+        middle.clone().lerp(close, zoom),
+        seen.height * (3.6 / seen.height) ** zoom,
+        buffer.x / buffer.y,
+        mix(seen.x, 0.5),
+        mix(seen.y, 0.42),
+      );
+      expose(steady, w, h, live);
+    },
+    // Floors to color: `area` as in floorOf and spots, `low` for an empty lot, or a
+    // `wall` as in lots.
     mark(list) {
       if (JSON.stringify(list) === JSON.stringify(marked)) return;
       marked = list;

@@ -1,7 +1,8 @@
 // Decorations that the computer sells once the rooms are bought. They stand in
 // the hall, see baseScene.js. Each one has a small `bonus`: market.js reads `offers`
 // and `marketMinutes`, missions.js `taskPay`. Only the gym helps in raids, perksOf
-// in skills.js adds its values and never those of the others. No DOM here.
+// in skills.js adds its values and never those of the others. A set at its bar adds
+// more for a while, see training.js. No DOM here.
 import { progress } from "./ranks.js";
 import { missing, spend } from "./cases.js";
 
@@ -16,11 +17,11 @@ export const decor = {
   },
   gym: {
     name: "Gym corner",
-    text: "+2 kg without slowdown and +5 stamina",
-    level: 38,
+    text: "+1 kg without slowdown and +3 stamina, more after a set",
+    level: 25,
     price: 400000,
     from: { weaponParts: 6 },
-    bonus: { kg: 2, stamina: 5 },
+    bonus: { kg: 1, stamina: 3 },
   },
   bike: {
     name: "Motorcycle",

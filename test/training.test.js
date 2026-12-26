@@ -1,0 +1,126 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { boostOf, boostRaids, conditionOf, conditions, finishSet, maxDrops, newSet, push, readGym, sink, sinking } from "../src/training.js";
+import { perksOf } from "../src/skills.js";
+import { perk, weightLimit } from "../src/rules.js";
+import { deploy, operator, settle, starter } from "../src/profile.js";
+import { newBase, readBase } from "../src/base.js";
+import { levelStart } from "../src/ranks.js";
+
+const noon = new Date(2026, 11, 1, 12).getTime(),
+  day = 864e5;
+const owner = (level = 50) => {
+  const account = Object.assign(starter(), { xp: levelStart(level) });
+  account.base.decor.push("gym");
+  return account;
+};
+const values = (account) => {
+  const p = { perks: perksOf(account) };
+  return [weightLimit(p), perk(p, "stamina")];
+};
+// Play a set with an even pace of pushes and return how it ends.
+function play(step, pace, limit = 90) {
+  const set = newSet(step),
+    dt = 1 / 120;
+  let time = 0,
+    next = 0;
+  while (set.state === "on" && time < limit) {
+    if (time >= next) {
+      push(set);
+      next += 1 / pace;
+    }
+    sink(set, dt);
+    time += dt;
+  }
+  return { ...set, time };
+}
+
+test("A quick pace wins every set, a slow one none, and higher steps ask for more", () => {
+  let last = 0;
+  conditions.forEach(({ reps }, i) => {
+    const won = play(i + 1, 7);
+    assert.equal(won.state, "won");
+    assert.equal(won.done, reps);
+    assert.ok(won.time > last && won.time < 40, "step " + (i + 1) + " took " + won.time);
+    last = won.time;
+    assert.notEqual(play(i + 1, 1.5).state, "won");
+  });
+  // The pace that wins the first step is too slow for the last repetitions of step 4.
+  assert.equal(play(1, 4).state, "won");
+  assert.notEqual(play(4, 4).state, "won");
+  assert.ok(sinking({ step: 4, done: 7 }) > sinking({ step: 1, done: 4 }));
+});
+
+test("Pushes faster than a hand do not count and a dropped bar costs one try", () => {
+  assert.ok(Math.abs(play(1, 60).time - play(1, 12).time) < 1.5);
+  const set = newSet(1);
+  const raise = () => {
+    for (let i = 0; i < 5; i++) {
+      push(set);
+      sink(set, 0.09);
+    }
+  };
+  for (let i = 1; i <= maxDrops; i++) {
+    raise();
+    let got = null;
+    while (!got) got = sink(set, 0.05);
+    assert.equal(got, i < maxDrops ? "drop" : "lost");
+  }
+  assert.equal(push(set), null);
+});
+
+test("Only one set a day counts and the player level holds the condition back", () => {
+  const account = owner();
+  for (let i = 0; i < 14; i++) {
+    assert.ok(finishSet(account, noon + i * day));
+    assert.ok(finishSet(account, noon + i * day + 60000));
+    assert.equal(account.base.gym.days, i + 1);
+  }
+  const now = noon + 13 * day;
+  assert.equal(conditionOf(account, now), 4);
+  for (const [level, step] of [[25, 1], [30, 2], [35, 3], [39, 3], [40, 4]]) {
+    account.xp = levelStart(level);
+    assert.equal(conditionOf(account, now), step);
+  }
+});
+
+test("Condition fades after three days and then every two, never below the first step", () => {
+  const account = owner();
+  account.base.gym = { days: 14, last: noon, raids: 0, step: 4 };
+  const after = (days) => conditionOf(account, noon + days * day);
+  assert.deepEqual([0, 2.9, 3, 4.9, 5, 7, 60].map(after), [4, 4, 3, 3, 2, 1, 1]);
+  // A clock moved back takes nothing.
+  assert.equal(after(-5), 4);
+  finishSet(account, noon + 5 * day);
+  assert.equal(account.base.gym.days, 4);
+});
+
+test("A set boosts the next two raids, however they end", () => {
+  const account = owner();
+  assert.deepEqual(values(account), [19, 103]);
+  finishSet(account, noon);
+  assert.deepEqual(values(account), [20, 106]);
+  for (let left = boostRaids; left; left--) {
+    assert.equal(account.base.gym.raids, left);
+    const p = operator(account);
+    assert.equal(p.stamina, 106);
+    deploy(account);
+    assert.equal(finishSet(account, noon), false, "nobody trains during a raid");
+    settle(account, p, left === 1);
+  }
+  assert.equal(boostOf(account), null);
+  assert.deepEqual(values(account), [19, 103]);
+  // The best the gym can do.
+  account.base.gym = { days: 14, last: noon, raids: 2, step: 4 };
+  assert.deepEqual(values(account), [22, 112]);
+});
+
+test("Older saves and broken values start fresh", () => {
+  const { gym, ...old } = newBase();
+  assert.deepEqual(readBase({ ...old, decor: ["gym"] }, []).gym, gym);
+  assert.deepEqual(readGym({ days: 99, last: "x", raids: 9, step: 0 }), gym);
+  const kept = { days: 5, last: noon, raids: 1, step: 2 };
+  assert.deepEqual(readGym(kept), kept);
+  const account = starter();
+  assert.equal(finishSet(account, noon), false, "no gym, no set");
+});

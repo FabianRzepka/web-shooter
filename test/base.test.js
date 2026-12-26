@@ -288,6 +288,7 @@ test("A damaged save gives a valid base", () => {
     vault: 1,
     rent: 0,
     decor: ["bike"],
+    gym: { days: 0, last: 0, raids: 0, step: 1 },
     building: { armor: 5 },
     drone: { flown: 5, back: 0, load: ["oil"] },
     kept: 0,

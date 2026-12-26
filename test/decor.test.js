@@ -10,10 +10,10 @@ import { levelStart } from "../src/ranks.js";
 import { story } from "../src/missions.js";
 
 test("A decoration needs its level, its parts and credits", () => {
-  const account = Object.assign(starter(399999), { xp: levelStart(37) });
+  const account = Object.assign(starter(399999), { xp: levelStart(24) });
   account.stash.splice(0, account.stash.length, ...account.stash.filter((id) => id !== "weaponParts"));
   assert.equal(decorState(account, "gym"), "level");
-  account.xp = levelStart(38);
+  account.xp = levelStart(25);
   assert.equal(decorState(account, "gym"), "items");
   assert.equal(baseNeeds(account).weaponParts, 6);
   account.stash.push(...Array(7).fill("weaponParts"));
@@ -38,13 +38,13 @@ test("The gym adds to the plain operator, to Mule and to Hound, the rest never r
   account.base.decor = ["neon", "bike", "statue"];
   assert.deepEqual(perksOf(account), {});
   account.base.decor.push("gym");
-  assert.deepEqual(values(), [20, 105]);
-  assert.equal(operator(account).stamina, 105);
+  assert.deepEqual(values(), [19, 103]);
+  assert.equal(operator(account).stamina, 103);
   account.skills = ["Mule"];
-  assert.deepEqual(values(), [24, 105]);
+  assert.deepEqual(values(), [23, 103]);
   account.missions.done.push(...story.filter(({ contact }) => contact === "hound").map(({ id }) => id));
-  assert.deepEqual(values(), [24, 120]);
-  assert.deepEqual(values(), [24, 120], "asking twice adds once");
+  assert.deepEqual(values(), [23, 118]);
+  assert.deepEqual(values(), [23, 118], "asking twice adds once");
 });
 
 test("Bonuses add up over the owned decorations only", () => {

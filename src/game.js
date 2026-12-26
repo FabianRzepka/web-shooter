@@ -341,6 +341,7 @@ import { burn } from "./generator.js";
 import { rentLeft, vaultCells, vaultTime } from "./vault.js";
 import { basePicture } from "./basePictures.js";
 import { showBase } from "./baseView.js";
+import { boostOf, boostText, spendBoost } from "./training.js";
 import { openCrate } from "./crateView.js";
 import { readyModules } from "./production.js";
 import {
@@ -977,6 +978,7 @@ function openBase() {
       modal.querySelector('[data-look="module:' + id + '"]')?.scrollIntoView({ block: "center" });
     },
     paint: paintItems,
+    sound: levelSounds,
     reveal: (name, list) =>
       openCrate($("veil"), name, list, { paint: paintItems, sound: levelSounds }),
     changed(what, text) {
@@ -984,10 +986,10 @@ function openBase() {
         notify("Not enough space in the stash");
         return beep(150, 0.16, 0.05, "triangle", 110);
       }
-      if (what === "case") refreshPerks();
+      if (what === "case" || what === "boost") refreshPerks();
       save();
       displayKit();
-      if (what === "buy" || what === "case") levelSounds.prize();
+      if (["buy", "case", "boost"].includes(what)) levelSounds.prize();
       else if (what === "take" || what === "cash") {
         notify((what === "cash" ? "+" + text : text + " • In your stash"));
         beep(660, 0.09, 0.05, "triangle", 880);
@@ -5183,6 +5185,14 @@ function showPrep() {
   for (const b of $("prepTabs").children) b.setAttribute("aria-pressed", b.dataset.kit === prep.tab);
   $("prepCards").textContent = ready ? ready + " ready" : "None ready";
   $("prepRaid").textContent = "Outpost · " + tier.name + " · " + botCount(tier).all + " bots";
+  const boost = boostOf(account),
+    { raids } = account.base.gym;
+  $("prepBoost").hidden = !boost;
+  if (boost) {
+    $("prepBoost").innerHTML = icon("gym") + raids;
+    $("prepBoost").title = "Gym boost · " + boostText(boost) + " · " + raids + (raids === 1 ? " raid" : " raids");
+    $("prepBoost").ariaLabel = $("prepBoost").title;
+  }
   $("prepFunds").textContent = credits(account.credits);
   $("prepChecks").innerHTML = checkBar(kit, icon, prep.pick, !!kitCard);
   const label = kitCard ? "" : fillLabel(fillPlan(account, p));
@@ -5684,6 +5694,7 @@ try {
   account = readProfile(localStorage);
   if (account.inRaid) {
     countRaid(account, false);
+    spendBoost(account);
     account.inRaid = false;
     save();
     notify("Previous raid interrupted • Stored items are safe");

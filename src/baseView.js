@@ -40,10 +40,12 @@ import { desktop, tickDesktop } from "./computerView.js";
 import { buyMarket, marketAt, marketLeft, marketOpen, marketRoom, nameOf as goodsName, sellWanted } from "./market.js";
 import { waitText } from "./cards.js";
 import { contacts, storyById } from "./missions.js";
-import { floorOf, roomCentre, spots } from "./baseScene.js";
+import { floorOf, lots, roomCentre, spots } from "./baseScene.js";
 import { boosted, buyFuel, fuelled, fuelOffer, fuelPrice, fuelSpeed, fuelTime, refuel, spareFuel, speedOf, tankSize, tankState } from "./generator.js";
 import { chargeTime, droneLevel, droneLevels, droneState, droneStash, hasDrone, sendDrone, takeLoad } from "./drone.js";
-import { buyDecor } from "./decor.js";
+import { buyDecor, decor, decorState } from "./decor.js";
+import { boostOf, boostRaids, boostText, conditionOf, conditions, finishSet, restDays } from "./training.js";
+import { training } from "./gymView.js";
 import { rentVault, upgradeVault } from "./vault.js";
 import { held as heldIn } from "./cases.js";
 import { items, used } from "./rules.js";
@@ -91,12 +93,16 @@ const madeText = (out) => (out.length > 1 ? out.length + " × " : "") + nameOf(o
 
 // `scene` draws the bunker, `changed` saves and plays a sound, `openStash`
 // leads to the Stash tab, `openShop` to the modules in the shop, `paint` fills item pictures and `reveal` shows what
-// was in a crate.
-export function showBase(root, account, { scene, changed, openStash, openShop, paint, reveal }) {
+// was in a crate. `sound` holds the short tones of a set in the gym.
+export function showBase(root, account, { scene, changed, openStash, openShop, paint, reveal, sound }) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let fresh = null,
     choosing = false;
+  const hasGym = () => account.base.decor.includes("gym");
+  // The running set, which takes the whole screen.
+  let set = null;
   if (picked === "drone" && !hasDrone(account)) picked = "stash";
+  if (picked === "gym" && !hasGym()) picked = "stash";
   const roomOf = (id) => (typeof id === "number" ? id : 1);
   let hovered = null;
   const moduleIn = (room) => account.base.modules[room - 2];
@@ -104,13 +110,14 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
 
   // The free part of the window, beside or above the panel.
   function place() {
+    if (set) return;
     const box = root.getBoundingClientRect(),
       panel = root.querySelector(".bsPanel").getBoundingClientRect();
     const beside = panel.left > box.left + box.width / 3;
     const w = beside ? panel.left - box.left : box.width,
       h = beside ? box.height : panel.top - box.top;
     const unit = Math.min(w / 19.4, h / 14);
-    scene.prepare({ ...account.base, pad: droneState(account, Date.now()).state }, {
+    scene.prepare({ ...account.base, pad: droneState(account, Date.now()).state, condition: conditionOf(account) }, {
       height: innerHeight / unit,
       aspect: innerWidth / innerHeight,
       x: (box.left + w / 2) / innerWidth,
@@ -163,7 +170,12 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
     const next = account.base.rooms + 1;
     for (let room = next; room <= rooms.length; room++)
       mark(room, room === next ? 0xc79a2a : 0x5d6b6e, room === next ? 0.1 : 0);
-    if (hovered && String(hovered) !== String(picked)) mark(hovered, 0xdfe8e8, 0.14);
+    for (const [id, { area, wall }] of Object.entries(lots))
+      if (!account.base.decor.includes(id)) {
+        const open = decorState(account, id) !== "level";
+        list.push({ area, wall, color: hovered === "lot:" + id ? 0xdfe8e8 : open ? 0xc79a2a : 0x3d484b, fill: open ? 0.08 : 0, low: true });
+      }
+    if (hovered && !hovered.startsWith?.("lot:") && String(hovered) !== String(picked)) mark(hovered, 0xdfe8e8, 0.14);
     mark(picked, 0xffcc32, 0.3);
     scene.mark(list);
   }
@@ -231,6 +243,36 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       bars: pips(moduleLevel(account, "drone"), moduleLimit),
     });
   }
+  // The place of a decoration that is not there yet. It leads to the computer.
+  function lotLabel(id) {
+    const { level, price } = decor[id],
+      closed = decorState(account, id) === "level";
+    return (
+      '<div data-place="1" class="bsRoom"><button class="bsLabel lot small' + (closed ? "" : " gold") + '" data-lot="' + id + '" data-app="decor" data-at="' +
+      lots[id].at.join(" ") + '" aria-label="' + decor[id].name + ", " + (closed ? "opens at level " + level : credits(price)) + '"><b>' +
+      (closed ? icon("lock") + "Level " + level : decor[id].name) + "</b>" + (closed ? "" : "<small>" + credits(price) + "</small>") + "</button></div>"
+    );
+  }
+  const raidsText = (n) => n + (n === 1 ? " raid" : " raids");
+  function gymLabel() {
+    const { raids } = account.base.gym;
+    return label("gym", "-0.6 2.75 8.3", "Gym", raids ? "Boost · " + raidsText(raids) : "Train", raids ? "work" : "", {
+      bars: pips(conditionOf(account), conditions.length),
+    });
+  }
+  function gym() {
+    const step = conditionOf(account),
+      boost = boostOf(account),
+      next = conditions[step - 1],
+      { kg, stamina } = decor.gym.bonus;
+    return (
+      '<h3>Gym</h3><div class="bsLevel"><b>Condition ' + step + "</b><span>of " + conditions.length + "</span>" + pips(step, conditions.length) + "</div>" +
+      "<p>Always " + boostText({ kg, stamina }) + ". A set of " + next.reps + " adds " + boostText(next.boost) + " for " + boostRaids + " raids.</p>" +
+      (boost ? '<p class="bsNote">Boost now: ' + boostText(boost) + " · " + raidsText(account.base.gym.raids) + "</p>" : "") +
+      '<button class="primary" data-train>Train</button>' +
+      '<p class="bsNote">One set a day builds condition. It fades after ' + restDays + " days without training.</p>"
+    );
+  }
   function moduleLabel(number, id) {
     const status = statusOf(id);
     // The fifth room makes way for the trophy case behind it.
@@ -253,7 +295,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       (roomOf(picked) === number ? " picked" : "") +
       (fresh === number ? " fresh" : "") +
       '">' +
-      (number === 1 ? Object.keys(spots).filter((x) => x !== "drone") : [number])
+      (number === 1 ? Object.keys(spots).filter((x) => x !== "drone" && x !== "gym") : [number])
         .map(
           (pick) =>
             '<button class="bsFloor" tabindex="-1" aria-hidden="true" data-pick="' +
@@ -708,6 +750,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       .join("|") + JSON.stringify([account.base.building, account.base.levels, account.base.stash, droneState(account, Date.now()).state]) + marketAt(account, Date.now())?.slot + "|" + Math.ceil(account.base.fuel / fuelTime);
   let shownPhase, ticked;
   function tick() {
+    if (set) return;
     if (phase() !== shownPhase) return draw();
     if (app !== null) tickDesktop(root, Date.now(), account);
     account.base.modules.forEach((id, i) => {
@@ -779,8 +822,12 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       (hasDrone(account)
         ? '<div data-place="1" class="bsRoom mine"><button class="bsFloor" tabindex="-1" aria-hidden="true" data-pick="drone"></button>' + droneLabel() + "</div>"
         : "") +
+      Object.keys(lots).filter((id) => !account.base.decor.includes(id)).map(lotLabel).join("") +
+      (hasGym()
+        ? '<div data-place="1" class="bsRoom mine"><button class="bsFloor" tabindex="-1" aria-hidden="true" data-pick="gym"></button>' + gymLabel() + "</div>"
+        : "") +
       '<aside class="bsPanel">' +
-      (picked === "computer" ? computer() : picked === "stash" ? stash() : picked === "generator" ? generator() : picked === "drone" ? drone() : moduleRoom(picked)) +
+      (picked === "computer" ? computer() : picked === "stash" ? stash() : picked === "generator" ? generator() : picked === "drone" ? drone() : picked === "gym" ? gym() : moduleRoom(picked)) +
       "</aside>" +
       (id || picked === "drone" ? upgrade(id || "drone") : "") +
       (app === null ? "" : desktop(account, app, Date.now(), { held, status: statusOf, roomDeal, baseDeal, pips })) +
@@ -796,16 +843,42 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
   app = null;
   // Pointing at a label or at the floor shows which place it means.
   const point = (e) => {
-    const pick = e.target.closest?.(".bsRoom [data-pick]")?.dataset.pick ?? null;
+    const { pick = null, lot } = e.target.closest?.(".bsRoom :is([data-pick], [data-lot])")?.dataset ?? {};
+    if (lot) return point.to("lot:" + lot);
+    point.to(pick);
+  };
+  point.to = (pick) => {
     if (pick === hovered || !root.querySelector(".base")) return;
     hovered = pick;
     showMarks();
   };
+  function startSet() {
+    app = null;
+    set = training(root.querySelector(".base"), {
+      account,
+      scene,
+      step: conditionOf(account),
+      calm: calm.matches,
+      sound,
+      finish() {
+        if (finishSet(account)) changed("boost");
+      },
+      leave() {
+        set = null;
+        draw();
+        root.querySelector("[data-train]")?.focus({ preventScroll: true });
+      },
+    });
+  }
   root.onpointerover = root.onfocusin = point;
   draw();
   return {
     // Escape turns the computer off first, then leaves the list of modules.
     back() {
+      if (set) {
+        set.stop();
+        return true;
+      }
       if (app === null && !choosing) return false;
       if (app === null) choosing = false;
       app = null;
@@ -828,9 +901,11 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       root.querySelector('[data-module="' + id + '"]')?.focus({ preventScroll: true });
     },
     act(button) {
-      const { pick, buy, module, shop, stash: open, start, take, upgrade: raise, cash, card, app: program, power, offer, wanted, refuel: pour, vaultUp, decor: piece, rent, fill, fly, load } = button.dataset,
+      const { pick, buy, module, shop, stash: open, start, take, upgrade: raise, cash, card, app: program, power, offer, wanted, refuel: pour, vaultUp, decor: piece, rent, fill, fly, load, train } = button.dataset,
         now = Date.now(),
         id = moduleIn(picked);
+      if (set) return;
+      if (train !== undefined) return startSet();
       if (open !== undefined) return openStash();
       if (shop) return openShop(shop);
       if (program !== undefined || power !== undefined) {
@@ -927,6 +1002,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         ?.focus({ preventScroll: true });
     },
     draw(ms) {
+      set?.draw(ms);
       scene.draw(ms * 0.001, calm.matches);
       const second = Math.floor(Date.now() / 1000);
       if (second === ticked) return;
