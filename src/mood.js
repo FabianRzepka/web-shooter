@@ -32,7 +32,7 @@ export const moods = {
     shadow: { left: -178, right: 178, top: 78, bottom: -66, near: 0.1, far: 420, bias: -0.0001, normalBias: 0.06, closeNormalBias: 0.014 },
     hemi: [0x9dbdf0, 0xb08d78, 1.38],
     fill: [0xa9c4ff, 0.62],
-    fog: [0xa7a3a6, 0.0092],
+    fog: [0xa7a3a6, 0.0036],
     glow: 0xf0b57c,
     sky: {
       sunDir: [-0.752, 0.29, -0.562],

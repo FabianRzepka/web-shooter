@@ -128,8 +128,8 @@ export function daylight(scene, sun, renderer) {
   return {
     aim,
     // The people of a raid throw shadows far beyond the close cascade.
-    cast(movers, pos, all) {
-      if (movers) cast.draw(movers, pos, axis, all);
+    cast(movers, pos, all, view) {
+      if (movers) cast.draw(movers, pos, axis, all, view);
       else cast.off();
     },
     quality(q) {

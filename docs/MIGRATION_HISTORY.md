@@ -278,3 +278,17 @@ The frame times come from a CPU renderer and only show the direction. GPU times 
 | Heavy vest | 6 805 | 4 553 |
 
 With the rifle and a stowed pistol the bare player went from 77,684 to 53,852 triangles at 16 draws, and with kit from 111,426 to 89,934 triangles at 20 draws. The extra hand shapes add about 450 KB to the operator GLB. The operator check ran under software rendering, so GPU frame times were not measured.
+
+## Raid fog and hidden people, 2026-12-26
+
+The dusk fog density fell from 0.0092 to 0.0036. Fog never removed geometry from a frame, so more view costs no draw calls. People completely behind one solid wall and shadows of people outside the picture are no longer drawn. Chrome on an RTX 3060 Laptop, 1920 × 1080, no frame limit, development server, mean of the medians of two runs of 500 frames per view:
+
+| View | Frame before | After | Draw calls | Triangles (thousands) |
+|---|---:|---:|---:|---:|
+| spawn | 4.8 ms | 4.55 ms | 234 → 193 | 672 → 640 |
+| crossroads | 4.4 ms | 4.5 ms | 111 → 110 | 435 → 431 |
+| south | 4.45 ms | 4.4 ms | 126 → 114 | 370 → 365 |
+| west | 4.75 ms | 4.45 ms | 190 → 157 | 536 → 513 |
+| north | 4.4 ms | 4.55 ms | 193 → 189 | 611 → 604 |
+
+Runs of one version differ by up to 0.3 ms, so only spawn and west show a gain. Occlusion queries for scenery removed up to a third of the triangles in these views without a shorter frame, because the questions cost as much as they saved. They were taken out again.

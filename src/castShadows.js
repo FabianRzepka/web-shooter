@@ -30,6 +30,12 @@ float castShade(vec3 p){
 }
 `;
 
+// A person and the shadow that a low sun draws behind them, as one ball.
+// Uneven ground makes the shadow longer than on a floor.
+const ball = new T.Sphere(new T.Vector3(), 7);
+export const shadowInView = (at, axis, frustum) =>
+  frustum.intersectsSphere((ball.center.copy(at).addScaledVector(axis, -4), ball));
+
 export function castShadows(renderer) {
   const camera = new T.OrthographicCamera(-reach, reach, height, -height, 1, depth);
   camera.layers.set(layer);
@@ -42,7 +48,9 @@ export function castShadows(renderer) {
   const bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   const right = new T.Vector3(),
     up = new T.Vector3(),
-    at = new T.Vector3();
+    at = new T.Vector3(),
+    frustum = new T.Frustum(),
+    seen = new T.Matrix4();
   function size(width) {
     if (target?.width === width) return;
     target?.dispose();
@@ -76,10 +84,15 @@ export function castShadows(renderer) {
       state.value.x = 0;
     },
     // `all` draws everyone once, near or far, so that no shader is built later.
-    draw(movers, pos, axis, all = false) {
+    // `view` is the camera of the player: a shadow nobody sees is not drawn.
+    draw(movers, pos, axis, all = false, view = null) {
       if (all) movers.forEach(mark);
       else mark(movers[turn++ % movers.length]);
-      people.children = movers;
+      if (view && !all) {
+        view.updateMatrixWorld();
+        frustum.setFromProjectionMatrix(seen.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
+        people.children = movers.filter((root) => shadowInView(root.position, axis, frustum));
+      } else people.children = movers;
       camera.position.copy(axis).multiplyScalar(depth / 2).add(pos);
       camera.lookAt(pos);
       camera.updateMatrixWorld();

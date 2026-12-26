@@ -142,6 +142,7 @@ import {
 } from "./rules.js";
 import { contactPass } from "./contact.js";
 import { daylight } from "./daylight.js";
+import { occlusion } from "./occlusion.js";
 import { setMood } from "./mood.js";
 import { operatorDetail, restHidden } from "./detail.js";
 import { wallIndex, footprint, setWall, localRay, localPoint, pushOutside } from "./collision.js";
@@ -570,9 +571,11 @@ const raidMovers = [actor.root, ...guards.flatMap((b) => [b.root, b.loose, b.cac
 const shadowMovers = () => (match ? null : raidMovers);
 // The range and the TDM hall are small enough for the ordinary sun maps.
 const castFar = (all) =>
-  sunlight.cast(!match && !practice && prefs.farShadows === "Far" ? raidMovers : null, pos, all);
+  sunlight.cast(!match && !practice && prefs.farShadows === "Far" ? raidMovers : null, pos, all, camera);
 for (const b of squad) scene.remove(...b.nodes);
 const renderWorld = contactPass(renderer, scene, camera);
+// Raids leave out people who stand behind walls.
+const cover = occlusion(scene, camera);
 let lastShadow = -Infinity;
 const keys = new Set(),
   clamp = T.MathUtils.clamp;
@@ -4756,6 +4759,7 @@ function resetPractice() {
   cameraStep();
 }
 function setPractice(on) {
+  cover.stop();
   practice = rangeRoom.root.visible = on;
   document.body.classList.toggle("practice", on);
   for (const n of scenery) n.visible = !on;
@@ -4767,6 +4771,7 @@ function setPractice(on) {
   relight(on ? "day" : "dusk");
 }
 function setMatch(next) {
+  cover.stop();
   const on = !!next;
   if (on !== !!match) {
     falls.clear();
@@ -5334,6 +5339,7 @@ $("deploy").onclick = async () => {
     await loading(10, "Preparing patrols and supplies…");
     // From here on `p` wears the borrowed kit, so the own one is saved first.
     if (card) refreshCase();
+    cover.stop();
     reset(card);
     await loading(40, "Preparing loadout…");
     warmBag();
@@ -5341,6 +5347,7 @@ $("deploy").onclick = async () => {
     await renderWorld.warm(effectScale());
     await loading(90, "Rendering drop zone…");
     drawFirstFrame();
+    cover.watch(raid.walls, guards);
     await loading(100, "Ready");
     // Only put the kit at risk once the raid is ready to start.
     if (!card) refreshCase();
@@ -5869,6 +5876,7 @@ if (__DEV__)
       entry = () => (index + 0.5) / spawnPoints.length;
       if (exit != null) exitDraw = () => (exit + 0.5) / 2;
     },
+    cover,
     look(a, b) {
       yaw = a;
       pitch = b;
