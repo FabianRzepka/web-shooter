@@ -248,6 +248,7 @@ test("Missions of a location count only what happens there", () => {
   while (addStack(account.stash, "coin"));
   collect(account, key);
   assert.equal(account.stash.filter((id) => id === "keycard").length, 1);
+  assert.equal(story.filter((m) => m.gives?.some((id) => id.endsWith("Crate"))).length, 6);
   for (const id of [...story.flatMap((m) => m.gives ?? []), ...Object.values(weeklyCrates)]) assert.ok(items[id], id);
   for (const goal of [...story.flatMap((m) => m.goals), ...pools.daily.flat().flatMap((m) => m.goals)])
     if (goal.at) assert.match(goalText(goal), / in the (Hospital|Works|Depot|Barracks|Bunker)$/);
