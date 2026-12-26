@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cargoAction, closeVault, deploy, operator, profileKey, readProfile, rememberStorage, settle, starter, vaultIn } from "../src/profile.js";
-import { carried, items, vaultFits } from "../src/rules.js";
+import { cargoAction, closeVault, deploy, kitOf, moveItem, operator, pocketIn, profileKey, readProfile, rememberStorage, saveText, settle, starter, vaultIn } from "../src/profile.js";
+import { issues } from "../src/issue.js";
+import { carried, spare, vaultTakes } from "../src/rules.js";
 import { levelStart } from "../src/ranks.js";
 import { caseShape, nextVault, rentLeft, rentState, rentTime, rentVault, upgradeVault, vaultCells, vaultLevels } from "../src/vault.js";
 
@@ -16,21 +17,73 @@ const load = (account) => {
   return readProfile({ getItem: (key) => (key === profileKey ? saved : null) });
 };
 
-test("Only small precious things fit in the safe case", () => {
-  for (const id of ["goldKey", "keycard", "gear", "cpu", "coin", "watch"]) assert.ok(vaultFits(id), id);
-  for (const id of ["gpu", "bullion", "fuel", "scope", "kite", "helmet", "energy", "med", "knife", "surgicalKit"])
-    assert.ok(items[id] && !vaultFits(id), id);
+test("The safe case takes anything that fits in its cells", () => {
+  const account = rented();
+  const small = operator(account);
+  for (const id of ["goldKey", "cpu", "bandage", "bandage~4", "energy"]) assert.ok(vaultTakes(small, id), id);
+  for (const id of ["gpu", "helmet", "med", "partsCase"]) assert.ok(!vaultTakes(small, id), id);
+  account.base.vault = 2;
+  assert.ok(vaultTakes(operator(account), "gpu"));
+  account.base.vault = 3;
+  const p = operator(account);
+  for (const id of ["gpu", "helmet", "vest"]) assert.ok(vaultTakes(p, id), id);
+  assert.ok(!vaultTakes(p, "spark"));
+  // A turned item stands on its short side.
+  p.bag = ["gpu", "gpu", "coin"];
+  assert.ok(vaultIn(p, null, { act: "bagItem", i: 0, item: "gpu", turned: true }, 1));
+  assert.equal(vaultIn(p, null, { act: "bagItem", i: 0, item: "gpu" }, 0), false);
+  assert.ok(vaultIn(p, null, { act: "bagItem", i: 0, item: "gpu" }));
+  assert.deepEqual([p.vault, p.bag], [["gpu", "gpu"], ["coin"]]);
+  assert.equal(vaultIn(p, null, { act: "bagItem", i: 0, item: "coin" }), false);
+  // Its place is remembered.
+  account.kit = kitOf(p);
+  const back = load(account);
+  assert.deepEqual([...back.kit.vault], ["gpu", "gpu"]);
+  assert.deepEqual(kitOf(operator(back)).vaultMarks, ["^gpu", "^gpu", null, null]);
+});
+
+test("An older build finds the new things of the safe case in `aside`", () => {
+  const account = rented();
+  account.base.vault = 3;
+  account.kit.vault = ["goldKey", "gpu", "bandage~2"];
+  const saved = JSON.parse(saveText(account));
+  assert.deepEqual([saved.kit.vault, saved.aside], [["goldKey"], ["gpu", "bandage~2"]]);
+  const back = readProfile({ getItem: (key) => (key === profileKey ? JSON.stringify(saved) : null) });
+  assert.deepEqual([[...back.kit.vault], back.aside, [...back.stash]], [["goldKey", "gpu", "bandage~2"], undefined, []]);
+  // The older build moved them to its stash.
+  saved.stash.push(...saved.aside);
+  delete saved.aside;
+  const old = readProfile({ getItem: (key) => (key === profileKey ? JSON.stringify(saved) : null) });
+  assert.deepEqual([[...old.kit.vault], [...old.stash]], [["goldKey"], ["gpu", "bandage~2"]]);
+});
+
+test("Lent gear stays out of the safe case, and nothing swaps into it", () => {
+  const account = rented();
+  account.base.vault = 3;
+  const p = operator(account, issues[0].id);
+  for (const id of [p.lent, ...Object.values(p.worn)].filter(Boolean)) assert.ok(!vaultTakes(p, id), id);
+  p.vault.push("coin");
+  p.bag = ["watch"];
+  assert.equal(moveItem(p, null, { act: "vault", i: 0, item: "coin" }, { drop: "bag", cell: 0 }), false);
+  p.pockets = ["watch"];
+  assert.equal(pocketIn(p, null, { act: "vault", i: 0, item: "coin" }, 0), false);
+  assert.deepEqual([[...p.vault], p.bag, p.pockets], [["coin"], ["watch"], ["watch"]]);
+  // Magazines in the case do not count for a reload.
+  const q = operator(account),
+    before = spare(q, 0);
+  q.vault.push("energy");
+  assert.equal(spare(q, 0), before);
 });
 
 test("The case holds one thing at first, and a second one changes places with it", () => {
   const p = operator(rented());
-  p.bag = ["coin", "scope", "keycard"];
-  assert.equal(vaultIn(p, null, { act: "bagItem", i: 1, item: "scope" }, 0), false);
+  p.bag = ["coin", "gpu", "keycard"];
+  assert.equal(vaultIn(p, null, { act: "bagItem", i: 1, item: "gpu" }, 0), false);
   assert.ok(vaultIn(p, null, { act: "bagItem", i: 0, item: "coin" }, 0));
   assert.equal(vaultIn(p, null, { act: "bagItem", i: 1, item: "keycard" }, 1), false);
   assert.ok(vaultIn(p, null, { act: "bagItem", i: 1, item: "keycard" }, 0));
   assert.deepEqual(p.vault, ["keycard"]);
-  assert.deepEqual([...p.bag].sort(), ["coin", "scope"]);
+  assert.deepEqual([...p.bag].sort(), ["coin", "gpu"]);
   assert.ok(carried(p).includes("keycard"));
   assert.ok(cargoAction(p, null, "fast", { act: "vault", i: 0, item: "keycard" }));
   assert.deepEqual(p.vault, []);

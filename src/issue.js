@@ -25,7 +25,7 @@ export const issues = [
     mags: ["bigMag", "bigMag", "bigMag"], supplies: { med: 2, bandage: 2, armor: 1 },
   },
 ];
-const cardOf = (id) => issues.find((x) => x.id === id);
+export const cardOf = (id) => issues.find((x) => x.id === id);
 
 // `day` is the day of the last blue card, the others are counted.
 export const newPasses = () => ({ day: null, violet: 0, gold: 0 });

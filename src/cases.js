@@ -26,6 +26,16 @@ export function caseOf(id) {
   if (gun != null || worn.includes(slot)) return "guns";
   return slot || stackBase || magBase || id === "repair" || quickTypes.includes(baseId(id)) ? "supplies" : "parts";
 }
+// The kind of a thing for the icons above the stash. Cases have none, they are
+// always at hand in the whole view.
+export function groupOf(id) {
+  const { gun, slot, stackBase, magBase } = items[id];
+  if (kindOf(id)) return "case";
+  if (gun != null) return "guns";
+  if (worn.includes(slot)) return "gear";
+  if (slot) return "parts";
+  return stackBase || magBase || quickTypes.includes(baseId(id)) ? "supplies" : "loot";
+}
 // Whether an item may lie in this case.
 export const caseTakes = (box, id) => !!items[id] && !kindOf(id) && caseOf(id) === kindOf(box);
 export const ownedOf = (account, kind) => idsOf(kind).filter((id) => account.cases?.[id]).length;

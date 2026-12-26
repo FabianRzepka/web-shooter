@@ -11001,23 +11001,120 @@ input:focus-visible {
   }
 }
 
-/* Quick slots show the pictures of the inventory, dim without a supply. */
+/* Quick slots show the pictures of the inventory, and only the key when empty. */
 #slots .slot[data-product] > i {
   position: absolute;
   inset: 7px 5px 5px;
   width: auto;
   height: auto;
 }
-#slots .slot.spent > i {
-  opacity: 0.35;
-  filter: grayscale(0.7);
+#slots .slot.vacant {
+  background: #0e152566;
+  border-color: #ced8e52b;
+}
+#slots .slot.vacant span {
+  opacity: 0.55;
 }
 #slots .slot .thumbFrame {
   filter: drop-shadow(0 1px 2px #000c);
 }
-.workshop .pocket.empty[data-quick] > i {
+.workshop .pocket.empty[data-quick] kbd {
+  opacity: 0.55;
+}
+
+/* A turned item: the picture is as long as the tile is high. */
+#modal.wide .workshop .pocket.turned {
+  container-type: size;
+}
+#modal.wide .workshop .pocket.turned[data-item] > i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 96cqh;
+  height: 74cqw;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+#modal.wide .workshop .pocket.turned[data-item] > span {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  right: 2px;
+}
+/* The picture under the cursor during a drag. */
+.dragGhost {
+  position: fixed;
+  z-index: 70;
+  left: 0;
+  top: 0;
+  container-type: size;
+  pointer-events: none;
+  background: #131a1dd9;
+  outline: 1px solid var(--gold);
+  outline-offset: -1px;
+}
+.dragGhost > i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 94cqw;
+  height: 80cqh;
+  transform: translate(-50%, -50%);
+}
+.dragGhost.turned > i {
+  width: 94cqh;
+  height: 80cqw;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.dragGhost img,
+.dragGhost svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#modal.dragging,
+#modal.dragging * {
+  cursor: grabbing;
+  user-select: none;
+}
+/* Icons above the stash, one for each kind of things. */
+#modal.wide .shelves {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+#modal.wide .workshop .shelves button {
+  width: 38px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: #b9c2c5;
+  background: #ffffff0b;
+  border: 1px solid #ffffff14;
+  clip-path: none;
+}
+#modal.wide .workshop .shelves button[aria-pressed="true"] {
+  color: #14181a;
+  background: var(--gold);
+}
+#modal.wide .workshop .shelves button:disabled {
   opacity: 0.35;
-  filter: grayscale(0.7);
+}
+#modal.wide .workshop .shelves svg {
+  width: 26px;
+  height: 18px;
+}
+#modal.wide .workshop :is(.bagGrid, .lootList) {
+  scrollbar-color: #46545a #0d1112;
+  scrollbar-width: thin;
+}
+#modal.wide .workshop .caseGrid {
+  max-height: min(calc(var(--cell) * 9 + 2px), 78vh);
+}
+#partsMenu kbd {
+  margin-left: 6px;
+  opacity: 0.7;
 }
 
 /* Cases of the stash: a tile with a fill count and a window of its own. */

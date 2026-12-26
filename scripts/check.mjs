@@ -40,11 +40,14 @@ try {
         });
       let before;
       window.dragShifts = [];
-      document.addEventListener("dragstart", () => (before = grid()), true);
-      document.addEventListener("dragstart", () => {
+      // The inventory drags by pointer. Compare the tiles before and right after the start.
+      document.addEventListener("pointerdown", () => (before = grid()), true);
+      window.addEventListener("pointermove", () => {
+        if (!before || !document.querySelector("#modal.dragging")) return;
         window.dragShifts.push(
           JSON.stringify(before) !== JSON.stringify(grid()),
         );
+        before = null;
       });
     });
   const snap = async (key) => {
@@ -526,7 +529,7 @@ try {
   await page.click("#topbar [data-tab=stash]");
   // Something small goes into it, and the profile keeps it there.
   await page.click(".cargo [data-item=rangeChip]", { button: "right" });
-  assert.equal(await page.locator("[data-cmd=vaultIn]").count(), 0);
+  assert.equal(await page.locator("[data-cmd=vaultIn]").count(), 1);
   await run(() => debugGame.state.account.stash.unshift("coin"));
   await page.click("[data-tab=play]");
   await page.click("[data-tab=stash]");

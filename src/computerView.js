@@ -19,7 +19,8 @@ import { decor, decorState } from "./decor.js";
 import { nextVault, rentLeft, rentPrice, rentState, vaultLevels } from "./vault.js";
 import { waitText } from "./cards.js";
 import { itemFacts } from "./shop.js";
-import { gunIds, itemInfo, items, used } from "./rules.js";
+import { gunIds, height, itemInfo, items, markOf, used, width } from "./rules.js";
+import { layout } from "./profile.js";
 import { progress, ranks } from "./ranks.js";
 import { credits } from "./money.js";
 import { icon } from "./hud.js";
@@ -222,10 +223,21 @@ function safeCase(account, held, pips, time) {
   const next = nextVault(account),
     now = account.base.vault,
     inside = account.kit.vault ?? [];
-  const cells = ([w, h], list = []) =>
-    '<div class="dkCells" style="--w:' + w + '">' +
-    Array.from({ length: w * h }, (_, i) => (list[i] ? tile(list[i]) : '<span class="bsTile empty"></span>')).join("") +
-    "</div>";
+  const cells = ([w, h], list = []) => {
+    const slots = layout(list, w * h, account.kit.vaultMarks, null, w);
+    return (
+      '<div class="dkCells" style="--w:' + w + '">' +
+      slots
+        .map((i, k) => {
+          if (i < 0) return '<span class="bsTile empty"></span>';
+          if (slots.indexOf(i) !== k) return "";
+          const mark = markOf(list[i], slots.turned.has(i));
+          return tile(list[i]).replace("<span ", '<span style="grid-column:span ' + width(mark) + ";grid-row:span " + height(mark) + '" ');
+        })
+        .join("") +
+      "</div>"
+    );
+  };
   const size = ([w, h]) => w + " × " + h;
   return (
     '<div class="dkVault"><section><h4>Your case</h4>' +
@@ -235,7 +247,7 @@ function safeCase(account, held, pips, time) {
     (state === "paid"
       ? "<button disabled>Paid ahead</button>"
       : '<button class="primary" data-rent' + (state === "open" ? "" : " disabled") + ">" + (left ? "Add a day" : "Rent for a day") + " · " + credits(rentPrice) + "</button>") +
-    "</div><ul><li>The rent is the same for every size. If it runs out in a raid, the case still works until the raid ends.</li><li>What lies in the case survives death.</li><li>It takes keys, keycards, chips and small valuables. Weapons, armor and graphics cards do not fit.</li><li>Putting something in takes 5 seconds in a raid. Closing the inventory stops it.</li><li>A key or a card in the case opens its door as usual.</li><li>After a raid keys and cards stay in the case while it is rented, the rest goes to the stash.</li></ul></section>" +
+    "</div><ul><li>The rent is the same for every size. If it runs out in a raid, the case still works until the raid ends.</li><li>What lies in the case survives death.</li><li>It takes anything that fits in its cells. A graphics card needs two of them. Press R to rotate an item.</li><li>Putting something in takes 5 seconds in a raid. Closing the inventory stops it.</li><li>A key or a card in the case opens its door as usual.</li><li>Things stay in the case as long as it is rented. Then they go to the stash.</li></ul></section>" +
     (next
       ? '<section class="bsDeal"><h4>Level ' + next.number + " · " + size(next.shape) + "</h4>" +
         cells(next.shape) +

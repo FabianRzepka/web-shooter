@@ -103,6 +103,8 @@ test("Quick items swap positions and retain their binding after a lost raid", ()
 
 test("Repair kit needs two cells and is spent only after repairing a worn helmet", () => {
   const p = fresh();
+  // With every quick slot in use the kit goes to the backpack.
+  Object.assign(p, { med: 1, armor: 1, bandage: 1, frag: 1 });
   p.bag = ["coin", "gear", "bandage", "armor", "pulse"];
   assert.equal(transfer(p, ["repair"], 0), false);
   p.bag.pop();

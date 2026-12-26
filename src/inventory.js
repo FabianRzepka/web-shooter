@@ -1,4 +1,4 @@
-import { cases, caseTakes, kindOf } from "./cases.js";
+import { cases, caseTakes, groupOf, kindOf } from "./cases.js";
 import { fullDamageRange, projectileRange, zoneDamage } from "./flight.js";
 import { raiseTime, spreadRadius } from "./movement.js";
 import { supplyTypes, searching, searchTime } from "./loot.js";
@@ -33,7 +33,13 @@ import {
   sellPrice,
   partMags,
   pocketFits,
-  vaultFits,
+  vaultList,
+  vaultTakes,
+  canTurn,
+  markOf,
+  sameShape,
+  setColumns,
+  freeQuick,
   pocketSlots,
 } from "./rules.js";
 import { credits as money } from "./money.js";
@@ -63,7 +69,7 @@ import {
   COLUMNS,
   columnsOf,
 } from "./rules.js";
-import { storageGrid, arrange } from "./profile.js";
+import { storageGrid, arrange, layout } from "./profile.js";
 import {
   arms,
   compatible,
@@ -103,23 +109,41 @@ function dots(mods) {
     "</div>"
   );
 }
+// Where items lie in a grid and can be turned.
+const grids = ["bagItem", "take", "case", "vault"];
 function partsMenu(b, source, mods, loot, action, preview, list, p) {
   const parent = b.closest(".workshop");
   const menu = document.createElement("div");
   menu.id = "partsMenu";
   menu.setAttribute("role", "group");
   const lent = p && lentAt(p, source);
-  const entries = lent ? [] : mounts.filter((k) => mods[k]);
+  // Parts of a gun in the safe case wait until it is taken out.
+  const locked = source.act === "vault";
+  const entries = lent || locked ? [] : mounts.filter((k) => mods[k]);
   // An empty quick slot only offers the choice of its type.
   const empty = source.quick && !(+source.amount);
+  // A slot can take what the player has: in another slot, in the backpack and
+  // the pockets, or in the open stash.
+  const near = source.quick ? [...p.bag, ...(p.pockets ?? []), ...(loot?.global ? loot.loot : [])] : [];
+  const choices = !source.quick ? "" : quickTypes
+    .map((id) => ({
+      id,
+      at: p[id] > 0 ? p.quickSlots.indexOf(id) : -1,
+      n: near.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0),
+    }))
+    .filter(({ id, at, n }) => (id !== source.quick || empty) && (at >= 0 || n))
+    .map(({ id, at, n }) => `<button data-put="${id}" data-product="${id}" class="partRow ${items[id].grade}"><i></i><span>${items[id].name}<small>${at < 0 ? n + " at hand · up to " + quickMax(p, id) : "Now on key " + (at + quickKey)}</small></span><small>${at < 0 ? "Choose" : "Swap"}</small></button>`)
+    .join("");
   menu.innerHTML =
     "<header>" +
-    items[source.item].name +
-    "<small>ACTIONS</small></header>" +
+    (empty ? "Quick slot " + (p.quickSlots.indexOf(source.quick) + quickKey) + "<small>EMPTY</small></header>" : items[source.item].name + "<small>ACTIONS</small></header>") +
     (lent ? "<small>FROM A KIT CARD · PARTS ARE LOCKED</small>" : "") +
     ([...looseSupplies, ...treatments].includes(baseId(source.item)) &&
-    !loot?.global && !empty
+    !loot?.global && !empty && !locked
       ? '<button data-cmd="useOne">Use</button>'
+      : "") +
+    (canTurn(source.item) && grids.includes(source.act)
+      ? '<button data-cmd="turn">Rotate <kbd>R</kbd></button>'
       : "") +
     ((source.amount ?? count(source.item)) > 1
       ? '<button data-cmd="split">Split stack</button>'
@@ -139,10 +163,10 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
     (["take", "case", "bagItem"].includes(source.act) &&
     (items[source.item].slot ||
       items[source.item].gun != null ||
-      inQuick(p, source.item))
+      inQuick(p, source.item) || (quickTypes.includes(baseId(source.item)) && freeQuick(p)))
       ? '<button data-cmd="equip">Equip</button>'
       : "") +
-    (vaultFits(source.item) && source.act !== "vault"
+    (p && vaultTakes(p, source.item) && ["take", "case", "bagItem", "pocket", "mag"].includes(source.act)
       ? '<button data-cmd="vaultIn">Put in the safe case</button>'
       : "") +
     (!loot?.global && !empty && !(loot?.ground && source.act === "take")
@@ -163,16 +187,7 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
       })
       .join("") +
     (entries.length > 1 ? '<button data-part="all">Detach all</button>' : "") +
-    (source.quick
-      ? "<small>PUT IN THIS SLOT</small>" +
-        quickTypes
-          .filter((id) => id !== source.quick)
-          .map((id) => {
-            const at = p.quickSlots.indexOf(id);
-            return `<button data-put="${id}" data-product="${id}" class="partRow ${items[id].grade}"><i></i><span>${items[id].name}<small>${at < 0 ? "Up to " + quickMax(p, id) : "Now on key " + (at + quickKey)}</small></span><small>${at < 0 ? "Choose" : "Swap"}</small></button>`;
-          })
-          .join("")
-      : "") +
+    (source.quick ? "<small>PUT IN THIS SLOT</small>" + (choices || "<small>No other supplies at hand</small>") : "") +
     (source.act === "case" ? '<button data-cmd="quickMove">Move to stash</button>' : "") +
     (["take", "case"].includes(source.act)
       ? "<button data-move>Move to backpack</button>"
@@ -207,42 +222,38 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
     if (button.dataset.cmd === "equip") return action(source.act, +source.i);
     action(button.dataset.cmd ?? "fast", source);
   };
-  menu.querySelector("button").focus({ preventScroll: true });
+  menu.querySelector("button")?.focus({ preventScroll: true });
 }
-function dragPreview(e, b) {
-  const img = b.querySelector("img");
-  if (!img?.naturalWidth) return;
-  const rect = b.getBoundingClientRect();
-  const card = document.createElement("canvas");
-  card.width = Math.round(rect.width);
-  card.height = Math.round(rect.height);
-  const ctx = card.getContext("2d");
-  ctx.fillStyle = "#101624ed";
-  ctx.strokeStyle = "#ffcc32";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(1, 1, card.width - 2, card.height - 2, 7);
-  ctx.fill();
-  ctx.stroke();
-  const imageBox = img.getBoundingClientRect();
-  const scale = Math.min(
-    imageBox.width / img.naturalWidth,
-    imageBox.height / img.naturalHeight,
-  );
-  ctx.translate(
-    imageBox.left - rect.left + imageBox.width / 2,
-    imageBox.top - rect.top + imageBox.height / 2,
-  );
-  ctx.scale(scale, -scale);
-  ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
-  e.dataTransfer.setDragImage(
-    card,
-    e.clientX - rect.left,
-    e.clientY - rect.top,
-  );
+// The picture that follows the cursor. It has the size of the place that the item
+// takes in a grid, also when it comes from a slot of the operator.
+const plainShape = (drag) => markOf(drag.item, drag.turned);
+function dragGhost(root, b) {
+  const el = document.createElement("div");
+  el.className = "dragGhost";
+  el.append(b.querySelector("i").cloneNode(true));
+  document.body.append(el);
+  const tile = root.querySelector(".packRail .bagGrid"),
+    cell = tile.getBoundingClientRect().width / columnsOf([]);
+  return {
+    move(drag, x, y) {
+      const w = width(plainShape(drag)) * cell,
+        h = height(plainShape(drag)) * cell;
+      el.classList.toggle("turned", !!drag.turned);
+      el.style.width = w + "px";
+      el.style.height = h + "px";
+      el.style.transform = `translate(${x - drag.px * w}px, ${y - drag.py * h}px)`;
+    },
+    remove: () => el.remove(),
+  };
 }
-function item(id, i, source, cell) {
-  const attr = cell == null ? "" : ' data-cell="' + cell + '"';
+// The cell of the item that the cursor holds, from the place inside its picture.
+function grabCell(drag) {
+  const part = (share, n) => Math.max(0, Math.min(n - 1, Math.floor(share * n)));
+  drag.grab = part(drag.px, width(plainShape(drag)));
+  drag.grabY = part(drag.py, height(plainShape(drag)));
+}
+function item(id, i, source, cell, turned = false) {
+  const attr = (cell == null ? "" : ' data-cell="' + cell + '"') + (turned ? ' data-turned="1"' : "");
 
   if (!id) return '<div class="pocket empty"' + attr + "></div>";
   const data = items[id];
@@ -251,6 +262,7 @@ function item(id, i, source, cell) {
     data.grade +
     (wanted[baseId(id)] ? " wanted" : "") +
     (kindOf(id) ? " caseTile" : "") +
+    (turned ? " turned" : "") +
     '"' +
     attr +
     ' data-act="' +
@@ -281,7 +293,7 @@ const span = (id) =>
   "grid-column:span " +
   width(id) +
   (height(id) > 1 ? ";grid-row:span " + height(id) : "");
-function grid(list, slots, source) {
+function grid(list, slots, source, tile = (id, i, k, turned) => item(id, i, source, k, turned)) {
   const seen = new Set();
   return slots
     .map((i, k) => {
@@ -290,12 +302,42 @@ function grid(list, slots, source) {
         seen.add(i);
       }
       const id = i >= 0 ? list[i] : undefined;
-      return item(id, i, source, k).replace(
+      const turned = slots.turned.has(i);
+      return tile(id, i, k, turned).replace(
         'class="pocket',
-        'style="' + span(id) + '" class="pocket',
+        'style="' + span(id && markOf(id, turned)) + '" class="pocket',
       );
     })
     .join("");
+}
+// The icons above the stash. Each shows only its own kind of things, moved together.
+const shelves = [
+  ["", "Everything", "cube"],
+  ["guns", "Weapons", "gun0"],
+  ["gear", "Armor, helmets and packs", "vest"],
+  ["supplies", "Medical supplies, plates and magazines", "med"],
+  ["parts", "Attachments", "scope"],
+  ["loot", "Valuables and materials", "gem"],
+];
+const shelfBar = (list, shelf) =>
+  '<div class="shelves" role="group" aria-label="Show in the stash">' +
+  shelves
+    .map(([id, name, sign]) => {
+      const n = id ? list.filter((x) => groupOf(x) === id).length : list.length;
+      return `<button data-act="shelf" data-i="${id}" aria-pressed="${shelf === id}" title="${name} · ${n}"${n || shelf === id ? "" : " disabled"}>${icon(sign)}</button>`;
+    })
+    .join("") +
+  "</div>";
+function shelfGrid(list, shelf) {
+  const own = [...list.keys()].filter((i) => groupOf(list[i]) === shelf),
+    cols = columnsOf(list),
+    some = setColumns(own.map((i) => list[i]), cols);
+  let rows = Math.max(8, Math.ceil(used(some) / cols)),
+    slots;
+  // Without a cell on the tiles a drop here lands on the first free place.
+  do slots = layout(some, cols * rows++, [], null, cols);
+  while (new Set(slots.filter((i) => i >= 0)).size < some.length);
+  return grid(some, slots, "take", (id, i, k, turned) => item(id, own[i], "take", null, turned));
 }
 // Compare every weapon on the same scales, including guns in storage.
 const stockGuns = arms.map((_, i) => weapon(i, { [i]: {} }));
@@ -619,14 +661,14 @@ function vaultTiles(p, rent) {
     return (
       '<button class="noCase" data-act="toCase"' +
       (rent?.state === "menu" ? "" : " disabled") +
-      ' title="Keys, cards and small valuables in the case survive your death"><b>Not rented</b><small>Rent it at the computer in the Base tab</small></button>'
+      ' title="What lies in the case survives your death"><b>Not rented</b><small>Rent it at the computer in the Base tab</small></button>'
     );
-  const [columns, rows] = caseShape;
-  return Array.from({ length: columns * rows }, (_, k) =>
-    k >= p.vaultCells
-      ? '<div class="pocket locked" title="Upgrade the case at the computer of the base"><i>' + icon("lock") + "</i></div>"
-      : item(p.vault?.[k], k, "vault").replace('class="pocket', 'data-vault="' + k + '" class="pocket'),
-  ).join("");
+  const [columns, rows] = caseShape,
+    list = vaultList(p);
+  return (
+    grid(list, storageGrid(list), "vault") +
+    ('<div class="pocket locked" title="Upgrade the case at the computer of the base"><i>' + icon("lock") + "</i></div>").repeat(columns * rows - p.vaultCells)
+  );
 }
 // The window of an open case. It lies over the equipment and can be moved.
 function caseWindow(id, sort) {
@@ -638,7 +680,7 @@ function caseWindow(id, sort) {
 }
 // `needs` are the items that missions ask for. `spare` is the value of the
 // valuables that the bulk sale takes.
-export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, rent, raid, cases: boxes } = {}) {
+export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, rent, raid, cases: boxes, shelf = "" } = {}) {
   searcher = p;
   wanted = needs;
   contents = boxes?.lists ?? {};
@@ -652,7 +694,9 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
   const quick = p.quickSlots
     .map(
       (id, i) =>
-        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : 'data-product="' + id + '"'} title="${items[id].name} · Right-click to change"><i></i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p, id)}</b></button>`,
+        p[id] > 0
+          ? `<button class="pocket ${items[id].grade}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" draggable="true" data-item="${id}" title="${items[id].name} · Right-click to change"><i></i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p, id)}</b></button>`
+          : `<button class="pocket empty" data-act="${id}" data-quick="${id}" data-amount="0" title="Empty · Takes any medical supply, plate, grenade or repair kit"><kbd>${i + quickKey}</kbd></button>`,
     )
     .join("");
   const title = base
@@ -673,33 +717,36 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
  <div class="bagGrid" data-drop="bag">${grid(p.bag, cells, "bagItem")}</div>
  <h3 class="pocketTitle">Pockets <small>${(p.pockets ?? []).length} / ${pocketSlots(p)}</small></h3>
  <div class="bagGrid pockets">${pocketTiles(p)}</div>
- <div class="caseRow${p.vaultCells ? " rented" : ""}"><h3 class="pocketTitle vaultTitle">${icon("shield")}Safe case ${p.vaultCells ? `<small>${(p.vault ?? []).length} / ${p.vaultCells}</small>` : ""}${rent && p.vaultCells ? `<em>${rent.state === "raid" ? "Survives death" : waitText(rent.left) + " left"}</em>` : "<em>Survives death</em>"}</h3>
- <div class="bagGrid pockets vault"${p.vaultCells ? ` style="--cols:${caseShape[0]}"` : ""}>${vaultTiles(p, rent)}</div></div></div></section>
+ <div class="caseRow${p.vaultCells ? " rented" : ""}"><h3 class="pocketTitle vaultTitle">${icon("shield")}Safe case ${p.vaultCells ? `<small>${used(p.vault ?? [])} / ${p.vaultCells}</small>` : ""}${rent && p.vaultCells ? `<em>${rent.state === "raid" ? "Survives death" : waitText(rent.left) + " left"}</em>` : "<em>Survives death</em>"}</h3>
+ <div class="bagGrid pockets vault"${p.vaultCells ? ` data-drop="vault" data-cols="${caseShape[0]}" style="--cols:${caseShape[0]}"` : ""}>${vaultTiles(p, rent)}</div></div></div></section>
  <div hidden id="weaponStats" role="tooltip"></div>
  <section class="cargo" ${loot ? "" : "hidden"}>${
    loot
-     ? `<h3>${title}<small>${searching(loot) ? "Searching…" : used(loot.loot) + (base ? " / " + minCells(loot) : "")}</small>${boxes?.more ? '<button class="tidy buyCase" data-act="toShelves" title="A case takes a few cells and holds many more">+ Buy case</button>' : ""}${sort("loot")}</h3>
- <div class="lootList" data-drop="loot" data-cols="${columnsOf(loot.loot)}" style="--cols:${columnsOf(loot.loot)}">${lootGrid(loot)}</div>
+     ? `<h3>${title}<small>${searching(loot) ? "Searching…" : used(loot.loot) + (base ? " / " + minCells(loot) : "")}</small>${boxes?.more ? '<button class="tidy buyCase" data-act="toShelves" title="A case takes a few cells and holds many more">+ Buy case</button>' : ""}${shelf ? "" : sort("loot")}</h3>${boxes ? shelfBar(loot.loot, shelf) : ""}
+ <div class="lootList" data-drop="loot" data-cols="${columnsOf(loot.loot)}" style="--cols:${columnsOf(loot.loot)}">${shelf ? shelfGrid(loot.loot, shelf) : lootGrid(loot)}</div>
  ${base ? '<button class="collect" data-act="unload">Store all</button><button class="collect" data-act="sell">Sell valuables · ' + money(sale) + "</button>" : loot.loot.length ? '<button class="collect" data-act="all">Take all</button>' : ""}`
      : ""
  }</section>
- ${boxes?.open ? caseWindow(boxes.open, sort) : ""}</div><div class="advice" id="advice">Ctrl + click to transfer · Right-click for actions${base ? "" : " · Drag outside to drop"}</div>`;
+ ${boxes?.open ? caseWindow(boxes.open, sort) : ""}</div><div class="advice" id="advice">${advice}${base ? "" : " · Drag outside to drop"}</div>`;
 }
+const advice = "Ctrl + click to transfer · Right-click for actions · R rotates an item";
 // Pick the closest legal footprint under the cursor, respecting the grabbed cell.
 function wideDrop(el, drag, x, y) {
-  const w = width(drag.item),
-    h = height(drag.item);
+  const shape = plainShape(drag),
+    lies = (el) => el.dataset.item && markOf(el.dataset.item, el.dataset.turned);
+  const w = width(shape),
+    h = height(shape);
   const map = [];
   const box = el.closest("[data-drop]");
   const COLUMNS = Number(box.dataset.cols) || 6;
   for (const tile of box.querySelectorAll("[data-cell]"))
-    for (const k of footprint(+tile.dataset.cell, tile.dataset.item, COLUMNS))
+    for (const k of footprint(+tile.dataset.cell, lies(tile), COLUMNS))
       map[k] = tile;
   const rows = Math.ceil(map.length / COLUMNS);
   // The cell under the cursor, also inside a tile that spans several cells.
   const rect = el.getBoundingClientRect();
-  const ew = width(el.dataset.item),
-    eh = height(el.dataset.item),
+  const ew = width(lies(el)),
+    eh = height(lies(el)),
     base = +el.dataset.cell;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const cx =
@@ -717,11 +764,13 @@ function wideDrop(el, drag, x, y) {
         row = cy - dy;
       if (col < 0 || row < 0 || col + w > COLUMNS || row + h > rows) continue;
       const cell = row * COLUMNS + col;
-      const cover = footprint(cell, drag.item, COLUMNS).map((k) => map[k]);
+      const cover = footprint(cell, shape, COLUMNS).map((k) => map[k]);
+      // Items change places between two grids, never within one: the other would jump away.
       const swap =
         el.dataset.item &&
-        width(el.dataset.item) === w &&
-        height(el.dataset.item) === h &&
+        el.dataset.act !== drag.act &&
+        !el.classList.contains("dragSource") &&
+        sameShape(lies(el), shape) &&
         base === cell &&
         cover.every((t) => t === el) &&
         ["bagItem", "take", "case"].includes(drag.act);
@@ -762,7 +811,7 @@ function dropTarget(event, drag) {
       return row.querySelector(".carry");
   }
   return target.closest(
-    "[data-cell],[data-pocket],[data-vault],[data-slot],[data-quick],[data-mag],.locked,[data-drop]",
+    "[data-cell],[data-pocket],[data-slot],[data-quick],[data-mag],.locked,.pocket[data-item],[data-drop]",
   );
 }
 
@@ -781,6 +830,9 @@ export function bindInventory(root, getState, action, notify, preview) {
       .forEach((el) => el.classList.remove("over", "reject"));
     over = null;
   }
+  const inVault = (el) => !!el.closest('[data-drop="vault"]');
+  const vaultOpen = (source) =>
+    ["take", "case", "bagItem", "pocket", "mag", "quick", "vault"].includes(source.act) && vaultTakes(getState().p, source.item);
   document.addEventListener(
     "pointerdown",
     (e) => {
@@ -815,7 +867,7 @@ export function bindInventory(root, getState, action, notify, preview) {
     for (const el of root.querySelectorAll(
       ".carry[data-item],.pocket[data-item]",
     ))
-      el.classList.toggle("match", fitsMod(p, id, el.dataset));
+      el.classList.toggle("match", el.dataset.act !== "vault" && fitsMod(p, id, el.dataset));
     showStats(p, drag || $("partsMenu") ? null : element);
     if (!drag && data?.gun != null && element && lentAt(p, element.dataset)) {
       $("advice").textContent = data.name + " · From a kit card · Goes back after the raid, so swap it for a gun you find";
@@ -851,7 +903,7 @@ export function bindInventory(root, getState, action, notify, preview) {
                     ? "Click to swap"
                     : "Click to equip")
                 : "")
-          : "Ctrl + click to transfer · Right-click for actions";
+          : advice;
   }
   root.onmouseover = (e) => {
     if (drag || !$("weaponStats")) return;
@@ -870,37 +922,109 @@ export function bindInventory(root, getState, action, notify, preview) {
   root.onfocusout = () => {
     if ($("weaponStats")) hint(null);
   };
-  root.ondragstart = (e) => {
-    const b = e.target.closest("[data-item]");
-    if (!b) return;
+  // Dragging follows the pointer instead of the browser's own drag and drop, which
+  // swallows every key until the item is let go. R turns the item meanwhile.
+  let ghost = null,
+    press = null,
+    at = { x: 0, y: 0 };
+  root.ondragstart = (e) => e.preventDefault();
+  function begin() {
+    const { b, x, y } = press;
+    press = null;
+    if (!b.isConnected) return;
     const rect = b.getBoundingClientRect();
-    const size = width(b.dataset.item),
-      tall = height(b.dataset.item);
-    const grab = Math.floor((size * (e.clientX - rect.left)) / rect.width);
-    const grabY = Math.floor((tall * (e.clientY - rect.top)) / rect.height);
-    drag = {
-      ...b.dataset,
-      grab: Math.max(0, Math.min(size - 1, grab)),
-      grabY: Math.max(0, Math.min(tall - 1, grabY)),
-    };
+    drag = { ...b.dataset, px: (x - rect.left) / rect.width, py: (y - rect.top) / rect.height };
     if (drag.quick) drag.act = "quick";
-    dragPreview(e, b);
+    grabCell(drag);
+    ghost = dragGhost(root, b);
     root.classList.add("dragging");
     b.classList.add("dragSource");
-    e.dataTransfer.setData("text/plain", drag.item);
-    e.dataTransfer.effectAllowed = "move";
     hint(drag.item);
-  };
-  root.ondragend = () => {
+    requestAnimationFrame(scrollEdge);
+  }
+  function endDrag() {
     root.classList.remove("dragging");
     clearOver();
     root.querySelector(".dragSource")?.classList.remove("dragSource");
-    drag = null;
+    ghost?.remove();
+    drag = ghost = press = null;
     if ($("weaponStats")) hint(null);
-  };
-  root.ondragover = (e) => {
+  }
+  const under = () => document.elementFromPoint(at.x, at.y) ?? document.body;
+  function follow() {
+    ghost.move(drag, at.x, at.y);
+    const target = under();
+    if (root.contains(target)) dragOver({ target, clientX: at.x, clientY: at.y });
+    else clearOver();
+  }
+  // Near the upper or lower edge of a grid the list scrolls on.
+  function scrollEdge() {
     if (!drag) return;
-    e.preventDefault();
+    requestAnimationFrame(scrollEdge);
+    const list = under().closest(".lootList, .bagGrid");
+    if (!list || list.scrollHeight <= list.clientHeight + 2) return;
+    const box = list.getBoundingClientRect(),
+      edge = 34,
+      push = at.y < box.top + edge ? at.y - box.top - edge : at.y > box.bottom - edge ? at.y - box.bottom + edge : 0;
+    const before = list.scrollTop;
+    list.scrollTop += push * 0.3;
+    if (list.scrollTop !== before) follow();
+  }
+  root.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest('[draggable="true"][data-item]');
+    if (drag) endDrag();
+    press = b && e.button === 0 && e.pointerType !== "touch" ? { b, x: e.clientX, y: e.clientY } : null;
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!press && !drag) return;
+    at = { x: e.clientX, y: e.clientY };
+    // A few pixels tell a drag from a click.
+    if (press && Math.hypot(at.x - press.x, at.y - press.y) > 4) begin();
+    if (!drag) return;
+    if (!root.querySelector(".workshop") || !(e.buttons & 1)) return endDrag();
+    follow();
+  });
+  window.addEventListener("pointerup", (e) => {
+    press = null;
+    if (!drag || e.button !== 0) return;
+    at = { x: e.clientX, y: e.clientY };
+    // The click that follows belongs to the drag.
+    const stop = (e) => (e.stopPropagation(), e.preventDefault());
+    window.addEventListener("click", stop, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", stop, true));
+    const target = under();
+    if (!root.querySelector(".workshop")) return endDrag();
+    if (root.contains(target) && target.closest("section")) return dropOn({ target, clientX: at.x, clientY: at.y });
+    const source = drag;
+    endDrag();
+    if (!getState().loot?.global) action("ground", source);
+  });
+  window.addEventListener("pointercancel", () => (drag || press) && endDrag());
+  window.addEventListener("blur", () => (drag || press) && endDrag());
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (drag && e.code === "Escape") {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        return endDrag();
+      }
+      if (e.code !== "KeyR" || e.repeat || e.ctrlKey || e.metaKey || !root.querySelector(".workshop")) return;
+      if (drag) {
+        if (!canTurn(drag.item)) return;
+        // The picture turns to the right around the cursor.
+        drag.turned = drag.turned ? undefined : "1";
+        [drag.px, drag.py] = [1 - drag.py, drag.px];
+        grabCell(drag);
+        clearOver();
+        return follow();
+      }
+      const b = root.querySelector(".pocket[data-item]:hover");
+      if (b && grids.includes(b.dataset.act) && canTurn(b.dataset.item)) action("turn", { ...b.dataset });
+    },
+    true,
+  );
+  function dragOver(e) {
     const el = dropTarget(e, drag);
     const wide = el?.dataset.cell != null && area(drag.item) > 1;
     if (el === over && !wide) return;
@@ -913,11 +1037,8 @@ export function bindInventory(root, getState, action, notify, preview) {
       if (kindOf(el.dataset.item)) return el.classList.add("over");
     }
     if (kindOf(drag.item) && !el.closest('[data-drop="loot"]')) return el.classList.add("reject");
-    const { slot, quick, mag, pocket, vault } = el.dataset;
-    if (vault != null) {
-      el.classList.add(vaultFits(drag.item) && drag.act !== "vault" ? "over" : "reject");
-      return;
-    }
+    const { slot, quick, mag, pocket } = el.dataset;
+    if (inVault(el) && !vaultOpen(drag)) return el.classList.add("reject");
     if (mag != null) {
       const fits = pours(drag, el) || (magOf(drag.item) && drag.act !== "mag" && !el.dataset.item);
       el.classList.add(fits ? "over" : "reject");
@@ -947,40 +1068,28 @@ export function bindInventory(root, getState, action, notify, preview) {
         : !el.classList.contains("locked") &&
           (!el.dataset.item ||
             (area(el.dataset.item) === 1 &&
-              ["take", "case", "bagItem", "pocket", "vault"].includes(drag.act)));
+              ["take", "case", "bagItem", "pocket"].includes(drag.act)));
     el.classList.add(valid ? "over" : "reject");
-  };
-  root.parentElement.ondragover = (e) => {
-    if (drag && !getState().loot?.global) e.preventDefault();
-  };
-  root.parentElement.ondrop = (e) => {
-    if (!drag || getState().loot?.global || e.target.closest("section")) return;
-    e.preventDefault();
-    const source = drag;
-    root.ondragend();
-    action("ground", source);
-  };
-  root.ondrop = (e) => {
-    if (!e.target.closest("section")) return;
-    e.preventDefault();
-    if (!drag) return;
+  }
+  function dropOn(e) {
     const source = drag;
     const el = dropTarget(e, source);
     const box = el && boxUnder(el);
     if (box && (kindOf(el.dataset.item) || (!caseTakes(box, source.item) && !fitting(el)))) {
-      root.ondragend();
+      endDrag();
       return action("intoCase", source, box);
     }
     const wide =
       el?.dataset.cell != null && area(source.item) > 1
         ? wideDrop(el, source, e.clientX, e.clientY)
         : null;
-    root.ondragend();
+    endDrag();
     if (!el || el.classList.contains("locked")) return;
     if (wide && !wide.valid)
       return notify("Not enough free space here");
     const { slot, quick, drop } = el.dataset;
     const cell = wide?.cell ?? el.dataset.cell;
+    if (inVault(el)) return cell === undefined ? undefined : action("vaultIn", source, +cell);
     if (
       slot === "helmet" &&
       source.item === "repair" &&
@@ -1016,7 +1125,6 @@ export function bindInventory(root, getState, action, notify, preview) {
       return action("assignQuick", source, quick);
     if (pours(source, el))
       return action("mergeMag", source, { ...el.dataset });
-    if (el.dataset.vault != null) return source.act === "vault" ? undefined : action("vaultIn", source, +el.dataset.vault);
     if (el.dataset.pocket != null) {
       if (["remove", "gun"].includes(source.act)) return notify("Put it in the backpack first");
       return action("pocketIn", source, +el.dataset.pocket);
@@ -1047,7 +1155,9 @@ export function bindInventory(root, getState, action, notify, preview) {
         return action(source.act, +source.i, undefined, el.dataset.owner);
       if (source.act === "pocket" && slot === items[source.item].slot)
         return action("pocketWear", source, undefined, el.dataset.owner);
-    } else if (cell !== undefined || drop === "loot") {
+    } else if (cell !== undefined || drop === "loot" || el.closest('[data-drop="loot"]')) {
+      // A shelf of the stash has no cells of its own to move things around in.
+      if (cell === undefined && source.act === "take") return;
       return action("drag", source, {
         drop: el.closest("[data-drop]")?.dataset.drop || "bag",
         cell,
@@ -1055,13 +1165,14 @@ export function bindInventory(root, getState, action, notify, preview) {
       });
     }
     notify("Choose a compatible slot");
-  };
+  }
   root.oncontextmenu = (e) => {
     e.preventDefault();
     const b = e.target.closest("[data-item],[data-quick]");
     if (!b) return;
     $("partsMenu")?.remove();
     const source = { ...b.dataset };
+    if (drag) return;
     source.item ??= source.quick;
     const { p, loot } = getState();
     if (kindOf(source.item)) return action("openCase", source.item);

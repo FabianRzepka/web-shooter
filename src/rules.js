@@ -859,8 +859,18 @@ export function fresh() {
   };
 }
 export const capacity = (p) => items[p.worn.pack]?.cells ?? 6;
-export const width = (id) => items[id]?.width || 1;
-export const height = (id) => items[id]?.height || 1;
+// The place of an item in a grid is written down as its id, with "^" in front when
+// the item lies turned by a quarter. Only the layout knows such marks: lists of
+// items, like the backpack, always hold plain ids.
+export const bare = (mark) => (mark?.[0] === "^" ? mark.slice(1) : mark);
+const isTurned = (mark) => mark?.[0] === "^";
+export const width = (mark) => (isTurned(mark) ? items[bare(mark)]?.height : items[mark]?.width) || 1;
+export const height = (mark) => (isTurned(mark) ? items[bare(mark)]?.width : items[mark]?.height) || 1;
+export const canTurn = (id) => width(id) !== height(id);
+export const markOf = (id, turned) => (turned && canTurn(id) ? "^" + id : id);
+export const sameShape = (a, b) => width(a) === width(b) && height(a) === height(b);
+// The way `id` has to lie to take over the place of `mark`.
+export const markLike = (id, mark) => markOf(id, !sameShape(id, mark) && sameShape("^" + id, mark));
 export const area = (id) => width(id) * height(id);
 export const used = (bag) => bag.reduce((sum, id) => sum + area(id), 0);
 // Storage is a grid six cells wide, filled row by row. An item sits at its
@@ -896,12 +906,21 @@ export const packOrder = (list) =>
       height(list[b]) - height(list[a]) ||
       a - b,
   );
+// The first free place for an item as { cell, mark }, turned only when it does not
+// fit the usual way, or null.
+export function placeFor(slots, id) {
+  for (const mark of canTurn(id) ? [id, "^" + id] : [id]) {
+    const cell = slots.findIndex((_, k) => fitsAt(slots, k, mark));
+    if (cell >= 0) return { cell, mark };
+  }
+  return null;
+}
 export function pack(list, count, slots = Array(count).fill(-1), cols = COLUMNS) {
   slots.cols ??= cols;
   for (const i of packOrder(list)) {
-    const cell = slots.findIndex((_, k) => fitsAt(slots, k, list[i]));
-    if (cell < 0) return null;
-    for (const k of footprint(cell, list[i], slots.cols)) slots[k] = i;
+    const place = placeFor(slots, list[i]);
+    if (!place) return null;
+    for (const k of footprint(place.cell, place.mark, slots.cols)) slots[k] = i;
   }
   return slots;
 }
@@ -1107,7 +1126,7 @@ export function combineMags(list, mag = null) {
 }
 // Rounds in every magazine for gun `i` outside of it, the fullest first.
 export const magRounds = (p, i = p.index) =>
-  [...(p.mags ?? []), ...carried(p)]
+  [...(p.mags ?? []), ...atHand(p)]
     .filter((x) => magFits(x, i))
     .flatMap((x) => Array(count(x)).fill(roundsIn(x)))
     .sort((a, b) => b - a);
@@ -1158,11 +1177,14 @@ export function addStack(list, id, limit = Infinity) {
 // Pockets sit under the backpack. Each one holds a single-cell item or a stack.
 export const pocketSlots = (p) => perk(p, "pockets");
 export const pocketFits = (id) => !!items[id] && area(id) === 1 && items[id].gun == null;
-// The safe case takes only small precious things, so it never saves gear.
-const precious = new Set(
-  "goldKey keycard gear cpu coin core tag watch silverCase documents drive".split(" "),
-);
-export const vaultFits = (id) => precious.has(id);
+// The safe case is a grid of its own, two cells wide. It takes everything that fits
+// in its cells. What a kit card lends stays out, because it goes back after the raid.
+export const VAULT_COLUMNS = 2;
+export const vaultList = (p) => limitedCargo(setColumns((p.vault ??= []), VAULT_COLUMNS), p.vaultCells ?? 0);
+export const vaultTakes = (p, id) =>
+  !!items[id] && !isLent(p, id) && !p.lentGear?.includes(items[id].base ?? id) && room(setColumns([id], VAULT_COLUMNS), [], p.vaultCells ?? 0);
+// Where a reload looks for magazines. The safe case is locked away.
+const atHand = (p) => [...p.bag, ...(p.pockets ?? [])];
 // Keys stay in the case after a raid. The rest makes room for the next one.
 export const carried = (p) => [...p.bag, ...(p.pockets ?? []), ...(p.vault ?? [])];
 export function pocketAdd(p, id) {
@@ -1183,7 +1205,7 @@ export function removeUnit(list, i) {
 export function spare(p, i = p.index) {
   return (
     p.reserve[ammoPool(i)] +
-    [...(p.mags ?? []), ...carried(p)].reduce(
+    [...(p.mags ?? []), ...atHand(p)].reduce(
       (n, x) => n + (magFits(x, i) ? roundsIn(x) : 0),
       0,
     )
@@ -1355,14 +1377,15 @@ export function placeQuick(p, list, i, target, outs = [p.bag]) {
   else list.splice(i, 0, id);
   return done;
 }
-// Pick a type for the slot of `target` and fill it with what is at hand.
-export function bindQuick(p, id, target, outs = [p.bag]) {
-  const fresh = !inQuick(p, id);
+// Pick a type for the slot of `target` and fill it with what is at hand. `more`
+// are further lists to take from, like the stash.
+export function bindQuick(p, id, target, outs = [p.bag], more = []) {
   if (!assignQuick(p, id, target, outs)) return false;
-  if (fresh)
-    for (const list of [p.bag, p.pockets ?? []])
-      for (let i; quickRoom(p, id) > 0 && (i = list.findIndex((x) => baseId(x) === id)) >= 0; )
-        transfer(p, list, i);
+  for (const list of [p.bag, p.pockets ?? [], ...more])
+    for (let i; quickRoom(p, id) > 0 && (i = list.findIndex((x) => baseId(x) === id)) >= 0; ) {
+      p[id]++;
+      removeUnit(list, i);
+    }
   return true;
 }
 // Grenades within reach of G: those in their slot, or in the backpack and the
@@ -1383,10 +1406,16 @@ export function takeFrag(p) {
   }
   return true;
 }
+// The quick slot that a type without one takes over when it is picked up: an empty
+// one, the last first, because the player reaches for the first ones most often.
+// Null when all of them are in use.
+export const freeQuick = (p) => p.quickSlots?.findLast((id) => !(p[id] > 0)) ?? null;
+export const canQuick = (p, id) => quickTypes.includes(baseId(id)) && (inQuick(p, id) || !!freeQuick(p));
 export function transfer(p, loot, i) {
   const id = loot[i],
     base = baseId(id);
   if (!items[id]) return false;
+  if (!inQuick(p, base) && canQuick(p, base)) p.quickSlots[p.quickSlots.indexOf(freeQuick(p))] = base;
   if (inQuick(p, base)) {
     // Fill the quick slot up to its limit; the rest goes to the backpack.
     const n = Math.min(count(id), quickRoom(p, base)),

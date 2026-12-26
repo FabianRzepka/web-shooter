@@ -215,8 +215,7 @@ export function gear(p, supply, fragOut = false) {
   const quickItems = p.quickSlots;
   $("bleeding").hidden = !p.bleeding;
   if (p.bleeding) {
-    // Without anything at hand the key of the bandages stays, if they have one.
-    const cure = bleedCure(p) ?? (inQuick(p, "bandage") ? "bandage" : null);
+    const cure = bleedCure(p);
     $("bleeding").textContent = cure
       ? "BLEEDING · [" + (quickItems.indexOf(cure) + quickKey) + "] " + items[cure].name
       : "BLEEDING · [Tab] Bandage";
@@ -293,11 +292,13 @@ export function gear(p, supply, fragOut = false) {
       '><span>3</span>' +
       (knife ? "<i></i>" : icon("fist")) +
       "</div>",
+    // An empty slot shows only its key.
     ...(looseFrags ? [...quickItems, "frag"] : quickItems).map(
       (id, i) =>
-        '<div class="slot' +
+        !((id === "frag" ? p.frag || looseFrags : p[id]) || (id === "frag" && fragOut))
+          ? '<div class="slot vacant"><span>' + (i + quickKey) + "</span></div>"
+          : '<div class="slot' +
         (id === "frag" && fragOut ? " active" : "") +
-        ((id === "frag" ? p.frag || looseFrags : p[id]) ? "" : " spent") +
         '" data-product="' +
         id +
         '"><span>' +

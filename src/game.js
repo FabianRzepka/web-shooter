@@ -104,7 +104,10 @@ import {
   combineAll,
   carried,
   loadPace,
-  vaultFits,
+  canQuick,
+  isLent,
+  used,
+  vaultTakes,
   pocketFits,
   partMags,
   pourable,
@@ -206,6 +209,7 @@ import {
   saveText,
   pocketIn,
   vaultIn,
+  turnItem,
   closeVault,
   pourMag,
   settle,
@@ -3630,7 +3634,8 @@ function bunkerAlarm() {
 // neither loses what lies in it nor brings back a used key.
 function keepVault() {
   if (!account.inRaid) return;
-  account.kit.vault = [...p.vault];
+  const { vault, vaultMarks } = kitOf(p);
+  Object.assign(account.kit, { vault, vaultMarks });
   save();
 }
 function interact() {
@@ -3894,8 +3899,9 @@ function cancelInvTask() {
   invTask = null;
 }
 // The open case of the stash, an item id like "partsCase", and where the player
-// dragged its window.
-let openCase = null,
+// dragged its window. `shelf` is the kind of things that the stash shows, "" for all.
+let shelf = "",
+  openCase = null,
   casePlace = null;
 const anyCaseLeft = () =>
   !prep && Object.entries(cases).some(([kind, { level }]) => ownedOf(account, kind) < caseLimit && progress(account.xp).level >= level);
@@ -3904,7 +3910,7 @@ function placeCase() {
   const el = modal.querySelector(".caseWindow");
   if (!el) return;
   const rail = modal.querySelector(".equipmentRail").getBoundingClientRect(),
-    at = casePlace ?? { x: rail.right - el.offsetWidth, y: rail.top + 44 };
+    at = casePlace ?? { x: 8, y: rail.top + 44 };
   el.style.left = Math.max(8, Math.min(at.x, innerWidth - el.offsetWidth - 8)) + "px";
   el.style.top = Math.max(8, Math.min(at.y, innerHeight - el.offsetHeight - 8)) + "px";
 }
@@ -3932,6 +3938,11 @@ function caseAction(a, i, slot, owner) {
     return true;
   };
   const say = (text) => (notify(text), true);
+  if (a === "shelf") {
+    shelf = shelf === i ? "" : i;
+    modal.querySelector(".lootList").scrollTop = 0;
+    return done();
+  }
   if (a === "openCase") {
     openCase = account.cases[i] ? i : null;
     return done();
@@ -3947,7 +3958,7 @@ function caseAction(a, i, slot, owner) {
   }
   if (a === "take" && kindOf(stash[i])) return caseAction("openCase", stash[i]);
   if (kindOf(i?.item)) {
-    if (a === "drag" && slot.drop === "loot") return false;
+    if (a === "turn" || (a === "drag" && slot.drop === "loot")) return false;
     return say("Cases stay in the stash");
   }
   if (a === "fillCase") {
@@ -3987,7 +3998,7 @@ function caseAction(a, i, slot, owner) {
     if (from === box) return owner == null ? true : inside(slot, "drag", asTake(i), { drop: "loot", cell: owner });
     if (from) {
       if (from[+i.i] !== i.item) return true;
-      if (!shiftItem(from, +i.i, box, owner == null ? undefined : +owner)) return say(items[slot].name + " is full");
+      if (!shiftItem(from, +i.i, box, owner == null ? undefined : +owner, i.turned)) return say(items[slot].name + " is full");
       return done();
     }
     if (!room(box, [i.item], cargoLimit(box))) return say(items[slot].name + " is full");
@@ -4005,7 +4016,7 @@ function caseAction(a, i, slot, owner) {
       id = i.item;
     if (source[+i.i] !== id) return true;
     if (a !== "install") {
-      if (!shiftItem(source, +i.i, target, slot.cell == null ? undefined : +slot.cell)) return say(target === stash ? "Stash full" : "The case is full");
+      if (!shiftItem(source, +i.i, target, slot.cell == null ? undefined : +slot.cell, i.turned)) return say(target === stash ? "Stash full" : "The case is full");
       return done();
     }
     // Fitting a part needs both in one list for a moment.
@@ -4039,6 +4050,7 @@ function renderBag() {
     raid: account.inRaid && raiding,
     rent: { left: rentLeft(account), state: account.inRaid ? "raid" : raiding && !prep ? "menu" : "off" },
     needs: raiding ? needs(account) : {},
+    shelf: loot?.global ? shelf : "",
     cases: loot?.global ? { lists: account.cases, open: openCase, more: anyCaseLeft() } : null,
     spare: loot?.global
       ? spares(account, baseNeeds(account)).reduce((sum, { id }) => sum + sellPrice(id), 0)
@@ -4113,23 +4125,34 @@ function itemAction(a, i, slot, owner) {
     return page.open("vault");
   }
   if (a === "vaultIn") {
-    if (!vaultFits(i.item)) return notify("Only keys, cards, chips and small valuables fit in the case");
-    const cell = Number.isInteger(slot) ? slot : p.vault.length;
-    if (cell >= p.vaultCells) return notify(p.vaultCells ? "The safe case is full" : "Rent the safe case at the computer of the base");
+    if (!p.vaultCells) return notify("Rent the safe case at the computer of the base");
+    if (["gun", "remove"].includes(i.act)) return notify("Put it in the backpack first");
+    if (!vaultTakes(p, i.item))
+      return notify(shortName(i.item) + (isLent(p, i.item) || p.lentGear.includes(items[i.item].base ?? i.item) ? " goes back after the raid, so it stays out of the safe case" : " is too big for the safe case"));
     const put = () => {
-      if (!vaultIn(p, loot?.loot, i, cell)) return notify("The item is not there any more");
+      if (!vaultIn(p, loot?.loot, i, slot ?? undefined)) return notify("No free place for it in the safe case");
       if (loot?.fx) loot.fx.visible = stocked(loot);
       keepVault();
       beep(430, 0.1, 0.05, "triangle", 260);
     };
+    if (i.act === "vault") {
+      put();
+      return renderBag();
+    }
     if (account.inRaid) return startInvTask("Locking the safe case", vaultTime, put, false);
     put();
+    return renderBag();
+  }
+  if (a === "turn") {
+    if (!turnItem(p, loot?.loot, i)) return notify("No room to rotate it here");
+    if (i.act === "vault") keepVault();
+    beep(560, 0.05, 0.03, "triangle", 420);
     return renderBag();
   }
   // Things in the case stay at hand: a click takes them out.
   if (a === "vault") {
     const id = p.vault[i];
-    if (!id) return notify("Drag a key, a card or a small valuable here");
+    if (!id) return notify("Drag anything here that has to survive");
     if (!cargoAction(p, loot, "fast", { act: "vault", i, item: id })) return notify("Inventory full");
     if (loot?.fx) loot.fx.visible = stocked(loot);
     keepVault();
@@ -4146,7 +4169,7 @@ function itemAction(a, i, slot, owner) {
   if (a === "pocket") {
     const id = p.pockets?.[i];
     if (!id) return notify("Drag a small item here");
-    if (inQuick(p, id) && !loot && transfer(p, p.pockets, i)) return renderBag();
+    if (canQuick(p, id) && !loot && transfer(p, p.pockets, i)) return renderBag();
     if (!cargoAction(p, loot, "fast", { act: "pocket", i, item: id })) return notify("Inventory full");
     if (loot?.fx) loot.fx.visible = stocked(loot);
     return renderBag();
@@ -4199,7 +4222,7 @@ function itemAction(a, i, slot, owner) {
     return renderBag();
   }
   if (a === "bindQuick") {
-    if (!bindQuick(p, i, slot, quickOuts())) return notify("No room for what is in this slot");
+    if (!bindQuick(p, i, slot, quickOuts(), loot?.global ? [loot.loot] : [])) return notify("No room for what is in this slot");
     if (loot?.fx) loot.fx.visible = stocked(loot);
     return renderBag();
   }
@@ -4316,8 +4339,8 @@ function itemAction(a, i, slot, owner) {
     if (i < 0) return notify("Drag a rifle or sniper here");
     p.index = i;
   } else if (quickTypes.includes(a)) {
+    if (!p[a]) return notify("Empty quick slot • Drag a supply here");
     if (loot?.global) {
-      if (!p[a]) return notify("No supplies in this slot");
       if (!store(account, a)) return notify("Stash full");
       p[a]--;
     } else return consume(a);
@@ -4327,7 +4350,7 @@ function itemAction(a, i, slot, owner) {
       return notify(
         slot === "pack" ? "Free up pocket space first" : "Inventory full",
       );
-  } else if (a === "bagItem" && inQuick(p, p.bag[i])) {
+  } else if (a === "bagItem" && canQuick(p, p.bag[i])) {
     if (!transfer(p, p.bag, i))
       return notify("Quick slot full · max " + quickMax(p, p.bag[i]));
   } else if (a === "bagItem" && items[p.bag[i]]?.slot) {
@@ -5394,6 +5417,7 @@ modal.onclick = (e) => {
     return modal.querySelector(`[data-issue="${b.dataset.issue}"]`).focus();
   }
   if (mode === "bag" && a === "sort") return inventoryAction(a, b.dataset.dest);
+  if (mode === "bag" && a === "shelf") return inventoryAction(a, b.dataset.i);
   if (mode === "bag" && e.ctrlKey && b.dataset.item)
     return inventoryAction(loot?.global ? "quickMove" : "fast", { ...b.dataset });
   if (mode === "bag" && a === "unloadGun")

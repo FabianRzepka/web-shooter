@@ -172,6 +172,10 @@ The averages follow from the weights and leave out the choice for missions and t
 
 ## Inventory space
 
+Items can lie turned by a quarter. **R** turns the item under the cursor, also during a drag, and the right-click menu has *Rotate*. An item that fits only on its side is put that way. Only the layout knows how an item lies: `p.cells`, `stashCells`, `caseCells` and `vaultMarks` hold its id with `^` in front (`markOf` in [rules.js](../src/rules.js)), and lists of items always hold plain ids. Within one grid an item bigger than one cell never changes places with another one, so nothing jumps away from under the cursor. Between two grids items of the same shape still swap.
+
+An empty quick slot shows only its key and belongs to nobody. A found supply without a slot takes over an empty one, the last first (`freeQuick`). The icons above the stash show one kind of things at a time, moved together (`groupOf` in [cases.js](../src/cases.js)).
+
 Storage is a grid filled row by row: six cells wide for the backpack and containers, nine for the stash (`STASH_COLUMNS`, `setColumns`/`columnsOf`). Grids are drawn as joined squares. Each item has a `width` and `height` in `items` ([rules](../src/rules.js)); stacks and worn variants inherit them. Fit checks use `room()`, which packs largest items first. `layout()` in [profiles](../src/profile.js) repacks in the same order, so a passed check always gets a place.
 
 | Size | Items |
@@ -226,7 +230,7 @@ A kit card lends a whole kit for one raid (`issues` in [issue.js](../src/issue.j
 
 The gun, its parts and everything worn go back after the raid (`keptOf`), wherever the player has put them. The attachments of the borrowed gun are locked (`lentInHand`, `lentAt` in [rules.js](../src/rules.js)), so nothing goes on or off it. An arrow marks it in the inventory and on the weapon slot of the HUD. Supplies, magazines and everything found stay and go to the stash, even past its size. If the player kept the gear, every extraction with a blue card would add 111,000 cr of equipment, and the shop would lose much of its purpose. The way it is, a card takes the risk away but nobody owns a better gun because of it. That is also why the cards need no level.
 
-A card is used when the raid starts, however it ends. A loss or a closed tab costs nothing else. The safe case comes along, and it takes only valuables and keys. The cards are saved in `account.passes`.
+A card is used when the raid starts, however it ends. A loss or a closed tab costs nothing else. The safe case comes along. It takes everything but the borrowed gun and gear (`vaultTakes`). The cards are saved in `account.passes`.
 
 ## Briefing
 
@@ -402,7 +406,7 @@ A flat bonus would have kept the gap between the levels as it was. The growing o
 
 ### Safe case
 
-The case under the pockets (`p.vault`, [vault.js](../src/vault.js)) survives death. It takes only keys, keycards, Microchips, CPUs, Gold tokens, Aurora cores, Operator tags, watches, Silver cases, documents and Hard drives (`vaultFits`). Putting something in takes 5 seconds in a raid, taking it out none, and a key or a card opens its door from the case. After a raid everything stays inside until the player takes it out. The saved profile follows the case during the raid, so closing the tab neither loses nor doubles anything.
+The case under the pockets (`p.vault`, [vault.js](../src/vault.js)) survives death. It is a grid two cells wide and takes everything that fits, except gear borrowed with a kit card (`vaultTakes`). A Graphics card needs level 2, a helmet level 3. Magazines in it do not count for a reload. An older build finds the things it did not allow there in `aside` (`saveText`). Putting something in takes 5 seconds in a raid, taking it out none, and a key or a card opens its door from the case. After a raid everything stays inside until the player takes it out. The saved profile follows the case during the raid, so closing the tab neither loses nor doubles anything.
 
 | Level | Player level | Price | Size |
 |---:|---:|---|---|
@@ -607,5 +611,6 @@ Valuables of a location by the zone, without opponents and the sealed room:
 - **2026-12-25** — Fabian had piles of Microchips, CPUs and Copper wire at level 40 and no Hard drives. A full map holds 5.3 Microchips on average, while story, upgrades and decorations asked for 11 in total. Microchips left the shop and joined the upgrades and two decorations, random swaps with the contacts and three new crates arrived, and finales and weekly missions pay with a crate. Sixteen missions with a crate were too many for Fabian. The Credit rig earns 28,000 instead of 20,000 cr in 8 hours with three cards. The story went by too quickly, so only two of its missions are in progress at once. All numbers are first proposals.
 - **2026-12-26** — The stash was too small for Fabian at level 45. Stash cases arrived, as in Tarkov. Packs still hold nothing in the stash. The levels and prices of the cases are first proposals.
 - **2026-12-26** — The first cases were tabs beside the stash that filled themselves. Fabian found that weak: a case is now an item in the stash with a window of its own, and nothing is sorted for the player, also after a raid. Supply drops got better chances for a gold crate, a key and a card, and the nearest guard waits at the crate.
+- **2026-12-26** — Fabian asked for a safe case that takes anything, turned items, quick slots that look empty when they are, and icons for the kinds of things in the stash. Size is now the only limit of the safe case.
 
-After changing this system, run `node --test test/cases.test.js test/swaps.test.js test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
+After changing this system, run `node --test test/cases.test.js test/turning.test.js test/swaps.test.js test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

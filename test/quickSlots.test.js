@@ -16,7 +16,8 @@ test("Any quick use item takes over a slot and what was there goes to the backpa
   assert.deepEqual(p.quickSlots, ["med", "energyDrink", "bandage", "frag"]);
   assert.deepEqual([p.energyDrink, p.armor], [1, 0]);
   assert.deepEqual(p.bag, ["armor~3"]);
-  // Plates have no slot now, so found ones stay in the backpack.
+  // Plates have no slot now. While every slot is in use, found ones go to the backpack.
+  Object.assign(p, { med: 1, bandage: 1, frag: 1 });
   assert.ok(transfer(p, ["armor"], 0));
   assert.deepEqual([p.armor, p.bag], [0, ["armor~4"]]);
   // The slot fills up to two and is used from its key.
@@ -27,6 +28,28 @@ test("Any quick use item takes over a slot and what was there goes to the backpa
   assert.ok(use(p, "energyDrink"));
   assert.equal(p.energyDrink, 1);
   assert.equal(placeQuick(p, ["watch"], 0, "med"), false);
+});
+
+test("A found supply without a slot takes over an empty one, the last first", () => {
+  const p = fresh();
+  p.med = 1;
+  const loot = ["energyDrink", "antibiotics", "energyDrink", "frag", "surgicalKit"];
+  while (loot.length) assert.ok(transfer(p, loot, 0));
+  assert.deepEqual(p.quickSlots, ["med", "frag", "antibiotics", "energyDrink"]);
+  assert.deepEqual([p.energyDrink, p.antibiotics, p.frag], [2, 1, 1]);
+  assert.deepEqual(p.bag, ["surgicalKit"]);
+  // Used up, the slot is free again and its own type comes back to it.
+  p.frag = 0;
+  assert.ok(transfer(p, ["frag"], 0));
+  assert.deepEqual(p.quickSlots, ["med", "frag", "antibiotics", "energyDrink"]);
+});
+
+test("A choice from the menu can take from the stash", () => {
+  const p = fresh(),
+    stash = ["med~3", "gear"];
+  p.bag = ["med"];
+  assert.ok(bindQuick(p, "med", "frag", [stash, p.bag], [stash]));
+  assert.deepEqual([p.quickSlots[3], p.med, p.bag, stash], ["med", 4, [], ["gear"]]);
 });
 
 test("A slot changes hands even with a full backpack, or nothing moves", () => {
