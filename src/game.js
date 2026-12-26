@@ -3905,14 +3905,17 @@ let shelf = "",
   casePlace = null;
 const anyCaseLeft = () =>
   !prep && Object.entries(cases).some(([kind, { level }]) => ownedOf(account, kind) < caseLimit && progress(account.xp).level >= level);
-// The window of a case covers the equipment, so the backpack and the stash stay free.
+// The window of a case opens right beside the stash. The player can move it away.
 function placeCase() {
   const el = modal.querySelector(".caseWindow");
   if (!el) return;
-  const rail = modal.querySelector(".equipmentRail").getBoundingClientRect(),
-    at = casePlace ?? { x: 8, y: rail.top + 44 };
-  el.style.left = Math.max(8, Math.min(at.x, innerWidth - el.offsetWidth - 8)) + "px";
-  el.style.top = Math.max(8, Math.min(at.y, innerHeight - el.offsetHeight - 8)) + "px";
+  const stash = modal.querySelector(".cargo").getBoundingClientRect(),
+    { width, height } = el.getBoundingClientRect(),
+    at = casePlace ?? { x: stash.left - width - 6, y: stash.top },
+    // The inventory is zoomed on small screens, and so is what CSS calls a pixel.
+    zoom = width / el.offsetWidth;
+  el.style.left = Math.max(8, Math.min(at.x, innerWidth - width - 8)) / zoom + "px";
+  el.style.top = Math.max(8, Math.min(at.y, innerHeight - height - 8)) / zoom + "px";
 }
 modal.addEventListener("pointerdown", (e) => {
   const head = e.target.closest(".caseWindow header");
