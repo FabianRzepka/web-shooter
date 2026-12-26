@@ -16,6 +16,8 @@ try {
     () => window.debugGame && !document.querySelector("#deploy").disabled,
   );
   await page.evaluate(() => {
+    // The raider at the exit has tests of his own.
+    debugGame.camp(false);
     let seed = 1782;
     Math.random = () =>
       (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -216,7 +218,7 @@ try {
       return { before, far, arrive, opened, phase: debugGame.state.cardLock.phase, joined: containers.length - before[3], vault: vault.map((c) => c.loot), mode: debugGame.state.mode };
     });
     console.log("Alarm", sealed, JSON.stringify(run));
-    assert.deepEqual(run.before.slice(0, 3), ["opening", 0, 3]);
+    assert.deepEqual(run.before.slice(0, 3), ["opening", 0, 5]);
     assert.ok(run.far.every((d) => d > 25));
     assert.ok(run.arrive.every((t) => t > 5 && t < 25));
     assert.ok(Math.abs(run.opened - 20) < 1);

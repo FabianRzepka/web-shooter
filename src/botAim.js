@@ -2,16 +2,20 @@
 // the weapon's own spread, and climb that grows through a burst. Angles are
 // one standard deviation in radians.
 const rad = Math.PI / 180;
-export function aimError(raider, engaged, round, gun) {
+export function aimError(raider, engaged, round, gun, role) {
   const settle = Math.exp(-engaged / (raider ? 2 : 2.8));
+  const scoped = role === "marksman";
   const steady = raider ? 0.45 : 0.7,
-    opening = raider ? 1.5 : 2.3;
+    opening = (raider ? 1.5 : 2.3) * (scoped ? 0.6 : 1);
   const climb = round * (gun.auto ? 0.24 : 0.14);
-  return (steady + opening * settle + climb) * rad + gun.spread * 0.55;
+  // The spread of the bolt-action rifle belongs to a shot from the hip.
+  const cone = scoped && gun.bolt ? 0.12 : 0.55;
+  return (steady + opening * settle + climb) * rad + gun.spread * cone;
 }
 // Rifles fire short bursts; raiders hold the trigger a little longer.
-export function burstSize(raider, gun, random = Math.random) {
+export function burstSize(raider, gun, random = Math.random, role) {
   if (!gun.auto) return 1;
+  if (role === "marksman") return random() < 0.4 ? 2 : 1;
   return raider ? 3 + Math.floor(random() * 3) : 2 + Math.floor(random() * 2);
 }
 export function burstPause(raider, sniper, random = Math.random) {

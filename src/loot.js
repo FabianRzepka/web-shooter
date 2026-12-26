@@ -250,8 +250,28 @@ export function rollSupply(type, rng = Math.random) {
     out.push("knife");
   return out;
 }
-// Raiders carry the tags that Hound collects.
+// Raiders carry the tags that Hound collects. The one who waits at the exit
+// always has his.
 export const tagChance = 0.25;
+// Now and then a bot carries something worth a detour, mostly what contacts ask
+// for. The numbers in the pools are weights.
+export const prizeChance = { guard: 0.04, raider: 0.15, camper: 1 };
+export const prizes = {
+  guard: { antibiotics: 3, blood: 3, oil: 3, wire: 3, cpu: 2, weaponParts: 3, lens: 1 },
+  raider: { lens: 3, powerCell: 3, watch: 2, drive: 2, surgicalKit: 2, silverCase: 1 },
+  camper: { drive: 3, watch: 3, silverCase: 2, surgicalKit: 3, documents: 1, militaryCrate: 1 },
+};
+// Half of the time it is one that a mission in progress still needs.
+export const wantedShare = 0.5;
+// `wanted` comes from needs() in missions.js. Returns an item or null.
+export function dropPrize(kind, wanted = {}, rng = Math.random) {
+  if (rng() >= prizeChance[kind]) return null;
+  const pool = prizes[kind],
+    asked = Object.keys(pool).filter((id) => wanted[id] > 0),
+    ids = asked.length && rng() < wantedShare ? asked : Object.keys(pool);
+  let roll = rng() * ids.reduce((sum, id) => sum + pool[id], 0);
+  return ids.find((id) => (roll -= pool[id]) < 0) ?? ids[0];
+}
 // Guards of these locations may carry the card for the sealed room of the
 // bunker. Neither the bunker nor the barracks with the safe is among them, so
 // a card is always found away from what it leads to.
@@ -289,7 +309,7 @@ export function stockPlace({ type, at }, golden, rng = Math.random) {
     drop((id) => items[id].value && !items[id].forBase && rng() < goldZone.missing);
   return list;
 }
-export function patrolKit(index, raider, rng = Math.random) {
+export function patrolKit(index, raider, rng = Math.random, role) {
   const mods = {};
   if (index === 2) {
     if (raider && rng() < 0.12) mods.bolt = "quickBolt";
@@ -298,6 +318,7 @@ export function patrolKit(index, raider, rng = Math.random) {
     mods.optic = roll < 0.5 ? "reflex" : roll < 0.76 ? "greenDot" : "scope";
     if (rng() < 0.36) mods.grip = "grip";
   } else if (rng() < 0.15) mods.grip = "angle";
+  if (role === "marksman" && index !== 2) mods.optic = "scope";
   const carried = [magazines[ammoPool(index)]];
   if (rng() < (raider ? 0.5 : 0.25)) carried.push(pick(rng, treatments));
   // It takes the place of a treatment, as nobody carries more than two things.

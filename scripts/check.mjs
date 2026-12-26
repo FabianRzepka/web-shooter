@@ -997,7 +997,10 @@ try {
     await run(() => JSON.stringify(debugGame.state.account)),
     before,
   );
-  await run(() => debugGame.enter(0));
+  await run(() => {
+    debugGame.enter(0);
+    debugGame.camp(false);
+  });
   for (const id of ["start", "outpost"]) await click("#" + id);
   assert.equal(await run(() => {
     const deploy = document.querySelector("#deploy");

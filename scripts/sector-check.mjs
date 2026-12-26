@@ -55,7 +55,10 @@ try {
   await key("Tab");
   // The first raid enters in the south, the second one in the north.
   const start = spawnPoints[0];
-  await run(() => debugGame.enter(0, 0, null));
+  await run(() => {
+    debugGame.enter(0, 0, null);
+    debugGame.camp(false);
+  });
   for (const id of ["start", "outpost", "deploy"]) await click("#" + id);
   await page.waitForFunction(() => debugGame.state.mode === "play");
   const info = await run(() => {

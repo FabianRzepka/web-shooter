@@ -15,7 +15,10 @@ try {
     () => window.debugGame && !document.querySelector("#deploy").disabled,
   );
   // Older versions always enter at the same point.
-  await page.evaluate(() => debugGame.enter?.(0));
+  await page.evaluate(() => {
+    debugGame.enter?.(0);
+    debugGame.camp?.(false);
+  });
   for (const id of ["start", "outpost", "deploy"])
     await page.locator("#" + id).evaluate((el) => el.click());
   await page.waitForFunction(() => debugGame.state.mode === "play");

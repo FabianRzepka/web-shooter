@@ -1,6 +1,7 @@
 import { navigation } from "./navigation.js";
 import { locations } from "./locations.js";
 import { scavenge, stocked } from "./loot.js";
+import { roles } from "./roles.js";
 import { exits, raidTime, spawnPoints } from "./rules.js";
 
 // Guards stay around their post, so they never leave their location.
@@ -73,6 +74,14 @@ export function resetMind(b) {
     side: b.i % 2 ? 1 : -1,
     flankDelay: 0,
     coverDelay: 0,
+    // Side steps, suppressing for a flanking ally, and a player who sits still.
+    strafeDelay: 0,
+    holding: 0,
+    still: 0,
+    anchor: null,
+    // A noise worth a look, and the time until this bot reacts to it.
+    noise: null,
+    hearDelay: 0,
     goal: null,
     visited: [],
     elapsed: 0,
@@ -112,9 +121,13 @@ export function tactics(
   goals = [],
   gate = () => exits[0],
   steep = null,
+  // Throws a grenade from a bot at a point. False when no throw gets there.
+  lob = () => false,
 ) {
   const nav = navigation(walls, steep);
   const candidates = [player, ...bots];
+  // Nobody throws right after somebody else did.
+  let lobDelay = 0;
   const free = (b, at) =>
     !bots.some(
       (other) =>
@@ -140,7 +153,7 @@ export function tactics(
       if (t.hp <= 0 || !hostile(b, t)) continue;
       if (b.target && b.lock > 0 && b.target !== t) continue;
       const at = location(t);
-      const range = b.alert ? alertSight(b) : b.raider ? 26 : 22;
+      const range = b.alert ? alertSight(b) : b.camp ? 62 : b.raider ? 26 : 22;
       const d = (at.x - q.x) ** 2 + (at.z - q.z) ** 2 + (at.y - q.y) ** 2;
       // A distant, silent opponent behind a patrol is not instantly spotted.
       if (!b.alert && d > 8 * 8) {
@@ -221,22 +234,83 @@ export function tactics(
         if (!travel(b, "cover", p, 15)) break;
         b.cover = p;
         b.peek = peek;
-        b.coverDelay = 5;
+        b.coverDelay = b.role ? 3.5 + 1.5 * roles[b.role].hide : 5;
         return true;
       }
     }
     return false;
   }
-  function flank(b) {
+  // Guards who fight the same opponent nearby. Raiders are on their own.
+  const mates = (b) =>
+    b.raider || b.team
+      ? []
+      : bots.filter(
+          (m) =>
+            m !== b &&
+            m.hp > 0 &&
+            !m.raider &&
+            !m.route &&
+            m.target === b.target &&
+            distance(location(m), location(b)) < 28,
+        );
+  // A short step to the side that keeps the opponent in sight.
+  function strafe(b) {
+    b.strafeDelay = 1.2 + rng() * 1.6;
+    if (rng() >= roles[b.role].strafe) return false;
     const q = location(b),
-      enemy = b.lastSeen;
+      enemy = b.lastSeen,
+      d = distance(enemy, q);
+    if (d < 3) return false;
+    const ux = (enemy.z - q.z) / d,
+      uz = (q.x - enemy.x) / d,
+      first = rng() < 0.5 ? 1 : -1;
+    for (const side of [first, -first])
+      for (const length of [2.8, 1.6]) {
+        const spot = {
+          x: Math.round((q.x + ux * side * length) * 2) / 2,
+          z: Math.round((q.z + uz * side * length) * 2) / 2,
+        };
+        if (
+          nav.open(spot.x, spot.z) &&
+          free(b, spot) &&
+          clear(spot, 1.35, enemy, 1.35 - 0.36 * enemy.duck) &&
+          travel(b, "strafe", spot, 4)
+        )
+          return true;
+      }
+    return false;
+  }
+  // Somebody who stays in one place for long gets a grenade.
+  function flush(b) {
+    if (!(b.frags > 0) || b.still < 7 || lobDelay > 0 || b.wait > 5) return false;
+    const at = b.lastSeen,
+      d = distance(location(b), at);
+    if (d < 9 || d > 21) return false;
+    if (bots.some((m) => m.hp > 0 && !hostile(b, m) && distance(location(m), at) < 8))
+      return false;
+    if (!lob(b, at)) {
+      b.still = 4;
+      return false;
+    }
+    b.frags--;
+    b.still = 0;
+    lobDelay = 25;
+    b.order = "aim";
+    b.path = [];
+    b.pauseTime = 1.2;
+    return true;
+  }
+  function flank(b, wide = false) {
+    const q = location(b),
+      enemy = b.lastSeen,
+      ring = roles[b.role]?.ring;
     const angle = Math.atan2(q.z - enemy.z, q.x - enemy.x);
     const radius = Math.min(
-      b.weaponIndex === 2 ? 21 : 15,
-      Math.max(7, distance(enemy, q) * 0.82),
+      ring?.[1] ?? (b.weaponIndex === 2 ? 21 : 15),
+      Math.max(ring?.[0] ?? 7, distance(enemy, q) * 0.82),
     );
     for (const side of [b.side, -b.side])
-      for (const turn of [0.98, 0.68, 1.32, 1.7]) {
+      for (const turn of wide ? [1.45, 1.85, 1.1, 0.8] : [0.98, 0.68, 1.32, 1.7]) {
         const a = angle + side * turn;
         const spot = {
           x: Math.round(enemy.x + Math.cos(a) * radius),
@@ -248,7 +322,7 @@ export function tactics(
           !clear(spot, 1.35, enemy, 1.35 - 0.36 * enemy.duck)
         )
           continue;
-        if (travel(b, "flank", spot, 30)) {
+        if (travel(b, "flank", spot, wide ? 42 : 30)) {
           b.side = -side;
           b.flankDelay = 5 + rng() * 2;
           return true;
@@ -257,6 +331,8 @@ export function tactics(
     return false;
   }
   function combat(b) {
+    const role = roles[b.role];
+    if (role && flush(b)) return;
     if (b.pressure) {
       b.pressure = false;
       if (
@@ -267,12 +343,21 @@ export function tactics(
       )
         return;
     }
-    if (["flank", "cover", "peek"].includes(b.order) && b.path.length) return;
+    if (["flank", "cover", "peek", "strafe"].includes(b.order) && b.path.length) return;
     if (b.order === "cover") {
       b.order = "hide";
-      b.pauseTime = 0.75 + rng() * 0.8;
+      b.pauseTime = (0.75 + rng() * 0.8) * (role?.hide ?? 1);
       return;
     }
+    // Keep the opponent busy while an ally goes around.
+    if (b.holding > 0 && b.order !== "hide") {
+      b.order = "aim";
+      b.path = [];
+      b.pauseTime = 0.3;
+      return;
+    }
+    if (role && b.visible && b.order === "aim" && b.strafeDelay <= 0 && !b.camp && strafe(b))
+      return;
     if (b.pauseTime > 0) return;
     if (b.order === "hide") {
       const heal = b.carried.findIndex(
@@ -291,11 +376,42 @@ export function tactics(
       b.pauseTime = 1.1;
       return;
     }
+    if (b.order === "strafe") {
+      b.order = "aim";
+      b.pauseTime = 0.4 + rng() * 0.5;
+      return;
+    }
     if (b.order === "search" && b.path.length && !b.visible) return;
-    const flankFirst = b.raider || b.i % 2 === 1 || !b.visible;
-    if (flankFirst && b.flankDelay <= 0 && flank(b)) return;
+    // The camper keeps his nest unless somebody gets close.
+    if (b.camp && distance(location(b), b.lastSeen) > 14) {
+      b.order = "aim";
+      b.pauseTime = 0.6;
+      b.path = [];
+      return;
+    }
+    // Whoever is patient waits for the opponent to show up again.
+    if (role && !b.visible && b.memory > (b.raider ? 8 : 6) - role.patient && b.order === "aim") {
+      b.pauseTime = 0.4;
+      return;
+    }
+    const allies = role ? mates(b) : [];
+    // One guard at a time goes around while the others fire.
+    const busy = allies.some((m) => m.order === "flank" && m.path.length);
+    const around = () => {
+      if (busy || b.flankDelay > 0) return false;
+      const helper = allies
+        .filter((m) => m.order !== "flank" && sees(m, b.target))
+        .sort((m, n) => distance(location(m), b.lastSeen) - distance(location(n), b.lastSeen))[0];
+      if (!flank(b, !!helper)) return false;
+      if (helper) helper.holding = 4.5;
+      return true;
+    };
+    const flankFirst = role
+      ? !role.coverFirst || !b.visible
+      : b.raider || b.i % 2 === 1 || !b.visible;
+    if (flankFirst && around()) return;
     if (b.coverDelay <= 0 && takeCover(b)) return;
-    if (b.flankDelay <= 0 && flank(b)) return;
+    if (around()) return;
     if (!b.visible && distance(location(b), b.lastSeen) > 2) {
       const at = { x: b.lastSeen.x, z: b.lastSeen.z };
       if (travel(b, "search", at)) return;
@@ -304,8 +420,44 @@ export function tactics(
     b.pauseTime = 0.6;
     b.path = [];
   }
-  function patrol(b) {
+  // A look at a noise. Guards do not go far from their post for it.
+  function hear(b, at) {
+    if (!b.role || b.hp <= 0 || b.target || b.route || b.crossing?.length || b.camp) return;
+    if (b.noise || b.hearDelay > 0 || b.order === "exit" || b.order === "extract") return;
+    if (!b.raider && distance(b, at) > 45) return;
+    if (b.role === "careful" && rng() < 0.5) return;
+    const blur = Math.min(9, 2 + 0.12 * distance(location(b), at)),
+      a = rng() * Math.PI * 2;
+    b.noise = { x: at.x + blur * Math.cos(a), z: at.z + blur * Math.sin(a) };
+    // Not everybody at once.
+    b.hearDelay = 0.4 + rng() * 1.6;
+  }
+  function investigate(b) {
+    if (b.noise && b.hearDelay <= 0) {
+      const at = b.noise;
+      b.noise = null;
+      b.hearDelay = 8 + rng() * 6;
+      if (distance(location(b), at) > 4 && travel(b, "investigate", at, 80)) return true;
+    }
+    if (b.order !== "investigate" || b.path.length) return false;
+    b.order = "watch";
+    b.pauseTime = 2 + rng() * 2;
+    return true;
+  }
+  // Low beside a wall, with the eyes on the way to the exit.
+  function camp(b) {
     if (b.path.length || b.pauseTime > 0) return;
+    const q = location(b);
+    if (distance(q, b.camp) > 0.7 && travel(b, "camp", b.camp)) return;
+    b.order = "camp";
+    const { view } = b.camp;
+    b.heading =
+      Math.atan2(q.x - view.x, q.z - view.z) + 0.3 * Math.sin(b.elapsed * 0.45);
+  }
+  function patrol(b) {
+    if (investigate(b) || b.path.length || b.pauseTime > 0) return;
+    // A fight or a noise led this guard away.
+    if (distance(b, location(b)) > 14 && travel(b, "patrol", { x: b.x, z: b.z })) return;
     if (b.order === "patrol") {
       b.order = "watch";
       b.pauseTime = 0.7 + rng() * 1.7;
@@ -336,7 +488,8 @@ export function tactics(
     b.pauseTime = 0.8;
   }
   function roam(b) {
-    if (b.path.length || b.pauseTime > 0) return;
+    if (b.camp) return camp(b);
+    if (investigate(b) || b.path.length || b.pauseTime > 0) return;
     const q = location(b);
     if (b.order === "exit" && distance(q, b.goal) < b.goal.r) {
       b.order = "extract";
@@ -452,13 +605,16 @@ export function tactics(
       return;
     }
     const speed =
-      b.order === "patrol"
+      (roles[b.role]?.pace ?? 1) *
+      (b.order === "patrol"
         ? 1.65
-        : b.order === "peek"
+        : b.order === "peek" || b.order === "strafe"
           ? 2.45
-          : b.raider
-            ? 4.6
-            : 3.85;
+          : b.order === "investigate"
+            ? 2.9
+            : b.raider
+              ? 4.6
+              : 3.85);
     if (!b.visible && b.focusTime <= 0) {
       // Look beyond a nearby corner rather than oscillating between adjacent grid nodes.
       const look = d < 1.25 && b.path[1] ? b.path[1] : next;
@@ -495,8 +651,19 @@ export function tactics(
       "flankDelay",
       "coverDelay",
       "pauseTime",
+      "strafeDelay",
+      "holding",
+      "hearDelay",
     ])
       b[key] -= dt;
+    // How long the opponent has not left the same few metres, as far as this
+    // bot knows.
+    if (b.target && b.lastSeen) {
+      if (!b.anchor || distance(b.anchor, b.lastSeen) > 2.5) {
+        b.anchor = { x: b.lastSeen.x, z: b.lastSeen.z };
+        b.still = 0;
+      } else b.still += dt;
+    } else b.anchor = null;
     if (b.target && (b.target.hp <= 0 || b.memory <= 0)) {
       b.target = null;
       b.visible = b.alert = b.pressure = false;
@@ -523,7 +690,10 @@ export function tactics(
         else patrol(b);
         b.decision = 0.15;
       }
-      b.duckTime = b.order === "hide" ? 0.2 : 0;
+      b.duckTime =
+        b.order === "hide" || (b.camp && !b.path.length && ["camp", "aim"].includes(b.order))
+          ? 0.2
+          : 0;
       follow(b, dt);
     }
     b.aim += ((b.alert ? 0.6 : 0) - b.aim) * (1 - Math.exp(-7 * dt));
@@ -543,5 +713,18 @@ export function tactics(
     }
     return false;
   }
-  return { update, sees, nav, flee };
+  return {
+    update,
+    sees,
+    nav,
+    flee,
+    hear,
+    // Once per step, not per bot.
+    tick(dt) {
+      lobDelay = Math.max(0, lobDelay - dt);
+    },
+    calm() {
+      lobDelay = 0;
+    },
+  };
 }

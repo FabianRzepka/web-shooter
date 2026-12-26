@@ -140,7 +140,7 @@ Handguard modules (Range chip `rangeChip`, Quick chip `quickChip`, Stable chip `
 | Microchip | `gear` | 9,000 | 1 | 9,000 | — |
 | Aurora core | `core` | 40,000 | 1 | 40,000 | — |
 
-These valuables come only from raids. They replace part of the Gold tokens, Microchips and Aurora cores, see `finds`. A raider carries an Operator tag in a quarter of the raids. Hound asks for tags in the story, and one daily and one weekly mission do too (1 and 3 tags).
+These valuables come only from raids. They replace part of the Gold tokens, Microchips and Aurora cores, see `finds`. A raider carries an Operator tag in a quarter of the raids, the one at the exit always. Hound asks for tags in the story, and one daily and one weekly mission do too (1 and 3 tags).
 
 | Item | ID | Value (cr) | Found in |
 |---|---|---:|---|
@@ -159,6 +159,16 @@ These valuables come only from raids. They replace part of the Gold tokens, Micr
 | Surgical kit | `surgicalKit` | 14,000 | medical crates, lockers |
 | Silver case | `silverCase` | 16,000 | field containers, lockers and trunks |
 | Secret documents | `documents` | 20,000 | field containers, lockers and trunks |
+
+Bots now and then carry one more of these (`prizes` and `dropPrize` in [loot.js](../src/loot.js)). In half of these drops it is something a mission in progress still asks for, if the pool has it.
+
+| Bot | Chance | Pool | Average worth of a kill (cr) |
+|---|---:|---|---:|
+| Guard | 4% | Antibiotics, Blood sample, Gun oil, Copper wire, CPU, Weapon parts, Optical lens | 160 |
+| Raider | 15% | Optical lens, Power cell, Old watch, Hard drive, Surgical kit, Silver case | 1,630 |
+| Raider at the exit, in one raid out of four | 100% | Hard drive, Old watch, Silver case, Surgical kit, Secret documents, Military crate | 14,080 |
+
+The averages follow from the weights and leave out the choice for missions and the Operator tag. Microchips and the crates of the contacts never come from bots.
 
 ## Inventory space
 
@@ -490,6 +500,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
 - **2026-12-25** — Fabian asked for Frag grenades, an Energy drink, a rare supply drop, more reinforcements after the safe and the keycard door (five instead of three) and 45-round magazines for the Spark and the Ember. Handguard modules got stronger effects on both sides and a rare drop behind the two locked doors and in the supply drop. The Workshop still makes them. The numbers are first proposals.
+- **2026-12-26** — Fabian asked for a raider who waits at the exit, roles and better movement for the bots, and a rare interesting item from them, for example for missions. Only items that already existed drop. The chances are first proposals.
 - **2026-12-25** — The Frag grenade left the shop (level 4), the Production bench, the crates of the base and the field containers, because it changes fights a lot. It is violet now and lies only in raids, at the chances given under the containers.
 - **2026-12-25** — The neon sign, the motorcycle and the golden operator got a bonus: a fifth offer on the black market, rounds of 2 h 30 min instead of 3 h, and 11,000 / 55,000 cr instead of 10,000 / 50,000 cr for daily and weekly missions. Gold Prestige moved from level 50 to 45 with the same kills, because the last level left too little time to enjoy it. Level 50 keeps the golden operator. Level 4 of the base got a light floor and walls, since it looked almost like level 3.
 - **2026-12-25** — The level of the stash became the level of the base. It asks for rooms and changes the hall, which followed the player level before. The gym and the motorcycle, for a few hours a free part of stash levels 4 and 5, are for sale again with a neon sign and a golden statue, because nothing big was left to buy after level 30.

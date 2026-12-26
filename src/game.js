@@ -60,10 +60,13 @@ import {
   showRespawn,
 } from "./matchHud.js";
 import { aimError, aimHeight, burstPause, burstSize, gauss } from "./botAim.js";
+import { drawCamp, drawRole, focused, focusError, leadOf, roles } from "./roles.js";
+import { campNest } from "./campNest.js";
 import {
   rollSupply,
   stockPlace,
   dropsCard,
+  dropPrize,
   patrolKit,
   supplyTypes,
   beginSearch,
@@ -159,7 +162,9 @@ import {
   fragLeft,
   fragPlace,
   fuse,
+  lobFrag,
   newFrag,
+  planLob,
   newHand,
   newPath,
   reach as blastReach,
@@ -485,18 +490,22 @@ raid.bunker.doors.watch(raidFalls.refresh);
 await loading(80, "Loading operators…");
 const patrolCount = posts.length + rivals;
 const alarmCount = patrolCount + alarmRoutes.length;
+const backupCount = alarmCount + backupPosts.length;
 let safe, puzzle, cardLock;
-// Posts, rivals, the alarm team of the safe and the backup of the bunker.
+// Posts, rivals, the alarm team of the safe, the backup of the bunker and the
+// raider who waits near the exit in some raids.
 const guards = Array.from(
-  { length: alarmCount + backupPosts.length },
+  { length: backupCount + 1 },
   (_, i) => {
     const route = alarmRoutes[i - patrolCount],
       start = backupPosts[i - alarmCount];
-    const raider = i >= posts.length && i < patrolCount;
+    const camper = i === backupCount,
+      raider = camper || (i >= posts.length && i < patrolCount);
     const [x, z] = route?.[0] ?? start ?? posts[i] ?? [0, 0];
     // Close quarters: every second guard of the bunker carries the SMG.
-    const look = locationAt(x, z)?.id === "bunker" && i % 2 ? { gun: 4 } : {};
-    return { ...enemy(scene, i, raider, look), x, z, i, route, raider, start };
+    const look = locationAt(x, z)?.id === "bunker" && i % 2 ? { guns: [4] } : {};
+    if (camper) look.guns = [2];
+    return { ...enemy(scene, i, raider, look), x, z, i, route, raider, start, camper };
   },
 );
 let bots = guards;
@@ -624,6 +633,7 @@ const ai = tactics(
   [],
   () => way,
   tooSteep,
+  botFrag,
 );
 raid.bunker.doors.watch(ai.nav.refresh);
 const teamAI = tactics(
@@ -643,6 +653,15 @@ const raiderAim = {
   height: aimHeight,
   reaction: () => 0.28 + Math.random() * 0.32,
 };
+// The light in the scope of a marksman who aims at the player.
+const glints = Array.from({ length: 4 }, () => {
+  const m = glow(scene, 0, 0, 0, 1, 0xeaf6ff, 0);
+  m.visible = false;
+  return m;
+});
+// What the camper leaves around his nest: casings, a can and a mat.
+const nest = campNest(scene);
+let campDraw = Math.random;
 const flashLight = new T.PointLight(0xffa646, 0, 3.8, 1.7);
 scene.add(flashLight);
 let flashPending = false;
@@ -1040,6 +1059,13 @@ function reset() {
   dropView.hide();
   raid.arrange(start, way, undefined, zoneDraw);
   ai.nav.refresh();
+  ai.calm();
+  const camp = drawCamp(ai.nav, clearSight, way, start, campDraw);
+  nest.visible = !!camp;
+  if (camp) {
+    nest.position.set(camp.x, elevation(camp.x, camp.z), camp.z);
+    nest.rotation.y = Math.atan2(camp.x - camp.view.x, camp.z - camp.view.z);
+  }
   raidFalls.refresh();
   sunlight.refresh();
   p = operator(account);
@@ -1081,7 +1107,13 @@ function reset() {
       [b.x, b.z] = b.start;
       b.route = null;
     }
-    const waiting = b.route || b.start;
+    if (b.camper) {
+      b.camp = camp;
+      if (camp) ({ x: b.x, z: b.z } = camp);
+    }
+    b.role = drawRole(b);
+    b.frags = Number(Math.random() < roles[b.role].frag);
+    const waiting = b.route || b.start || (b.camper && !camp);
     b.root.visible = b.shadow.visible = !waiting;
     b.routeIndex = 1;
     b.root.position.set(b.x, world === raid ? elevation(b.x, b.z) : 0, b.z);
@@ -1110,7 +1142,7 @@ function reset() {
           ? "basicVest"
           : "lightVest";
     if (b.raider) b.worn.pack = "pack";
-    const kit = patrolKit(b.weaponIndex, b.raider);
+    const kit = patrolKit(b.weaponIndex, b.raider, Math.random, b.role);
     b.kit = {
       worn: b.worn,
       mods: { [b.weaponIndex]: kit.mods },
@@ -2064,13 +2096,13 @@ function stepFrags(dt) {
         if (b.hp <= 0 || f.seen?.has(b)) continue;
         if (b.root.position.distanceTo(f.position) > blastReach) continue;
         (f.seen ??= new Set()).add(b);
-        notice(b, playerTarget);
-        if (Math.random() < (b.raider ? 0.85 : 0.6)) ai.flee(b, f.position);
+        if (!f.by) notice(b, playerTarget);
+        if (b !== f.by && Math.random() < (b.raider ? 0.85 : 0.6)) ai.flee(b, f.position);
       }
     if (!done) continue;
     frags.splice(i, 1);
     scene.remove(f.model);
-    explode(f.position);
+    explode(f.position, f.by);
   }
   if (blastAge < 1) {
     blastAge += dt * 1.4;
@@ -2084,7 +2116,35 @@ function stepFrags(dt) {
     dust.material.opacity = 0.62 * (1 - blastAge) ** 1.5;
   }
 }
-function explode(at) {
+// A bot throws at the place where it last saw somebody.
+const lobFrom = new V(),
+  lobTest = newFrag(),
+  lobPath = newPath();
+function botFrag(b, at) {
+  const q = b.root.position;
+  lobFrom.set(q.x, q.y + 1.6, q.z);
+  const to = { x: at.x, y: at.y ?? groundAt(at), z: at.z };
+  const chest = new V(to.x, to.y + 0.7, to.z);
+  // A blast behind the wall would do nothing.
+  const hits = (end) => blastReaches(end.clone().setY(end.y + 0.25), chest);
+  const short = planLob(lobFrom, to, freeWay, hits, 3, lobPath, lobTest);
+  if (short == null) return false;
+  const f = lobFrag(lobFrom, to, short);
+  f.by = b;
+  f.model = fragModel();
+  f.model.position.copy(f.position);
+  // Seen through walls, so that nobody dies to a grenade they missed.
+  f.mark = glow(f.model, 0, 0, 0, 0.9 / f.model.scale.x, 0xff4a2a, 0.95);
+  f.mark.material.depthTest = false;
+  scene.add(f.model);
+  frags.push(f);
+  const way = q.clone().sub(pos),
+    far = way.length();
+  soundEffect("latch", 0.7 / (1 + far * 0.03), right.dot(way.normalize()), 2.4);
+  if (Math.hypot(at.x - pos.x, at.z - pos.z) < 12) message("Grenade! Move", 2);
+  return true;
+}
+function explode(at, by = null) {
   const from = at.clone();
   from.y += 0.25;
   const away = pos.distanceTo(at);
@@ -2105,18 +2165,22 @@ function explode(at) {
   for (const b of bots) {
     if (b.hp <= 0) continue;
     const gap = b.root.position.distanceTo(at);
-    if (!practice && !match && gap < blastNoise) notice(b, playerTarget);
-    if (gap >= blastReach) continue;
+    if (!practice && !match && !by) {
+      if (gap < blastNoise) notice(b, playerTarget);
+      else if (gap < blastNoise * 2) ai.hear(b, at);
+    }
+    // Allies of the thrower take no harm, as with bullets.
+    if (gap >= blastReach || (by && !hostile(by, b))) continue;
     const chest = b.root.position.clone();
     chest.y += 1.05 - 0.3 * b.duck;
     if (!blastReaches(from, chest)) continue;
     const push = chest.clone().sub(from).normalize();
-    damageBot(b, "body", chest, blastPower(gap), push.multiplyScalar(20), 0, 0, null, true);
+    damageBot(b, "body", chest, blastPower(gap), push.multiplyScalar(20), 0, 0, by, true);
   }
   const chest = pos.clone();
   chest.y += 1.05 - 0.3 * stance.crouch;
   if (away < blastReach && !practice && p.hp > 0 && blastReaches(from, chest))
-    hurtPlayer("blast", chest.clone().sub(from).normalize(), 0, null, 0, null, blastPower(away));
+    hurtPlayer("blast", chest.clone().sub(from).normalize(), 0, by, 0, null, blastPower(away));
   if (away < 20) pressure(pin, 0, 1, 1 - away / 20);
 }
 function blastReaches(from, to) {
@@ -2268,12 +2332,13 @@ function attack() {
   actor.fireShot(gun.kick);
   fx.flash = 0.082;
   playShot(p.index, gun.noise, stance.side * 0.065);
-  for (const b of bots)
-    if (
-      b.hp > 0 &&
-      b.root.position.distanceToSquared(pos) < alertRadius(gun) ** 2
-    )
-      notice(b, playerTarget);
+  for (const b of bots) {
+    if (b.hp <= 0) continue;
+    const away = b.root.position.distanceTo(pos);
+    if (away < alertRadius(gun)) notice(b, playerTarget);
+    // Further away they only know the direction and come to look.
+    else if (!match && !practice && away < alertRadius(gun) * 2.2) ai.hear(b, pos);
+  }
 
   // Converge on the reticle plane. Close cover still intercepts the real projectile.
   const range = trace(camera.position, direction).dist;
@@ -2480,12 +2545,11 @@ function hurtPlayer(zone, dir, type, by, distance = 0, at = null, power = null) 
   fatalZone = p.hp <= 0 ? zone : null;
   if (before > 0 && p.hp <= 0 && by)
     stats.killer = {
-      who: by.raider ? "Rival operator" : "Mercenary",
-      gun: arms[by.weaponIndex]?.name ?? "Rifle",
+      who: by.camper ? "Raider at the exit" : by.raider ? "Rival operator" : "Mercenary",
+      gun: power != null ? "Frag grenade" : (arms[by.weaponIndex]?.name ?? "Rifle"),
       zone: { head: "Head", body: "Thorax", legs: "Legs" }[zone] ?? zone,
     };
-  // Only the player throws grenades.
-  if (before > 0 && p.hp <= 0 && power != null)
+  if (before > 0 && p.hp <= 0 && power != null && !by)
     stats.killer = { who: "Your own grenade", gun: "Frag grenade", zone: "Blast" };
   const hue = guarded ? (head ? "#ffd14a" : "#89e3ff") : "#ff6046";
   $("damageArc").style.setProperty("--danger", hue);
@@ -2616,7 +2680,12 @@ function damageBot(
     bot.cache.position.set(x, y, z);
     bot.cache.rotation.y = bot.root.rotation.y;
     bot.cache.visible = true;
-    if (bot.raider && Math.random() < tagChance) bot.carried.push("tag");
+    if (bot.raider && (bot.camper || Math.random() < tagChance)) bot.carried.push("tag");
+    const prize = dropPrize(
+      bot.camper ? "camper" : bot.raider ? "raider" : "guard",
+      needs(account),
+    );
+    if (prize) bot.carried.push(prize);
     if (bot.i < posts.length && dropsCard(locationAt(bot.x, bot.z)?.id, raid.golden))
       bot.carried.push("keycard");
     world.containers.push({
@@ -2673,6 +2742,27 @@ function clearSight(a, h, b, k, tolerance = 0.02) {
   );
 }
 const botShotGain = createBotShotGain();
+// Shows the scopes that are on the player just before they fire.
+function showGlints() {
+  let used = 0;
+  if (!practice && !match && mode !== "dead")
+    for (const b of bots) {
+      if (used === glints.length) break;
+      if (b.hp <= 0 || !b.visible || b.target !== playerTarget || b.wait > 1.4 || !leadOf(b)) continue;
+      const m = glints[used++],
+        q = b.root.position,
+        far = q.distanceTo(pos);
+      m.position.set(
+        q.x - Math.sin(b.root.rotation.y) * 0.5,
+        q.y + 1.5 - 0.42 * b.duck,
+        q.z - Math.cos(b.root.rotation.y) * 0.5,
+      );
+      m.scale.setScalar(0.5 + far * 0.025);
+      m.material.opacity = 0.75 + 0.25 * Math.sin(time * 17 + b.i);
+      m.visible = true;
+    }
+  for (; used < glints.length; used++) glints[used].visible = false;
+}
 function botStep(b, dt) {
   botEffects(b, dt);
   if (practice) {
@@ -2694,13 +2784,25 @@ function botStep(b, dt) {
   if (b.escaped) return;
   if (rushing) rushSafe(b, dt);
   const q = b.root.position;
+  // Fire at the place where the opponent went out of sight, while an ally goes
+  // around. The rounds hit what stands there, not whoever hides behind it.
+  const blind =
+    !target && b.role && b.holding > 0 && b.target && b.focusTime > -2.5 ? b.lastSeen : null;
   const focus =
-    target?.root.position ?? (b.target && b.focusTime > 0 ? b.lastSeen : null);
+    target?.root.position ?? blind ?? (b.target && b.focusTime > 0 ? b.lastSeen : null);
   if (focus && (focus.x - q.x) ** 2 + (focus.z - q.z) ** 2 > 0.09)
     b.heading = Math.atan2(q.x - focus.x, q.z - focus.z);
   b.root.rotation.y = turnToward(b, dt, !!focus);
-  if (target) {
-    const dir = botDirection.subVectors(target.root.position, q);
+  const mark = target?.root.position ?? blind;
+  if (mark) {
+    // The scope shows itself before the first shot.
+    if (target?.player && !b.engaged && leadOf(b)) {
+      b.wait = Math.max(b.wait, leadOf(b));
+      const way = q.clone().sub(pos),
+        far = way.length();
+      soundEffect("latch", 0.5 / (1 + far * 0.03), right.dot(way.normalize()), 1.25);
+    }
+    const dir = botDirection.subVectors(mark, q);
     const dist = dir.length();
     b.engaged += dt;
     b.wait -= dt;
@@ -2708,12 +2810,15 @@ function botStep(b, dt) {
       b.wait <= 0 &&
       dist > 0.3 &&
       Math.abs(angle(Math.atan2(-dir.x, -dir.z) - b.root.rotation.y)) < 0.13 &&
-      mind.sees(b, target)
+      (target ? mind.sees(b, target) : clearSight(q, 1.35, blind, 1.35, dist * 0.3))
     ) {
       const sniper = b.weaponIndex === 2,
         gun = arms[b.weaponIndex];
       // Fire in bursts at the weapon's rate, then pause.
-      if (!b.round) b.burstLength = skill.burst(b.raider, gun);
+      if (!b.round) {
+        b.burstLength = skill.burst(b.raider, gun, Math.random, b.role);
+        b.sharp = focused(b);
+      }
       const round = b.round ?? 0;
       b.round = round + 1;
       if (b.round < b.burstLength) b.wait = gun.delay;
@@ -2740,19 +2845,21 @@ function botStep(b, dt) {
       // Aim at the chest (raiders sometimes the head) with a human-like
       // error: it settles over the fight, grows in a burst and when hit.
       const from = q.clone().add(new V(0, 1.35 - 0.36 * b.duck, 0));
-      const aimAt = target.root.position
-        .clone()
+      const aimAt = new V()
+        .copy(mark)
         .add(
           new V(
             0,
-            skill.height(b.raider, sniper) - 0.36 * (target.duck ?? 0),
+            skill.height(b.raider, sniper) - 0.36 * ((target ?? blind).duck ?? 0),
             0,
           ),
         );
       const line = aimAt.sub(from);
       const reach = line.length();
       const error =
-        skill.error(b.raider, b.engaged, round, gun) * (1 + 1.5 * b.stagger);
+        skill.error(b.raider, b.engaged, round, gun, b.role) *
+        (1 + 1.5 * b.stagger) *
+        (b.sharp && target ? focusError : 1);
       const side = new V(-line.z, 0, line.x).normalize();
       const endpoint = from
         .clone()
@@ -3016,6 +3123,8 @@ function step(dt) {
   shotQueued = Math.max(0, shotQueued - dt);
   updateShots(dt);
   stepFrags(dt);
+  ai.tick(dt);
+  showGlints();
   falls.step(dt);
   for (const b of bots) {
     const { x, z } = b.root.position;
@@ -3390,6 +3499,8 @@ const btn = (a, t, primary = false) =>
   "</button>";
 const row = (a, b) =>
   '<div class="row"><span>' + a + "</span><span>" + b + "</span></div>";
+// How far the alarms of the safe and the sealed room draw raiders.
+const alarmNoise = 110;
 function tacticalMap() {
   state("tactical");
   modal.innerHTML =
@@ -3428,6 +3539,7 @@ function bunkerAlarm() {
       Math.hypot(b.x - reader.x, b.z - reader.z) < 40
     )
       notice(b, playerTarget);
+    else if (b.root.position.distanceTo(pos) < alarmNoise) ai.hear(b, reader);
   }
   beep(900, 0.3, 0.07, "square", 900);
   message("Alarm • Backup inbound", 3);
@@ -3505,7 +3617,7 @@ function adjustKey(action) {
       if (b.route && !b.start) {
         b.root.visible = b.shadow.visible = b.alert = true;
         b.hp = 100;
-      }
+      } else if (b.root.position.distanceTo(pos) < alarmNoise) ai.hear(b, safe);
     raid.vault.lamp.material.color.setHex(0xff5533);
     play();
     beep(830, 0.64, 0.09, "sawtooth", 390);
@@ -5233,6 +5345,16 @@ if (__DEV__)
     airdrop() {
       airdrop = { phase: "waiting", at: Infinity, spot: null, fall: 0 };
       return () => airdrop;
+    },
+    // Send the raider to the exit in the next raids, or never, for tests.
+    camp(on) {
+      let first = true;
+      // Only the first draw decides whether he comes. The rest pick a nest.
+      campDraw = () => {
+        const roll = first ? (on ? 0 : 0.999) : Math.random();
+        first = !on || !first;
+        return roll;
+      };
     },
     // Fix the insertion of the next raids, for tests. `zone` is the id of the
     // gold zone or null for none, and undefined draws it as usual.

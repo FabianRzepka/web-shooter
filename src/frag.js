@@ -46,6 +46,37 @@ export function throwFrag(from, direction, push = null, frag = newFrag(), near =
   frag.spare = frag.bounce = 0;
   return frag;
 }
+// A bot aims at a place instead of along a view, high enough to pass over low
+// cover. `short` is the share of the way left for bounces. Its fuse is longer,
+// so that the player can run.
+export const botFuse = 3.1;
+export function lobFrag(from, to, short = 0, frag = newFrag()) {
+  const dx = to.x - from.x,
+    dz = to.z - from.z,
+    time = 1.15 + 0.03 * Math.hypot(dx, dz),
+    pace = (1 - short) / time;
+  frag.position.copy(from);
+  frag.before.copy(from);
+  frag.velocity.set(dx * pace, (to.y - from.y) / time + (gravity * time) / 2, dz * pace);
+  frag.beats = Math.round(botFuse / beat);
+  frag.spare = frag.bounce = 0;
+  return frag;
+}
+// The best of a few throws, by the place where it goes off. Null when none ends
+// within `miss` metres and `hits(end)`. `path` and `sketch` are only scratch.
+export function planLob(from, to, free, hits = () => true, miss = 3, path = newPath(), sketch = newFrag()) {
+  let best = miss,
+    found = null;
+  for (const short of [0, 0.12, 0.24, 0.36, 0.48]) {
+    const { end } = tracePath(path, lobFrag(from, to, short, sketch), free);
+    const gap = Math.hypot(end.x - to.x, end.z - to.z);
+    if (gap < best && hits(end)) {
+      best = gap;
+      found = short;
+    }
+  }
+  return found;
+}
 export const fragLeft = (frag) => frag.beats * beat - frag.spare;
 const axes = ["x", "z", "y"];
 const axis = new Vector3();

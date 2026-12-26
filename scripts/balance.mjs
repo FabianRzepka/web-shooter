@@ -8,7 +8,7 @@ import {
   spreadRadius,
   sampleDisk,
 } from "../src/movement.js";
-import { core, fuse, power as fragPower, reach, spans } from "../src/frag.js";
+import { botFuse, core, fuse, power as fragPower, reach, spans } from "../src/frag.js";
 import { testKits } from "../src/targets.js";
 import {
   aimError,
@@ -17,6 +17,7 @@ import {
   burstSize,
   gauss,
 } from "../src/botAim.js";
+import { drawRole, focused, focusError, glintLead } from "../src/roles.js";
 
 const line = console.log;
 function table(header, rows) {
@@ -103,10 +104,10 @@ line(
   "The Extended mag holds 45 rounds for Spark and Ember. While it is in the gun, reloads take 20% longer and aiming is 10% slower. A reload takes the magazine with the most rounds.\n",
 );
 line(
-  `A frag grenade is drawn first. Holding the fire button draws the arm back for ${spans.pull} s and letting go throws after ${spans.swing} s, also when the click was short. It explodes ${fuse} s after it leaves the hand and never in the hand. The far throw reaches about 19 m on flat ground with a level view, the near one from below about 9 m. The dotted arc runs the same simulation as the throw and includes half of the thrower's own speed. It deals ${fragPower} damage within ${core} m and loses strength evenly up to ${reach} m. A vest with a plate takes 40% of it and loses half a plate, or a whole one from 60 damage. The thrower is hurt too. Bots run from it but never throw one, and it does not count for weapon skins.\n`,
+  `A frag grenade is drawn first. Holding the fire button draws the arm back for ${spans.pull} s and letting go throws after ${spans.swing} s, also when the click was short. It explodes ${fuse} s after it leaves the hand and never in the hand. The far throw reaches about 19 m on flat ground with a level view, the near one from below about 9 m. The dotted arc runs the same simulation as the throw and includes half of the thrower's own speed. It deals ${fragPower} damage within ${core} m and loses strength evenly up to ${reach} m. A vest with a plate takes 40% of it and loses half a plate, or a whole one from 60 damage. The thrower is hurt too. It does not count for weapon skins. Bots run from it. Some carry one and throw it at a player who stays within 2.5 m for seven seconds, 9 to 21 m away and with none of their allies near. Theirs explodes ${botFuse} s after the throw, has a red light that is seen through walls, comes with a message and is not in their loot. At least 25 s pass between two of them.\n`,
 );
 line(
-  "Guards on alert look for the player up to 50 m away, and those with an SRR-200 up to 90 m. Calm ones notice at 22 m and raiders at 26 m.\n",
+  `Guards on alert look for the player up to 50 m away, and those with an SRR-200 up to 90 m. Calm ones notice at 22 m and raiders at 26 m. Shots draw everybody within the alert radius into the fight, and those within 2.2 times that distance may come to look.\n\nEvery raid bot draws a role (\`roles\` in [roles.js](../src/roles.js)): careful, assault or marksman. The role changes distance, cover, side steps and pace, not health or damage. Now and then a burst has only ${focusError * 100}% of the aim error: 8–10% of them, 25% for marksmen and eight points more for raiders. The scope of a marksman flashes for at least ${glintLead.marksman} s before the first shot at the player, and that of the raider at the exit for ${glintLead.camper} s. TDM fighters have no roles.\n`,
 );
 line(
   "A plate stops two ordinary torso hits. Each still deals 30% blunt damage without bleeding and costs three percentage points of vest condition. SRR-200 destroys all plates and deals 64 damage through one or 63 through two or three. Only a K-3 helmet above 50% condition lets a 100 HP target survive an SRR-200 headshot.\n",
@@ -156,7 +157,7 @@ const range = 15;
 // One shot from a bot with Spark: aim error, burst climb and real hitboxes.
 function botShot(bot, t) {
   const gun = arms[0];
-  const error = aimError(bot.raider, t - bot.start, bot.round, gun);
+  const error = aimError(bot.raider, t - bot.start, bot.round, gun, bot.role) * (bot.sharp ? focusError : 1);
   const y = aimHeight(bot.raider, false, random);
   const dx = Math.tan(error * gauss(random)) * range,
     dy = y + Math.tan(error * gauss(random)) * range;
@@ -169,6 +170,7 @@ function botTrial(n, kit, raider) {
   const p = target(kit);
   const bots = Array.from({ length: n }, () => ({
     raider,
+    role: drawRole({ weaponIndex: 0 }, random),
     start: 0,
     round: 0,
     length: 0,
@@ -178,7 +180,10 @@ function botTrial(n, kit, raider) {
   while (p.hp > 0) {
     const bot = bots.reduce((a, b) => (b.next < a.next ? b : a));
     t = bot.next;
-    if (!bot.round) bot.length = burstSize(raider, arms[0], random);
+    if (!bot.round) {
+      bot.length = burstSize(raider, arms[0], random, bot.role);
+      bot.sharp = focused(bot, random);
+    }
     const zone = botShot(bot, t);
     bot.round++;
     if (bot.round < bot.length) bot.next += arms[0].delay;
@@ -204,7 +209,7 @@ line(
 );
 line("## Raid bot fire\n");
 line(
-  "Median seconds until player death from combat start over 4,000 simulated trials per setup. Bots fire Spark bursts from 15 m. Aim error decreases over the encounter and increases through each burst. The simulation uses game hit zones and player weapon damage against a stationary target without cover, healing or return fire.\n",
+  "Median seconds until player death from combat start over 4,000 simulated trials per setup. Bots fire Spark bursts from 15 m. Aim error decreases over the encounter and increases through each burst. Roles are drawn as in a raid. The simulation uses game hit zones and player weapon damage against a stationary target without cover, healing or return fire.\n",
 );
 table(
   ["Bots", "Unarmored", "Tier 1", "Tier 2", "Tier 3"],

@@ -19,6 +19,8 @@ try {
     () => window.debugGame && !document.querySelector("#deploy").disabled,
   );
   await page.evaluate(() => {
+    // The raider at the exit has tests of his own.
+    debugGame.camp(false);
     let seed = 1782;
     Math.random = () =>
       (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;

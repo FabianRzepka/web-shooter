@@ -30,9 +30,11 @@ Handguard modules fit every gun except Kite. Range chip gives +20% range (+10% o
 
 The Extended mag holds 45 rounds for Spark and Ember. While it is in the gun, reloads take 20% longer and aiming is 10% slower. A reload takes the magazine with the most rounds.
 
-A frag grenade is drawn first. Holding the fire button draws the arm back for 0.42 s and letting go throws after 0.14 s, also when the click was short. It explodes 2.6 s after it leaves the hand and never in the hand. The far throw reaches about 19 m on flat ground with a level view, the near one from below about 9 m. The dotted arc runs the same simulation as the throw and includes half of the thrower's own speed. It deals 130 damage within 1.5 m and loses strength evenly up to 7 m. A vest with a plate takes 40% of it and loses half a plate, or a whole one from 60 damage. The thrower is hurt too. Bots run from it but never throw one, and it does not count for weapon skins.
+A frag grenade is drawn first. Holding the fire button draws the arm back for 0.42 s and letting go throws after 0.14 s, also when the click was short. It explodes 2.6 s after it leaves the hand and never in the hand. The far throw reaches about 19 m on flat ground with a level view, the near one from below about 9 m. The dotted arc runs the same simulation as the throw and includes half of the thrower's own speed. It deals 130 damage within 1.5 m and loses strength evenly up to 7 m. A vest with a plate takes 40% of it and loses half a plate, or a whole one from 60 damage. The thrower is hurt too. It does not count for weapon skins. Bots run from it. Some carry one and throw it at a player who stays within 2.5 m for seven seconds, 9 to 21 m away and with none of their allies near. Theirs explodes 3.1 s after the throw, has a red light that is seen through walls, comes with a message and is not in their loot. At least 25 s pass between two of them.
 
-Guards on alert look for the player up to 50 m away, and those with an SRR-200 up to 90 m. Calm ones notice at 22 m and raiders at 26 m.
+Guards on alert look for the player up to 50 m away, and those with an SRR-200 up to 90 m. Calm ones notice at 22 m and raiders at 26 m. Shots draw everybody within the alert radius into the fight, and those within 2.2 times that distance may come to look.
+
+Every raid bot draws a role (`roles` in [roles.js](../src/roles.js)): careful, assault or marksman. The role changes distance, cover, side steps and pace, not health or damage. Now and then a burst has only 60% of the aim error: 8–10% of them, 25% for marksmen and eight points more for raiders. The scope of a marksman flashes for at least 0.9 s before the first shot at the player, and that of the raider at the exit for 1.4 s. TDM fighters have no roles.
 
 A plate stops two ordinary torso hits. Each still deals 30% blunt damage without bleeding and costs three percentage points of vest condition. SRR-200 destroys all plates and deals 64 damage through one or 63 through two or three. Only a K-3 helmet above 50% condition lets a 100 HP target survive an SRR-200 headshot.
 
@@ -117,14 +119,14 @@ Through 35 m Spark needs 4, 5 and 6 head hits against K-1, K-2 and K-3. Ember ne
 
 ## Raid bot fire
 
-Median seconds until player death from combat start over 4,000 simulated trials per setup. Bots fire Spark bursts from 15 m. Aim error decreases over the encounter and increases through each burst. The simulation uses game hit zones and player weapon damage against a stationary target without cover, healing or return fire.
+Median seconds until player death from combat start over 4,000 simulated trials per setup. Bots fire Spark bursts from 15 m. Aim error decreases over the encounter and increases through each burst. Roles are drawn as in a raid. The simulation uses game hit zones and player weapon damage against a stationary target without cover, healing or return fire.
 
 | Bots | Unarmored | Tier 1 | Tier 2 | Tier 3 |
 | --- | --- | --- | --- | --- |
-| 1 guard | 9.13 | 10.61 | 12.36 | 14.03 |
-| 3 guards | 4.39 | 5.27 | 5.88 | 6.68 |
-| 1 raider | 4.73 | 5.57 | 6.59 | 7.50 |
-| 3 raiders | 2.07 | 2.61 | 2.87 | 3.47 |
+| 1 guard | 8.80 | 10.24 | 12.05 | 13.73 |
+| 3 guards | 4.22 | 4.91 | 5.60 | 6.32 |
+| 1 raider | 4.57 | 5.25 | 6.35 | 7.21 |
+| 3 raiders | 1.86 | 2.43 | 2.76 | 3.13 |
 
 ## Spray control
 
@@ -132,15 +134,15 @@ Torso hit rate in a standing, aimed 15-shot spray. Average and skilled scenarios
 
 | Weapon | Loadout | 25 m average | 25 m skilled | 50 m average | 50 m skilled |
 | --- | --- | --- | --- | --- | --- |
-| Spark AR | Stock | 52% | 70% | 26% | 34% |
-| Spark AR | Mid (red dot, angled grip, brake, skeleton stock) | 60% | 80% | 31% | 42% |
-| Spark AR | Full (green dot, vertical grip, brake, tactical stock) | 70% | 86% | 37% | 46% |
-| Ember K7 | Stock | 39% | 55% | 18% | 25% |
-| Ember K7 | Mid (red dot, angled grip, brake, skeleton stock) | 45% | 65% | 23% | 30% |
-| Ember K7 | Full (green dot, vertical grip, brake, tactical stock) | 55% | 70% | 27% | 33% |
+| Spark AR | Stock | 52% | 70% | 26% | 35% |
+| Spark AR | Mid (red dot, angled grip, brake, skeleton stock) | 60% | 81% | 30% | 41% |
+| Spark AR | Full (green dot, vertical grip, brake, tactical stock) | 70% | 86% | 37% | 45% |
+| Ember K7 | Stock | 39% | 55% | 19% | 25% |
+| Ember K7 | Mid (red dot, angled grip, brake, skeleton stock) | 46% | 65% | 22% | 30% |
+| Ember K7 | Full (green dot, vertical grip, brake, tactical stock) | 54% | 70% | 27% | 34% |
 | Honey Badger | Stock | 32% | 45% | 15% | 20% |
-| Honey Badger | Mid (red dot, angled grip, brake, skeleton stock) | 39% | 55% | 18% | 24% |
-| Honey Badger | Full (green dot, vertical grip, brake, tactical stock) | 45% | 59% | 22% | 28% |
+| Honey Badger | Mid (red dot, angled grip, brake, skeleton stock) | 38% | 55% | 18% | 25% |
+| Honey Badger | Full (green dot, vertical grip, brake, tactical stock) | 46% | 59% | 22% | 28% |
 
 ## Three-shot bursts
 
@@ -148,13 +150,13 @@ Torso hit rate for a skilled shooter firing three-shot bursts and pausing until 
 
 | Weapon | Loadout | 30 m | 50 m | 70 m |
 | --- | --- | --- | --- | --- |
-| Spark AR | Stock | 85% | 48% | 27% |
-| Spark AR | Mid (red dot, angled grip, brake, skeleton stock) | 97% | 65% | 37% |
-| Spark AR | Full (green dot, vertical grip, brake, tactical stock) | 99% | 76% | 45% |
-| Ember K7 | Stock | 58% | 31% | 17% |
-| Ember K7 | Mid (red dot, angled grip, brake, skeleton stock) | 74% | 40% | 21% |
-| Ember K7 | Full (green dot, vertical grip, brake, tactical stock) | 83% | 46% | 26% |
-| Honey Badger | Stock | 47% | 23% | 13% |
+| Spark AR | Stock | 85% | 49% | 28% |
+| Spark AR | Mid (red dot, angled grip, brake, skeleton stock) | 97% | 65% | 36% |
+| Spark AR | Full (green dot, vertical grip, brake, tactical stock) | 99% | 76% | 46% |
+| Ember K7 | Stock | 58% | 30% | 17% |
+| Ember K7 | Mid (red dot, angled grip, brake, skeleton stock) | 73% | 39% | 22% |
+| Ember K7 | Full (green dot, vertical grip, brake, tactical stock) | 83% | 47% | 26% |
+| Honey Badger | Stock | 47% | 23% | 12% |
 | Honey Badger | Mid (red dot, angled grip, brake, skeleton stock) | 62% | 31% | 17% |
-| Honey Badger | Full (green dot, vertical grip, brake, tactical stock) | 70% | 36% | 20% |
+| Honey Badger | Full (green dot, vertical grip, brake, tactical stock) | 70% | 36% | 19% |
 
