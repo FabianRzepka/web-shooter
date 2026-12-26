@@ -9354,6 +9354,13 @@ input:focus-visible {
 .base.training > :not(.gymSet) {
   visibility: hidden;
 }
+/* The labels make way for the drone that leaves. */
+.base.flying .bsLabel:not(:hover, :focus-visible) {
+  opacity: 0;
+}
+.base .bsLabel {
+  transition: opacity 0.25s;
+}
 .gymSet {
   position: absolute;
   inset: 0;

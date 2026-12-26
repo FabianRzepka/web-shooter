@@ -4552,6 +4552,12 @@ const levelSounds = {
   tick: (share) => beep(420 + 520 * share, 0.04, 0.018, "triangle", 520 + 620 * share),
   pass: () => beep(740, 0.28, 0.05, "triangle", 1480),
   hit: () => beep(120, 0.4, 0.2, "sine", 38),
+  // The drone in the base: the rotors spin up, then the sound leaves with it.
+  rotors() {
+    beep(48, 0.9, 0.03, "sawtooth", 150);
+    setTimeout(() => beep(150, 1.3, 0.04, "sawtooth", 205), 600);
+    setTimeout(() => beep(205, 1.6, 0.035, "sawtooth", 120), 1600);
+  },
   // A repetition in the gym: the plates clank, and the tone climbs through the set.
   rep(share) {
     beep(190, 0.09, 0.05, "square", 90);

@@ -785,8 +785,98 @@ const padLight = {
   loaded: [0xffd34a, 18],
   flying: [0x86e8d2, 5],
 };
+// The drone itself around its own middle: `body` gets baked, `shine` glows.
+function droneParts(body, shine, color) {
+  slab(body, 0xd2d8d4, 0, 0, 0, 0, 0.5, 0.2, 0.72);
+  slab(body, 0x2a3336, 0, 0, 0.13, -0.04, 0.36, 0.09, 0.46);
+  slab(body, 0xc9682c, 0, 0, 0.02, 0.3, 0.52, 0.08, 0.1);
+  slab(body, 0x15191a, 0, 0, -0.04, 0.4, 0.2, 0.14, 0.12);
+  bright(shine, color, 1.6, 0, -0.04, 0.465, 0.1, 0.07, 0.01);
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      rod(body, 0x59666a, [x * 0.2, 0.04, z * 0.24], [x * 0.66, 0.1, z * 0.6], 0.035);
+      cyl(body, 0x20282a, x * 0.66, 0.13, z * 0.6, 0.07, 0.08, 0.16, 12);
+      cyl(body, 0x8a979b, x * 0.66, 0.225, z * 0.6, 0.35, 0.35, 0.012, 24);
+      cyl(body, 0x20282a, x * 0.66, 0.235, z * 0.6, 0.06, 0.06, 0.02, 10);
+      bright(shine, color, 1.8, x * 0.66, 0.03, z * 0.6, 0.07, 0.04, 0.07);
+    }
+  for (const x of [-0.27, 0.27]) {
+    slab(body, 0x59666a, 0, x, -0.38, 0, 0.04, 0.04, 0.8);
+    for (const z of [-0.22, 0.22]) slab(body, 0x59666a, 0, x, -0.22, z, 0.035, 0.32, 0.035);
+  }
+}
+const padAt = [4, -0.1, 8.8];
+// The drone on its way out, seconds after the start: the rotors spin up, it rises
+// and turns, then it tips forward and leaves over the rooms.
+const away = new T.Vector3(3.5, 6.5, -12).normalize();
+function flightPose(t) {
+  const smooth = (from, to) => {
+    const x = Math.min(1, Math.max(0, (t - from) / (to - from)));
+    return x * x * (3 - 2 * x);
+  };
+  const up = smooth(0.6, 1.7),
+    gone = Math.max(0, t - 1.6),
+    shiver = t < 0.8 ? Math.sin(t * 70) * 0.008 * smooth(0, 0.5) : 0;
+  return {
+    at: new T.Vector3(...padAt)
+      .add(new T.Vector3(shiver, 0.62 + up * 1.5 + Math.sin(t * 5) * 0.04 * up, 0))
+      .addScaledVector(away, 3.4 * gone * gone),
+    turn: 0.35 + (Math.atan2(away.x, away.z) - 0.35) * smooth(0.9, 1.9),
+    tilt: 0.42 * smooth(1.4, 2.1),
+    spin: 40 * Math.min(t, 0.7) * Math.min(t, 0.7) + 56 * Math.max(0, t - 0.7),
+    // Dust that the air drives over the floor.
+    dust: Math.min(1, Math.max(0, (t - 0.45) / 1.1)),
+  };
+}
+function flyingDrone(root) {
+  const node = group(root),
+    solid = group(node),
+    shine = group(node),
+    [color] = padLight.flying;
+  node.rotation.order = "YXZ";
+  droneParts(solid, shine, color);
+  bake(solid, 200);
+  const blades = [];
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      const blade = slab(node, 0x20282a, 0, x * 0.66, 0.24, z * 0.6, 0.68, 0.012, 0.06);
+      blades.push([blade, x * z]);
+    }
+  const strobe = bright(node, 0xffffff, 3, 0, 0.19, -0.2, 0.07, 0.05, 0.07);
+  const puffs = Array.from({ length: 14 }, () => {
+    const puff = new T.Mesh(
+      new T.IcosahedronGeometry(0.2, 1),
+      new T.MeshBasicMaterial({ color: 0x8fa39f, transparent: true, depthWrite: false }),
+    );
+    root.add(puff);
+    return puff;
+  });
+  const show = (on) => {
+    node.visible = on;
+    for (const puff of puffs) puff.visible = on;
+  };
+  show(false);
+  return {
+    node,
+    show,
+    pose(t) {
+      const { at, turn, tilt, spin, dust } = flightPose(t);
+      node.position.copy(at);
+      node.rotation.set(tilt, turn, 0);
+      for (const [blade, way] of blades) blade.rotation.y = spin * way;
+      strobe.visible = t % 0.5 < 0.1;
+      puffs.forEach((puff, i) => {
+        const a = (i / puffs.length) * Math.PI * 2 + (i % 3) * 0.2,
+          far = 1.1 + dust * (1.1 + (i % 4) * 0.25);
+        puff.position.set(padAt[0] + Math.cos(a) * far, 0.02 + dust * 0.12, padAt[2] + Math.sin(a) * far);
+        puff.scale.set(0.6 + dust * 1.6, 0.4 + dust * 0.7, 0.6 + dust * 1.6);
+        puff.material.opacity = dust * (1 - dust) * 0.9;
+      });
+    },
+  };
+}
 function dronePad(root, { pad = "ready", levels }) {
-  const holder = group(root, 4, -0.1, 8.8),
+  const holder = group(root, ...padAt),
     solid = group(holder),
     [color] = padLight[pad],
     level = levels.drone ?? 1;
@@ -812,23 +902,7 @@ function dronePad(root, { pad = "ready", levels }) {
     body.rotation.y = 0.35;
     const shine = group(holder, 0, 0.62, 0);
     shine.rotation.y = 0.35;
-    slab(body, 0xd2d8d4, 0, 0, 0, 0, 0.5, 0.2, 0.72);
-    slab(body, 0x2a3336, 0, 0, 0.13, -0.04, 0.36, 0.09, 0.46);
-    slab(body, 0xc9682c, 0, 0, 0.02, 0.3, 0.52, 0.08, 0.1);
-    slab(body, 0x15191a, 0, 0, -0.04, 0.4, 0.2, 0.14, 0.12);
-    bright(shine, color, 1.6, 0, -0.04, 0.465, 0.1, 0.07, 0.01);
-    for (const x of [-1, 1])
-      for (const z of [-1, 1]) {
-        rod(body, 0x59666a, [x * 0.2, 0.04, z * 0.24], [x * 0.66, 0.1, z * 0.6], 0.035);
-        cyl(body, 0x20282a, x * 0.66, 0.13, z * 0.6, 0.07, 0.08, 0.16, 12);
-        cyl(body, 0x8a979b, x * 0.66, 0.225, z * 0.6, 0.35, 0.35, 0.012, 24);
-        cyl(body, 0x20282a, x * 0.66, 0.235, z * 0.6, 0.06, 0.06, 0.02, 10);
-        bright(shine, color, 1.8, x * 0.66, 0.03, z * 0.6, 0.07, 0.04, 0.07);
-      }
-    for (const x of [-0.27, 0.27]) {
-      slab(body, 0x59666a, 0, x, -0.38, 0, 0.04, 0.04, 0.8);
-      for (const z of [-0.22, 0.22]) slab(body, 0x59666a, 0, x, -0.22, z, 0.035, 0.32, 0.035);
-    }
+    droneParts(body, shine, color);
     // What it brought hangs in a box below.
     if (pad === "loaded") {
       slab(body, 0xb98f2e, 0, 0, -0.24, 0, 0.42, 0.26, 0.42);
@@ -1111,6 +1185,10 @@ export function baseScene(renderer) {
     unmarked = true;
   function drawMarks() {
     unmarked = false;
+    layMarks();
+    paintMarks();
+  }
+  function layMarks() {
     for (const old of [...patches.children]) {
       old.removeFromParent();
       old.geometry.dispose();
@@ -1146,6 +1224,8 @@ export function baseScene(renderer) {
       }
       patches.add(patch);
     }
+  }
+  function paintMarks() {
     const { background } = scene,
       alpha = renderer.getClearAlpha(),
       clear = renderer.getClearColor(new T.Color()),
@@ -1164,6 +1244,7 @@ export function baseScene(renderer) {
     scene.background = background;
   }
 
+  let craft = null;
   const buffer = new T.Vector2(),
     point = new T.Vector3();
   let built = null,
@@ -1221,6 +1302,38 @@ export function baseScene(renderer) {
         mix(seen.y, 0.42),
       );
       expose(steady, w, h, live);
+    },
+    // One frame of the drone that leaves, `t` seconds after the start. False once it
+    // is out of the picture. Ask for a new picture with `prepare` then.
+    fly(t) {
+      craft ??= flyingDrone(root);
+      const { width: w, height: h } = steady;
+      if (live?.raw.width !== w || live.raw.height !== h) {
+        endLive();
+        live = buffers(w, h);
+      }
+      frame(middle, seen.height, seen.aspect, seen.x, seen.y);
+      craft.pose(t);
+      craft.show(true);
+      // The light of the pad goes with it and comes back alone. The shadow of the
+      // drone runs over the floor.
+      const home = pad.position.clone(),
+        { intensity } = pad,
+        { position } = craft.node,
+        [u, v] = this.project(...position);
+      if (t < 3) {
+        pad.position.add(position).sub(new T.Vector3(padAt[0], padAt[1] + 0.62, padAt[2]));
+        pad.intensity = padLight.ready[1] * Math.min(1, (3 - t) / 0.4);
+      } else pad.intensity *= Math.min(1, (t - 3) / 0.6);
+      live.used = false;
+      expose(steady, w, h, live);
+      // Floors keep their color below the drone.
+      if (unmarked) drawMarks();
+      else paintMarks();
+      craft.show(false);
+      pad.position.copy(home);
+      pad.intensity = intensity;
+      return t < 6 && u > -0.12 && u < 1.12 && v > -0.12;
     },
     // Floors to color: `area` as in floorOf and spots, `low` for an empty lot, or a
     // `wall` as in lots.

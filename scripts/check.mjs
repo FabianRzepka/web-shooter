@@ -403,8 +403,11 @@ try {
   await page.click("[data-tab=base]");
   await page.click(".bsLabel[data-pick=drone]");
   await page.click("[data-fly]");
+  assert.equal(await page.locator(".base.flying").count(), 1);
   assert.match(await page.textContent("[data-drone=text]"), /^(1 h|59:5\d)$/);
+  // The panel works on while the drone leaves the picture.
   await page.click("[data-upgrade=drone]");
+  await page.waitForFunction(() => !document.querySelector(".base.flying"));
   await run(() => {
     const { base } = debugGame.state.account;
     base.drone.back = 1;

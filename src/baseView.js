@@ -101,6 +101,9 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
   const hasGym = () => account.base.decor.includes("gym");
   // The running set, which takes the whole screen.
   let set = null;
+  // Seconds since the drone started, while the picture shows it leaving.
+  let flight = null,
+    drawn = null;
   if (picked === "drone" && !hasDrone(account)) picked = "stash";
   if (picked === "gym" && !hasGym()) picked = "stash";
   const roomOf = (id) => (typeof id === "number" ? id : 1);
@@ -863,7 +866,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
     shownPhase = phase();
     const id = !choosing && moduleIn(picked);
     root.innerHTML =
-      '<div class="base">' +
+      '<div class="base' + (flight === null ? "" : " flying") + '">' +
       rooms.map((_, i) => room(i + 1)).join("") +
       // The drone stands in front of the rooms, so it also comes above them.
       (hasDrone(account)
@@ -901,6 +904,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
   };
   function startSet() {
     app = null;
+    if (flight !== null) endFlight();
     set = training(root.querySelector(".base"), {
       account,
       scene,
@@ -917,6 +921,11 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         root.querySelector("[data-train]")?.focus({ preventScroll: true });
       },
     });
+  }
+  function endFlight() {
+    flight = null;
+    root.querySelector(".base")?.classList.remove("flying");
+    place();
   }
   root.onpointerover = root.onfocusin = point;
   draw();
@@ -988,6 +997,10 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       } else if (fly !== undefined) {
         if (!sendDrone(account, now)) return;
         changed("start");
+        if (!calm.matches) {
+          flight = 0;
+          sound.rotors();
+        }
       } else if (load !== undefined) {
         const out = takeLoad(account, now);
         if (!out) return changed("full");
@@ -1054,6 +1067,12 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
     },
     draw(ms) {
       set?.draw(ms);
+      // A slow frame holds the drone back instead of making it jump.
+      if (flight !== null) {
+        flight += Math.min(0.05, (ms - (drawn ?? ms)) / 1000);
+        if (!scene.fly(flight)) endFlight();
+      }
+      drawn = ms;
       scene.draw(ms * 0.001, calm.matches);
       const second = Math.floor(Date.now() / 1000);
       if (second === ticked) return;

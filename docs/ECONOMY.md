@@ -455,7 +455,7 @@ The whole gym costs 800,000 cr, more than the motorcycle. A gym bought for 400,0
 
 ### Drone
 
-Base level 3 brings a drone on a pad in front of the rooms ([drone.js](../src/drone.js)). The player sends it out, it comes back with a load and waits until somebody opens it. The battery charges for 2 hours after the last flight, counted from the landing. Time runs in raids and while the game is closed. It costs nothing but attention, because nobody sends it out while the player is away.
+Base level 3 brings a drone on a pad in front of the rooms ([drone.js](../src/drone.js)). The player sends it out, it comes back with a load and waits until somebody opens it. The battery charges for 2 hours after the last flight, counted from the landing. Time runs in raids and while the game is closed. It costs nothing but attention, because nobody sends it out while the player is away. A sent drone takes off in the picture and leaves over the rooms (`fly` in [baseScene.js](../src/baseScene.js)), except with reduced motion.
 
 | Level | Flight | Flights per battery | Items | Sale value per flight | Per hour, if every flight starts at once |
 |---:|---:|---:|---:|---:|---:|
