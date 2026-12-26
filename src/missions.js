@@ -1,7 +1,8 @@
 // Story, daily and weekly missions: what they ask for, how raids move them on
 // and what they pay. No DOM here, and callers pass the time, so tests set the
 // clock. The perks of finished contacts live in skills.js.
-import { addStack, baseId, count, items, removeUnit } from "./rules.js";
+import { items } from "./rules.js";
+import { held, listsOf, store, takeUnit } from "./cases.js";
 import { locations } from "./locations.js";
 import { decorBonus } from "./decor.js";
 
@@ -353,7 +354,7 @@ function takeOnly(account) {
   const free = story.filter(({ id }) => missionAt(account, "story:" + id).state === "free");
   if (free.length === 1 && !takenNow(account).length) takeMission(account, free[0].id);
 }
-const store = (account, { key, kind, id }, n) => {
+const keep = (account, { key, kind, id }, n) => {
   if (kind === "story") account.missions.n[id] = n;
   else account.missions[kind].n[+key.split(":")[1]] = n;
 };
@@ -401,19 +402,17 @@ export function record(account, event) {
       Math.min(goal.n, m.n[i] + gain(goal, event)),
     );
     if (n.every((x, i) => x === m.n[i])) continue;
-    store(account, m, n);
+    keep(account, m, n);
     changed.push(missionAt(account, m.key));
   }
   return changed;
 }
 
-const held = (list, id) =>
-  list.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
 // What of a mission the stash could hand over now, per goal.
 export const offerOf = (account, m) =>
   m.goals.map((goal, i) =>
     goal.on === "hand" && m.state === "open"
-      ? Math.min(goal.n - m.n[i], held(account.stash, goal.id))
+      ? Math.min(goal.n - m.n[i], held(account, goal.id))
       : 0,
   );
 // Give away everything that fits. Returns the number of items.
@@ -421,14 +420,10 @@ export function handIn(account, key) {
   const m = missionAt(account, key),
     offer = offerOf(account, m);
   offer.forEach((n, i) => {
-    for (let left = n; left > 0; left--)
-      removeUnit(
-        account.stash,
-        account.stash.findIndex((x) => baseId(x) === m.goals[i].id),
-      );
+    for (let left = n; left > 0; left--) takeUnit(account, m.goals[i].id);
   });
   const total = offer.reduce((a, b) => a + b, 0);
-  if (total) store(account, m, m.n.map((n, i) => n + offer[i]));
+  if (total) keep(account, m, m.n.map((n, i) => n + offer[i]));
   return total;
 }
 // Take the reward of a finished mission.
@@ -445,7 +440,7 @@ export function collect(account, key) {
   account.xp = (account.xp ?? 0) + m.xp;
   account.credits += m.credits;
   // A full stash never costs a reward.
-  for (const id of m.gives ?? []) if (!addStack(account.stash, id)) account.stash.push(id);
+  for (const id of m.gives ?? []) if (!store(account, id)) account.stash.push(id);
   return {
     mission: m,
     xp: m.xp,
@@ -472,8 +467,8 @@ export function needs(account, later = false) {
 export function spares(account, base = {}) {
   const keep = needs(account, true);
   for (const [id, n] of Object.entries(base)) keep[id] = Math.max(keep[id] ?? 0, n);
-  return account.stash
-    .map((id, i) => ({ id, i }))
+  return listsOf(account)
+    .flatMap((list) => list.map((id, i) => ({ id, i, list })))
     .filter(({ id }) => {
       if (!items[id].value || items[id].forBase || items[id].kept) return false;
       if (!(keep[id] > 0)) return true;

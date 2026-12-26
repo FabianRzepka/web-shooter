@@ -4,7 +4,8 @@
 // the time. Keys and keycards never turn up, so raids keep them.
 import { stashFits } from "./base.js";
 import { decorBonus } from "./decor.js";
-import { addStack, baseId, itemInfo, items, removeUnit } from "./rules.js";
+import { store, takeUnit } from "./cases.js";
+import { itemInfo, items } from "./rules.js";
 import { categories, offer } from "./shop.js";
 
 export const marketRoom = 4;
@@ -119,7 +120,7 @@ export function marketState(account, i, now) {
 export function buyMarket(account, i, now) {
   if (account.inRaid || marketState(account, i, now) !== "open") return null;
   const id = account.market.items[i];
-  for (let k = 0; k < lotOf(id); k++) addStack(account.stash, id);
+  for (let k = 0; k < lotOf(id); k++) store(account, id);
   account.credits -= marketPrice(id);
   account.market.sold.push(i);
   return id;
@@ -127,9 +128,7 @@ export function buyMarket(account, i, now) {
 export function sellWanted(account, now) {
   const market = marketAt(account, now);
   if (account.inRaid || !market?.left) return 0;
-  const at = account.stash.findIndex((id) => baseId(id) === market.wanted);
-  if (at < 0) return 0;
-  removeUnit(account.stash, at);
+  if (!takeUnit(account, market.wanted)) return 0;
   market.left--;
   const paid = wantedPrice(market.wanted);
   account.credits += paid;

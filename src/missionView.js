@@ -20,6 +20,7 @@ import {
   turnEnds,
 } from "./missions.js";
 import { swapItems, swaps, swapsAt, swapsLeft, swapState, takeSwap } from "./swaps.js";
+import { allItems, held } from "./cases.js";
 import { contactPerks } from "./skills.js";
 import { waitText } from "./cards.js";
 import { credits } from "./money.js";
@@ -322,7 +323,7 @@ export function missionList(account, bag = []) {
     ["Weekly", tasksOf(account, "weekly")],
   ];
   const have = ({ id }) =>
-    [...bag, ...account.stash].reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
+    [...bag, ...allItems(account)].reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
   return groups
     .map(([name, list]) => [name, list.filter((m) => m.state === "open" || m.state === "ready")])
     .filter(([, list]) => list.length)
@@ -660,7 +661,7 @@ function strip(account) {
 }
 // Swaps of the contacts, see swaps.js.
 function swapPage(account, now) {
-  const have = (id) => account.stash.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
+  const have = (id) => held(account, id);
   const side = (list, own) =>
     '<div class="msItems">' +
     Object.entries(list)

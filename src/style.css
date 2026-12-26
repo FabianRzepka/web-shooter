@@ -10282,3 +10282,36 @@ input:focus-visible {
   opacity: 0.35;
   filter: grayscale(0.7);
 }
+
+/* The stash and its cases share a panel */
+.shelfTabs {
+  display: flex;
+  gap: 5px;
+  margin: 0 0 9px;
+}
+#modal .workshop .shelfTabs button {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  color: #dfe4e5;
+  background: #10161af0;
+  font: 700 16px/1 barlow-condensed, sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#modal .workshop .shelfTabs small {
+  margin-left: 6px;
+  color: #b9c2c5;
+  font: 600 12px/1 barlow, sans-serif;
+}
+#modal .workshop .shelfTabs [aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: #ffcc321f;
+}
+#modal .workshop .shelfTabs .more {
+  border-style: dashed;
+  color: #7fe3cf;
+}

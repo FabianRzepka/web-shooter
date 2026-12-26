@@ -3,7 +3,7 @@
 // used once, and all of them cost more than they give, so nobody lives off them.
 // No DOM here, and callers pass the time.
 import { stashFits, storeAll } from "./base.js";
-import { baseId, cargoLimit, count, limitedCargo, removeUnit } from "./rules.js";
+import { missing, spend, trialOf } from "./cases.js";
 
 export const swapTime = 6 * 60 * 60 * 1000;
 export const swapCount = 3;
@@ -38,10 +38,7 @@ export function readSwaps(saved) {
   return { slot: saved.slot, offers, done: offers.filter((id) => saved.done?.includes?.(id)) };
 }
 
-const held = (stash, id) =>
-  stash.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
-export const affordable = ({ stash }, id) =>
-  Object.entries(swaps[id].from).every(([item, n]) => held(stash, item) >= n);
+export const affordable = (account, id) => !missing(account, swaps[id].from);
 export const swapsLeft = (now) => swapTime - (now % swapTime);
 
 // The offers of this moment, each from another contact. The first one can be
@@ -70,19 +67,15 @@ export function swapState(account, id) {
   if (done.includes(id)) return "done";
   if (!affordable(account, id)) return "items";
   // The parts leave first and make room.
-  const trial = limitedCargo([...account.stash], cargoLimit(account.stash));
-  give(trial, swaps[id].from);
-  return stashFits({ stash: trial }, ...swapItems(swaps[id].to)) ? "open" : "full";
-}
-function give(stash, from) {
-  for (const id of swapItems(from))
-    removeUnit(stash, stash.findIndex((x) => baseId(x) === id));
+  const trial = trialOf(account);
+  spend(trial, swaps[id].from);
+  return stashFits(trial, ...swapItems(swaps[id].to)) ? "open" : "full";
 }
 // `id` must still be on offer, so a click after the change of offers does nothing.
 export function takeSwap(account, id, now) {
   swapsAt(account, now);
   if (account.inRaid || swapState(account, id) !== "open") return null;
-  give(account.stash, swaps[id].from);
+  spend(account, swaps[id].from);
   const got = swapItems(swaps[id].to);
   storeAll(account, got);
   account.swaps.done.push(id);

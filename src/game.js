@@ -118,7 +118,7 @@ import {
   slotMags,
   room,
   capacity,
-  cargoLimit,
+  used,
   loadGun,
   unloadGun,
   count,
@@ -211,6 +211,7 @@ import {
 import { baseNeeds } from "./production.js";
 import { countEvent, countMatch, countRaid } from "./stats.js";
 import { needs, record, renew, spares, waiting } from "./missions.js";
+import { allItems, buyCase, caseLimit, caseOffer, cases, fillCases, sortOut, store } from "./cases.js";
 import { swapsAt } from "./swaps.js";
 import { missionList, missionReport, showDaily, showMissions } from "./missionView.js";
 import { contactPerks, freePoints, perksOf } from "./skills.js";
@@ -3697,6 +3698,18 @@ function cancelInvTask() {
   if (invTask) clearTimeout(invTask.timer);
   invTask = null;
 }
+// Tabs above the stash: the stash and every owned case, and the way to the shop.
+function shelvesOf() {
+  const kinds = Object.keys(cases);
+  return {
+    open: loot.shelf ?? null,
+    list: kinds
+      .filter((kind) => account.cases[kind].owned)
+      .map((kind) => ({ kind, name: cases[kind].name, used: used(account.cases[kind].items), cells: account.cases[kind].owned * cases[kind].cells })),
+    main: used(account.stash),
+    more: kinds.some((kind) => caseOffer(account, kind).owned < caseLimit && progress(account.xp).level >= cases[kind].level),
+  };
+}
 function renderBag() {
   const scroll = modal.scrollTop;
   const offset = modal.querySelector(".lootList")?.scrollTop || 0;
@@ -3706,6 +3719,7 @@ function renderBag() {
     raid: account.inRaid && raiding,
     rent: { left: rentLeft(account), state: account.inRaid ? "raid" : raiding ? "menu" : "off" },
     needs: raiding ? needs(account) : {},
+    shelves: loot?.global ? shelvesOf() : null,
     spare: loot?.global
       ? spares(account, baseNeeds(account)).reduce((sum, { id }) => sum + sellPrice(id), 0)
       : 0,
@@ -3757,6 +3771,16 @@ function inventoryAction(a, i, slot, owner) {
   // Where the supplies of a slot go when another type takes it over.
   const quickOuts = () =>
     loot?.global ? [account.stash, p.bag] : loot ? [p.bag, loot.loot] : [p.bag];
+  // The stash and its cases share the panel.
+  if (a === "shelf") {
+    const own = account.cases[i];
+    loot = { global: true, shelf: own?.owned ? i : null, loot: own?.owned ? own.items : account.stash };
+    return renderBag();
+  }
+  if (a === "toShelves") {
+    shopCategory = "Base";
+    return openTab("shop");
+  }
   if (a === "toCase") {
     openTab("base");
     return page.open("vault");
@@ -3819,8 +3843,13 @@ function inventoryAction(a, i, slot, owner) {
   if (a === "mag") {
     const id = p.mags?.[i];
     if (!id) return notify("Drag a magazine here");
-    const dest = loot?.global ? account.stash : p.bag;
-    const limit = dest === p.bag ? capacity(p) : cargoLimit(dest);
+    if (loot?.global) {
+      if (!store(account, id)) return notify("Stash full");
+      p.mags.splice(i, 1);
+      return renderBag();
+    }
+    const dest = p.bag;
+    const limit = capacity(p);
     if (items[id].stackBase) {
       if (!addStack(dest, id, limit)) return notify("Inventory full");
     } else if (room(dest, [id], limit)) dest.push(id);
@@ -3930,21 +3959,22 @@ function inventoryAction(a, i, slot, owner) {
   } else if (gun != null) {
     if (!equipGun(p, source, i)) return notify("Make room for the weapon");
   } else if (a === "sellOne" && loot?.global && i.act === "take") {
-    const id = account.stash[+i.i];
+    const id = loot.loot[+i.i];
     if (!id) return;
     const paid = sellPrice(id, perk(p, "buyback"));
     account.credits += paid;
-    account.stash.splice(+i.i, 1);
+    loot.loot.splice(+i.i, 1);
     notify(items[id].name.split(" •")[0] + " sold · " + credits(paid));
   } else if (a === "sell" && loot?.global) {
     // Items that missions still ask for stay in the stash.
-    for (const { id, i } of spares(account, baseNeeds(account)).reverse()) {
+    for (const { id, i, list } of spares(account, baseNeeds(account)).reverse()) {
       account.credits += sellPrice(id);
-      account.stash.splice(i, 1);
+      list.splice(i, 1);
     }
   } else if (a === "unload" && loot?.global) {
     p.bag.splice(0, p.bag.length, ...storeAll(account, p.bag));
     p.pockets.splice(0, p.pockets.length, ...storeAll(account, p.pockets));
+    fillCases(account);
     if (p.bag.length || p.pockets.length) notify("Stash full • The rest stays with you");
   } else if (a === "drag") {
     if (
@@ -3962,7 +3992,7 @@ function inventoryAction(a, i, slot, owner) {
   } else if (quickTypes.includes(a)) {
     if (loot?.global) {
       if (!p[a]) return notify("No supplies in this slot");
-      if (!addStack(account.stash, a)) return notify("Stash full");
+      if (!store(account, a)) return notify("Stash full");
       p[a]--;
     } else return consume(a);
   } else if (a === "remove") {
@@ -3980,7 +4010,7 @@ function inventoryAction(a, i, slot, owner) {
     if (!slotMags(p, p.bag, i)) return notify("Magazine slots full");
   } else if (a === "deposit" || a === "bagItem") {
     if (!loot) return notify("Open a container to store items");
-    if (!addStack(loot.loot, p.bag[i]))
+    if (loot.global ? !store(account, p.bag[i]) : !addStack(loot.loot, p.bag[i]))
       return notify(loot.global ? "Stash full" : "Container full");
     p.bag.splice(i, 1);
   } else if (loot) {
@@ -4017,6 +4047,10 @@ function inventoryAction(a, i, slot, owner) {
   }
   if (previous !== p.index) weaponChanged();
   if (loot?.fx) loot.fx.visible = stocked(loot);
+  if (loot?.global) {
+    const [strange] = sortOut(account);
+    if (strange) notify(items[strange].name.split(" •")[0] + " does not belong in this case • It is in the stash");
+  }
   beep(724, 0.061, 0.04, "triangle", 355);
   renderBag();
 }
@@ -4814,6 +4848,14 @@ modal.onclick = (e) => {
       if (!account.base.modules.includes(site) && account.base.rooms > 1) page.offer(site);
       return;
     }
+    if (b.dataset.case) {
+      const kind = b.dataset.case;
+      if (!buyCase(account, kind)) return;
+      const saved = save();
+      displayKit();
+      levelSounds.prize();
+      return renderShop(cases[kind].name + " bought. It stands in your stash and took in what belongs there." + (saved ? "" : " Session only — storage unavailable."));
+    }
     if (build) {
       if (!buyModule(account, build)) return;
       const saved = save();
@@ -4838,6 +4880,7 @@ modal.onclick = (e) => {
     return;
   }
   if (mode === "bag" && a === "sort") return inventoryAction(a, b.dataset.dest);
+  if (mode === "bag" && a === "shelf") return inventoryAction(a, b.dataset.shelf);
   if (mode === "bag" && e.ctrlKey && b.dataset.item)
     return inventoryAction("fast", { ...b.dataset });
   if (mode === "bag" && a === "unloadGun")
@@ -5123,7 +5166,7 @@ wardrobe = wardrobePanel({
   },
   inspectGun: menu.inspectGun,
   closeUp: menu.closeUp,
-  kit: () => ({ p, stash: account.stash }),
+  kit: () => ({ p, stash: allItems(account) }),
   changed: save,
   refit() {
     account.kit = kitOf(p);

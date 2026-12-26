@@ -326,6 +326,18 @@ Three crates come only from swaps and missions. Opening takes 15 minutes at the 
 | Gunsmith crate `gunCrate` | 14,000 | 4 | Weapon parts 46, Optical lens 12, attachments 39, handguard modules 3 | 17,000 |
 | Collector crate `rareCrate` | 34,000 | 3 | Old watch 33, Silver case 26, Gold token 24, Secret documents 14, Aurora core 3 | 39,000 |
 
+### Stash cases
+
+Cases make room in a full stash ([cases.js](../src/cases.js)). Each takes a few cells of the stash and holds many more, but only one kind of things. The shop sells them on the shelf *Base*, and the button *Buy case* above the stash leads there. A player can own two of each, and two of a kind work as one large case.
+
+| Case | Holds | Level | Price | Parts | Takes | Cells inside |
+|---|---|---:|---:|---|---:|---:|
+| Parts case | parts, chips, crates and other valuables | 20 | 250,000 | 5 Microchips | 4 | 27 |
+| Supply case | magazines, medical supplies, plates, attachments | 28 | 250,000 | 5 CPUs | 4 | 27 |
+| Weapon case | guns, vests, helmets, packs, pouches, knives | 36 | 500,000 | 8 Weapon parts | 6 | 54 |
+
+All six add 188 cells for 2,000,000 cr. A new case takes in what belongs there, "Store all" and everything that reaches the stash go into the matching case first, and only then to the stash. Missions, swaps, upgrades, recipes, decorations and the bulk sale count what lies in a case (`held`, `spend`, `store`). A thing put into the wrong case moves to the stash. Cases never leave the base, so nothing in them can be lost in a raid. They are saved in `account.cases`.
+
 ### Generator
 
 The generator stands beside the computer and needs no room. One Fuel canister fills 60 minutes, the tank holds three. Fuel burns only while the game is open and one of the three fuelled modules works, raids included. Without the game the usual time counts.
@@ -537,5 +549,6 @@ Valuables of a location by the zone, without opponents and the sealed room:
 | Bunker | 20,000 | 51,000 |
 
 - **2026-12-25** — Fabian had piles of Microchips, CPUs and Copper wire at level 40 and no Hard drives. A full map holds 5.3 Microchips on average, while story, upgrades and decorations asked for 11 in total. Microchips left the shop and joined the upgrades and two decorations, random swaps with the contacts and three new crates arrived, and finales and weekly missions pay with a crate. Sixteen missions with a crate were too many for Fabian. The Credit rig earns 28,000 instead of 20,000 cr in 8 hours with three cards. The story went by too quickly, so only two of its missions are in progress at once. All numbers are first proposals.
+- **2026-12-26** — The stash was too small for Fabian at level 45. Stash cases arrived, as in Tarkov. Packs still hold nothing in the stash. The levels and prices of the cases are first proposals.
 
-After changing this system, run `node --test test/swaps.test.js test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).
+After changing this system, run `node --test test/cases.test.js test/swaps.test.js test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

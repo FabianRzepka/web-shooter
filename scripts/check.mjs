@@ -250,6 +250,27 @@ try {
       return !stash.includes("gear") && stash.filter((id) => id === "weaponParts").length === 5 && swaps.done.length === 1;
     }),
   );
+  await run(() => {
+    window.caseBefore = JSON.stringify([debugGame.state.account.xp, debugGame.state.account.credits, debugGame.state.account.stash]);
+    Object.assign(debugGame.state.account, { xp: 70000, credits: 3e6 });
+    debugGame.state.account.stash.push("gear", "gear", "gear", "gear", "gear", "coin");
+  });
+  // A case from the shop takes the coin in and stands beside the stash.
+  await page.click("[data-tab=stash]");
+  await page.click("[data-act=toShelves]");
+  await page.click("[data-case=parts]");
+  await page.click("[data-tab=stash]");
+  await page.click("[data-shelf=parts]");
+  assert.equal(await page.locator('.lootList [data-item="coin"]').count(), 1);
+  assert.ok(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).cases.parts.items.includes("coin")));
+  await run(() => {
+    const { account } = debugGame.state,
+      [xp, credits, stash] = JSON.parse(caseBefore);
+    Object.assign(account, { xp, credits });
+    account.stash.splice(0, Infinity, ...stash);
+    account.cases.parts.owned = account.cases.parts.items.length = 0;
+  });
+  await page.click("[data-tab=missions]");
   await page.click("[data-page=weekly]");
   assert.equal(await page.locator(".msWeekly article").count(), 3);
   await page.keyboard.press("Escape");

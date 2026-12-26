@@ -2,7 +2,7 @@
 // modules faster, but only while the game is open. No DOM here, and callers pass
 // the time, so tests set the clock.
 import { moduleLevel } from "./base.js";
-import { baseId, count, removeUnit } from "./rules.js";
+import { held, takeUnit } from "./cases.js";
 
 export const fuelTime = 60 * 60000;
 export const tankSize = 3;
@@ -21,14 +21,13 @@ export function boosted(account, id, left) {
     { fuel } = account.base;
   return Math.ceil(left / speed <= fuel ? left / speed : left - fuel * (speed - 1));
 }
-export const spareFuel = ({ stash }) =>
-  stash.reduce((sum, id) => sum + (baseId(id) === "fuel" ? count(id) : 0), 0);
+export const spareFuel = (account) => held(account, "fuel");
 // "open", "full" or "empty" when the stash holds no canister.
 export const tankState = (account) =>
   account.base.fuel > (tankSize - 1) * fuelTime ? "full" : spareFuel(account) ? "open" : "empty";
 export function refuel(account) {
   if (account.inRaid || tankState(account) !== "open") return false;
-  removeUnit(account.stash, account.stash.findIndex((id) => baseId(id) === "fuel"));
+  takeUnit(account, "fuel");
   account.base.fuel += fuelTime;
   return true;
 }

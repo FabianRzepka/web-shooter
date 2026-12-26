@@ -2,7 +2,8 @@
 // the game is closed, crates, repairs and module levels. No DOM here, and
 // callers pass the time, so tests set the clock. Rooms live in base.js.
 import { cashRig, startBuilding, moduleLevel, moduleLimit, modules, stashFits, storeAll } from "./base.js";
-import { baseId, count, itemInfo, items, perk, removeUnit } from "./rules.js";
+import { itemInfo, items, perk } from "./rules.js";
+import { allItems, held, missing, spend } from "./cases.js";
 import { perksOf } from "./skills.js";
 import { nextVault } from "./vault.js";
 import { droneState, hasDrone } from "./drone.js";
@@ -139,18 +140,9 @@ export function jobTime(account, id, key) {
   );
 }
 
-const held = (list, id) =>
-  list.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
-const missing = ({ stash }, from) =>
-  Object.entries(from).some(([id, n]) => held(stash, id) < n);
 function pay(account, { price = 0, from }) {
   account.credits -= price;
-  for (const [id, n] of Object.entries(from))
-    for (let i = 0; i < n; i++)
-      removeUnit(
-        account.stash,
-        account.stash.findIndex((x) => baseId(x) === id),
-      );
+  spend(account, from);
 }
 const intact = (id) => items[id].base ?? id;
 // A repair costs a part of the value that the item has lost.
@@ -173,7 +165,7 @@ export function choices(account, id) {
     id === "crate"
       ? Object.keys(crates).map((key) => ({ key, from: { [key]: 1 } }))
       : id === "armor"
-        ? [...new Set(account.stash)]
+        ? [...new Set(allItems(account))]
             .filter((key) => repairPrice(key) || strip(key))
             .map((key) => ({
               key,
@@ -266,12 +258,12 @@ export function upgradeModule(account, id, now = Date.now()) {
 }
 // A card pays out what the rig has earned so far and then stays in it.
 export function installCard(account, now) {
-  const { base, stash } = account;
+  const { base } = account;
   if (
     account.inRaid ||
     !running(account, "rig") ||
     base.cards >= moduleLimit ||
-    !held(stash, "gpu")
+    !held(account, "gpu")
   )
     return false;
   cashRig(account, now);

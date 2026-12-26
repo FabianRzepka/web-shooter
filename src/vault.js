@@ -1,7 +1,7 @@
 // The safe case under the pockets. What lies in it survives death. A player rents
 // it by the day. It starts with one cell and a bigger size, bought once at the
 // computer of the base, stays. Callers pass the time. No DOM here.
-import { baseId, count, removeUnit } from "./rules.js";
+import { missing, spend } from "./cases.js";
 import { progress } from "./ranks.js";
 
 export const vaultLevels = [
@@ -32,12 +32,6 @@ export function rentVault(account, now = Date.now()) {
   account.base.rent = now + rentLeft(account, now) + rentTime;
   return true;
 }
-export const held = (list, id) => list.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
-export const missing = (list, from) => Object.entries(from).some(([id, n]) => held(list, id) < n);
-export function spend(list, from) {
-  for (const [id, n] of Object.entries(from))
-    for (let i = 0; i < n; i++) removeUnit(list, list.findIndex((x) => baseId(x) === id));
-}
 // The next size and why it cannot be bought yet: "level", "items", "credits",
 // "open", or null with the largest case.
 export function nextVault(account) {
@@ -49,7 +43,7 @@ export function nextVault(account) {
     state:
       progress(account.xp).level < next.level
         ? "level"
-        : missing(account.stash, next.from)
+        : missing(account, next.from)
           ? "items"
           : account.credits < next.price
             ? "credits"
@@ -60,7 +54,7 @@ export function upgradeVault(account) {
   const next = nextVault(account);
   if (account.inRaid || next?.state !== "open") return false;
   account.credits -= next.price;
-  spend(account.stash, next.from);
+  spend(account, next.from);
   account.base.vault++;
   return true;
 }
