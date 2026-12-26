@@ -198,7 +198,7 @@ The player picks the difficulty of a raid on the mission map (`difficulties` in 
 
 | Difficulty | Opens at level | Bots | Loot | Valuables of a full clear |
 |---|---:|---:|---|---:|
-| Easy | 1 | 6 guards, 1 raider | No violet or gold items except Gold tokens, and every other valuable is missing with a chance of 25% | 84,000 cr |
+| Easy | 1 | 10 guards, 2 raiders | No violet or gold items except Gold tokens, and every other valuable is missing with a chance of 25% | 84,000 cr |
 | Normal | 3 | 16 guards, 3 raiders | As in the tables | 154,000 cr |
 | Hard | 12 | 16 guards, 3 raiders | 30% of the containers hold one more find | 203,000 cr |
 
@@ -216,7 +216,7 @@ The XP of the story missions before them is always enough to open the difficulty
 
 ## Kit cards
 
-A kit card lends a whole kit for one raid (`issues` in [issue.js](../src/issue.js)). The own kit stays in the base. The player picks the card on the mission map, on any difficulty.
+A kit card lends a whole kit for one raid (`issues` in [issue.js](../src/issue.js)). The own kit stays in the base. The main menu and the mission map show every card with its gun, gear and ammunition (`menuCards`, `issuePicker`). The player picks one on the map, on any difficulty.
 
 | Card | Where it comes from | Kit | Price in the shop | Supplies the player keeps |
 |---|---|---|---:|---:|
@@ -567,6 +567,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-26** — Fabian proposed kit cards like in other extraction shooters, in blue, violet and gold, and left the balance open. The borrowed gear goes back after the raid, so that the cards do not replace the shop. The kits and what earns a card are a first proposal.
 - **2026-12-26** — Fabian found the start with only a pistol too hard and asked for a choice of difficulty with fewer bots and poorer loot. The entry crate holds two Pistol mags instead of one, and raids have three [difficulties](#difficulty). The levels that open them and the numbers of Hard are a first proposal.
 - **2026-12-26** — Fabian asked for an Easy without rare finds, the safe and the sealed room, and for later story missions that need a harder raid. Which mission needs which difficulty is a first proposal.
+- **2026-12-26** — With a kit card for everybody, Easy felt empty to Fabian. It has 12 bots instead of 7, and each of them is a little weaker (`ease` 0.6 instead of 0.5). The loot stays as it was.
 - **2026-12-26** — Fabian asked for a raider who waits at the exit, roles and better movement for the bots, and a rare interesting item from them, for example for missions. Only items that already existed drop. The chances are first proposals.
 - **2026-12-25** — The Frag grenade left the shop (level 4), the Production bench, the crates of the base and the field containers, because it changes fights a lot. It is violet now and lies only in raids, at the chances given under the containers.
 - **2026-12-25** — The neon sign, the motorcycle and the golden operator got a bonus: a fifth offer on the black market, rounds of 2 h 30 min instead of 3 h, and 11,000 / 55,000 cr instead of 10,000 / 50,000 cr for daily and weekly missions. Gold Prestige moved from level 50 to 45 with the same kills, because the last level left too little time to enjoy it. Level 50 keeps the golden operator. Level 4 of the base got a light floor and walls, since it looked almost like level 3.

@@ -66,7 +66,7 @@ import {
 import {
   askText, botCount, difficulties, difficultyChoice, difficultyPerks, difficultyPicker, drawGuards, plain, strength, thin,
 } from "./difficulty.js";
-import { cardsLeft, issuePicker, issueText, sourceText } from "./issue.js";
+import { cardsLeft, issuePicker, issueText, menuCards, sourceText } from "./issue.js";
 import { campNest } from "./campNest.js";
 import {
   rollSupply,
@@ -823,6 +823,7 @@ setInterval(() => {
   if (mode === "menu") {
     showCards();
     showAgenda();
+    showMenuKits();
   }
 }, 15000);
 // Daily and weekly missions change by the clock, but never during a raid.
@@ -1065,6 +1066,7 @@ function displayKit() {
   $("balance").title = credits(account.credits);
   showCareer(account.xp, $("career"), $("points"), freePoints(account));
   showUnlocks(account, $("unlocks"), paintItems);
+  showMenuKits();
   showCards();
   showAgenda();
   menu.equip(p);
@@ -4476,6 +4478,7 @@ function missionMap() {
   $("outpost").setAttribute("aria-pressed", "false");
   $("missionInfo").hidden = true;
   $("pickLocation").hidden = false;
+  showKits();
   showMapMissions();
 }
 // The missions beside the map, marked for the chosen difficulty.
@@ -4947,10 +4950,28 @@ $("points").onclick = () => {
 $("leaveMap").onclick = () => state("menu");
 // The kit for the next raid: a card or null for the own one.
 let kitCard = null;
+// The cards of the main menu lead to the map with the card in hand.
+let menuKits = "";
+function showMenuKits() {
+  $("startNote").textContent = "Extraction · 12 min · " + botCount(chosenTier()).all + " bots";
+  const html = menuCards(account);
+  if (html === menuKits) return;
+  const list = $("menuKits").lastElementChild;
+  list.innerHTML = menuKits = html;
+  paintItems(list);
+}
+$("menuKits").onclick = (e) => {
+  const id = e.target.closest("[data-lend]")?.dataset.lend;
+  if (!id) return;
+  missionMap();
+  $("outpost").click();
+  $("kits").querySelector(`[data-issue="${id}"]`).click();
+};
 // `asked` is a card that is not there. The panel then tells how to get it.
 function showKits(asked) {
   if (kitCard && !cardsLeft(account, kitCard)) kitCard = null;
-  $("kits").innerHTML = issuePicker(account, kitCard);
+  $("kits").innerHTML = issuePicker(account, kitCard, p);
+  paintItems($("kits"));
   $("risk").textContent = asked
     ? sourceText(asked)
     : kitCard
@@ -4961,6 +4982,8 @@ function showKits(asked) {
 $("kits").onclick = (e) => {
   const button = e.target.closest("button");
   if (!button) return;
+  // A kit is for the only location there is.
+  if ($("missionInfo").hidden) $("outpost").click();
   const id = button.dataset.issue || null;
   if (id && !cardsLeft(account, id)) showKits(id);
   else {

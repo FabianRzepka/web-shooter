@@ -133,17 +133,52 @@ export function passText(account, kind) {
   const { id, name, limit } = issues.find((x) => x.earn === kind);
   return `All three: ${name} kit card · You have ${account.passes[id]} of ${limit}`;
 }
-// The choice on the mission map. `chosen` is a card or null for the own kit. A
-// card that is not there can still be pressed and tells where it comes from.
-export const issuePicker = (account, chosen, now = Date.now()) =>
-  `<button data-issue="" aria-pressed="${!chosen}"><strong>My kit</strong></button>` +
+// What a kit shows on its card, always in the same eight places: [item, amount].
+const shown = (p) => [
+  ...["helmet", "vest", "pouch", "pack"].map((slot) => p.worn[slot] && [items[p.worn[slot]].base ?? p.worn[slot], 1]),
+  p.mags.length && [items[p.mags[0]].stackBase ?? items[p.mags[0]].magBase ?? p.mags[0], p.mags.length],
+  ...["med", "bandage", "armor"].map((id) => p[id] && [id, p[id]]),
+];
+function face(p) {
+  const gun = p.primary ?? p.sidearm;
+  if (gun == null) return '<span class="kitGun"></span><b>No gun</b>';
+  const id = packedGun(gun, p.mods[gun]),
+    parts = Object.values(p.mods[gun] ?? {}).filter(Boolean).map(nameOf).join(", ");
+  return (
+    `<span class="kitGun" data-product="${id}"><i></i></span>` +
+    `<b>${nameOf(packedGun(gun, {}))}<small>${parts}</small></b>`
+  );
+}
+const tiles = (p) =>
+  '<span class="kitItems">' +
+  shown(p)
+    .map((tile) =>
+      tile
+        ? `<span class="${items[tile[0]].grade}" data-product="${tile[0]}" title="${nameOf(tile[0])}"><i></i>` +
+          (tile[1] > 1 ? `<em>${tile[1]}</em>` : "") + "</span>"
+        : "<span></span>",
+    )
+    .join("") +
+  "</span>";
+// One card of the menu or the map. A card that is not there can still be
+// pressed and tells where it comes from.
+function kitCard(account, { id, name, earn }, attributes, now) {
+  const left = cardsLeft(account, id, now),
+    note = earn ? (left ? "× " + left : `3 ${earn} missions`) : left ? "Free today" : "Tomorrow",
+    p = issueKit(id);
+  return (
+    `<button class="kitCard ${id}" ${attributes}${left ? "" : " data-none"} aria-label="${name} kit card, ${note}: ${issueText(id)}">` +
+    `<span class="kitTop"><strong>${name}</strong><small>${note}</small></span>${face(p)}${tiles(p)}</button>`
+  );
+}
+// The cards of the main menu.
+export const menuCards = (account, now = Date.now()) =>
+  issues.map((card) => kitCard(account, card, `data-lend="${card.id}"`, now)).join("");
+// The choice below the mission map. `own` is the operator with the own kit and
+// `chosen` a card, or null for the own kit.
+export const issuePicker = (account, chosen, own, now = Date.now()) =>
+  `<button class="kitCard" data-issue="" aria-pressed="${!chosen}">` +
+  `<span class="kitTop"><strong>My kit</strong><small>Lost if you die</small></span>${face(own)}${tiles(own)}</button>` +
   issues
-    .map(({ id, name, earn }) => {
-      const left = cardsLeft(account, id, now);
-      const note = earn ? (left ? "× " + left : earn === "daily" ? "Dailies" : "Weeklies") : left ? "Today" : "Tomorrow";
-      return (
-        `<button class="${id}" data-issue="${id}" aria-pressed="${id === chosen}"${left ? "" : ' data-none'}>` +
-        `<strong>${name}</strong><small>${note}</small></button>`
-      );
-    })
+    .map((card) => kitCard(account, card, `data-issue="${card.id}" aria-pressed="${card.id === chosen}"`, now))
     .join("");

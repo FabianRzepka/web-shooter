@@ -1070,7 +1070,7 @@ try {
     document.querySelector("#outpost").click();
     return [...seen, easy, picked, document.querySelector("#raidBots").textContent];
   });
-  assert.deepEqual(await offer(), [1, 2, 3, "7 bots", "hard", "19 bots"]);
+  assert.deepEqual(await offer(), [1, 2, 3, "12 bots", "hard", "19 bots"]);
   // A card is lent for the raid, one that is missing tells where it comes from.
   assert.deepEqual(await run(() => {
     const pick = (id) => document.querySelector(`[data-issue="${id}"]`).click();
@@ -1082,6 +1082,11 @@ try {
     }
     return seen;
   }), ["blue", true, "blue", false, "", false]);
+  // The cards of the main menu lead to the map with the card in hand.
+  await click("#leaveMap");
+  await click('[data-lend="blue"]');
+  assert.equal(await page.locator('#kits [data-issue="blue"][aria-pressed="true"] [data-product] i > *').count(), 9);
+  await click('[data-issue=""]');
   assert.equal(await run(() => {
     const deploy = document.querySelector("#deploy");
     deploy.click();

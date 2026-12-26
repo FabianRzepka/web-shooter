@@ -40,7 +40,7 @@ test("an easy raid has fewer guards, but some at every location", () => {
     for (const l of locations)
       assert.ok([...on].some((i) => locationAt(...posts[i]) === l), l.id);
   }
-  assert.ok(botCount(easy).all < botCount(normal).all / 2);
+  assert.deepEqual([botCount(easy).all, botCount(normal).all], [12, 19]);
 });
 test("harder raids hold more valuables and no container is ever empty", () => {
   const value = (tier) => {

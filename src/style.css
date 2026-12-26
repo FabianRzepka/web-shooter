@@ -2569,7 +2569,7 @@ body:not(.hub) #topbar {
   inset: 0;
   display: grid;
   grid-template-columns: 1fr minmax(320px, 29%);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   padding: 4vh 5vw 6vh;
   gap: 3vh 0;
   background: radial-gradient(ellipse at 80% 10%, #20282d, #0f1315 82%);
@@ -2663,7 +2663,6 @@ body:not(.hub) #topbar {
     0 0 39px #ffdd5142;
   border-color: #ffe07b;
 }
-.legend,
 .north {
   position: absolute;
   bottom: 5%;
@@ -2678,18 +2677,13 @@ body:not(.hub) #topbar {
   font-size: 14px;
   font-weight: 700;
 }
-.legend i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--gold);
-}
 .north {
   inset: 5% 5% auto auto;
   text-align: center;
   color: #fff4bb;
 }
 .brief {
+  grid-area: 2 / 2 / 4;
   background: linear-gradient(140deg, #1b2327, #13181a);
   padding: clamp(23px, 2.4vw, 48px);
   border: 1px solid #667074;
@@ -2739,13 +2733,12 @@ body:not(.hub) #topbar {
 .ratings div + div i {
   --tone: #5ce1ba;
 }
-#difficulty,
-#kits {
+#difficulty {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
-:is(#difficulty, #kits) button {
+#difficulty button {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -2756,56 +2749,182 @@ body:not(.hub) #topbar {
   background: #1c2529;
   border: 1px solid #c2ced43d;
 }
-:is(#difficulty, #kits) strong {
+#difficulty strong {
   font: 700 20px/1 barlow-condensed;
   text-transform: uppercase;
 }
-:is(#difficulty, #kits) small {
+#difficulty small {
   font-size: 13px;
   color: #c3cacd;
 }
-:is(#difficulty, #kits) button:hover:not(:disabled) {
+#difficulty button:hover:not(:disabled) {
   background: #29353b;
 }
-:is(#difficulty, #kits) button:disabled {
+#difficulty button:disabled {
   background: none;
   border-style: dashed;
 }
-:is(#difficulty, #kits) button:disabled strong {
+#difficulty button:disabled strong {
   color: #8f999e;
 }
-:is(#difficulty, #kits) button[aria-pressed="true"] {
+#difficulty button[aria-pressed="true"] {
   color: var(--gold);
   background: #ffcc321f;
   border-color: var(--gold);
 }
+/* Kit cards of the menu and below the mission map. */
 #kits {
-  grid-template-columns: repeat(4, 1fr);
-  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: -1.6vh 12px 0 0;
 }
-#kits button {
-  padding: 6px 2px;
+.kitCard {
+  --rarity: #aeb6ba;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 11px 11px;
+  text-align: left;
+  color: #eef2f4;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--rarity) 26%, transparent), transparent 62%), #151c1f;
+  border: 1px solid color-mix(in srgb, var(--rarity) 45%, transparent);
+  border-top: 3px solid var(--rarity);
 }
-#kits small {
+.kitCard.blue { --rarity: #65baff; }
+.kitCard.violet { --rarity: #ba99ff; }
+.kitCard.gold { --rarity: var(--gold); }
+.kitCard:hover {
+  background: linear-gradient(170deg, color-mix(in srgb, var(--rarity) 40%, transparent), transparent 80%), #1b2428;
+}
+.kitCard[aria-pressed="true"] {
+  border-color: var(--rarity);
+  box-shadow: 0 0 0 2px var(--rarity);
+}
+.kitCard[data-none] :is(.kitGun, .kitItems, b) {
+  opacity: 0.5;
+}
+.kitTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kitTop strong {
+  color: var(--rarity);
+  font: 700 22px/1 barlow-condensed;
+  text-transform: uppercase;
+}
+.kitTop small {
+  font: 700 13px/1 barlow, sans-serif;
   white-space: nowrap;
 }
-#kits .blue { --rarity: #65baff; }
-#kits .violet { --rarity: #ba99ff; }
-#kits .gold { --rarity: var(--gold); }
-#kits :is(.blue, .violet, .gold) {
-  color: var(--rarity);
-  background: linear-gradient(transparent, color-mix(in srgb, var(--rarity) 16%, transparent)), #1c2529;
-  border-bottom: 2px solid var(--rarity);
+.kitCard[data-none] .kitTop small {
+  color: #aeb8bc;
 }
-#kits :is(.blue, .violet, .gold)[aria-pressed="true"] {
+.kitGun {
+  display: block;
+  height: clamp(40px, 6.4vh, 72px);
+}
+.kitCard i {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.kitCard img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.kitCard b {
+  overflow: hidden;
+  font: 700 17px/1.1 barlow-condensed;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kitCard b small {
+  margin-left: 7px;
+  color: #b9c3c7;
+  font: 600 13px/1 barlow, sans-serif;
+}
+.kitItems {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.kitItems > span {
+  --grade: #ffffff24;
+  position: relative;
+  height: clamp(30px, 4.9vh, 46px);
+  padding: 3px;
+  box-sizing: border-box;
+  background: #0b1012b8;
+  border-bottom: 2px solid var(--grade);
+}
+.kitItems .green { --grade: #65d997; }
+.kitItems .blue { --grade: #65baff; }
+.kitItems .violet { --grade: #ba99ff; }
+.kitItems .gold { --grade: var(--gold); }
+.kitItems em {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 4px;
+  font: 700 12px/1.25 barlow, sans-serif;
   color: #fff;
-  background: color-mix(in srgb, var(--rarity) 34%, #12181b);
-  border-color: var(--rarity);
+  background: #0b1012d9;
 }
-#kits [data-none] {
-  background: none;
-  border-style: dashed;
-  opacity: 0.72;
+#menuKits h2 {
+  margin: 0;
+  font: 700 26px/1 barlow-condensed;
+  text-transform: uppercase;
+}
+#menuKits p {
+  margin: 5px 0 9px;
+  color: #c3cccf;
+  font-size: 14px;
+}
+#menuKits > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#startbar #menuKits .kitCard {
+  gap: 5px;
+  min-height: 0;
+  padding: 8px 7px;
+  text-transform: none;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--rarity) 30%, transparent), transparent 62%), #12191ceb;
+  border: 1px solid color-mix(in srgb, var(--rarity) 45%, transparent);
+  border-top: 3px solid var(--rarity);
+}
+#startbar #menuKits .kitCard:hover {
+  background: linear-gradient(170deg, color-mix(in srgb, var(--rarity) 48%, transparent), transparent 85%), #1b2428f2;
+}
+#menuKits .kitTop {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-height: 52px;
+}
+#menuKits .kitTop small {
+  font-size: 12px;
+  line-height: 1.15;
+  white-space: normal;
+}
+#menuKits .kitCard b {
+  display: none;
+}
+#menuKits .kitItems {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#menuKits .kitItems > span {
+  height: clamp(26px, 4.3vh, 42px);
 }
 #difficultyNote {
   min-height: 3em;
@@ -2927,7 +3046,6 @@ h4 > .msTier {
   .brief {
     padding: 17px;
   }
-  #kits,
   #difficulty {
     margin-top: 12px;
   }
@@ -2952,8 +3070,15 @@ h4 > .msTier {
 @media (max-width: 770px) {
   #deployment {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 42vh auto;
+    grid-template-rows: auto 42vh auto auto;
     gap: 12px;
+  }
+  .brief {
+    grid-area: auto;
+  }
+  #kits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
   }
   #deployment header span {
     display: none;

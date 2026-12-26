@@ -88,10 +88,15 @@
         <a id="download" href="./pobierz.html" hidden
           ><i data-icon="download"></i>Download game and source</a
         >
+        <section id="menuKits" aria-label="Kit cards">
+          <h2>Kit cards</h2>
+          <p>A full kit for one raid, at no risk to yours</p>
+          <div></div>
+        </section>
         <button id="training">Firing range</button>
         <button id="tdm">TDM 8 vs 8<small id="tdmCards"></small></button>
         <button id="start">
-          Play <small>Extraction · 12 min · 19 bots</small
+          Play <small id="startNote">Extraction · 12 min</small
           ><svg class="chevrons" viewBox="0 0 70 42" fill="#13181b" aria-hidden="true">
             <path d="M0 0h14l16 21-16 21H0l16-21z" />
             <path d="M20 0h14l16 21-16 21H20l16-21z" />
@@ -141,12 +146,12 @@
         <button id="outpost" aria-pressed="false">
           <i data-icon="badge"></i><strong>OUTPOST</strong>
         </button>
-        <div class="legend"><i></i> Available location</div>
         <aside id="mapMissions" class="mapMissions" aria-label="Missions">
           <h3>Missions</h3>
           <div></div>
         </aside>
       </div>
+      <div id="kits" role="group" aria-label="Kit for this raid"></div>
       <div class="brief">
         <div class="eyebrow">EXTRACTION &nbsp; / &nbsp; SOLO</div>
         <div id="pickLocation">
@@ -171,7 +176,6 @@
             <i data-icon="clock"></i> 12 min <b></b><i data-icon="bot"></i>
             <span id="raidBots"></span> <b></b> 1 exit
           </div>
-          <div id="kits" role="group" aria-label="Kit for this raid"></div>
           <div class="risk" id="risk" aria-live="polite"></div>
           <button id="deploy" disabled><i data-icon="play"></i> Deploy</button>
         </div>

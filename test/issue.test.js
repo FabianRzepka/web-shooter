@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  cardsLeft, earnCard, gearOf, issueKit, issuePicker, issues, issueText, keptOf, newPasses, readPasses, useCard,
+  cardsLeft, earnCard, gearOf, issueKit, issuePicker, issues, issueText, menuCards, keptOf, newPasses, readPasses, useCard,
 } from "../src/issue.js";
 import { collect, renew, tasksOf } from "../src/missions.js";
 import { deploy, kitOf, operator, profileKey, readProfile, saveText, settle, starter } from "../src/profile.js";
@@ -28,7 +28,9 @@ test("a blue card comes back every midnight and the others are counted", () => {
   assert.deepEqual(left(noon), [0, 3, 0]);
   assert.ok(useCard(account, "violet", noon));
   assert.equal(account.passes.violet, 2);
-  assert.equal(issuePicker(account, null, noon).match(/data-none/g).length, 2);
+  const own = operator(account);
+  assert.equal(issuePicker(account, null, own, noon).match(/data-none/g).length, 2);
+  assert.equal(menuCards(account, noon).match(/data-none/g).length, 2);
 });
 test("all missions of a day earn a violet card and all of a week a gold one", () => {
   const account = starter(1000);
@@ -64,6 +66,23 @@ test("every card holds a kit that fits together", () => {
     p.worn.helmet = null;
     assert.ok(issueKit(id).worn.helmet);
   }
+});
+test("a card shows the gun with its parts, the gear and the ammunition", () => {
+  const html = menuCards(withCards(), noon);
+  for (const { id, gun, mods, worn, mags } of issues) {
+    const card = html.split("<button").find((part) => part.includes(`data-lend="${id}"`));
+    for (const item of [packedGun(items[gun].gun, mods), ...Object.values(worn), mags[0], "med", "bandage", "armor"])
+      assert.ok(card.includes(`data-product="${item}"`), id + " " + item);
+    assert.ok(card.includes(`<em>${mags.length}</em>`));
+  }
+  // The own kit may be worn out, nearly empty or without a gun.
+  const p = operator(withCards());
+  p.worn.helmet = "helmetHP5";
+  p.mags = ["energy@17"];
+  const own = () => issuePicker(withCards(), null, p, noon).split("</button>")[0];
+  assert.ok(own().includes('data-product="helmet"') && own().includes('data-product="energy"'));
+  p.primary = p.sidearm = null;
+  assert.match(own(), /No gun/);
 });
 test("a lost card costs nothing of the own kit", () => {
   const account = withCards();

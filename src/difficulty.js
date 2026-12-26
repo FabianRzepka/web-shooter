@@ -14,7 +14,7 @@ import { items, packedGun } from "./rules.js";
 export const difficulties = [
   {
     id: "easy", name: "Easy", level: 1,
-    guards: 0.4, rivals: 1, ease: 0.5, camper: 0, frags: 0, focus: 0,
+    guards: 0.65, rivals: 2, ease: 0.6, camper: 0, frags: 0, focus: 0,
     missing: 0.25, extra: 0, basic: true,
     danger: "Low", loot: "Poor", bars: [1, 2],
     note: "Fewer and weaker bots without grenades. Everyday loot for the first missions.",
