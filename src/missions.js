@@ -5,6 +5,7 @@ import { items } from "./rules.js";
 import { held, listsOf, store, takeUnit } from "./cases.js";
 import { locations } from "./locations.js";
 import { decorBonus } from "./decor.js";
+import { earnCard } from "./issue.js";
 
 export const contacts = {
   relay: { name: "Relay", job: "Radio operator", color: "#7fe3cf" },
@@ -437,6 +438,7 @@ export function collect(account, key) {
     takeOnly(account);
   }
   else account.missions[m.kind].done.push(+key.split(":")[1]);
+  const all = m.kind !== "story" && account.missions[m.kind].done.length === pools[m.kind].length;
   account.xp = (account.xp ?? 0) + m.xp;
   account.credits += m.credits;
   // A full stash never costs a reward.
@@ -445,6 +447,8 @@ export function collect(account, key) {
     mission: m,
     xp: m.xp,
     credits: m.credits,
+    // The kit card for all missions of the day or the week.
+    card: all ? earnCard(account, m.kind) : null,
     contact: finished(account).find((id) => !before.includes(id)) ?? null,
   };
 }

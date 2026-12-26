@@ -2789,6 +2789,24 @@ body:not(.hub) #topbar {
 #kits small {
   white-space: nowrap;
 }
+#kits .blue { --rarity: #65baff; }
+#kits .violet { --rarity: #ba99ff; }
+#kits .gold { --rarity: var(--gold); }
+#kits :is(.blue, .violet, .gold) {
+  color: var(--rarity);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--rarity) 16%, transparent)), #1c2529;
+  border-bottom: 2px solid var(--rarity);
+}
+#kits :is(.blue, .violet, .gold)[aria-pressed="true"] {
+  color: #fff;
+  background: color-mix(in srgb, var(--rarity) 34%, #12181b);
+  border-color: var(--rarity);
+}
+#kits [data-none] {
+  background: none;
+  border-style: dashed;
+  opacity: 0.72;
+}
 #difficultyNote {
   min-height: 3em;
   margin: 12px 0 0;
@@ -2814,6 +2832,9 @@ body:not(.hub) #topbar {
 @media (max-height: 960px) {
   #raidIntro {
     display: none;
+  }
+  #difficulty {
+    margin-top: 12px;
   }
 }
 @media (max-height: 710px) {

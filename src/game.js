@@ -66,7 +66,7 @@ import {
 import {
   botCount, difficulties, difficultyChoice, difficultyPicker, drawGuards, strength, thin,
 } from "./difficulty.js";
-import { issuePicker, issueState, issueText } from "./issue.js";
+import { cardsLeft, issuePicker, issueText, sourceText } from "./issue.js";
 import { campNest } from "./campNest.js";
 import {
   rollSupply,
@@ -940,7 +940,8 @@ function openMissions(reset) {
             "+" +
             paid.xp.toLocaleString("en-US") +
             " XP • +" +
-            credits(paid.credits),
+            credits(paid.credits) +
+            (paid.card ? " • " + paid.card.name + " kit card" : ""),
         );
       } else beep(660, 0.09, 0.05, "triangle", 880);
       save();
@@ -1067,7 +1068,7 @@ function displayKit() {
   showAgenda();
   menu.equip(p);
 }
-// `card` is the daily kit card of the next raid, or null for the own kit.
+// `card` is the kit card of the next raid, or null for the own kit.
 function reset(card = null) {
   cancelSupply();
   falls?.clear();
@@ -4254,8 +4255,8 @@ function finish(result) {
   if (p.card)
     notify(
       win
-        ? "Kit card • The gear is yours now and waits in the stash"
-        : "Kit card • The borrowed gear is gone, your own kit is safe",
+        ? "Kit card • The gear went back, your loot is in the stash"
+        : "Kit card • Your own kit is safe in the base",
     );
   if (win) {
     const reward = extractionXP(p);
@@ -4927,22 +4928,29 @@ $("points").onclick = () => {
   openSkills();
 };
 $("leaveMap").onclick = () => state("menu");
-// The kit for the next raid: a daily card or null for the own one.
+// The kit for the next raid: a card or null for the own one.
 let kitCard = null;
-function showKits() {
-  if (kitCard && issueState(account, kitCard) !== "open") kitCard = null;
+// `asked` is a card that is not there. The panel then tells how to get it.
+function showKits(asked) {
+  if (kitCard && !cardsLeft(account, kitCard)) kitCard = null;
   $("kits").innerHTML = issuePicker(account, kitCard);
-  $("risk").textContent = kitCard
+  $("risk").textContent = asked
+    ? sourceText(asked)
+    : kitCard
     ? issueText(kitCard) +
-      ". Borrowed: get out and it is yours. Your own kit stays in the base."
+      ". Lent: gun and gear go back after the raid, loot and supplies are yours."
     : "Only stored items are safe. If you fail, leave or reload during a raid, you lose the gear you carry.";
 }
 $("kits").onclick = (e) => {
   const button = e.target.closest("button");
   if (!button) return;
-  kitCard = button.dataset.issue || null;
-  showKits();
-  $("kits").querySelector('[aria-pressed="true"]').focus();
+  const id = button.dataset.issue || null;
+  if (id && !cardsLeft(account, id)) showKits(id);
+  else {
+    kitCard = id;
+    showKits();
+  }
+  $("kits").querySelector(`[data-issue="${id ?? ""}"]`).focus();
 };
 // What the chosen difficulty means, beside the map.
 function showDifficulty() {
@@ -4981,7 +4989,7 @@ $("outpost").onclick = () => {
 $("deploy").onclick = async () => {
   if (boot.open || mode !== "map" || $("missionInfo").hidden) return;
   // Midnight may have passed, or a card may be used in another tab.
-  const card = kitCard && issueState(account, kitCard) === "open" ? kitCard : null;
+  const card = kitCard && cardsLeft(account, kitCard) ? kitCard : null;
   kitCard = null;
   const next = chosenTier();
   briefing("Extraction / " + next.name + " / " + botCount(next).all + " bots", "Outpost");

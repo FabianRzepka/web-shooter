@@ -1,58 +1,68 @@
-// The daily kit card: once a day the player may enter a raid with a borrowed kit
-// instead of the own one. It never reaches the stash before the raid. Whoever
-// gets out with it keeps it, and the own kit waits in the base either way.
-import { progress } from "./ranks.js";
+// Kit cards: a borrowed kit for one raid. A blue card comes every day, finished
+// daily missions earn a violet one and weekly missions a gold one. The gun, its
+// parts and everything worn go back after the raid. Supplies and whatever the
+// player found are kept. The own kit waits in the base meanwhile, so a card
+// saves the risk but never replaces the shop.
 import { turnOf } from "./missions.js";
 import { equipGun, fresh, items, looseSupplies, packedGun, stackId, stackLimit } from "./rules.js";
 
-// `gun` comes with its attachments. Magazines fill the pouch.
+// `gun` comes with its attachments. Magazines fill the pouch. `earn` names the
+// missions that all have to be finished for one card, and `limit` how many wait.
 export const issues = [
   {
-    id: "light", name: "Light", level: 1, gun: "badger", mods: {},
-    worn: { helmet: "lightHelmet", vest: "basicVest", pouch: "lightPouch", pack: "scout" },
-    mags: ["badgerMag", "badgerMag"], supplies: { med: 1, bandage: 2 },
+    id: "blue", name: "Blue", gun: "badger", mods: { optic: "reflex" },
+    worn: { helmet: "lightHelmet", vest: "lightVest", pouch: "lightPouch", pack: "scout" },
+    mags: ["badgerMag", "badgerMag"], supplies: { med: 1, bandage: 2, armor: 1 },
   },
   {
-    id: "assault", name: "Assault", level: 8, gun: "spark", mods: { optic: "reflex" },
-    worn: { helmet: "helmet", vest: "lightVest", pouch: "lightPouch", pack: "scout" },
-    mags: ["energy", "energy"], supplies: { med: 2, bandage: 2, armor: 1 },
-  },
-  {
-    id: "heavy", name: "Heavy", level: 16, gun: "ak", mods: { optic: "reflex", grip: "angle" },
-    worn: { helmet: "helmet", vest: "vest", pouch: "lightPouch", pack: "scout" },
+    id: "violet", name: "Violet", earn: "daily", limit: 3, gun: "spark", mods: { optic: "reflex", grip: "grip" },
+    worn: { helmet: "helmet", vest: "vest", pouch: "lightPouch", pack: "pack" },
     mags: ["energy", "energy"], supplies: { med: 2, bandage: 2, armor: 2 },
   },
+  {
+    id: "gold", name: "Gold", earn: "weekly", limit: 2, gun: "ak", mods: { optic: "greenDot", grip: "grip", muzzle: "silencer" },
+    worn: { helmet: "heavyHelmet", vest: "vest", pouch: "chestRig", pack: "pack" },
+    mags: ["bigMag", "bigMag", "bigMag"], supplies: { med: 2, bandage: 2, armor: 1 },
+  },
 ];
-// The profile keeps the day of the last card. All cards share it.
-export const readIssued = (day) => (Number.isInteger(day) ? day : null);
-export const issuedToday = (account, now = Date.now()) =>
-  account.issued != null && account.issued === turnOf("daily", now);
-// "open", "level" or "used" until local midnight.
-export function issueState(account, id, now = Date.now()) {
-  const card = issues.find((x) => x.id === id);
-  if (!card) return null;
-  if (progress(account.xp).level < card.level) return "level";
-  return issuedToday(account, now) ? "used" : "open";
+const cardOf = (id) => issues.find((x) => x.id === id);
+
+// `day` is the day of the last blue card, the others are counted.
+export const newPasses = () => ({ day: null, violet: 0, gold: 0 });
+export function readPasses(saved) {
+  const passes = newPasses();
+  if (!saved || typeof saved !== "object") return passes;
+  if (Number.isInteger(saved.day)) passes.day = saved.day;
+  for (const { id, limit } of issues)
+    if (limit && Number.isInteger(saved[id])) passes[id] = Math.min(limit, Math.max(0, saved[id]));
+  return passes;
 }
+export function cardsLeft({ passes }, id, now = Date.now()) {
+  return cardOf(id).earn ? passes[id] : Number(passes.day !== turnOf("daily", now));
+}
+export function useCard(account, id, now = Date.now()) {
+  if (!cardsLeft(account, id, now)) return false;
+  if (cardOf(id).earn) account.passes[id]--;
+  else account.passes.day = turnOf("daily", now);
+  return true;
+}
+// All missions of a day or a week are done. Returns the card, or null when no
+// more of them can wait.
+export function earnCard(account, kind) {
+  const card = issues.find((x) => x.earn === kind);
+  if (!card || !account.passes || account.passes[card.id] >= card.limit) return null;
+  account.passes[card.id]++;
+  return card;
+}
+
 // The operator fields of a card, in the shape of a saved kit.
 export function issueKit(id) {
-  const { gun, mods, worn, mags, supplies } = issues.find((x) => x.id === id);
+  const { gun, mods, worn, mags, supplies } = cardOf(id);
   const p = fresh();
   p.worn = { ...worn };
   equipGun(p, [packedGun(items[gun].gun, mods)], 0);
   p.mags = [...mags];
   return Object.assign(p, supplies);
-}
-export function issueText(id) {
-  const { gun, mods, worn, mags, supplies } = issues.find((x) => x.id === id),
-    name = (x) => items[x].name;
-  const some = (x, n) => (n > 1 ? n + "× " : "") + name(x);
-  return [
-    [gun, ...Object.values(mods)].map(name).join(" + "),
-    ...Object.values(worn).map(name),
-    some(mags[0], mags.length),
-    ...Object.entries(supplies).map(([x, n]) => some(x, n)),
-  ].join(", ");
 }
 // Everything an operator wears and holds, without the safe case, as items.
 export function gearOf(p) {
@@ -72,15 +82,67 @@ export function gearOf(p) {
     ...(p.pockets ?? []),
   ];
 }
-// The choice on the mission map. `chosen` is a card or null for the own kit.
+// What stays with the player after a raid with a card. Every borrowed piece goes
+// back wherever it is now, also a sight on another gun. One that was left behind
+// in the raid is gone, and nobody asks for it.
+export function keptOf(p) {
+  const { gun, mods, worn } = cardOf(p.card),
+    list = gearOf(p),
+    type = items[gun].gun;
+  const at = list.findIndex((id) => items[id].gun === type);
+  // Its parts come off first, because found ones are kept.
+  if (at >= 0) list.push(...Object.values(items[list.splice(at, 1)[0]].mods ?? {}));
+  for (const part of Object.values(mods)) {
+    const loose = list.indexOf(part);
+    if (loose >= 0) {
+      list.splice(loose, 1);
+      continue;
+    }
+    const on = list.findIndex((id) => Object.values(items[id].mods ?? {}).includes(part));
+    if (on < 0) continue;
+    const { gun: other, mods: fitted } = items[list[on]];
+    list[on] = packedGun(other, Object.fromEntries(Object.entries(fitted).filter(([, id]) => id !== part)));
+  }
+  for (const id of Object.values(worn)) {
+    const i = list.findIndex((x) => (items[x].base ?? x) === id);
+    if (i >= 0) list.splice(i, 1);
+  }
+  return list;
+}
+
+const nameOf = (x) => items[x].name;
+export function issueText(id) {
+  const { gun, mods, worn, mags, supplies } = cardOf(id);
+  const some = (x, n) => (n > 1 ? n + "× " : "") + nameOf(x);
+  return [
+    [gun, ...Object.values(mods)].map(nameOf).join(" + "),
+    ...Object.values(worn).map(nameOf),
+    some(mags[0], mags.length),
+    ...Object.entries(supplies).map(([x, n]) => some(x, n)),
+  ].join(", ");
+}
+// Where the next card comes from.
+export function sourceText(id) {
+  const { name, earn, limit } = cardOf(id);
+  return earn
+    ? `Finish all three ${earn} missions to earn a ${name} card. Up to ${limit} of them can wait.`
+    : "A new Blue card comes every day at midnight.";
+}
+// The line under the daily and weekly missions.
+export function passText(account, kind) {
+  const { id, name, limit } = issues.find((x) => x.earn === kind);
+  return `All three: ${name} kit card · You have ${account.passes[id]} of ${limit}`;
+}
+// The choice on the mission map. `chosen` is a card or null for the own kit. A
+// card that is not there can still be pressed and tells where it comes from.
 export const issuePicker = (account, chosen, now = Date.now()) =>
   `<button data-issue="" aria-pressed="${!chosen}"><strong>My kit</strong></button>` +
   issues
-    .map(({ id, name, level }) => {
-      const state = issueState(account, id, now);
-      const note = { open: "Daily card", level: "Level " + level, used: "Tomorrow" }[state];
+    .map(({ id, name, earn }) => {
+      const left = cardsLeft(account, id, now);
+      const note = earn ? (left ? "× " + left : earn === "daily" ? "Dailies" : "Weeklies") : left ? "Today" : "Tomorrow";
       return (
-        `<button data-issue="${id}" aria-pressed="${id === chosen}"${state === "open" ? "" : " disabled"}>` +
+        `<button class="${id}" data-issue="${id}" aria-pressed="${id === chosen}"${left ? "" : ' data-none'}>` +
         `<strong>${name}</strong><small>${note}</small></button>`
       );
     })

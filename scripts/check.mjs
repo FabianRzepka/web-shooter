@@ -1071,17 +1071,17 @@ try {
     return [...seen, easy, picked, document.querySelector("#raidBots").textContent];
   });
   assert.deepEqual(await offer(), [1, 2, 3, "7 bots", "hard", "19 bots"]);
-  // A daily card is lent for the raid, and the own kit is the default again.
+  // A card is lent for the raid, one that is missing tells where it comes from.
   assert.deepEqual(await run(() => {
     const pick = (id) => document.querySelector(`[data-issue="${id}"]`).click();
     const seen = [];
-    for (const id of ["light", ""]) {
+    for (const id of ["blue", "gold", ""]) {
       pick(id);
       seen.push(document.querySelector('#kits [aria-pressed="true"]').dataset.issue,
         /Honey Badger/.test(document.querySelector("#risk").textContent));
     }
     return seen;
-  }), ["light", true, "", false]);
+  }), ["blue", true, "blue", false, "", false]);
   assert.equal(await run(() => {
     const deploy = document.querySelector("#deploy");
     deploy.click();

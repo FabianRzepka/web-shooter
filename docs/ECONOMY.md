@@ -204,17 +204,19 @@ The player picks the difficulty of a raid on the mission map (`difficulties` in 
 
 The valuables are averages over 6,000 simulated raids with `stockPlace`, with gold zones and without the safe, the sealed room and the bots. Easy also thins the barracks safe, the sealed room and the supply drop. Keys, the entry crate and what bots drop stay the same. XP per kill, search and extraction does not change, but there are fewer kills and less to carry out. [Combat balance](BALANCE.md) describes the bots.
 
-## Daily kit card
+## Kit cards
 
-Once a day, until local midnight, the player can enter a raid with a borrowed kit instead of the own one (`issues` in [issue.js](../src/issue.js)). The three cards share that one use. The day counts from the start of the raid, however it ends, and is saved as `account.issued`.
+A kit card lends a whole kit for one raid (`issues` in [issue.js](../src/issue.js)). The own kit stays in the base. The player picks the card on the mission map, on any difficulty.
 
-| Card | Opens at level | Kit | Price in the shop |
-|---|---:|---|---:|
-| Light | 1 | Honey Badger, K-1, Basic vest, Mag pouch, Scout pack, 2 SMG mags, 1 Medkit, 2 Bandages | 101,100 cr |
-| Assault | 8 | Spark AR with a Red dot, K-2, Light vest, Mag pouch, Scout pack, 2 Rifle mags, 2 Medkits, 2 Bandages, 1 Plate | 171,100 cr |
-| Heavy | 16 | Ember K7 with a Red dot and an Angled grip, K-2, Heavy vest, Mag pouch, Scout pack, 2 Rifle mags, 2 Medkits, 2 Bandages, 2 Plates | 233,600 cr |
+| Card | Where it comes from | Kit | Price in the shop | Supplies the player keeps |
+|---|---|---|---:|---:|
+| Blue | One a day, until local midnight | Honey Badger with a Red dot, K-1, Light vest, Mag pouch, Scout pack | 135,600 cr | 24,600 cr |
+| Violet | All three daily missions collected, up to 3 wait | Spark AR with a Red dot and a Vertical grip, K-2, Heavy vest, Mag pouch, Field pack | 256,600 cr | 38,600 cr |
+| Gold | All three weekly missions collected, up to 2 wait | Ember K7 with a Green dot, a Vertical grip and an Echo suppressor, K-3, Heavy vest, Chest rig, Field pack | 405,100 cr | 50,100 cr |
 
-The kit exists only on the operator of that raid, so it cannot be sold or stored before. After an extraction everything the operator wears and carries goes to the stash, even past its size. After a loss, or a closed tab, the kit is gone. The own kit stays in the base in both cases. The safe case comes along, and it takes only valuables and keys, so borrowed gear cannot be saved in it. Gear sells for a tenth of its price, so a card is worth far more in use than in credits.
+The gun, its parts and everything worn go back after the raid (`keptOf`), wherever the player has put them. Supplies, magazines and everything found stay and go to the stash, even past its size. If the player kept the gear, every extraction with a blue card would add 111,000 cr of equipment, and the shop would lose much of its purpose. The way it is, a card takes the risk away but nobody owns a better gun because of it. That is also why the cards need no level.
+
+A card is used when the raid starts, however it ends. A loss or a closed tab costs nothing else. The safe case comes along, and it takes only valuables and keys. The cards are saved in `account.passes`.
 
 ## Supply drop
 
@@ -552,7 +554,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
 - **2026-12-25** — Fabian asked for Frag grenades, an Energy drink, a rare supply drop, more reinforcements after the safe and the keycard door (five instead of three) and 45-round magazines for the Spark and the Ember. Handguard modules got stronger effects on both sides and a rare drop behind the two locked doors and in the supply drop. The Workshop still makes them. The numbers are first proposals.
-- **2026-12-26** — Fabian proposed daily kit cards like in other extraction shooters: a kit that cannot go to the stash before the player gets out with it. The three kits and their levels are a first proposal.
+- **2026-12-26** — Fabian proposed kit cards like in other extraction shooters, in blue, violet and gold, and left the balance open. The borrowed gear goes back after the raid, so that the cards do not replace the shop. The kits and what earns a card are a first proposal.
 - **2026-12-26** — Fabian found the start with only a pistol too hard and asked for a choice of difficulty with fewer bots and poorer loot. The entry crate holds two Pistol mags instead of one, and raids have three [difficulties](#difficulty). The levels that open them and the numbers of Hard are a first proposal.
 - **2026-12-26** — Fabian asked for a raider who waits at the exit, roles and better movement for the bots, and a rare interesting item from them, for example for missions. Only items that already existed drop. The chances are first proposals.
 - **2026-12-25** — The Frag grenade left the shop (level 4), the Production bench, the crates of the base and the field containers, because it changes fights a lot. It is violet now and lies only in raids, at the chances given under the containers.

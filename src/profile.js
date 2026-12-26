@@ -54,14 +54,14 @@ import { newStats, readStats } from "./stats.js";
 import { readMarket } from "./market.js";
 import { progress } from "./ranks.js";
 import { firstLevels, keepEarned, keepWorn, renamePatches, secondLevels } from "./unlocks.js";
-import { newMissions, readMissions, turnOf } from "./missions.js";
+import { newMissions, readMissions } from "./missions.js";
 import { newCases, readCases, store } from "./cases.js";
 import { readSwaps } from "./swaps.js";
 import { perksOf, readSkills } from "./skills.js";
 import { vaultCells } from "./vault.js";
 import { newBase, readBase, refundDecoder, sizeStash, storeAll } from "./base.js";
 import { readOutfits } from "./dyes.js";
-import { gearOf, issueKit, readIssued } from "./issue.js";
+import { issueKit, keptOf, newPasses, readPasses, useCard } from "./issue.js";
 
 export const profileKey = "outpost.profile.v1";
 function startingKit() {
@@ -93,8 +93,8 @@ export function starter(credits = 0) {
     cases: newCases(),
     kit: startingKit(),
     base: newBase(),
-    // The day of the last daily kit card.
-    issued: null,
+    // Kit cards that lend a kit for one raid.
+    passes: newPasses(),
     inRaid: false,
   };
   sizeStash(account);
@@ -169,7 +169,7 @@ export function kitOf(p) {
     }),
   );
 }
-// `card` borrows the kit of a daily card for one raid, see issue.js. The safe
+// `card` borrows the kit of a kit card for one raid, see issue.js. The safe
 // case comes along.
 export function operator(profile, card = null) {
   const kit = card
@@ -412,7 +412,7 @@ export function readProfile(storage) {
   // Missions and skills arrived later and start empty in older profiles.
   result.missions = readMissions(result.missions);
   result.swaps = readSwaps(result.swaps);
-  result.issued = readIssued(result.issued);
+  result.passes = readPasses(result.passes);
   result.skills = readSkills(result.skills, result.xp);
   // Old saves had unlimited free weapons. Retain earned loot and release their attachments.
   if (!Object.hasOwn(result.kit, "sidearm")) {
@@ -493,7 +493,7 @@ export function deploy(profile, card = null, now = Date.now()) {
   profile.inRaid = true;
   // With a borrowed kit the own one stays in the base.
   if (card) {
-    profile.issued = turnOf("daily", now);
+    useCard(profile, card, now);
     return;
   }
   const order = profile.kit.quickSlots,
@@ -514,10 +514,10 @@ export function settle(profile, p, won) {
   ];
   profile.kit.vault = vault;
   if (!won) return 0;
-  // A borrowed kit belongs to the player now. The operator wears the own one,
-  // so everything goes to the stash, even a full one.
+  // The borrowed gear goes back. The operator wears the own kit, so everything
+  // else goes to the stash, even a full one.
   if (p.card) {
-    profile.stash.push(...storeAll(profile, gearOf(p)));
+    profile.stash.push(...storeAll(profile, keptOf(p)));
     return 0;
   }
   const kept = (id) => items[id].stackBase || items[id].magBase;

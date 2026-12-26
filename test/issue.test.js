@@ -1,34 +1,62 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gearOf, issueKit, issuePicker, issues, issueState, issueText } from "../src/issue.js";
+import {
+  cardsLeft, earnCard, gearOf, issueKit, issuePicker, issues, issueText, keptOf, newPasses, readPasses, useCard,
+} from "../src/issue.js";
+import { collect, renew, tasksOf } from "../src/missions.js";
 import { deploy, kitOf, operator, profileKey, readProfile, saveText, settle, starter } from "../src/profile.js";
-import { levelStart } from "../src/ranks.js";
-import { compatible, items, magFits, magSlots } from "../src/rules.js";
+import { compatible, items, magFits, magSlots, packedGun } from "../src/rules.js";
 
 const noon = new Date(2026, 11, 26, 12).getTime(),
-  day = 864e5;
-const at = (level) => Object.assign(starter(1000), { xp: levelStart(level) });
+  half = 432e5;
+const withCards = () => {
+  const account = starter(1000);
+  account.passes = { day: null, violet: 1, gold: 1 };
+  return account;
+};
 
-test("one card a day opens with the level and comes back at midnight", () => {
-  const account = at(1);
-  assert.deepEqual(issues.map(({ id }) => issueState(account, id, noon)), ["open", "level", "level"]);
-  account.xp = levelStart(16);
-  assert.ok(issues.every(({ id }) => issueState(account, id, noon) === "open"));
-  deploy(account, "heavy", noon);
-  assert.ok(issues.every(({ id }) => issueState(account, id, noon) === "used"));
-  assert.equal(issueState(account, "light", noon + day / 2 - 1), "used");
-  assert.equal(issueState(account, "light", noon + day / 2), "open");
-  assert.equal(issueState(account, "nonsense", noon), null);
-  assert.equal(issuePicker(account, null, noon).match(/ disabled/g).length, 3);
+test("a blue card comes back every midnight and the others are counted", () => {
+  const account = starter(1000);
+  const left = (now) => issues.map(({ id }) => cardsLeft(account, id, now));
+  assert.deepEqual(left(noon), [1, 0, 0]);
+  assert.ok(useCard(account, "blue", noon));
+  assert.equal(useCard(account, "blue", noon), false);
+  assert.deepEqual([left(noon + half - 1)[0], left(noon + half)[0]], [0, 1]);
+  assert.equal(useCard(account, "gold", noon), false);
+  for (let i = 0; i < 9; i++) earnCard(account, "daily");
+  assert.equal(earnCard(account, "daily"), null);
+  assert.deepEqual(left(noon), [0, 3, 0]);
+  assert.ok(useCard(account, "violet", noon));
+  assert.equal(account.passes.violet, 2);
+  assert.equal(issuePicker(account, null, noon).match(/data-none/g).length, 2);
+});
+test("all missions of a day earn a violet card and all of a week a gold one", () => {
+  const account = starter(1000);
+  renew(account, noon);
+  for (const [kind, id] of [["daily", "violet"], ["weekly", "gold"]]) {
+    const paid = tasksOf(account, kind).map(({ key, goals }, i) => {
+      account.missions[kind].n[i] = goals.map(({ n }) => n);
+      return collect(account, key).card?.id ?? null;
+    });
+    assert.deepEqual(paid, [null, null, id]);
+    assert.equal(account.passes[id], 1);
+  }
+  // Rewards that nobody collected count as well when the day changes.
+  account.missions.daily.done = [];
+  renew(account, noon + 2 * half);
+  assert.equal(account.passes.violet, 2);
 });
 test("every card holds a kit that fits together", () => {
   for (const { id, gun, mods, mags } of issues) {
-    const p = operator(at(50), id),
+    const p = operator(withCards(), id),
       index = items[gun].gun;
     assert.equal(p.index, index);
     assert.ok(p.ammo[index] > 0);
     assert.deepEqual(p.mods[index], mods);
-    for (const part of Object.values(mods)) assert.ok(compatible(index, part), part);
+    for (const [slot, part] of Object.entries(mods)) {
+      assert.ok(compatible(index, part), part);
+      assert.equal(items[part].slot, slot);
+    }
     assert.ok(mags.length <= magSlots(p) && mags.every((mag) => magFits(mag, index)));
     for (const [slot, worn] of Object.entries(p.worn)) assert.equal(items[worn].slot, slot);
     assert.match(issueText(id), new RegExp(items[gun].name));
@@ -38,58 +66,78 @@ test("every card holds a kit that fits together", () => {
   }
 });
 test("a lost card costs nothing of the own kit", () => {
-  const account = at(5);
+  const account = withCards();
   account.kit.med = 2;
   account.kit.vault = ["goldKey"];
   const own = kitOf(account.kit),
     stash = [...account.stash];
-  const p = operator(account, "light");
+  const p = operator(account, "gold");
   assert.deepEqual(p.vault, ["goldKey"]);
-  deploy(account, "light", noon);
+  deploy(account, "gold", noon);
   // A closed tab in the middle of the raid.
   const saved = readProfile({ getItem: (key) => (key === profileKey ? saveText(account) : null) });
-  assert.deepEqual([saved.kit.med, saved.kit.primary, saved.issued], [2, own.primary, account.issued]);
+  assert.deepEqual([saved.kit.med, saved.kit.sidearm, saved.passes.gold], [2, own.sidearm, 0]);
   p.quickSlots = ["repair", "med", "armor", "bandage"];
   p.bag.push("watch");
   settle(account, p, false);
   assert.deepEqual(kitOf(account.kit), own);
   assert.deepEqual([...account.stash], stash);
 });
-test("whoever gets out keeps the borrowed gear in the stash and the own kit on", () => {
-  const account = at(5),
+test("the borrowed gear goes back, supplies and loot stay", () => {
+  const account = withCards(),
     own = kitOf(account.kit);
-  const p = operator(account, "light");
-  deploy(account, "light", noon);
-  p.bag.push("watch");
-  p.xp = 40;
+  const p = operator(account, "violet");
+  deploy(account, "violet", noon);
+  p.bag.push("watch", "helmet", "reflex");
   settle(account, p, true);
   assert.deepEqual(kitOf(account.kit), own);
-  assert.equal(account.inRaid, false);
+  // One helmet and one sight of the two each were found.
   const got = [...account.stash];
-  for (const id of ["badger", "lightHelmet", "basicVest", "scout", "lightPouch", "watch", "med", "bandage~2"])
+  for (const id of ["watch", "helmet", "reflex", "med~2", "bandage~2"])
     assert.equal(got.filter((x) => x === id).length, 1, id + " " + got);
-  assert.equal(got.filter((x) => x === "badgerMag" || x === "badgerMag~2").length > 0, true);
+  for (const id of got) assert.ok(items[id].gun == null && !["vest", "pack", "lightPouch", "grip"].includes(id), id);
 });
-test("nothing of a card is lost to a full stash", () => {
-  const account = at(5),
-    p = operator(account, "light");
+test("borrowed pieces are found wherever they went", () => {
+  const p = operator(withCards(), "violet");
+  // The own sight on a found gun, a found brake on the borrowed one, armour
+  // that took hits, and the borrowed gun in the backpack.
+  p.bag = [packedGun(0, { grip: "grip", muzzle: "comp" })];
+  p.primary = 3;
+  p.mods[3] = { optic: "reflex", stock: "heavyStock" };
+  p.mods[0] = {};
+  p.worn.helmet = "helmetHP5";
+  p.worn.pack = "militaryPack";
+  const kept = keptOf(p);
+  assert.ok(kept.includes(packedGun(3, { stock: "heavyStock" })));
+  assert.ok(kept.includes("comp") && kept.includes("militaryPack"));
+  for (const id of kept) assert.ok(!/reflex|helmet|^grip|spark/.test(id), id);
+  // A gun left behind takes nothing else with it.
+  const q = operator(withCards(), "blue");
+  q.primary = null;
+  q.bag = ["ak"];
+  assert.ok(keptOf(q).includes("ak"));
+});
+test("nothing of the loot is lost to a full stash", () => {
+  const account = withCards(),
+    p = operator(account, "blue");
   while (account.stash.length < 400) account.stash.push("gear");
-  const before = account.stash.length;
-  deploy(account, "light", noon);
+  deploy(account, "blue", noon);
+  p.bag.push("bullion");
   settle(account, p, true);
-  assert.ok(account.stash.includes("badger") && account.stash.length > before + 4);
+  assert.ok(account.stash.includes("bullion"));
 });
 test("the own kit still travels without a card", () => {
-  const account = at(5);
+  const account = withCards();
   const p = operator(account);
   assert.equal(p.card, null);
   deploy(account);
-  assert.equal(account.issued, null);
+  assert.deepEqual(account.passes, withCards().passes);
   settle(account, p, true);
   assert.equal(account.kit.sidearm, p.sidearm);
   assert.ok(gearOf(p).includes("kite"));
 });
-test("damaged saves lose only the day of the card", () => {
-  const read = (issued) => readProfile({ getItem: () => saveText({ ...starter(), issued }) }).issued;
-  assert.deepEqual([read("x"), read(undefined), read(20813)], [null, null, 20813]);
+test("older and damaged saves start with a blue card", () => {
+  for (const passes of [undefined, null, "x", { day: "x", violet: -2, gold: 1.5 }])
+    assert.deepEqual(readPasses(passes), newPasses());
+  assert.deepEqual(readPasses({ day: 20813, violet: 99, gold: 1 }), { day: 20813, violet: 3, gold: 1 });
 });

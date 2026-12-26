@@ -1,5 +1,6 @@
 // The Missions tab: the story tree, the screen of a contact and the daily and
 // weekly missions. The rules live in missions.js, pictures come from `paint`.
+import { passText } from "./issue.js";
 import {
   callsOf,
   collect,
@@ -563,7 +564,7 @@ const wait = (kind, now) => {
 function dailies(account, now) {
   return (
     '<section class="msDaily"><header><h3>Daily missions</h3><small>' +
-    wait("daily", now) +
+    passText(account, "daily") + " · " + wait("daily", now) +
     "</small></header><ul>" +
     tasksOf(account, "daily")
       .map(
@@ -595,7 +596,7 @@ function weeklies(account, now) {
   return (
     '<div class="msWeekly"><p>' +
     wait("weekly", now) +
-    " · Progress counts in raids and stays after death.</p>" +
+    " · Progress counts in raids and stays after death. " + passText(account, "weekly") + ".</p>" +
     tasksOf(account, "weekly")
       .map(
         (m) =>
