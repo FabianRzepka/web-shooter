@@ -22,15 +22,26 @@ try {
     // The raider at the exit has tests of his own.
     debugGame.camp(false);
     debugGame.difficulty("normal");
-    let seed = 1782;
-    Math.random = () =>
-      (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    // One insertion and one seed for every run. The menu draws from the same
+    // numbers, so the seed starts again before the raid and before the fight.
+    // Otherwise a raider now and then finds the player, who only stands there.
+    debugGame.enter(0, 0, null);
+    window.reseed = () => {
+      let seed = 1782;
+      Math.random = () =>
+        (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    };
+    reseed();
   });
   for (const id of ["start", "outpost", "deploy"])
-    await page.locator("#" + id).evaluate((el) => el.click());
+    await page.locator("#" + id).evaluate((el) => {
+      reseed();
+      el.click();
+    });
   await page.waitForFunction(() => debugGame.state.mode === "play");
   const summary = await page.evaluate(
     async ({ spawns, posts }) => {
+      reseed();
       const s = debugGame.state,
         active = s.bots.filter((b) => b.hp > 0);
       const view = [s.yaw, s.pitch];

@@ -204,6 +204,18 @@ The player picks the difficulty of a raid on the mission map (`difficulties` in 
 
 The valuables are averages over 6,000 simulated raids with `stockPlace`, with gold zones and without the safe, the sealed room and the bots. Easy also thins the barracks safe, the sealed room and the supply drop. Keys, the entry crate and what bots drop stay the same. XP per kill, search and extraction does not change, but there are fewer kills and less to carry out. [Combat balance](BALANCE.md) describes the bots.
 
+## Daily kit card
+
+Once a day, until local midnight, the player can enter a raid with a borrowed kit instead of the own one (`issues` in [issue.js](../src/issue.js)). The three cards share that one use. The day counts from the start of the raid, however it ends, and is saved as `account.issued`.
+
+| Card | Opens at level | Kit | Price in the shop |
+|---|---:|---|---:|
+| Light | 1 | Honey Badger, K-1, Basic vest, Mag pouch, Scout pack, 2 SMG mags, 1 Medkit, 2 Bandages | 101,100 cr |
+| Assault | 8 | Spark AR with a Red dot, K-2, Light vest, Mag pouch, Scout pack, 2 Rifle mags, 2 Medkits, 2 Bandages, 1 Plate | 171,100 cr |
+| Heavy | 16 | Ember K7 with a Red dot and an Angled grip, K-2, Heavy vest, Mag pouch, Scout pack, 2 Rifle mags, 2 Medkits, 2 Bandages, 2 Plates | 233,600 cr |
+
+The kit exists only on the operator of that raid, so it cannot be sold or stored before. After an extraction everything the operator wears and carries goes to the stash, even past its size. After a loss, or a closed tab, the kit is gone. The own kit stays in the base in both cases. The safe case comes along, and it takes only valuables and keys, so borrowed gear cannot be saved in it. Gear sells for a tenth of its price, so a card is worth far more in use than in credits.
+
 ## Supply drop
 
 One raid in five has a supply drop (`dropChance` in [airdrop.js](../src/airdrop.js)). A plane leaves a crate with 44 to 56% of the raid time left. It falls for 24 seconds onto one of ten open spots, 35 to 150 m from the player, and violet smoke and a marker on the map show it. It holds a Military crate, one of Old watch, Hard drive, Silver case, Surgical kit or Secret documents, a Frag grenade, an Energy drink, one good piece of gear and in 15% a handguard module. That sells for about 42,000 cr, averaged over 40,000 rolls without the module, or 8,500 cr per raid once the chance is counted in.
@@ -540,6 +552,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
 - **2026-12-25** — Fabian asked for Frag grenades, an Energy drink, a rare supply drop, more reinforcements after the safe and the keycard door (five instead of three) and 45-round magazines for the Spark and the Ember. Handguard modules got stronger effects on both sides and a rare drop behind the two locked doors and in the supply drop. The Workshop still makes them. The numbers are first proposals.
+- **2026-12-26** — Fabian proposed daily kit cards like in other extraction shooters: a kit that cannot go to the stash before the player gets out with it. The three kits and their levels are a first proposal.
 - **2026-12-26** — Fabian found the start with only a pistol too hard and asked for a choice of difficulty with fewer bots and poorer loot. The entry crate holds two Pistol mags instead of one, and raids have three [difficulties](#difficulty). The levels that open them and the numbers of Hard are a first proposal.
 - **2026-12-26** — Fabian asked for a raider who waits at the exit, roles and better movement for the bots, and a rare interesting item from them, for example for missions. Only items that already existed drop. The chances are first proposals.
 - **2026-12-25** — The Frag grenade left the shop (level 4), the Production bench, the crates of the base and the field containers, because it changes fights a lot. It is violet now and lies only in raids, at the chances given under the containers.

@@ -66,6 +66,7 @@ import {
 import {
   botCount, difficulties, difficultyChoice, difficultyPicker, drawGuards, strength, thin,
 } from "./difficulty.js";
+import { issuePicker, issueState, issueText } from "./issue.js";
 import { campNest } from "./campNest.js";
 import {
   rollSupply,
@@ -1066,7 +1067,8 @@ function displayKit() {
   showAgenda();
   menu.equip(p);
 }
-function reset() {
+// `card` is the daily kit card of the next raid, or null for the own kit.
+function reset(card = null) {
   cancelSupply();
   falls?.clear();
   clearCombat();
@@ -1094,7 +1096,7 @@ function reset() {
   }
   raidFalls.refresh();
   sunlight.refresh();
-  p = operator(account);
+  p = operator(account, card);
   stats = raidStats();
   stats.brought = carried(p);
   raidStart = p.time;
@@ -4249,6 +4251,12 @@ function finish(result) {
   const win = result === "won";
   const worth = saleValue(carried(p));
   gear(p, supply, fragOut());
+  if (p.card)
+    notify(
+      win
+        ? "Kit card • The gear is yours now and waits in the stash"
+        : "Kit card • The borrowed gear is gone, your own kit is safe",
+    );
   if (win) {
     const reward = extractionXP(p);
     p.xp += reward;
@@ -4450,6 +4458,7 @@ function deathStep(dt) {
 }
 function missionMap() {
   state("map");
+  kitCard = null;
   $("outpost").setAttribute("aria-pressed", "false");
   $("missionInfo").hidden = true;
   $("pickLocation").hidden = false;
@@ -4918,6 +4927,23 @@ $("points").onclick = () => {
   openSkills();
 };
 $("leaveMap").onclick = () => state("menu");
+// The kit for the next raid: a daily card or null for the own one.
+let kitCard = null;
+function showKits() {
+  if (kitCard && issueState(account, kitCard) !== "open") kitCard = null;
+  $("kits").innerHTML = issuePicker(account, kitCard);
+  $("risk").textContent = kitCard
+    ? issueText(kitCard) +
+      ". Borrowed: get out and it is yours. Your own kit stays in the base."
+    : "Only stored items are safe. If you fail, leave or reload during a raid, you lose the gear you carry.";
+}
+$("kits").onclick = (e) => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  kitCard = button.dataset.issue || null;
+  showKits();
+  $("kits").querySelector('[aria-pressed="true"]').focus();
+};
 // What the chosen difficulty means, beside the map.
 function showDifficulty() {
   const level = progress(account.xp).level,
@@ -4947,19 +4973,25 @@ $("difficulty").onclick = (e) => {
 };
 $("outpost").onclick = () => {
   showDifficulty();
+  showKits();
   $("outpost").setAttribute("aria-pressed", "true");
   $("missionInfo").hidden = false;
   $("pickLocation").hidden = true;
 };
 $("deploy").onclick = async () => {
   if (boot.open || mode !== "map" || $("missionInfo").hidden) return;
+  // Midnight may have passed, or a card may be used in another tab.
+  const card = kitCard && issueState(account, kitCard) === "open" ? kitCard : null;
+  kitCard = null;
   const next = chosenTier();
   briefing("Extraction / " + next.name + " / " + botCount(next).all + " bots", "Outpost");
   boot.querySelector(".track i").style.transform = "scaleX(0)";
   boot.showModal();
   try {
     await loading(10, "Preparing patrols and supplies…");
-    reset();
+    // From here on `p` wears the borrowed kit, so the own one is saved first.
+    if (card) refreshCase();
+    reset(card);
     await loading(40, "Preparing loadout…");
     warmBag();
     await loading(65, "Compiling shaders…");
@@ -4968,8 +5000,8 @@ $("deploy").onclick = async () => {
     drawFirstFrame();
     await loading(100, "Ready");
     // Only put the kit at risk once the raid is ready to start.
-    refreshCase();
-    deploy(account);
+    if (!card) refreshCase();
+    deploy(account, card);
     save();
     boot.close();
     await play();
@@ -4978,6 +5010,11 @@ $("deploy").onclick = async () => {
   } catch (error) {
     console.error(error);
     boot.close();
+    // Never leave the lobby with a borrowed kit on the operator.
+    if (card && !account.inRaid) {
+      p = operator(account);
+      displayKit();
+    }
     notify("Raid preparation failed. Please try again.");
   }
 };

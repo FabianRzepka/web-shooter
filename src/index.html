@@ -169,10 +169,8 @@
             <i data-icon="clock"></i> 12 min <b></b><i data-icon="bot"></i>
             <span id="raidBots"></span> <b></b> 1 exit
           </div>
-          <div class="risk">
-            Only stored items are safe. If you fail, leave or reload during a
-            raid, you lose the gear you carry.
-          </div>
+          <div id="kits" role="group" aria-label="Kit for this raid"></div>
+          <div class="risk" id="risk" aria-live="polite"></div>
           <button id="deploy" disabled><i data-icon="play"></i> Deploy</button>
         </div>
       </div>

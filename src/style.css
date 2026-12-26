@@ -2739,12 +2739,13 @@ body:not(.hub) #topbar {
 .ratings div + div i {
   --tone: #5ce1ba;
 }
-#difficulty {
+#difficulty,
+#kits {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
-#difficulty button {
+:is(#difficulty, #kits) button {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -2755,28 +2756,38 @@ body:not(.hub) #topbar {
   background: #1c2529;
   border: 1px solid #c2ced43d;
 }
-#difficulty strong {
+:is(#difficulty, #kits) strong {
   font: 700 20px/1 barlow-condensed;
   text-transform: uppercase;
 }
-#difficulty small {
+:is(#difficulty, #kits) small {
   font-size: 13px;
   color: #c3cacd;
 }
-#difficulty button:hover:not(:disabled) {
+:is(#difficulty, #kits) button:hover:not(:disabled) {
   background: #29353b;
 }
-#difficulty button:disabled {
+:is(#difficulty, #kits) button:disabled {
   background: none;
   border-style: dashed;
 }
-#difficulty button:disabled strong {
+:is(#difficulty, #kits) button:disabled strong {
   color: #8f999e;
 }
-#difficulty button[aria-pressed="true"] {
+:is(#difficulty, #kits) button[aria-pressed="true"] {
   color: var(--gold);
   background: #ffcc321f;
   border-color: var(--gold);
+}
+#kits {
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 18px;
+}
+#kits button {
+  padding: 6px 2px;
+}
+#kits small {
+  white-space: nowrap;
 }
 #difficultyNote {
   min-height: 3em;
@@ -2793,9 +2804,28 @@ body:not(.hub) #topbar {
   text-transform: uppercase;
   padding: 14px;
 }
+/* The way in stays in reach when the panel has to scroll. */
+@media (min-width: 771px) {
+  .brief #deploy {
+    position: sticky;
+    bottom: 0;
+  }
+}
+@media (max-height: 960px) {
+  #raidIntro {
+    display: none;
+  }
+}
 @media (max-height: 710px) {
   .brief {
     padding: 17px;
+  }
+  #kits,
+  #difficulty {
+    margin-top: 12px;
+  }
+  .brief > .eyebrow {
+    display: none;
   }
   .brief p,
   .risk,
