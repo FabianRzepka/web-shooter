@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { boostOf, boostRaids, conditionOf, conditions, finishSet, maxDrops, gymLevels, newSet, nextGym, push, readGym, setGap, setWait, sink, sinking, upgradeGym } from "../src/training.js";
+import { boostOf, boostRaids, conditionOf, conditions, finishSet, maxDrops, gymLevels, newSet, nextGym, push, readGym, setGain, setGap, setWait, sink, sinking, upgradeGym } from "../src/training.js";
 import { perksOf } from "../src/skills.js";
 import { perk, weightLimit } from "../src/rules.js";
 import { deploy, operator, settle, starter } from "../src/profile.js";
@@ -161,4 +161,21 @@ test("Older saves and broken values start fresh", () => {
   assert.deepEqual(readGym(kept), kept);
   const account = starter();
   assert.equal(finishSet(account, noon), false, "no gym, no set");
+});
+
+test("The gym tells what a set brings: progress, only the boost or nothing", () => {
+  const account = owner(),
+    { gym } = account.base,
+    later = noon + 36e5;
+  assert.deepEqual(setGain(account, noon), { counts: true, boost: true });
+  finishSet(account, noon);
+  assert.deepEqual(setGain(account, later), { counts: false, boost: false });
+  gym.raids = 1;
+  assert.deepEqual(setGain(account, later), { counts: false, boost: true });
+  gym.raids = 2;
+  assert.deepEqual(setGain(account, noon + setGap), { counts: true, boost: false });
+  // A better gym opens a better boost at once.
+  gym.sets = 14;
+  gym.level = 4;
+  assert.deepEqual(setGain(account, noon + setGap), { counts: false, boost: true });
 });

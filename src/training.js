@@ -87,6 +87,15 @@ export function upgradeGym(account) {
   account.base.gym.level++;
   return true;
 }
+// What a set would bring now: progress of the condition, and a boost that is not
+// already as good and as long.
+export function setGain(account, now = Date.now()) {
+  const { gym } = account.base;
+  return {
+    counts: setsOf(gym, now) < conditions.at(-1).sets && !setWait(account, now),
+    boost: gym.raids < boostRaids || conditionOf(account, now) > gym.step,
+  };
+}
 // A finished set. It always renews the boost, but counts for the condition only
 // after the wait.
 export function finishSet(account, now = Date.now()) {

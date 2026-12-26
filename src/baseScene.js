@@ -919,6 +919,7 @@ export function baseScene(renderer) {
     root.add(light);
     return [id, light];
   });
+  const gymLight = gleams.find(([id]) => id === "gym")[1];
   const pad = new T.PointLight(0xffffff, 0, 7, 1.5);
   pad.position.set(4, 2.2, 9.6);
   root.add(pad);
@@ -1075,6 +1076,7 @@ export function baseScene(renderer) {
   // the shadows, which the bar does not throw.
   let live = null;
   function endLive() {
+    if (live) gymLight.intensity = pieces.gym.lamp[1];
     live?.raw.dispose();
     live?.glow.dispose();
     live = null;
@@ -1193,8 +1195,12 @@ export function baseScene(renderer) {
     },
     // A point in front of the bench, the strip of a set hangs below it.
     bench: [gymX + benchX + 0.55, gymY, gymZ + 1.1],
+    // Both ends of the bar at the top of a repetition, sparks fly from there.
+    plates: [-0.72, 0.72].map((x) => [gymX + benchX + x, gymY + top[0], gymZ + top[1]]),
     // One frame of a set: `zoom` from the whole base to the bench, `lift` of the bar.
-    train({ zoom, lift, shake }) {
+    // `punch` from 1 to 0 follows a repetition: the light flares and the camera kicks.
+    train({ zoom, lift, shake, punch }) {
+      gymLight.intensity = pieces.gym.lamp[1] * (1 + 2.2 * punch);
       renderer.getDrawingBufferSize(buffer);
       const scale = Math.min(1, 1080 / buffer.y),
         w = Math.max(1, Math.round(buffer.x * scale)),
@@ -1209,7 +1215,7 @@ export function baseScene(renderer) {
       const mix = (a, b) => a + (b - a) * zoom;
       frame(
         middle.clone().lerp(close, zoom),
-        seen.height * (3.6 / seen.height) ** zoom,
+        seen.height * (3.6 / seen.height) ** zoom * (1 - 0.045 * punch),
         buffer.x / buffer.y,
         mix(seen.x, 0.5),
         mix(seen.y, 0.42),

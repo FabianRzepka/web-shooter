@@ -4552,6 +4552,12 @@ const levelSounds = {
   tick: (share) => beep(420 + 520 * share, 0.04, 0.018, "triangle", 520 + 620 * share),
   pass: () => beep(740, 0.28, 0.05, "triangle", 1480),
   hit: () => beep(120, 0.4, 0.2, "sine", 38),
+  // A repetition in the gym: the plates clank, and the tone climbs through the set.
+  rep(share) {
+    beep(190, 0.09, 0.05, "square", 90);
+    beep(1900, 0.05, 0.018, "square", 1300);
+    beep(523 * 2 ** share, 0.26, 0.055, "triangle", 784 * 2 ** share);
+  },
   slam() {
     beep(82, 0.55, 0.22, "sine", 32);
     beep(660, 0.45, 0.05, "triangle", 990);

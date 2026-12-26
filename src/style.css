@@ -9372,6 +9372,7 @@ input:focus-visible {
   background: #0b1012d9;
 }
 .gymHud p {
+  min-height: 20px;
   margin: 0;
   color: #dde3e4;
   font: 600 17px/1.2 barlow, sans-serif;
@@ -9393,6 +9394,59 @@ input:focus-visible {
 }
 .gymSet.won .gymLift i {
   background: #7fe3cf;
+}
+.gymTitle {
+  color: var(--gold);
+  font: 700 34px/1 barlow-condensed, sans-serif;
+  text-transform: uppercase;
+}
+.gymSet.better .gymTitle {
+  font-size: 46px;
+}
+#modal .gymHud .gymNote {
+  color: #7fe3cf;
+  font-size: 15px;
+}
+/* Effects of a repetition. gymView.js moves them and takes them away. */
+.gymPop,
+.gymRing,
+.gymSpark {
+  position: absolute;
+  pointer-events: none;
+}
+.gymPop {
+  color: #fff;
+  font: 700 76px/1 barlow-condensed, sans-serif;
+  text-shadow: 0 0 22px #ffb62acc, 0 3px 0 #0b1012;
+  transform: translate(-50%, -50%);
+}
+.gymPop.final {
+  color: var(--gold);
+  font-size: 110px;
+}
+.gymRing {
+  width: 120px;
+  height: 120px;
+  border: 3px solid #ffd34a;
+  border-radius: 50%;
+}
+.gymSpark {
+  width: 13px;
+  height: 3px;
+  background: #ffd98a;
+  box-shadow: 0 0 8px #ffa030;
+}
+.gymTrain small {
+  display: block;
+  margin-top: 4px;
+  font: 600 14px/1.1 barlow, sans-serif;
+  text-transform: none;
+}
+.gymWait:empty {
+  display: none;
+}
+#modal .bsPanel .gymWait {
+  color: #7fe3cf;
 }
 .gymReps {
   position: relative;

@@ -44,7 +44,7 @@ import { floorOf, lots, roomCentre, spots } from "./baseScene.js";
 import { boosted, buyFuel, fuelled, fuelOffer, fuelPrice, fuelSpeed, fuelTime, refuel, spareFuel, speedOf, tankSize, tankState } from "./generator.js";
 import { chargeTime, droneLevel, droneLevels, droneState, droneStash, hasDrone, sendDrone, takeLoad } from "./drone.js";
 import { buyDecor, decor, decorState } from "./decor.js";
-import { boostOf, boostRaids, boostText, conditionOf, conditions, finishSet, nextGym, restDays, setsOf, setWait, upgradeGym } from "./training.js";
+import { boostOf, boostRaids, boostText, conditionOf, conditions, finishSet, nextGym, restDays, setGain, setsOf, setWait, upgradeGym } from "./training.js";
 import { training } from "./gymView.js";
 import { rentVault, upgradeVault } from "./vault.js";
 import { held as heldIn } from "./cases.js";
@@ -257,16 +257,27 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
   }
   const raidsText = (n) => n + (n === 1 ? " raid" : " raids");
   function gymLabel() {
-    const { raids } = account.base.gym;
-    return label("gym", "-0.6 2.75 8.3", "Gym", raids ? "Boost · " + raidsText(raids) : "Train", raids ? "work" : "", {
+    const { raids } = account.base.gym,
+      { counts, boost } = setGain(account);
+    // Gold like finished work of a module, as soon as a set brings progress again.
+    return label("gym", "-0.6 2.75 8.3", "Gym", counts ? "Time to train" : raids ? "Boost · " + raidsText(raids) : "Train", counts ? "ready" : boost ? "" : "work", {
       raise: nextGym(account)?.state === "open",
       bars: pips(conditionOf(account), conditions.length),
     });
   }
   const waitNote = () => {
     const left = setWait(account);
-    return conditionOf(account) === conditions.length ? "" : left ? "The next set counts in " + clock(left) + "." : "The next set counts now.";
+    return setsOf(account.base.gym, Date.now()) < conditions.at(-1).sets && left ? "Next set counts in " + clock(left) : "";
   };
+  // The button says what a set brings, and steps back when it brings nothing.
+  function trainButton() {
+    const { counts, boost } = setGain(account);
+    const text = counts ? "+1 set · boost for " + boostRaids + " raids" : boost ? "Boost only, no progress yet" : "Boost is full, no reward now";
+    return (
+      '<button class="gymTrain' + (counts || boost ? " primary" : "") + '" data-train><span>' + (counts || boost ? "Train" : "Train for fun") + "<small>" + text + "</small></span></button>" +
+      '<p class="bsNote gymWait" data-gymwait>' + waitNote() + "</p>"
+    );
+  }
   function gym() {
     const step = conditionOf(account),
       boost = boostOf(account),
@@ -285,8 +296,8 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         ? '<div class="msGoal"><span>Sets<em>' + Math.min(sets, goal.sets) + " / " + goal.sets + '</em></span><span class="xpBar"><i style="transform:scaleX(' + Math.min(1, sets / goal.sets) + ')"></i></span></div>'
         : "") +
       (boost ? '<p class="bsNote">Boost now: ' + boostText(boost) + " · " + raidsText(account.base.gym.raids) + "</p>" : "") +
-      '<button class="primary" data-train>Train</button>' +
-      '<p class="bsNote"><span data-gymwait>' + waitNote() + "</span> Condition fades after " + restDays + " days without training.</p>"
+      trainButton() +
+      '<p class="bsNote">Condition fades after ' + restDays + " days without training.</p>"
     );
   }
   function moduleLabel(number, id) {
@@ -781,7 +792,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
           ? !!rigState(account, Date.now()).earned
           : id && jobsOf(account, id, Date.now()).map((job) => [job.ready, job.active]).join(),
       )
-      .join("|") + JSON.stringify([account.base.building, account.base.levels, account.base.stash, droneState(account, Date.now()).state]) + marketAt(account, Date.now())?.slot + "|" + Math.ceil(account.base.fuel / fuelTime);
+      .join("|") + JSON.stringify([account.base.building, account.base.levels, account.base.stash, droneState(account, Date.now()).state]) + marketAt(account, Date.now())?.slot + "|" + Math.ceil(account.base.fuel / fuelTime) + (hasGym() ? JSON.stringify([setGain(account), conditionOf(account)]) : "");
   let shownPhase, ticked;
   function tick() {
     if (set) return;
@@ -896,6 +907,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       step: conditionOf(account),
       calm: calm.matches,
       sound,
+      clock,
       finish() {
         if (finishSet(account)) changed("boost");
       },

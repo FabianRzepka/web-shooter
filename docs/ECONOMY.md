@@ -442,7 +442,7 @@ A set at the bar of the gym adds a boost to the bonus of the decoration ([traini
 | 3 | 3 | 7 | 7 | +2 kg, +7 stamina |
 | 4 | 4 | 14 | 8 | +3 kg, +9 stamina |
 
-A set counts for the condition once every five hours (`setGap`), so somebody who plays two or three times a day has the last step in five to seven days. Sets in between only renew the boost. After three days without a set the condition loses a step, and another one every two days, down to the first. The level of the gym only holds a step back, the sets stay.
+A set counts for the condition once every five hours (`setGap`), so somebody who plays two or three times a day has the last step in five to seven days. Sets in between only renew the boost, and the button says what the next set brings (`setGain`). After three days without a set the condition loses a step, and another one every two days, down to the first. The level of the gym only holds a step back, the sets stay.
 
 | Gym level | Player level | Price | Parts | Look |
 |---:|---:|---:|---|---|
