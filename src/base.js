@@ -2,7 +2,7 @@
 // shop, and which module stands in which room, with the Credit rig. No DOM here. The other modules work
 // in production.js.
 import { area, items, limitedCargo, pack, STASH_COLUMNS, used } from "./rules.js";
-import { caseCells, sizeCases, store, trialOf } from "./cases.js";
+import { store, trialOf } from "./cases.js";
 import { progress } from "./ranks.js";
 import { newDrone, readDrone } from "./drone.js";
 import { readDecor } from "./decor.js";
@@ -165,22 +165,19 @@ export function readBase(saved, stash) {
   return base;
 }
 
-// Cases stand in the stash and take some of its cells, see cases.js.
 export const stashCells = (account) =>
   Math.max(stashLevels[account.base.stash - 1].cells, account.base.kept) +
   (account.base.rooms - 1) * roomCells +
-  (account.skills?.includes("Extra shelf") ? shelfCells : 0) -
-  caseCells(account);
+  (account.skills?.includes("Extra shelf") ? shelfCells : 0);
 // The stash list carries its own limit, which drags and transfers respect.
 export function sizeStash(account) {
-  if (account.cases) sizeCases(account.cases);
   return limitedCargo(account.stash, stashCells(account));
 }
 export function stashFits(account, ...ids) {
   const trial = trialOf(account);
   return ids.every((id) => store(trial, id));
 }
-// Move items into the cases and the stash, the largest first. Returns what found no place.
+// Move items into the stash, the largest first. Returns what found no place.
 export function storeAll(account, list) {
   return [...list]
     .sort((a, b) => area(b) - area(a))

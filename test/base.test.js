@@ -165,21 +165,17 @@ test("Older profiles get a stash that holds everything they own", () => {
   assert.equal(stashCells(load(rich)), kept);
 });
 
-test("Raid loot that finds no place stays in the backpack", () => {
+test("Raid loot stays with the operator, also with room in the stash", () => {
   const account = starter();
-  while (addStack(account.stash, "coin"));
-  account.stash.splice(0, 1);
+  account.stash.push("coin");
   const p = operator(account);
   p.bag = ["core", "gear", "med~3"];
+  p.pockets = ["watch"];
   account.inRaid = true;
   settle(account, p, true);
-  assert.equal(used(account.stash), 72);
-  assert.deepEqual([...account.stash, ...account.kit.bag].filter((id) => id !== "coin").sort(), [
-    "core",
-    "gear",
-    "med~3",
-  ]);
-  assert.equal(account.kit.bag.length, 2);
+  assert.deepEqual([...account.stash], ["coin"]);
+  assert.deepEqual([...account.kit.bag].sort(), ["core", "gear", "med~3"]);
+  assert.deepEqual([...account.kit.pockets], ["watch"]);
   assert.deepEqual([...load(account).kit.bag].sort(), [...account.kit.bag].sort());
 });
 

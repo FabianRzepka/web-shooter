@@ -255,20 +255,33 @@ try {
     Object.assign(debugGame.state.account, { xp: 70000, credits: 3e6 });
     debugGame.state.account.stash.push("gear", "gear", "gear", "gear", "gear", "coin");
   });
-  // A case from the shop takes the coin in and stands beside the stash.
+  // A case from the shop lies in the stash. An item dropped on it goes in, and a
+  // click opens its window.
   await page.click("[data-tab=stash]");
   await page.click("[data-act=toShelves]");
   await page.click("[data-case=parts]");
   await page.click("[data-tab=stash]");
-  await page.click("[data-shelf=parts]");
-  assert.equal(await page.locator('.lootList [data-item="coin"]').count(), 1);
-  assert.ok(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).cases.parts.items.includes("coin")));
+  const stashed = (id) => page.locator(`.lootList [data-item="${id}"]`);
+  await stashed("coin").first().dragTo(stashed("partsCase"));
+  assert.deepEqual(await run(() => [...debugGame.state.account.cases.partsCase]), ["coin"]);
+  await stashed("partsCase").click();
+  await page.locator('.caseGrid [data-item="coin"]').dragTo(page.locator(".caseGrid .empty").nth(8));
+  await page.locator('.caseGrid [data-item="coin"]').dragTo(page.locator(".lootList .empty").first());
+  assert.equal(await page.locator(".caseGrid [data-item]").count(), 0);
+  await stashed("coin").first().click({ modifiers: ["Control"] });
+  assert.ok(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).cases.partsCase.includes("coin")));
+  // Neither the case itself nor a wrong item moves where it should not be.
+  await stashed("partsCase").dragTo(page.locator('[data-drop="bag"] .empty').first());
+  assert.ok(await run(() => !debugGame.state.p.bag.includes("partsCase") && debugGame.state.account.stash.includes("partsCase")));
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".caseWindow").count(), 0);
+  assert.equal(await tab(), "stash");
   await run(() => {
     const { account } = debugGame.state,
       [xp, credits, stash] = JSON.parse(caseBefore);
     Object.assign(account, { xp, credits });
     account.stash.splice(0, Infinity, ...stash);
-    account.cases.parts.owned = account.cases.parts.items.length = 0;
+    account.cases = {};
   });
   await page.click("[data-tab=missions]");
   await page.click("[data-page=weekly]");

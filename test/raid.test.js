@@ -104,10 +104,9 @@ test("Legacy credits migrate and extracted gear is saved once", () => {
   });
   // Pre-rescale credits scale with prices.
   assert.equal(restored.credits, 24000);
-  assert.equal(restored.stash.filter((x) => x === "angle").length, 1);
-  assert.ok(restored.stash.includes("coin"));
+  assert.deepEqual(restored.stash.filter((x) => ["angle", "coin", "gear"].includes(x)), []);
   assert.equal(operator(restored).worn.helmet, "helmet50");
-  assert.deepEqual(restored.kit.bag, []);
+  assert.deepEqual([...restored.kit.bag].sort(), ["angle", "coin", "gear"]);
 });
 test("A failed raid keeps the stash intact and clears deployed items", () => {
   const profile = starter(98);

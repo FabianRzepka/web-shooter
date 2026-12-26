@@ -27,6 +27,9 @@ export const supplyTypes = {
 };
 // Handguard modules lie only in the two locked places and, now and then, in
 // the supply drop. Everyone else builds them in the Workshop.
+// What makes a supply drop worth the way: a gold crate in place of the violet one,
+// the key to the safe and the card to the sealed room.
+export const dropShare = { rareCrate: 0.4, goldKey: 0.2, keycard: 0.2 };
 export const moduleChance = { safe: 0.25, vault: 0.12, airdrop: 0.15 };
 const chips = ["rangeChip", "quickChip", "stableChip"];
 // An extra roll for a grenade. It decides fights, so it stays rare: no shop,
@@ -160,11 +163,13 @@ export function rollSupply(type, rng = Math.random) {
   // A rare event in the open, worth about a quarter of the safe.
   if (type === "airdrop") {
     out.push(
-      "militaryCrate",
+      rng() < dropShare.rareCrate ? "rareCrate" : "militaryCrate",
       choose(["watch", "drive", "silverCase", "surgicalKit", "documents"]),
       "frag",
       "energyDrink",
     );
+    if (rng() < dropShare.goldKey) out.push("goldKey");
+    if (rng() < dropShare.keycard) out.push("keycard");
     const gear = choose(["heavyHelmet", "vest", "scope", "silencer", "grip", "quickBolt", "summit"]);
     out.push(...(items[gear].gun == null ? [gear] : weaponLoot(rng, gear, false)), ...module());
     return out;

@@ -265,7 +265,7 @@ export function thumbnails(renderer, model, createGun) {
         : (items[id].mods ?? null);
       const gun = items[id].gun;
       const skin = shown ?? skins?.[gun];
-      const base = items[id].stackBase ?? items[id].magBase ?? id;
+      const base = items[id].stackBase ?? items[id].magBase ?? items[id].twin ?? id;
       const frame = thumbnailArt.atlas?.frames[base];
       if (
         frame &&
@@ -292,7 +292,7 @@ export function thumbnails(renderer, model, createGun) {
 }
 
 export function thumbnailModel(id, model, guns, mods) {
-  id = items[id].stackBase ?? items[id].magBase ?? id;
+  id = items[id].stackBase ?? items[id].magBase ?? items[id].twin ?? id;
   const gun = items[id].gun;
   if (gun != null) guns[gun].update(mods ?? {});
   const source =

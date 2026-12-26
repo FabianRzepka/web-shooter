@@ -120,7 +120,8 @@ function moduleCards(account) {
 function caseCards(account) {
   return Object.keys(cases)
     .map((kind) => {
-      const { name, text, sign, cells, takes } = cases[kind],
+      const { name, text, item, cells } = cases[kind],
+        takes = items[item].width * items[item].height,
         { owned, level, price, from, state } = caseOffer(account, kind);
       const parts = Object.entries(from)
         .map(([id, n]) => `${items[id].name} ${Math.min(n, held(account, id))}/${n}`)
@@ -133,7 +134,7 @@ function caseCards(account) {
         full: "Stash full. Free " + takes + " cells",
         open: "Buy · " + money(price),
       }[state];
-      return `<article class="stockCard moduleCard${state === "level" ? " locked" : ""}" data-product="${sign}">
+      return `<article class="stockCard moduleCard${state === "level" ? " locked" : ""}" data-product="${item}">
       <div class="stockMeta"><span>Stash case</span>Yours · ${owned} of ${caseLimit}</div>
       <i></i>
       <strong>${name}</strong><small>${text}.<br>Holds ${cells} cells, takes ${takes} in the stash</small>

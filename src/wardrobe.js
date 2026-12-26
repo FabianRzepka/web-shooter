@@ -51,7 +51,7 @@ import { progress } from "./ranks.js";
 import { findGun, parts, togglePart } from "./fitting.js";
 import { credits } from "./money.js";
 import { trade } from "./shop.js";
-import { bring, fillCases } from "./cases.js";
+import { bring } from "./cases.js";
 import { contacts, storyById } from "./missions.js";
 import { freePoints } from "./skills.js";
 import { recipeMission } from "./production.js";
@@ -536,9 +536,9 @@ export function wardrobePanel({
       const id = next[slot];
       if (id && !kit().stash.includes(id) && !trade(account, id)) return deny();
       // Guns and parts may lie in a case. They go back there afterwards.
-      bring(account, (x) => x === id || (p[gunSlot(gun)] !== gun && items[x].gun === gun));
+      const putBack = bring(account, (x) => x === id || (p[gunSlot(gun)] !== gun && items[x].gun === gun));
       const done = togglePart(p, stash, gun, id ?? fittedMods()[slot]);
-      fillCases(account);
+      putBack();
       if (!done) return deny();
     }
     trial = null;

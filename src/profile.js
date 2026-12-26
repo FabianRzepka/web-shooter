@@ -40,7 +40,6 @@ import {
   perk,
   mergeMags,
   vaultFits,
-  vaultKeeps,
   isMag,
   pocketAdd,
   pocketFits,
@@ -57,7 +56,7 @@ import { readMarket } from "./market.js";
 import { progress } from "./ranks.js";
 import { firstLevels, keepEarned, keepWorn, renamePatches, secondLevels } from "./unlocks.js";
 import { newMissions, readMissions } from "./missions.js";
-import { newCases, readCases, store } from "./cases.js";
+import { readCases, store } from "./cases.js";
 import { readSwaps } from "./swaps.js";
 import { perksOf, readSkills } from "./skills.js";
 import { vaultCells } from "./vault.js";
@@ -92,7 +91,7 @@ export function starter(credits = 0) {
     missions: newMissions(),
     skills: [],
     stash: setColumns([], STASH_COLUMNS),
-    cases: newCases(),
+    cases: {},
     kit: startingKit(),
     base: newBase(),
     // Kit cards that lend a kit for one raid.
@@ -263,7 +262,9 @@ function setAside(profile) {
       return false;
     });
   profile.stash = [...sift(profile.stash), ...sift(waiting)];
-  for (const own of Object.values(profile.cases ?? {})) if (Array.isArray(own?.items)) own.items = sift(own.items);
+  for (const [id, own] of Object.entries(profile.cases ?? {}))
+    if (Array.isArray(own)) profile.cases[id] = sift(own);
+    else if (Array.isArray(own?.items)) own.items = sift(own.items);
   for (const key of ["bag", "pockets", "mags", "vault"])
     if (Array.isArray(kit[key])) kit[key] = sift(kit[key]);
   for (const cells of [profile.stashCells, kit.cells])
@@ -478,8 +479,10 @@ export function readProfile(storage) {
   // The safe case came with the generator. What no longer fits goes to the stash.
   const inside = (Array.isArray(kit.vault) ? kit.vault : []).filter(vaultFits);
   kit.vault = inside.splice(0, vaultCells(result));
-  const stored = readCases(result.cases);
+  const stored = readCases(result.cases, result.stash);
   result.cases = stored.cases;
+  for (const [id, list] of Object.entries(result.cases))
+    if (Array.isArray(result.caseCells?.[id])) positions.set(list, result.caseCells[id]);
   sizeStash(result);
   for (const id of [...inside, ...stored.lost]) if (!store(result, id)) result.stash.push(id);
   return result;
@@ -511,10 +514,7 @@ export function settle(profile, p, won) {
   profile.inRaid = false;
   profile.xp = (profile.xp ?? 0) + (p.xp ?? 0);
   if (!p.card) profile.kit.quickSlots = [...p.quickSlots];
-  const vault = [
-    ...(p.vault ?? []).filter(vaultKeeps),
-    ...storeAll(profile, (p.vault ?? []).filter((id) => !vaultKeeps(id))),
-  ];
+  const vault = [...(p.vault ?? [])];
   profile.kit.vault = vault;
   if (!won) return 0;
   // The borrowed gear goes back. The operator wears the own kit, so everything
@@ -523,19 +523,10 @@ export function settle(profile, p, won) {
     profile.stash.push(...storeAll(profile, keptOf(p)));
     return 0;
   }
-  const kept = (id) => items[id].stackBase || items[id].magBase;
-  // Loot that finds no place in the stash stays in the backpack.
-  const bag = [
-    ...p.bag.filter(kept),
-    ...storeAll(profile, p.bag.filter((id) => !kept(id))),
-  ];
+  // Everything stays with the operator. The player decides what to keep, sell or store.
   // Leaving with the gun put away still shows it in the lobby and next raid.
   const index = p.index === FISTS ? toggleHands(p) : p.index;
-  const pockets = [
-    ...(p.pockets ?? []).filter(kept),
-    ...storeAll(profile, (p.pockets ?? []).filter((id) => !kept(id))),
-  ];
-  profile.kit = kitOf({ ...p, index, bag, pockets, vault, cells: [] });
+  profile.kit = kitOf({ ...p, index, bag: [...p.bag], pockets: [...(p.pockets ?? [])], vault });
   return 0;
 }
 
@@ -613,6 +604,29 @@ export function pinCell(list, cell, id) {
 export function rememberStorage(profile) {
   storageGrid(profile.stash);
   profile.stashCells = positions.get(profile.stash);
+  profile.caseCells = {};
+  for (const [id, list] of Object.entries(profile.cases ?? {})) {
+    storageGrid(list);
+    profile.caseCells[id] = positions.get(list);
+  }
+}
+// Move an item from one storage to another, the stash or a case. It lands at `cell`
+// when that is free, on a stack of its kind, or else on the first free place.
+export function shiftItem(from, i, to, cell) {
+  const id = from[i];
+  if (!items[id] || from === to) return false;
+  const origin = storageGrid(from).indexOf(i),
+    slots = storageGrid(to);
+  // Rows past the limit only exist while the list holds too much.
+  const free =
+    Number.isInteger(cell) && fitsAt(slots, cell, id) && footprint(cell, id, slots.cols).every((k) => k < cargoLimit(to));
+  if (free) {
+    to.push(id);
+    positions.get(to)[cell] = id;
+  } else if (!addStack(to, id)) return false;
+  from.splice(i, 1);
+  positions.get(from)[origin] = null;
+  return true;
 }
 export function storageGrid(list, minimum = 18) {
   const limit = cargoLimit(list),

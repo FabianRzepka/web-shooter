@@ -59,7 +59,7 @@ for (const [id, n] of [
       settle(profile, p, true);
       const saved = readProfile({ getItem: () => JSON.stringify(profile) });
       const next = operator(saved);
-      assert.ok(equip(next, 0, saved.stash));
+      assert.ok(equip(next, next.bag.findIndex((x) => items[x].slot === "vest")));
       assert.equal(protection(next), 0);
       const mass = weight(next);
       for (let i = 1; i <= n; i++) {

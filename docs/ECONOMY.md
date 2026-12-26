@@ -234,7 +234,7 @@ The briefing stands between the mission map and the raid. A bar shows whether th
 
 ## Supply drop
 
-One raid in five has a supply drop (`dropChance` in [airdrop.js](../src/airdrop.js)). A plane leaves a crate with 44 to 56% of the raid time left. It falls for 24 seconds onto one of ten open spots, 35 to 150 m from the player, and violet smoke and a marker on the map show it. It holds a Military crate, one of Old watch, Hard drive, Silver case, Surgical kit or Secret documents, a Frag grenade, an Energy drink, one good piece of gear and in 15% a handguard module. That sells for about 42,000 cr, averaged over 40,000 rolls without the module, or 8,500 cr per raid once the chance is counted in.
+One raid in five has a supply drop (`dropChance` in [airdrop.js](../src/airdrop.js)). A plane leaves a crate with 44 to 56% of the raid time left. It falls for 24 seconds onto one of ten open spots, 35 to 150 m from the player, and violet smoke and a marker on the map show it. The nearest guard with nobody in sight leaves the post for it (`dropGuard`), and raiders come for it as before. It holds a Collector crate in 40% and a Military crate otherwise, a Golden key in 20%, a Bunker keycard in 20% (`dropShare` in [loot.js](../src/loot.js)), one of Old watch, Hard drive, Silver case, Surgical kit or Secret documents, a Frag grenade, an Energy drink, one good piece of gear and in 15% a handguard module. That sells for about 56,000 cr, averaged over 40,000 rolls without the module, or 11,000 cr per raid once the chance is counted in.
 
 ## Example loadouts
 
@@ -330,7 +330,7 @@ The base level was the level of the stash at first and is still saved as `accoun
 
 Rooms and base levels cost 2,080,000 cr together, all five modules 185,000 cr more. The module prices are a first proposal. Every bought room adds a row of 9 cells to the stash, 45 with all rooms. The Extra shelf skill adds 18 cells to any stash.
 
-- **Full stash.** The shop, transfers and "Store all" stop when the grid has no place for an item. After a raid the largest items go in first, and what does not fit stays in the backpack. Nothing is lost. A stash can hold more than its limit after a skill reset, when an attachment or a gun comes back in an exchange, or when supplies leave a shrunken quick slot. It then shows every item, gives them out and takes in nothing new.
+- **Full stash.** The shop, transfers and "Store all" stop when the grid has no place for an item. After a raid the loot stays in the backpack, the pockets and the safe case, and the player decides what to sell, store or take along (`settle` in [profile.js](../src/profile.js)). Only the loot of a raid with a kit card goes straight to the stash, because the operator wears the own kit again. A stash can hold more than its limit after a skill reset, when an attachment or a gun comes back in an exchange, or when supplies leave a shrunken quick slot. It then shows every item, gives them out and takes in nothing new.
 - **Older profiles** had an endless stash. They start with the smallest size that holds everything they own, at no cost. A profile with more than 243 cells of items keeps that space in `account.base.kept`.
 - **Modules.** Rooms 2 to 6 hold one module each and there are five kinds: Crate bench, Workshop, Production bench, Armor bench and Credit rig. The shop sells each of them once, under *Base*, as soon as the player owns room 2. A module that a player used while they were still free stays theirs. Placing and swapping is free, and a module keeps its level or graphics cards. A module with work in its queue or under upgrade cannot leave the base until everything is collected.
 
@@ -378,15 +378,15 @@ Three crates come only from swaps and missions. Opening takes 15 minutes at the 
 
 ### Stash cases
 
-Cases make room in a full stash ([cases.js](../src/cases.js)). Each takes a few cells of the stash and holds many more, but only one kind of things. The shop sells them on the shelf *Base*, and the button *Buy case* above the stash leads there. A player can own two of each, and two of a kind work as one large case.
+Cases make room in a full stash ([cases.js](../src/cases.js)). A case is an item that lies in the stash, takes a few of its cells and holds many more, but only one kind of things. The shop sells them on the shelf *Base*, and the button *Buy case* above the stash leads there. A player can own two of each. The second one is an item of its own (`partsCase2`) and keeps its own contents.
 
 | Case | Holds | Level | Price | Parts | Takes | Cells inside |
 |---|---|---:|---:|---|---:|---:|
-| Parts case | parts, chips, crates and other valuables | 20 | 250,000 | 5 Microchips | 4 | 27 |
-| Supply case | magazines, medical supplies, plates, attachments | 28 | 250,000 | 5 CPUs | 4 | 27 |
-| Weapon case | guns, vests, helmets, packs, pouches, knives | 36 | 500,000 | 8 Weapon parts | 6 | 54 |
+| Parts case `partsCase` | parts, chips, crates and other valuables | 20 | 250,000 | 5 Microchips | 4 | 30 |
+| Supply case `supplyCase` | magazines, medical supplies, plates, attachments | 28 | 250,000 | 5 CPUs | 4 | 30 |
+| Weapon case `weaponCase` | guns, vests, helmets, packs, pouches, knives | 36 | 500,000 | 8 Weapon parts | 6 | 54 |
 
-All six add 188 cells for 2,000,000 cr. A new case takes in what belongs there, "Store all" and everything that reaches the stash go into the matching case first, and only then to the stash. Missions, swaps, upgrades, recipes, decorations and the bulk sale count what lies in a case (`held`, `spend`, `store`). A thing put into the wrong case moves to the stash. Cases never leave the base, so nothing in them can be lost in a raid. They are saved in `account.cases`.
+All six add 200 cells for 2,000,000 cr. A click opens the window of a case, which can be moved by its title. Items are dragged in and out, also straight onto the tile in the stash. Ctrl + click moves an item between the open case and the stash, and *Fill from stash* puts in everything that belongs there. Nothing goes into a case on its own. Missions, swaps, upgrades, recipes, decorations and the bulk sale count what lies in one (`held`, `spend`). A case never leaves the stash, so it cannot be carried, sold or lost in a raid. The contents are saved in `account.cases` and their places in `account.caseCells`. Profiles of the first build, with cases as tabs beside the stash, are converted by `readCases`.
 
 ### Generator
 
@@ -402,7 +402,7 @@ A flat bonus would have kept the gap between the levels as it was. The growing o
 
 ### Safe case
 
-The case under the pockets (`p.vault`, [vault.js](../src/vault.js)) survives death. It takes only keys, keycards, Microchips, CPUs, Gold tokens, Aurora cores, Operator tags, watches, Silver cases, documents and Hard drives (`vaultFits`). Putting something in takes 5 seconds in a raid, taking it out none, and a key or a card opens its door from the case. After a raid keys and cards stay inside and the rest goes to the stash. The saved profile follows the case during the raid, so closing the tab neither loses nor doubles anything.
+The case under the pockets (`p.vault`, [vault.js](../src/vault.js)) survives death. It takes only keys, keycards, Microchips, CPUs, Gold tokens, Aurora cores, Operator tags, watches, Silver cases, documents and Hard drives (`vaultFits`). Putting something in takes 5 seconds in a raid, taking it out none, and a key or a card opens its door from the case. After a raid everything stays inside until the player takes it out. The saved profile follows the case during the raid, so closing the tab neither loses nor doubles anything.
 
 | Level | Player level | Price | Size |
 |---:|---:|---|---|
@@ -606,5 +606,6 @@ Valuables of a location by the zone, without opponents and the sealed room:
 
 - **2026-12-25** — Fabian had piles of Microchips, CPUs and Copper wire at level 40 and no Hard drives. A full map holds 5.3 Microchips on average, while story, upgrades and decorations asked for 11 in total. Microchips left the shop and joined the upgrades and two decorations, random swaps with the contacts and three new crates arrived, and finales and weekly missions pay with a crate. Sixteen missions with a crate were too many for Fabian. The Credit rig earns 28,000 instead of 20,000 cr in 8 hours with three cards. The story went by too quickly, so only two of its missions are in progress at once. All numbers are first proposals.
 - **2026-12-26** — The stash was too small for Fabian at level 45. Stash cases arrived, as in Tarkov. Packs still hold nothing in the stash. The levels and prices of the cases are first proposals.
+- **2026-12-26** — The first cases were tabs beside the stash that filled themselves. Fabian found that weak: a case is now an item in the stash with a window of its own, and nothing is sorted for the player, also after a raid. Supply drops got better chances for a gold crate, a key and a card, and the nearest guard waits at the crate.
 
 After changing this system, run `node --test test/cases.test.js test/swaps.test.js test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

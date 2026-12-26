@@ -33,6 +33,14 @@ export function pickSpot(player, rng = Math.random) {
     .filter((i) => gap(dropSpots[i]) > 35 && gap(dropSpots[i]) < 150);
   return fair[Math.floor(rng() * fair.length)];
 }
+// The living guard closest to the spot, who has nobody in sight. Raiders come for the
+// crate on their own. `free` leaves out posts that nobody should leave.
+export function dropGuard(bots, spot, free = () => true) {
+  const gap = (b) => Math.hypot(b.x - spot.x, b.z - spot.z);
+  return bots
+    .filter((b) => b.hp > 0 && !b.raider && !b.team && !b.route && !b.start && !b.target && free(b))
+    .sort((a, b) => gap(a) - gap(b))[0];
+}
 // Returns "called" when the plane arrives and "landed" when the crate is down.
 export function tickDrop(drop, time, dt, player, rng = Math.random) {
   if (!drop) return null;

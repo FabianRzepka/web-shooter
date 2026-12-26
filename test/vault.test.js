@@ -72,9 +72,10 @@ test("The case survives death, extraction and a closed tab", () => {
     p.bag = ["cpu"];
     p.vault.push("watch");
     settle(account, p, won);
-    assert.deepEqual(account.kit.vault, ["keycard"]);
-    assert.deepEqual([...account.stash].sort(), won ? ["cpu", "watch"] : ["watch"]);
-    assert.deepEqual(load(account).kit.vault, ["keycard"]);
+    assert.deepEqual(account.kit.vault, ["keycard", "watch"]);
+    assert.deepEqual([...account.stash], []);
+    assert.deepEqual([...account.kit.bag], won ? ["cpu"] : []);
+    assert.deepEqual(load(account).kit.vault, ["keycard", "watch"]);
   }
 });
 

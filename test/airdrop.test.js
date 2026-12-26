@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dropAltitude, dropChance, dropSpots, fallTime, pickSpot, planDrop, tickDrop } from "../src/airdrop.js";
-import { rollSupply } from "../src/loot.js";
+import { dropAltitude, dropChance, dropGuard, dropSpots, fallTime, pickSpot, planDrop, tickDrop } from "../src/airdrop.js";
+import { rollSupply, dropShare } from "../src/loot.js";
 import { items, raidTime, saleValue, spawnPoints } from "../src/rules.js";
 import { onRoof } from "../src/bunkerPlan.js";
 import { limit } from "../src/sector.js";
@@ -41,13 +41,24 @@ test("There is a fair spot for every place on the map", () => {
     assert.ok(spawnPoints.every((p) => Math.hypot(p.x - x, p.z - z) > 15));
   }
 });
-test("The crate is worth about a quarter of the safe", () => {
+test("The crate is worth about a third of the safe", () => {
   const sum = (type) => {
     let total = 0;
     for (let i = 0; i < 4000; i++) total += saleValue(rollSupply(type));
     return total / 4000;
   };
   const drop = sum("airdrop");
-  assert.ok(drop > 30000 && drop < 50000, String(drop));
+  assert.ok(drop > 45000 && drop < 68000, String(drop));
+  const share = (id) => Array.from({ length: 4000 }, () => rollSupply("airdrop")).filter((list) => list.includes(id)).length / 4000;
+  for (const [id, n] of Object.entries(dropShare)) assert.ok(Math.abs(share(id) - n) < 0.04, id);
   assert.ok(rollSupply("airdrop").every((id) => items[id]));
+});
+
+test("The nearest free guard goes to the crate", () => {
+  const guard = (x, extra) => ({ x, z: 0, hp: 100, ...extra });
+  const near = guard(20),
+    bots = [guard(60), guard(5, { raider: true }), guard(8, { hp: 0 }), guard(10, { target: {} }), guard(12, { route: [] }), guard(14, { start: [0, 0] }), near];
+  assert.equal(dropGuard(bots, { x: 0, z: 0 }), near);
+  assert.equal(dropGuard(bots, { x: 0, z: 0 }, (b) => b !== near), bots[0]);
+  assert.equal(dropGuard([], { x: 0, z: 0 }), undefined);
 });

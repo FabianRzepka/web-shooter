@@ -1,16 +1,24 @@
-// Cases for the stash. Each one takes a few of its cells and holds many more, but
-// only one kind of things. Two cases of a kind work as one large case. The rest of
-// the game asks here what the player owns, so nothing gets lost in a case.
+// Cases for the stash. A case is an item that lies in the stash, takes a few of its
+// cells and holds many more, but only one kind of things. The player puts things in
+// and takes them out. The rest of the game asks here what the player owns, so a
+// mission or an upgrade also finds what lies in a case.
 // No DOM here. base.js holds the size of the stash itself.
-import { addStack, area, baseId, cargoLimit, count, items, limitedCargo, quickTypes, removeUnit, room, setColumns, STASH_COLUMNS } from "./rules.js";
+import { addStack, area, baseId, cargoLimit, count, items, limitedCargo, quickTypes, removeUnit, setColumns, STASH_COLUMNS } from "./rules.js";
 import { progress } from "./ranks.js";
 
 export const caseLimit = 2;
+// Cells of a case stand in rows of six, so its window fits beside the stash.
+export const CASE_COLUMNS = 6;
 export const cases = {
-  parts: { name: "Parts case", text: "Parts, chips and other valuables", sign: "gear", level: 20, price: 250000, from: { gear: 5 }, cells: 27, takes: 4 },
-  supplies: { name: "Supply case", text: "Magazines, medical supplies, plates and attachments", sign: "med", level: 28, price: 250000, from: { cpu: 5 }, cells: 27, takes: 4 },
-  guns: { name: "Weapon case", text: "Guns, vests, helmets and packs", sign: "spark", level: 36, price: 500000, from: { weaponParts: 8 }, cells: 54, takes: 6 },
+  parts: { item: "partsCase", name: "Parts case", text: "Parts, chips and other valuables", level: 20, price: 250000, from: { gear: 5 }, cells: 30 },
+  supplies: { item: "supplyCase", name: "Supply case", text: "Magazines, medical supplies, plates and attachments", level: 28, price: 250000, from: { cpu: 5 }, cells: 30 },
+  guns: { item: "weaponCase", name: "Weapon case", text: "Guns, vests, helmets and packs", level: 36, price: 500000, from: { weaponParts: 8 }, cells: 54 },
 };
+// The second case of a kind is an item of its own, so each keeps its own contents.
+const idsOf = (kind) => [cases[kind].item, cases[kind].item + "2"];
+const kinds = Object.fromEntries(Object.keys(cases).flatMap((kind) => idsOf(kind).map((id) => [id, kind])));
+// "parts", "supplies" or "guns" for a case, undefined for any other item.
+export const kindOf = (id) => (Object.hasOwn(kinds, id) ? kinds[id] : undefined);
 const worn = ["helmet", "vest", "pack", "pouch", "melee"];
 // Every item belongs to one kind of case.
 export function caseOf(id) {
@@ -18,34 +26,43 @@ export function caseOf(id) {
   if (gun != null || worn.includes(slot)) return "guns";
   return slot || stackBase || magBase || id === "repair" || quickTypes.includes(baseId(id)) ? "supplies" : "parts";
 }
-export const newCases = () => Object.fromEntries(Object.keys(cases).map((kind) => [kind, { owned: 0, items: [] }]));
-// Items in a case that nobody owns come back as `lost`, for the stash.
-export function readCases(saved) {
-  const result = newCases(),
-    lost = [];
-  for (const kind of Object.keys(cases)) {
-    const { owned, items: list } = saved?.[kind] ?? {},
-      known = (Array.isArray(list) ? list : []).filter((id) => typeof id === "string" && Object.hasOwn(items, id));
-    if (Number.isInteger(owned)) result[kind].owned = Math.max(0, Math.min(caseLimit, owned));
-    for (const id of known) (result[kind].owned && caseOf(id) === kind ? result[kind].items : lost).push(id);
-  }
-  sizeCases(result);
-  return { cases: result, lost };
-}
-export function sizeCases(all) {
-  for (const kind of Object.keys(cases))
-    limitedCargo(setColumns(all[kind].items, STASH_COLUMNS), all[kind].owned * cases[kind].cells);
-  return all;
-}
-// Cells of the stash that the cases take.
-export const caseCells = (account) =>
-  Object.keys(cases).reduce((sum, kind) => sum + (account.cases?.[kind].owned ?? 0) * cases[kind].takes, 0);
+// Whether an item may lie in this case.
+export const caseTakes = (box, id) => !!items[id] && !kindOf(id) && caseOf(id) === kindOf(box);
+export const ownedOf = (account, kind) => idsOf(kind).filter((id) => account.cases?.[id]).length;
+export const caseBox = (list = [], kind) => limitedCargo(setColumns(list, CASE_COLUMNS), cases[kind].cells);
 
-// The stash and every owned case.
-export const listsOf = ({ stash, cases: all }) => [
-  stash,
-  ...Object.keys(cases).filter((kind) => all?.[kind].owned).map((kind) => all[kind].items),
-];
+// The cases of a saved profile, { id: [items] }. Every case has its item in the
+// stash and the other way round. What does not belong in one comes back as `lost`.
+export function readCases(saved, stash) {
+  const result = {},
+    lost = [],
+    lists = {};
+  for (const [kind, { cells }] of Object.entries(cases)) {
+    const [first, second] = idsOf(kind),
+      old = saved?.[kind];
+    for (const id of [first, second])
+      if (Array.isArray(saved?.[id])) lists[id] = [...saved[id]];
+      else if (stash.includes(id)) lists[id] = [];
+    // For a day the cases were tabs beside the stash, two of a kind with one list.
+    if (Array.isArray(old?.items)) {
+      if (old.owned > 0) lists[first] ??= [];
+      if (old.owned > 1) lists[second] ??= [];
+      const boxes = [first, second].filter((id) => lists[id]).map((id) => (lists[id] = caseBox(lists[id], kind)));
+      for (const id of old.items)
+        if (!Object.hasOwn(items, id) || !boxes.some((box) => addStack(box, id, cells))) lost.push(id);
+    }
+  }
+  for (const [id, list] of Object.entries(lists)) {
+    result[id] = caseBox([], kindOf(id));
+    for (const x of list) (caseTakes(id, x) ? result[id] : lost).push(x);
+  }
+  for (let i = stash.length; i--; ) if (kindOf(stash[i]) && stash.indexOf(stash[i]) !== i) stash.splice(i, 1);
+  for (const id of Object.keys(result)) if (!stash.includes(id)) stash.push(id);
+  return { cases: result, lost: lost.filter((id) => typeof id === "string" && Object.hasOwn(items, id) && !kindOf(id)) };
+}
+
+// The stash and what lies in the cases.
+export const listsOf = ({ stash, cases: all }) => [stash, ...Object.values(all ?? {})];
 export const allItems = (account) => listsOf(account).flat();
 export const held = (account, id) =>
   allItems(account).reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
@@ -63,57 +80,59 @@ export function takeUnit(account, id) {
 export function spend(account, from) {
   for (const [id, n] of Object.entries(from)) for (let i = 0; i < n; i++) takeUnit(account, id);
 }
-// Put an item into its case, otherwise into the stash. False when both are full.
-export function store(account, id) {
-  const own = account.cases?.[caseOf(id)];
-  return (own?.owned > 0 && addStack(own.items, id)) || addStack(account.stash, id);
-}
+// Everything new lands in the stash itself. The player sorts it into the cases.
+export const store = (account, id) => addStack(account.stash, id);
 // The same lists without touching the account, to try something out.
 export function trialOf(account) {
-  const copy = (list) => limitedCargo(setColumns([...list], STASH_COLUMNS), cargoLimit(list));
+  const { stash, cases: all = {} } = account;
   return {
-    stash: copy(account.stash),
-    cases:
-      account.cases &&
-      Object.fromEntries(
-        Object.entries(account.cases).map(([kind, { owned, items: list }]) => [kind, { owned, items: copy(list) }]),
-      ),
+    stash: limitedCargo(setColumns([...stash], STASH_COLUMNS), cargoLimit(stash)),
+    cases: Object.fromEntries(Object.entries(all).map(([id, list]) => [id, caseBox([...list], kindOf(id))])),
   };
 }
-// Move what lies in the stash into the cases, as far as they have room.
-export function fillCases(account) {
-  if (!listsOf(account)[1]) return 0;
+// Move everything from the stash that belongs in this case, as far as it has room.
+export function fillCase(account, box) {
   let moved = 0;
   for (const id of [...account.stash].sort((a, b) => area(b) - area(a))) {
-    const own = account.cases[caseOf(id)];
-    if (!own.owned || !addStack(own.items, id)) continue;
+    if (!caseTakes(box, id) || !addStack(account.cases[box], id)) continue;
     account.stash.splice(account.stash.indexOf(id), 1);
     moved++;
   }
   return moved;
 }
-// A case gives back what does not belong in it, never at the cost of an item.
+// An exchange can leave something in a case that does not belong there. It goes to
+// the stash, even a full one.
 export function sortOut(account) {
   const out = [];
-  for (const kind of Object.keys(cases)) {
-    const own = account.cases?.[kind];
-    for (let i = own?.items.length ?? 0; i--; )
-      if (caseOf(own.items[i]) !== kind) out.push(...own.items.splice(i, 1));
-  }
+  for (const [box, list] of Object.entries(account.cases ?? {}))
+    for (let i = list.length; i--; ) if (!caseTakes(box, list[i])) out.push(...list.splice(i, 1));
   for (const id of out) if (!store(account, id)) account.stash.push(id);
   return out;
 }
-// Bring chosen things from the cases to the stash, for the Weapons tab.
+// Bring chosen things from the cases to the stash, for the Weapons tab, and put
+// what is left of them back afterwards. A gun may carry other parts by then.
 export function bring(account, wanted) {
-  for (const list of listsOf(account).slice(1))
-    for (let i = list.length; i--; ) if (wanted(list[i])) account.stash.push(...list.splice(i, 1));
+  const taken = [];
+  for (const [box, list] of Object.entries(account.cases ?? {}))
+    for (let i = list.length; i--; )
+      if (wanted(list[i])) {
+        taken.push([box, list[i]]);
+        account.stash.push(...list.splice(i, 1));
+      }
+  return () => {
+    for (const [box, id] of taken) {
+      const { gun } = items[id],
+        i = account.stash.findLastIndex((x) => x === id || (gun != null && items[x].gun === gun));
+      if (i >= 0 && addStack(account.cases[box], account.stash[i])) account.stash.splice(i, 1);
+    }
+  };
 }
 
 // "owned" with both cases, "level", "items", "credits", "full" when the stash has no
-// place for the case, also after it took in what belongs there, or "open".
+// place for the case, or "open".
 export function caseOffer(account, kind) {
-  const { level, price, from, takes, cells } = cases[kind],
-    { owned } = account.cases[kind];
+  const { level, price, from, item } = cases[kind],
+    owned = ownedOf(account, kind);
   const state = () => {
     if (owned >= caseLimit) return "owned";
     if (progress(account.xp).level < level) return "level";
@@ -121,21 +140,17 @@ export function caseOffer(account, kind) {
     if (account.credits < price) return "credits";
     const trial = trialOf(account);
     spend(trial, from);
-    trial.cases[kind].owned++;
-    limitedCargo(trial.cases[kind].items, (owned + 1) * cells);
-    fillCases(trial);
-    return room(trial.stash, [], cargoLimit(account.stash) - takes) ? "open" : "full";
+    return store(trial, item) ? "open" : "full";
   };
   return { owned, level, price, from, state: state() };
 }
 export function buyCase(account, kind) {
   if (!Object.hasOwn(cases, kind) || account.inRaid || caseOffer(account, kind).state !== "open") return false;
-  const { price, from, takes } = cases[kind];
+  const { price, from } = cases[kind],
+    id = idsOf(kind).find((x) => !account.cases[x]);
   account.credits -= price;
   spend(account, from);
-  account.cases[kind].owned++;
-  sizeCases(account.cases);
-  fillCases(account);
-  limitedCargo(account.stash, cargoLimit(account.stash) - takes);
+  account.cases[id] = caseBox([], kind);
+  account.stash.push(id);
   return true;
 }

@@ -17,6 +17,16 @@ function crate(block, body, dark, steel, tape) {
   block(tape, 0, 0.24, 0.425, 0.2, 0.28, 0.012);
   for (const x of [-0.6, 0.6]) block(steel, x, -0.02, 0, 0.05, 0.08, 0.34);
 }
+function hardCase(block, w, body, dark, steel) {
+  block(body, 0, -0.18, 0, w, 0.56, 0.62);
+  block(body, 0, 0.21, 0, w, 0.18, 0.62);
+  block(dark, 0, 0.11, 0, w + 0.03, 0.035, 0.65);
+  for (const x of [-w / 2 + 0.06, w / 2 - 0.06])
+    for (const y of [-0.42, 0.26]) block(dark, x, y, 0, 0.16, 0.1, 0.67);
+  for (const x of [-w * 0.3, w * 0.3]) block(steel, x, 0.12, 0.33, 0.12, 0.17, 0.05);
+  for (const x of [-0.17, 0.17]) block(dark, x, 0.34, 0, 0.06, 0.12, 0.08);
+  block(dark, 0, 0.42, 0, 0.4, 0.06, 0.1);
+}
 const models = {
   wire(g, block, tube) {
     for (let i = 0; i < 5; i++) {
@@ -285,6 +295,26 @@ const models = {
     for (const x of [-0.56, 0.56])
       for (const z of [-0.4, 0.4]) block(0xd9a92c, x, 0, z, 0.12, 0.86, 0.12);
     block(0xffcb32, 0, 0.05, 0.445, 0.22, 0.22, 0.05).rotation.z = Math.PI / 4;
+  },
+  // Stash cases: aluminium boxes with a handle and a coloured sign, unlike the dark
+  // crates that get opened in the base.
+  partsCase(g, block) {
+    hardCase(block, 1.12, 0x9fabb3, 0x2b4256, 0x6fb8ff);
+    block(0x2f6fae, 0, -0.08, 0.335, 0.3, 0.3, 0.02);
+    block(0x17242f, 0, -0.08, 0.35, 0.2, 0.2, 0.02);
+    for (const x of [-0.12, 0, 0.12]) for (const y of [-0.25, 0.09]) block(0x2f6fae, x, y, 0.335, 0.035, 0.07, 0.02);
+  },
+  supplyCase(g, block) {
+    hardCase(block, 1.12, 0x9fabb3, 0x2c4a3a, 0x63c08a);
+    block(0x2c8a55, 0, -0.08, 0.335, 0.4, 0.13, 0.02);
+    block(0x2c8a55, 0, -0.08, 0.336, 0.13, 0.4, 0.02);
+  },
+  weaponCase(g, block) {
+    hardCase(block, 1.75, 0x9fabb3, 0x3a3222, 0xe0ac34);
+    block(0x4a3a16, 0, -0.08, 0.335, 0.62, 0.09, 0.02);
+    block(0x4a3a16, -0.26, -0.14, 0.336, 0.13, 0.16, 0.02);
+    block(0x4a3a16, 0.04, -0.17, 0.336, 0.08, 0.14, 0.02);
+    block(0x4a3a16, 0.36, -0.07, 0.336, 0.14, 0.04, 0.02);
   },
   documents(g, block) {
     const page = block(0xf1ecdb, 0.05, 0.05, -0.03, 0.78, 1.0, 0.03);

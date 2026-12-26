@@ -1,3 +1,4 @@
+import { cases, caseTakes, kindOf } from "./cases.js";
 import { fullDamageRange, projectileRange, zoneDamage } from "./flight.js";
 import { raiseTime, spreadRadius } from "./movement.js";
 import { supplyTypes, searching, searchTime } from "./loot.js";
@@ -132,10 +133,10 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
           : "")
       : "") +
     (items[source.item].magBase &&
-    partMags(source.act === "take" ? [list] : [p.mags ?? [], p.pockets ?? [], p.bag], items[source.item].magBase) > 1
+    partMags(["take", "case"].includes(source.act) ? [list] : [p.mags ?? [], p.pockets ?? [], p.bag], items[source.item].magBase) > 1
       ? '<button data-cmd="combine">Combine magazines</button>'
       : "") +
-    (["take", "bagItem"].includes(source.act) &&
+    (["take", "case", "bagItem"].includes(source.act) &&
     (items[source.item].slot ||
       items[source.item].gun != null ||
       inQuick(p, source.item))
@@ -147,7 +148,7 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
     (!loot?.global && !empty && !(loot?.ground && source.act === "take")
       ? '<button data-cmd="ground">Drop on ground</button>'
       : "") +
-    (loot?.global && source.act === "take"
+    (loot?.global && ["take", "case"].includes(source.act)
       ? '<button data-cmd="sellOne">Sell · ' +
         money(sellPrice(source.item, perk(p, "buyback"))) +
         "</button>"
@@ -172,7 +173,8 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
           })
           .join("")
       : "") +
-    (source.act === "take"
+    (source.act === "case" ? '<button data-cmd="quickMove">Move to stash</button>' : "") +
+    (["take", "case"].includes(source.act)
       ? "<button data-move>Move to backpack</button>"
       : loot && !empty
         ? "<button data-move>Move to " +
@@ -248,6 +250,7 @@ function item(id, i, source, cell) {
     '<button class="pocket ' +
     data.grade +
     (wanted[baseId(id)] ? " wanted" : "") +
+    (kindOf(id) ? " caseTile" : "") +
     '"' +
     attr +
     ' data-act="' +
@@ -261,6 +264,7 @@ function item(id, i, source, cell) {
     "</i>" +
     dots(data.mods) +
     (isLent(searcher, id) ? lentMark() : "") +
+    (kindOf(id) ? '<b class="qty">' + used(contents[id] ?? []) + "/" + cases[kindOf(id)].cells + "</b>" : "") +
     (data.stackBase ? '<b class="qty">×' + count(id) + "</b>" : "") +
     (data.magBase
       ? '<b class="qty rounds">' + data.name.split(" • ")[1] + "</b>"
@@ -472,7 +476,7 @@ function showStats(p, element) {
     element.dataset.act === "gun"
       ? 0
       : sellPrice(element.dataset.item, perk(p, "buyback")) * qty;
-  panel.innerHTML += `<footer>${(info.mass * qty).toFixed(2)} kg <b>${money(info.price * qty)}</b>${sale ? `<small>Sells for ${money(sale)}</small>` : ""}</footer>`;
+  if (!kindOf(element.dataset.item)) panel.innerHTML += `<footer>${(info.mass * qty).toFixed(2)} kg <b>${money(info.price * qty)}</b>${sale ? `<small>Sells for ${money(sale)}</small>` : ""}</footer>`;
   const box = panel.parentElement.getBoundingClientRect(),
     at = element.getBoundingClientRect();
   const scale = box.width / panel.parentElement.offsetWidth;
@@ -508,7 +512,9 @@ function equippedSlot(p, name) {
 }
 // The operator and the items that missions ask for, for the tiles below.
 let searcher = null,
-  wanted = {};
+  wanted = {},
+  // What lies in the cases, for the badge on their tiles.
+  contents = {};
 // While a container is being searched, the item being uncovered is shown as a
 // tile of its real footprint (a rifle already takes 3 cells) with a spinner and
 // a bar that fills over its search time. Its cells are reserved, so the tile
@@ -622,11 +628,20 @@ function vaultTiles(p, rent) {
       : item(p.vault?.[k], k, "vault").replace('class="pocket', 'data-vault="' + k + '" class="pocket'),
   ).join("");
 }
+// The window of an open case. It lies over the equipment and can be moved.
+function caseWindow(id, sort) {
+  const list = contents[id],
+    { cells, text } = cases[kindOf(id)];
+  return `<section class="caseWindow" aria-label="${items[id].name}"><header><b>${items[id].name}</b><small>${used(list)} / ${cells}</small>${sort("case")}<button class="shut" data-act="closeCase" aria-label="Close the case">×</button></header>
+ <div class="bagGrid caseGrid" data-drop="case" data-cols="${columnsOf(list)}" style="--cols:${columnsOf(list)}">${grid(list, storageGrid(list, cells), "case")}</div>
+ <footer><small>${text}</small><button class="tidy" data-act="fillCase" title="Move everything from the stash that belongs here">Fill from stash</button></footer></section>`;
+}
 // `needs` are the items that missions ask for. `spare` is the value of the
 // valuables that the bulk sale takes.
-export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, rent, raid, shelves } = {}) {
+export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, rent, raid, cases: boxes } = {}) {
   searcher = p;
   wanted = needs;
+  contents = boxes?.lists ?? {};
   const base = !!loot?.global;
   const cells = arrange(p);
 
@@ -640,21 +655,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
         `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : 'data-product="' + id + '"'} title="${items[id].name} · Right-click to change"><i></i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p, id)}</b></button>`,
     )
     .join("");
-  const shelfTabs =
-    shelves && (shelves.list.length || shelves.more)
-      ? '<div class="shelfTabs">' +
-        [{ kind: "", name: "Stash", used: shelves.main, cells: 0 }, ...shelves.list]
-          .map(
-            (s) =>
-              `<button data-act="shelf" data-shelf="${s.kind}" aria-pressed="${(shelves.open ?? "") === s.kind}">${s.name.replace(" case", "")}<small>${s.used}${s.cells ? " / " + s.cells : ""}</small></button>`,
-          )
-          .join("") +
-        (shelves.more ? '<button data-act="toShelves" class="more" title="Cases hold more than they take">+ Buy case</button>' : "") +
-        "</div>"
-      : "";
-  const title = shelves?.open
-    ? shelves.list.find((s) => s.kind === shelves.open).name
-    : base
+  const title = base
     ? "Stash"
     : loot?.ground
       ? "Dropped items"
@@ -677,12 +678,12 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
  <div hidden id="weaponStats" role="tooltip"></div>
  <section class="cargo" ${loot ? "" : "hidden"}>${
    loot
-     ? `<h3>${title}<small>${searching(loot) ? "Searching…" : used(loot.loot) + (base ? " / " + minCells(loot) : "")}</small>${sort("loot")}</h3>
- ${shelfTabs}<div class="lootList" data-drop="loot" data-cols="${columnsOf(loot.loot)}" style="--cols:${columnsOf(loot.loot)}">${lootGrid(loot)}</div>
+     ? `<h3>${title}<small>${searching(loot) ? "Searching…" : used(loot.loot) + (base ? " / " + minCells(loot) : "")}</small>${boxes?.more ? '<button class="tidy buyCase" data-act="toShelves" title="A case takes a few cells and holds many more">+ Buy case</button>' : ""}${sort("loot")}</h3>
+ <div class="lootList" data-drop="loot" data-cols="${columnsOf(loot.loot)}" style="--cols:${columnsOf(loot.loot)}">${lootGrid(loot)}</div>
  ${base ? '<button class="collect" data-act="unload">Store all</button><button class="collect" data-act="sell">Sell valuables · ' + money(sale) + "</button>" : loot.loot.length ? '<button class="collect" data-act="all">Take all</button>' : ""}`
      : ""
  }</section>
- </div><div class="advice" id="advice">Ctrl + click to transfer · Right-click for actions${base ? "" : " · Drag outside to drop"}</div>`;
+ ${boxes?.open ? caseWindow(boxes.open, sort) : ""}</div><div class="advice" id="advice">Ctrl + click to transfer · Right-click for actions${base ? "" : " · Drag outside to drop"}</div>`;
 }
 // Pick the closest legal footprint under the cursor, respecting the grabbed cell.
 function wideDrop(el, drag, x, y) {
@@ -723,7 +724,7 @@ function wideDrop(el, drag, x, y) {
         height(el.dataset.item) === h &&
         base === cell &&
         cover.every((t) => t === el) &&
-        ["bagItem", "take"].includes(drag.act);
+        ["bagItem", "take", "case"].includes(drag.act);
       const valid =
         cover.every(Boolean) &&
         (swap ||
@@ -769,6 +770,11 @@ export const lentText = "Gun from a kit card • Its attachments are locked";
 export function bindInventory(root, getState, action, notify, preview) {
   let drag = null,
     over = null;
+  // The case under the cursor: its tile in the stash or its open window.
+  // A part over a gun gets fitted instead.
+  const fitting = (el) => items[el.dataset.item]?.gun != null && mounts.includes(items[drag.item].slot);
+  const boxUnder = (el) =>
+    kindOf(drag.item) ? null : kindOf(el.dataset.item) ? el.dataset.item : el.closest('[data-drop="case"]') ? getState().openCase : null;
   function clearOver() {
     root
       .querySelectorAll(".over,.reject")
@@ -901,6 +907,12 @@ export function bindInventory(root, getState, action, notify, preview) {
     clearOver();
     over = el;
     if (!el) return;
+    const box = boxUnder(el);
+    if (box) {
+      if (!caseTakes(box, drag.item) && !fitting(el)) return el.classList.add("reject");
+      if (kindOf(el.dataset.item)) return el.classList.add("over");
+    }
+    if (kindOf(drag.item) && !el.closest('[data-drop="loot"]')) return el.classList.add("reject");
     const { slot, quick, mag, pocket, vault } = el.dataset;
     if (vault != null) {
       el.classList.add(vaultFits(drag.item) && drag.act !== "vault" ? "over" : "reject");
@@ -935,7 +947,7 @@ export function bindInventory(root, getState, action, notify, preview) {
         : !el.classList.contains("locked") &&
           (!el.dataset.item ||
             (area(el.dataset.item) === 1 &&
-              ["take", "bagItem", "pocket", "vault"].includes(drag.act)));
+              ["take", "case", "bagItem", "pocket", "vault"].includes(drag.act)));
     el.classList.add(valid ? "over" : "reject");
   };
   root.parentElement.ondragover = (e) => {
@@ -954,6 +966,11 @@ export function bindInventory(root, getState, action, notify, preview) {
     if (!drag) return;
     const source = drag;
     const el = dropTarget(e, source);
+    const box = el && boxUnder(el);
+    if (box && (kindOf(el.dataset.item) || (!caseTakes(box, source.item) && !fitting(el)))) {
+      root.ondragend();
+      return action("intoCase", source, box);
+    }
     const wide =
       el?.dataset.cell != null && area(source.item) > 1
         ? wideDrop(el, source, e.clientX, e.clientY)
@@ -1025,7 +1042,7 @@ export function bindInventory(root, getState, action, notify, preview) {
         ((items[source.item].gun != null &&
           slot === gunSlot(items[source.item].gun)) ||
           (slot === items[source.item].slot && slot)) &&
-        ["take", "bagItem"].includes(source.act)
+        ["take", "case", "bagItem"].includes(source.act)
       )
         return action(source.act, +source.i, undefined, el.dataset.owner);
       if (source.act === "pocket" && slot === items[source.item].slot)
@@ -1047,11 +1064,14 @@ export function bindInventory(root, getState, action, notify, preview) {
     const source = { ...b.dataset };
     source.item ??= source.quick;
     const { p, loot } = getState();
+    if (kindOf(source.item)) return action("openCase", source.item);
     const data = items[source.item];
     const mods = source.act === "gun" ? p.mods[data.gun] : data.mods;
     hint(null);
     const list =
-      source.act === "take"
+      source.act === "case"
+        ? getState().box
+        : source.act === "take"
         ? loot?.loot
         : source.act === "bagItem"
           ? p.bag

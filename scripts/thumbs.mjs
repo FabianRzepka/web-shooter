@@ -31,7 +31,7 @@ try {
     const { actor } = debugGame.state;
     const ids = new Set(
       Object.entries(items).map(
-        ([id, o]) => o.stackBase ?? o.magBase ?? o.base ?? id,
+        ([id, o]) => o.stackBase ?? o.magBase ?? o.base ?? o.twin ?? id,
       ),
     );
     const models = [];

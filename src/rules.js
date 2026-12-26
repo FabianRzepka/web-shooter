@@ -388,6 +388,18 @@ export const items = {
   techCrate: { name: "Electronics crate", value: 28000, icon: "crate", grade: "violet", width: 2, height: 2, exclusive: true, forBase: true },
   gunCrate: { name: "Gunsmith crate", value: 14000, icon: "crate", grade: "violet", width: 2, height: 2, exclusive: true, forBase: true },
   rareCrate: { name: "Collector crate", value: 34000, icon: "crate", grade: "gold", width: 2, height: 2, exclusive: true, forBase: true },
+  // Cases stand in the stash and hold other items, see cases.js. The second one of a
+  // kind is an item of its own and looks the same.
+  ...Object.fromEntries(
+    [
+      ["partsCase", "Parts case", "blue", 2],
+      ["supplyCase", "Supply case", "green", 2],
+      ["weaponCase", "Weapon case", "gold", 3],
+    ].flatMap(([id, name, grade, width]) => {
+      const data = { name, icon: "crate", grade, width, height: 2, exclusive: true, forBase: true, effect: "Click to open it, or drop items on it" };
+      return [[id, data], [id + "2", { ...data, name: name + " 2", twin: id }]];
+    }),
+  ),
   // One swipe at the sealed room of the bunker. The bulk sale leaves it alone.
   keycard: {
     name: "Bunker keycard",
@@ -1152,7 +1164,6 @@ const precious = new Set(
 );
 export const vaultFits = (id) => precious.has(id);
 // Keys stay in the case after a raid. The rest makes room for the next one.
-export const vaultKeeps = (id) => id === "goldKey" || id === "keycard";
 export const carried = (p) => [...p.bag, ...(p.pockets ?? []), ...(p.vault ?? [])];
 export function pocketAdd(p, id) {
   if (!pocketFits(id)) return false;

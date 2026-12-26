@@ -103,7 +103,7 @@ test("A knife replaces the fists and keeps its own slot", () => {
   const restored = operator(readProfile({ getItem: () => JSON.stringify(a) }));
   assert.equal(restored.worn.melee, "knife");
   assert.ok(takeOff(restored, "melee"));
-  assert.deepEqual(restored.bag, ["knife"]);
+  assert.deepEqual([...restored.bag].sort(), ["gear", "knife"]);
   assert.equal(melee(restored), fists);
   // Dying costs it like the rest of the kit.
   deploy(a);
@@ -171,6 +171,8 @@ test("Same-model variants keep their own mods and weight across storage and relo
   const before = weight(p);
   stowGun(p, "primary", p.bag);
   assert.ok(Math.abs(weight(p) - before) < 1e-9);
+  // The player puts it back into the stash.
+  a.stash.push(...p.bag.splice(0));
   deploy(a);
   settle(a, p, true);
   const restored = readProfile({ getItem: () => JSON.stringify(a) });

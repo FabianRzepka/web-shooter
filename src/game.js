@@ -129,7 +129,7 @@ import {
   slotMags,
   room,
   capacity,
-  used,
+  cargoLimit,
   loadGun,
   unloadGun,
   count,
@@ -189,12 +189,13 @@ import {
 } from "./frag.js";
 import { throwArc } from "./throwArc.js";
 import { valuableModel } from "./valuables.js";
-import { planDrop, dropSpots, tickDrop } from "./airdrop.js";
+import { dropGuard, planDrop, dropSpots, tickDrop } from "./airdrop.js";
 import { airdropScene } from "./airdropScene.js";
 import { drawRegion } from "./region.js";
 import {
   detachMods,
   rememberStorage,
+  shiftItem,
   moveItem,
   starter,
   kitOf,
@@ -224,7 +225,7 @@ import {
 import { baseNeeds } from "./production.js";
 import { countEvent, countMatch, countRaid } from "./stats.js";
 import { askedBy, blockedGoals, missionAt, needs, record, renew, spares, takenNow, waiting } from "./missions.js";
-import { allItems, buyCase, caseLimit, caseOffer, cases, fillCases, sortOut, store } from "./cases.js";
+import { allItems, buyCase, caseLimit, caseTakes, cases, fillCase, kindOf, ownedOf, sortOut, store } from "./cases.js";
 import { swapsAt } from "./swaps.js";
 import { missionList, missionReport, showDaily, showMissions } from "./missionView.js";
 import { contactPerks, freePoints, perksOf } from "./skills.js";
@@ -803,6 +804,7 @@ function resize() {
 }
 window.onresize = () => {
   placeClose();
+  placeCase();
   resize();
   if (mode === "base") page.resize();
 };
@@ -1143,6 +1145,9 @@ function reset(card = null) {
       b.x = entry.x;
       b.z = entry.z;
     }
+    // Whoever guarded the last supply drop is back at the own post.
+    if (b.post) [b.x, b.z] = b.post;
+    b.post = null;
     if (b.start) {
       [b.x, b.z] = b.start;
       b.route = null;
@@ -2262,6 +2267,15 @@ function stepAirdrop(dt) {
       side = ["NORTH", "NORTH-EAST", "EAST", "SOUTH-EAST", "SOUTH", "SOUTH-WEST", "WEST", "NORTH-WEST"][
         (Math.round(Math.atan2(dx, -dz) / (pi / 4)) + 8) % 8
       ];
+    // A guard leaves the post and waits for the crate there.
+    const guard = dropGuard(bots, airdrop, (b) => locationAt(b.x, b.z)?.id !== "bunker");
+    if (guard) {
+      const spots = [[0, 3], [3, 0], [-3, 0], [0, -3]].map(([x, z]) => [airdrop.x + x, airdrop.z + z]);
+      guard.post = [guard.x, guard.z];
+      [guard.x, guard.z] = spots.find(([x, z]) => ai.nav.open(x, z)) ?? spots[0];
+      guard.path = [];
+      guard.pauseTime = 0;
+    }
     message("Supply drop • " + side + " · " + Math.round(Math.hypot(dx, dz)) + " m", 6);
   }
   if (news === "landed") {
@@ -3431,6 +3445,7 @@ function stepBack() {
 // Closes the top window. Escape and the cross do the same thing.
 function closeWindow(escape = false) {
   if ($("partsMenu")) return $("partsMenu").remove();
+  if (mode === "bag" && openCase && !invTask) return inventoryAction("closeCase");
   if (mode === "menu" && menu.debug) return menu.close();
   if ($("levelUp")) return $("levelUp").click();
   if ($("crateOpen")) return $("crateOpen").click();
@@ -3838,6 +3853,7 @@ function bag(c) {
     beginSearch(c, p, Math.random, tier);
   }
   loot = c;
+  openCase = null;
   state("bag");
   renderBag();
 }
@@ -3877,19 +3893,139 @@ function cancelInvTask() {
   if (invTask) clearTimeout(invTask.timer);
   invTask = null;
 }
-// Tabs above the stash: the stash and every owned case, and the way to the shop.
-function shelvesOf() {
-  const kinds = Object.keys(cases);
-  return {
-    open: loot.shelf ?? null,
-    list: kinds
-      .filter((kind) => account.cases[kind].owned)
-      .map((kind) => ({ kind, name: cases[kind].name, used: used(account.cases[kind].items), cells: account.cases[kind].owned * cases[kind].cells })),
-    main: used(account.stash),
-    more: !prep && kinds.some((kind) => caseOffer(account, kind).owned < caseLimit && progress(account.xp).level >= cases[kind].level),
+// The open case of the stash, an item id like "partsCase", and where the player
+// dragged its window.
+let openCase = null,
+  casePlace = null;
+const anyCaseLeft = () =>
+  !prep && Object.entries(cases).some(([kind, { level }]) => ownedOf(account, kind) < caseLimit && progress(account.xp).level >= level);
+// The window of a case covers the equipment, so the backpack and the stash stay free.
+function placeCase() {
+  const el = modal.querySelector(".caseWindow");
+  if (!el) return;
+  const rail = modal.querySelector(".equipmentRail").getBoundingClientRect(),
+    at = casePlace ?? { x: rail.right - el.offsetWidth, y: rail.top + 44 };
+  el.style.left = Math.max(8, Math.min(at.x, innerWidth - el.offsetWidth - 8)) + "px";
+  el.style.top = Math.max(8, Math.min(at.y, innerHeight - el.offsetHeight - 8)) + "px";
+}
+modal.addEventListener("pointerdown", (e) => {
+  const head = e.target.closest(".caseWindow header");
+  if (!head || e.target.closest("button")) return;
+  const box = head.parentElement.getBoundingClientRect(),
+    dx = e.clientX - box.left,
+    dy = e.clientY - box.top;
+  const move = (e) => {
+    casePlace = { x: e.clientX - dx, y: e.clientY - dy };
+    placeCase();
   };
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", () => removeEventListener("pointermove", move), { once: true });
+});
+const shortName = (id) => items[id].name.split(" •")[0];
+// Everything that concerns the cases of the stash. True when it is done here.
+function caseAction(a, i, slot, owner) {
+  const { stash } = account,
+    boxOf = (act) => (act === "case" ? account.cases[openCase] : act === "take" ? stash : null);
+  const done = () => {
+    beep(724, 0.061, 0.04, "triangle", 355);
+    renderBag();
+    return true;
+  };
+  const say = (text) => (notify(text), true);
+  if (a === "openCase") {
+    openCase = account.cases[i] ? i : null;
+    return done();
+  }
+  if (a === "closeCase") {
+    openCase = null;
+    return done();
+  }
+  if (a === "toShelves") {
+    shopCategory = "Base";
+    openTab("shop");
+    return true;
+  }
+  if (a === "take" && kindOf(stash[i])) return caseAction("openCase", stash[i]);
+  if (kindOf(i?.item)) {
+    if (a === "drag" && slot.drop === "loot") return false;
+    return say("Cases stay in the stash");
+  }
+  if (a === "fillCase") {
+    const moved = fillCase(account, openCase);
+    if (!moved) return say("Nothing in the stash belongs here, or the case is full");
+    return done();
+  }
+  // Ctrl + click moves things between the open case and the rest.
+  if (a === "quickMove") {
+    if (i.act === "case") {
+      if (!shiftItem(boxOf("case"), +i.i, stash)) return say("Stash full");
+      return done();
+    }
+    if (openCase && caseTakes(openCase, i.item)) return caseAction("intoCase", i, openCase);
+    itemAction("fast", i);
+    return true;
+  }
+  // Runs an action of the inventory on the case in place of the stash.
+  const inside = (...args) => {
+    const main = loot;
+    loot = { global: true, inside: true, loot: account.cases[args[0]] };
+    try {
+      itemAction(...args.slice(1));
+    } finally {
+      loot = main;
+    }
+    renderBag();
+    return true;
+  };
+  const asTake = (x) => (x?.act === "case" ? { ...x, act: "take" } : x);
+  if (a === "drag" && slot.drop === "case") return caseAction("intoCase", i, openCase, slot.cell);
+  if (a === "intoCase") {
+    const box = account.cases[slot],
+      from = boxOf(i.act);
+    if (!caseTakes(slot, i.item))
+      return say(shortName(i.item) + " does not belong here • " + cases[kindOf(slot)].text + " only");
+    if (from === box) return owner == null ? true : inside(slot, "drag", asTake(i), { drop: "loot", cell: owner });
+    if (from) {
+      if (from[+i.i] !== i.item) return true;
+      if (!shiftItem(from, +i.i, box, owner == null ? undefined : +owner)) return say(items[slot].name + " is full");
+      return done();
+    }
+    if (!room(box, [i.item], cargoLimit(box))) return say(items[slot].name + " is full");
+    return inside(slot, "drag", i, { drop: "loot", cell: owner });
+  }
+  if (a === "case") return inside(openCase, "take", i, slot, owner);
+  if (a === "sort" && i === "case") return inside(openCase, "sort", "loot");
+  const from = i?.act,
+    to = slot?.act;
+  if (from !== "case" && to !== "case") return false;
+  // Between the stash and a case.
+  if ((from === "take" && to === "case") || (from === "case" && (to === "take" || (a === "drag" && slot.drop === "loot")))) {
+    const source = boxOf(from),
+      target = boxOf(to ?? "take"),
+      id = i.item;
+    if (source[+i.i] !== id) return true;
+    if (a !== "install") {
+      if (!shiftItem(source, +i.i, target, slot.cell == null ? undefined : +slot.cell)) return say(target === stash ? "Stash full" : "The case is full");
+      return done();
+    }
+    // Fitting a part needs both in one list for a moment.
+    source.splice(+i.i, 1);
+    target.push(id);
+    const part = { ...i, act: "take", i: target.length - 1 };
+    if (!cargoAction(p, { global: true, loot: target }, "install", part, { ...slot, act: "take" })) {
+      target.pop();
+      source.splice(+i.i, 0, id);
+      return say("Check free space and compatible slots");
+    }
+    sortOut(account);
+    return done();
+  }
+  return inside(openCase, a, asTake(i), asTake(slot), owner);
 }
 function renderBag() {
+  if (loot?.inside) return;
+  if (!loot?.global || !account.cases[openCase]) openCase = null;
+  const inCase = modal.querySelector(".caseGrid")?.scrollTop || 0;
   const scroll = modal.scrollTop;
   const offset = modal.querySelector(".lootList")?.scrollTop || 0;
   const raiding = !practice && !match;
@@ -3903,7 +4039,7 @@ function renderBag() {
     raid: account.inRaid && raiding,
     rent: { left: rentLeft(account), state: account.inRaid ? "raid" : raiding && !prep ? "menu" : "off" },
     needs: raiding ? needs(account) : {},
-    shelves: loot?.global ? shelvesOf() : null,
+    cases: loot?.global ? { lists: account.cases, open: openCase, more: anyCaseLeft() } : null,
     spare: loot?.global
       ? spares(account, baseNeeds(account)).reduce((sum, { id }) => sum + sellPrice(id), 0)
       : 0,
@@ -3928,6 +4064,8 @@ function renderBag() {
   modal.scrollTop = scroll;
   if (modal.querySelector(".lootList"))
     modal.querySelector(".lootList").scrollTop = offset;
+  if (openCase) modal.querySelector(".caseGrid").scrollTop = inCase;
+  placeCase();
   wearKit();
   gear(p, supply, fragOut());
   preview ??= studio(renderer, actor);
@@ -3935,6 +4073,10 @@ function renderBag() {
 }
 function inventoryAction(a, i, slot, owner) {
   if (mode !== "bag") return;
+  if (loot?.global && !loot.inside && caseAction(a, i, slot, owner)) return;
+  itemAction(a, i, slot, owner);
+}
+function itemAction(a, i, slot, owner) {
   const previous = p.index;
   const target = owner ?? (a === "drag" ? i.owner : undefined);
   const view = target == null ? p : { ...p, index: Number(target) };
@@ -3966,16 +4108,6 @@ function inventoryAction(a, i, slot, owner) {
     (a === "fast" && i.act === "remove" && part && lentInHand(p, +(i.owner ?? p.index)))
   )
     return notify(lentText);
-  // The stash and its cases share the panel.
-  if (a === "shelf") {
-    const own = account.cases[i];
-    loot = { global: true, shelf: own?.owned ? i : null, loot: own?.owned ? own.items : account.stash };
-    return renderBag();
-  }
-  if (a === "toShelves") {
-    shopCategory = "Base";
-    return openTab("shop");
-  }
   if (a === "toCase") {
     openTab("base");
     return page.open("vault");
@@ -4169,7 +4301,6 @@ function inventoryAction(a, i, slot, owner) {
   } else if (a === "unload" && loot?.global) {
     p.bag.splice(0, p.bag.length, ...storeAll(account, p.bag));
     p.pockets.splice(0, p.pockets.length, ...storeAll(account, p.pockets));
-    fillCases(account);
     if (p.bag.length || p.pockets.length) notify("Stash full • The rest stays with you");
   } else if (a === "drag") {
     if (
@@ -4245,14 +4376,14 @@ function inventoryAction(a, i, slot, owner) {
   if (loot?.fx) loot.fx.visible = stocked(loot);
   if (loot?.global) {
     const [strange] = sortOut(account);
-    if (strange) notify(items[strange].name.split(" •")[0] + " does not belong in this case • It is in the stash");
+    if (strange) notify(shortName(strange) + " does not belong in this case • It is in the stash");
   }
   beep(724, 0.061, 0.04, "triangle", 355);
   renderBag();
 }
 bindInventory(
   modal,
-  () => ({ p, loot }),
+  () => ({ p, loot, openCase, box: account.cases[openCase] }),
   inventoryAction,
   notify,
   (menu) => preview(p, account.skins, menu),
@@ -4352,7 +4483,8 @@ function finish(result) {
       saved,
     }) +
     "<footer>" +
-    btn("retry", "New raid", true) +
+    btn("sortLoot", "Sort loot", true) +
+    btn("retry", "New raid") +
     btn("home", "Menu") +
     "</footer>";
   countReport({ onDone: tally }, before, gained, 1300, stats.skins);
@@ -5231,7 +5363,7 @@ modal.onclick = (e) => {
       const saved = save();
       displayKit();
       levelSounds.prize();
-      return renderShop(cases[kind].name + " bought. It stands in your stash and took in what belongs there." + (saved ? "" : " Session only — storage unavailable."));
+      return renderShop(cases[kind].name + " bought. It lies in your stash. Click it there to open it." + (saved ? "" : " Session only — storage unavailable."));
     }
     if (build) {
       if (!buyModule(account, build)) return;
@@ -5262,9 +5394,8 @@ modal.onclick = (e) => {
     return modal.querySelector(`[data-issue="${b.dataset.issue}"]`).focus();
   }
   if (mode === "bag" && a === "sort") return inventoryAction(a, b.dataset.dest);
-  if (mode === "bag" && a === "shelf") return inventoryAction(a, b.dataset.shelf);
   if (mode === "bag" && e.ctrlKey && b.dataset.item)
-    return inventoryAction("fast", { ...b.dataset });
+    return inventoryAction(loot?.global ? "quickMove" : "fast", { ...b.dataset });
   if (mode === "bag" && a === "unloadGun")
     return inventoryAction(a, { item: b.dataset.gun });
   if (a === "play") return loot?.global && mode === "bag" ? stepBack() : mode === "bag" ? leaveBag() : play();
@@ -5284,7 +5415,7 @@ modal.onclick = (e) => {
   if (a === "leaveMatch") return leaveMatch();
   if (a === "closeClasses")
     return !match ? state("menu") : match.winner ? leaveMatch() : pause();
-  if (a === "home" || a === "retry") {
+  if (a === "home" || a === "retry" || a === "sortLoot") {
     if (mode === "quit") {
       countRaid(account, false, { ...stats, seconds: raidStart - p.time });
       settle(account, p, false);
@@ -5293,6 +5424,7 @@ modal.onclick = (e) => {
     reset();
     if (a === "retry") missionMap();
     else state("menu");
+    if (a === "sortLoot") openTab("stash");
     return;
   }
   if (a === "back") return back();
