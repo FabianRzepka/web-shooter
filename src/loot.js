@@ -169,7 +169,7 @@ export function rollSupply(type, rng = Math.random) {
     return out;
   }
   if (type === "starter")
-    return ["pulse", "med", "bandage", choose(["coin", "gear", "armor"])];
+    return ["pulse", "med", "bandage", choose(["coin", "gear", "armor"]), "pulse"];
   if (type === "medical") {
     out.push("med", "bandage", choose(["armor", "med", "armor", "gear"]));
     if (rng() < 0.3) out.push("med");

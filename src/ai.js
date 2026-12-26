@@ -256,7 +256,7 @@ export function tactics(
   // A short step to the side that keeps the opponent in sight.
   function strafe(b) {
     b.strafeDelay = 1.2 + rng() * 1.6;
-    if (rng() >= roles[b.role].strafe) return false;
+    if (rng() >= roles[b.role].strafe * (1 - (b.ease ?? 0))) return false;
     const q = location(b),
       enemy = b.lastSeen,
       d = distance(enemy, q);
@@ -403,7 +403,7 @@ export function tactics(
         .filter((m) => m.order !== "flank" && sees(m, b.target))
         .sort((m, n) => distance(location(m), b.lastSeen) - distance(location(n), b.lastSeen))[0];
       if (!flank(b, !!helper)) return false;
-      if (helper) helper.holding = 4.5;
+      if (helper && !b.ease) helper.holding = 4.5;
       return true;
     };
     const flankFirst = role

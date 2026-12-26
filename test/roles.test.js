@@ -5,7 +5,9 @@ import { notice, resetMind, tactics } from "../src/ai.js";
 import { aimError, burstSize } from "../src/botAim.js";
 import { botFuse, lobFrag, planLob, stepFrag } from "../src/frag.js";
 import { dropPrize, prizeChance, prizes } from "../src/loot.js";
-import { camperChance, drawCamp, drawRole, focused, leadOf, nests, roles } from "../src/roles.js";
+import {
+  camperChance, drawCamp, drawRole, easeAt, easyError, easyLevels, focused, hearing, leadOf, nests, roles,
+} from "../src/roles.js";
 import { arms, exits, items, spawnPoints } from "../src/rules.js";
 
 function soldier(x, z, more = {}) {
@@ -171,6 +173,25 @@ test("a bot's grenade lands at the place it aims at and leaves time to run", () 
   // No throw goes through a high wall.
   const wall = (at, way, length) => Math.min(floor(at, way, length), way.x > 0 && at.x < 6 ? 6 - at.x : Infinity);
   assert.equal(planLob(new Vector3(0, 1.6, 0), new Vector3(14, 0, 0), wall), null);
+});
+test("new players meet weaker bots, and the help fades away with the levels", () => {
+  assert.equal(easeAt(1), 1);
+  for (let level = 1; level <= easyLevels; level++) assert.ok(easeAt(level) > easeAt(level + 1));
+  for (const level of [easyLevels + 1, 20, 50]) assert.equal(easeAt(level), 0);
+  assert.equal(easyError(0), 1);
+  assert.ok(easyError(1) > 1.5 && hearing(1) < 1.01 && hearing(0) > 2);
+  assert.notEqual(drawRole({ weaponIndex: 0 }, () => 0, 0.2), "marksman");
+  const nav = { cover: [{ x: 85, z: -90 }], route: () => [{}] };
+  const camp = (ease) => drawCamp(nav, () => true, exits[0], spawnPoints[0], () => 0, ease);
+  assert.ok(camp(0));
+  assert.equal(camp(0.2), null);
+});
+test("nobody suppresses for an ally against a new player", () => {
+  const foe = player(0, -16),
+    bots = [soldier(-3, 0, { ease: 0.2 }), soldier(3, 0, { i: 1, ease: 0.2 })];
+  const ai = mind(bots, foe);
+  for (const b of bots) notice(b, foe);
+  run(ai, bots, 4, () => assert.ok(bots.every((b) => b.holding <= 0)));
 });
 test("prizes are rare, existing items and prefer what a mission needs", () => {
   const rolls = (...list) => () => list.shift() ?? 0;

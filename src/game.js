@@ -60,7 +60,9 @@ import {
   showRespawn,
 } from "./matchHud.js";
 import { aimError, aimHeight, burstPause, burstSize, gauss } from "./botAim.js";
-import { drawCamp, drawRole, focused, focusError, leadOf, roles } from "./roles.js";
+import {
+  drawCamp, drawRole, easeAt, easyError, easyPause, focused, focusError, hearing, leadOf, roles,
+} from "./roles.js";
 import { campNest } from "./campNest.js";
 import {
   rollSupply,
@@ -663,7 +665,11 @@ const glints = Array.from({ length: 4 }, () => {
 });
 // What the camper leaves around his nest: casings, a can and a mat.
 const nest = campNest(scene);
-let campDraw = Math.random;
+let campDraw = Math.random,
+  // Tests may send him to a new player too.
+  campForced = false;
+// How much weaker the bots of this raid are for a new player, see roles.js.
+let ease = 0;
 const flashLight = new T.PointLight(0xffa646, 0, 3.8, 1.7);
 scene.add(flashLight);
 let flashPending = false;
@@ -1066,7 +1072,8 @@ function reset() {
   raid.arrange(start, way, undefined, zoneDraw);
   ai.nav.refresh();
   ai.calm();
-  const camp = drawCamp(ai.nav, clearSight, way, start, campDraw);
+  ease = easeAt(progress(account.xp).level);
+  const camp = drawCamp(ai.nav, clearSight, way, start, campDraw, campForced ? 0 : ease);
   nest.visible = !!camp;
   if (camp) {
     nest.position.set(camp.x, elevation(camp.x, camp.z), camp.z);
@@ -1117,8 +1124,9 @@ function reset() {
       b.camp = camp;
       if (camp) ({ x: b.x, z: b.z } = camp);
     }
-    b.role = drawRole(b);
-    b.frags = Number(Math.random() < roles[b.role].frag);
+    b.role = drawRole(b, Math.random, ease);
+    b.ease = ease;
+    b.frags = Number(!ease && Math.random() < roles[b.role].frag);
     const waiting = b.route || b.start || (b.camper && !camp);
     b.root.visible = b.shadow.visible = !waiting;
     b.routeIndex = 1;
@@ -2343,7 +2351,7 @@ function attack() {
     const away = b.root.position.distanceTo(pos);
     if (away < alertRadius(gun)) notice(b, playerTarget);
     // Further away they only know the direction and come to look.
-    else if (!match && !practice && away < alertRadius(gun) * 2.2) ai.hear(b, pos);
+    else if (!match && !practice && away < alertRadius(gun) * hearing(ease)) ai.hear(b, pos);
   }
 
   // Converge on the reticle plane. Close cover still intercepts the real projectile.
@@ -2823,14 +2831,14 @@ function botStep(b, dt) {
       // Fire in bursts at the weapon's rate, then pause.
       if (!b.round) {
         b.burstLength = skill.burst(b.raider, gun, Math.random, b.role);
-        b.sharp = focused(b);
+        b.sharp = !b.ease && focused(b);
       }
       const round = b.round ?? 0;
       b.round = round + 1;
       if (b.round < b.burstLength) b.wait = gun.delay;
       else {
         b.round = 0;
-        b.wait = skill.pause(b.raider, sniper);
+        b.wait = skill.pause(b.raider, sniper) * (target?.player ? easyPause(b.ease ?? 0) : 1);
       }
       b.revealed = 1.8;
       burst(
@@ -2865,7 +2873,8 @@ function botStep(b, dt) {
       const error =
         skill.error(b.raider, b.engaged, round, gun, b.role) *
         (1 + 1.5 * b.stagger) *
-        (b.sharp && target ? focusError : 1);
+        (b.sharp && target ? focusError : 1) *
+        (target?.player ? easyError(b.ease ?? 0) : 1);
       const side = new V(-line.z, 0, line.x).normalize();
       const endpoint = from
         .clone()
@@ -5398,6 +5407,7 @@ if (__DEV__)
     // Send the raider to the exit in the next raids, or never, for tests.
     camp(on) {
       let first = true;
+      campForced = on;
       // Only the first draw decides whether he comes. The rest pick a nest.
       campDraw = () => {
         const roll = first ? (on ? 0 : 0.999) : Math.random();

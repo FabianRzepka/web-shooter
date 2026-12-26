@@ -18,13 +18,24 @@ const raiderFocus = 0.08;
 // What is left of the aim error in a good burst.
 export const focusError = 0.6;
 
+// New players meet weaker bots: 1 at level 1, nothing left from level 6 on. It
+// follows the level and not the kit, so a cheap kit never makes raids easier.
+export const easyLevels = 5;
+export const easeAt = (level) => Math.min(1, Math.max(0, (easyLevels + 1 - level) / easyLevels));
+// While any of it is left, there is no raider at the exit, no grenade, no good
+// burst and nobody who suppresses for an ally. The rest fades with each level.
+export const easyError = (ease) => 1 + 0.7 * ease;
+export const easyPause = (ease) => 1 + 0.4 * ease;
+// How far beyond the alert radius shots draw somebody who comes to look.
+export const hearing = (ease) => 2.2 - 1.2 * ease;
+
 // The bolt-action rifle makes a marksman and the SMG never does. Only Spark
 // takes the long scope of a marksman well.
-export function drawRole(b, rng = Math.random) {
+export function drawRole(b, rng = Math.random, ease = 0) {
   if (b.camper || b.weaponIndex === 2) return "marksman";
   const roll = rng();
   if (b.weaponIndex === 4) return roll < 0.7 ? "assault" : "careful";
-  if (b.weaponIndex === 0 && roll < 0.2) return "marksman";
+  if (b.weaponIndex === 0 && roll < 0.2 && !ease) return "marksman";
   return roll < 0.6 ? "assault" : "careful";
 }
 export const focused = (b, rng = Math.random) =>
@@ -61,8 +72,8 @@ export function nests(nav, clear, exit, start) {
   });
 }
 // The nest of this raid or null. A nest without a way to the exit is no use.
-export function drawCamp(nav, clear, exit, start, rng = Math.random) {
-  if (rng() >= camperChance) return null;
+export function drawCamp(nav, clear, exit, start, rng = Math.random, ease = 0) {
+  if (rng() >= camperChance || ease) return null;
   const free = nests(nav, clear, exit, start);
   while (free.length) {
     const [p] = free.splice(Math.floor(rng() * free.length), 1);
