@@ -7375,6 +7375,125 @@ input:focus-visible {
   line-height: 1.3;
 }
 
+/* What to do now, above every page */
+.missions:has(.msNow) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.msNow {
+  display: flex;
+  align-items: center;
+  gap: 10px 20px;
+  margin: 12px 2.3vw 0;
+}
+#modal .msNow h3 {
+  flex: none;
+  margin: 0;
+  display: grid;
+  gap: 5px;
+}
+.msNow ul {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 2px;
+  list-style: none;
+  overflow: auto hidden;
+}
+.msNow li {
+  flex: 1 0 250px;
+  max-width: 430px;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px 0 8px;
+  border: 1px solid #55626980;
+  background: #10161af0;
+}
+.msNow li.empty {
+  justify-content: center;
+  border-style: dashed;
+  color: #c3cacd;
+  font-size: 15px;
+}
+.msNow li.calls {
+  border-color: var(--gold);
+  background: linear-gradient(90deg, #ffcc3233, #10161af0 75%);
+}
+.msGo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 11px;
+  padding: 6px 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  text-align: left;
+}
+.msGo .face {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.msGo span {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.msGo b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+}
+.msGo:hover b {
+  color: var(--gold);
+}
+.msNow .calls small {
+  color: var(--gold);
+}
+.msQuick {
+  flex: none;
+}
+.msHead button em {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 9px;
+  color: #13181b;
+  background: var(--gold);
+  font-style: normal;
+  font-size: 15px;
+}
+.missions .msLeave {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: #dfe4e5;
+  background: none;
+  font: 700 18px/1 barlow-condensed, sans-serif;
+  text-transform: uppercase;
+}
+.missions .msLeave:hover {
+  border-color: var(--gold);
+}
+#modal .msSwaps .primary:disabled {
+  --fill: #1b2327;
+  color: #aab4b8;
+  background: #1b2327;
+}
+.msSwaps .done .msItems {
+  opacity: 0.45;
+}
+
 /* Story tree */
 .msTree {
   overflow: auto hidden;
@@ -7451,14 +7570,45 @@ input:focus-visible {
   border-color: var(--tone);
   background: var(--tone);
 }
-.msNode:is(.open, .ready) i {
+.msNode:is(.free, .open, .ready) i {
   border-color: var(--gold);
+}
+.msNode.open i {
+  background: radial-gradient(circle, var(--gold) 0 38%, #0c1214 42%);
 }
 .msNode.ready i {
   background: var(--gold);
 }
+.msNode.calls {
+  z-index: 3;
+}
 .msNode.calls i {
-  box-shadow: 0 0 0 5px #ffcc3240;
+  background: var(--gold);
+  animation: msCall 1.6s ease-in-out infinite;
+}
+@keyframes msCall {
+  50% {
+    box-shadow: 0 0 0 9px #ffcc3233, 0 0 22px #ffcc3299;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msNode.calls i {
+    animation: none;
+    box-shadow: 0 0 0 7px #ffcc3240;
+  }
+}
+.msNode em {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  padding: 3px 7px;
+  color: #13181b;
+  background: var(--gold);
+  font: 700 15px/1 barlow-condensed, sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.msDaily li.calls b {
+  color: var(--gold);
 }
 .msNode:hover i {
   border-color: #fff;
@@ -7840,10 +7990,10 @@ input:focus-visible {
 .msCard.done span {
   color: #7fe3cf;
 }
-.msCard:is(.open, .ready) button {
+.msCard:is(.free, .open, .ready) button {
   --line: #ffcc3299;
 }
-.msCard:is(.open, .ready) span {
+.msCard:is(.free, .open, .ready) span {
   color: var(--gold);
 }
 .msCard.locked b {
@@ -10112,4 +10262,56 @@ input:focus-visible {
   .loadoutBody {
     grid-template-columns: 1fr;
   }
+}
+
+/* Quick slots show the pictures of the inventory, dim without a supply. */
+#slots .slot[data-product] > i {
+  position: absolute;
+  inset: 7px 5px 5px;
+  width: auto;
+  height: auto;
+}
+#slots .slot.spent > i {
+  opacity: 0.35;
+  filter: grayscale(0.7);
+}
+#slots .slot .thumbFrame {
+  filter: drop-shadow(0 1px 2px #000c);
+}
+.workshop .pocket.empty[data-quick] > i {
+  opacity: 0.35;
+  filter: grayscale(0.7);
+}
+
+/* The stash and its cases share a panel */
+.shelfTabs {
+  display: flex;
+  gap: 5px;
+  margin: 0 0 9px;
+}
+#modal .workshop .shelfTabs button {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  color: #dfe4e5;
+  background: #10161af0;
+  font: 700 16px/1 barlow-condensed, sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#modal .workshop .shelfTabs small {
+  margin-left: 6px;
+  color: #b9c2c5;
+  font: 600 12px/1 barlow, sans-serif;
+}
+#modal .workshop .shelfTabs [aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: #ffcc321f;
+}
+#modal .workshop .shelfTabs .more {
+  border-style: dashed;
+  color: #7fe3cf;
 }

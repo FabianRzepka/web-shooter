@@ -73,7 +73,7 @@ import {
   weapon,
   loadout,
 } from "./rules.js";
-import { $, icon, quickIcon, plateMeter, weaponArt } from "./hud.js";
+import { $, icon, plateMeter, weaponArt } from "./hud.js";
 
 function conditionMeters(data) {
   return (data.plates ? plateMeter(data) : "") + meter(data.durability);
@@ -616,7 +616,7 @@ function vaultTiles(p, rent) {
 }
 // `needs` are the items that missions ask for. `spare` is the value of the
 // valuables that the bulk sale takes.
-export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, rent, raid } = {}) {
+export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, rent, raid, shelves } = {}) {
   searcher = p;
   wanted = needs;
   const base = !!loot?.global;
@@ -629,10 +629,24 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
   const quick = p.quickSlots
     .map(
       (id, i) =>
-        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : ""} title="${items[id].name} · Right-click to change"><i>${quickIcon(id)}</i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p, id)}</b></button>`,
+        `<button class="pocket ${p[id] ? items[id].grade : "empty"}" data-act="${id}" data-quick="${id}" data-amount="${p[id]}" ${p[id] ? 'draggable="true" data-item="' + id + '"' : 'data-product="' + id + '"'} title="${items[id].name} · Right-click to change"><i></i><kbd>${i + quickKey}</kbd><b class="qty">×${p[id]}/${quickMax(p, id)}</b></button>`,
     )
     .join("");
-  const title = base
+  const shelfTabs =
+    shelves && (shelves.list.length || shelves.more)
+      ? '<div class="shelfTabs">' +
+        [{ kind: "", name: "Stash", used: shelves.main, cells: 0 }, ...shelves.list]
+          .map(
+            (s) =>
+              `<button data-act="shelf" data-shelf="${s.kind}" aria-pressed="${(shelves.open ?? "") === s.kind}">${s.name.replace(" case", "")}<small>${s.used}${s.cells ? " / " + s.cells : ""}</small></button>`,
+          )
+          .join("") +
+        (shelves.more ? '<button data-act="toShelves" class="more" title="Cases hold more than they take">+ Buy case</button>' : "") +
+        "</div>"
+      : "";
+  const title = shelves?.open
+    ? shelves.list.find((s) => s.kind === shelves.open).name
+    : base
     ? "Stash"
     : loot?.ground
       ? "Dropped items"
@@ -656,7 +670,7 @@ export function inventory(p, loot, credits = 0, { needs = {}, spare: sale = 0, r
  <section class="cargo" ${loot ? "" : "hidden"}>${
    loot
      ? `<h3>${title}<small>${searching(loot) ? "Searching…" : used(loot.loot) + (base ? " / " + minCells(loot) : "")}</small>${sort("loot")}</h3>
- <div class="lootList" data-drop="loot" data-cols="${columnsOf(loot.loot)}" style="--cols:${columnsOf(loot.loot)}">${lootGrid(loot)}</div>
+ ${shelfTabs}<div class="lootList" data-drop="loot" data-cols="${columnsOf(loot.loot)}" style="--cols:${columnsOf(loot.loot)}">${lootGrid(loot)}</div>
  ${base ? '<button class="collect" data-act="unload">Store all</button><button class="collect" data-act="sell">Sell valuables · ' + money(sale) + "</button>" : loot.loot.length ? '<button class="collect" data-act="all">Take all</button>' : ""}`
      : ""
  }</section>

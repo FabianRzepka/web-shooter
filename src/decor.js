@@ -3,7 +3,7 @@
 // and `marketMinutes`, missions.js `taskPay`. Only the gym helps in raids, perksOf
 // in skills.js adds its values and never those of the others. No DOM here.
 import { progress } from "./ranks.js";
-import { missing, spend } from "./vault.js";
+import { missing, spend } from "./cases.js";
 
 export const decor = {
   neon: {
@@ -11,7 +11,7 @@ export const decor = {
     text: "A fifth offer on the black market",
     level: 35,
     price: 300000,
-    from: { powerCell: 3, wire: 4 },
+    from: { powerCell: 3, wire: 4, gear: 5 },
     bonus: { offers: 1 },
   },
   gym: {
@@ -27,7 +27,7 @@ export const decor = {
     text: "The black market changes 30 minutes sooner",
     level: 41,
     price: 550000,
-    from: { weaponParts: 8, oil: 6 },
+    from: { weaponParts: 8, oil: 6, cpu: 5 },
     bonus: { marketMinutes: 30 },
   },
   statue: {
@@ -45,13 +45,14 @@ export const decorBonus = ({ base }, name) =>
 export const readDecor = (saved) =>
   Object.keys(decor).filter((id) => Array.isArray(saved) && saved.includes(id));
 // "owned", "level", "items", "credits" or "open".
-export function decorState({ base, xp, credits, stash }, id) {
+export function decorState(account, id) {
+  const { base, xp, credits } = account;
   const { level, price, from } = decor[id];
   return base.decor.includes(id)
     ? "owned"
     : progress(xp).level < level
       ? "level"
-      : missing(stash, from)
+      : missing(account, from)
         ? "items"
         : credits < price
           ? "credits"
@@ -61,7 +62,7 @@ export function buyDecor(account, id) {
   if (!Object.hasOwn(decor, id) || account.inRaid || decorState(account, id) !== "open")
     return false;
   account.credits -= decor[id].price;
-  spend(account.stash, decor[id].from);
+  spend(account, decor[id].from);
   account.base.decor.push(id);
   return true;
 }

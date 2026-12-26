@@ -55,6 +55,8 @@ import { readMarket } from "./market.js";
 import { progress } from "./ranks.js";
 import { firstLevels, keepEarned, keepWorn, renamePatches, secondLevels } from "./unlocks.js";
 import { newMissions, readMissions } from "./missions.js";
+import { newCases, readCases, store } from "./cases.js";
+import { readSwaps } from "./swaps.js";
 import { perksOf, readSkills } from "./skills.js";
 import { vaultCells } from "./vault.js";
 import { newBase, readBase, refundDecoder, sizeStash, storeAll } from "./base.js";
@@ -87,6 +89,7 @@ export function starter(credits = 0) {
     missions: newMissions(),
     skills: [],
     stash: setColumns([], STASH_COLUMNS),
+    cases: newCases(),
     kit: startingKit(),
     base: newBase(),
     inRaid: false,
@@ -249,6 +252,7 @@ function setAside(profile) {
       return false;
     });
   profile.stash = [...sift(profile.stash), ...sift(waiting)];
+  for (const own of Object.values(profile.cases ?? {})) if (Array.isArray(own?.items)) own.items = sift(own.items);
   for (const key of ["bag", "pockets", "mags", "vault"])
     if (Array.isArray(kit[key])) kit[key] = sift(kit[key]);
   for (const cells of [profile.stashCells, kit.cells])
@@ -399,6 +403,7 @@ export function readProfile(storage) {
   result.outfits = readOutfits(result.outfits);
   // Missions and skills arrived later and start empty in older profiles.
   result.missions = readMissions(result.missions);
+  result.swaps = readSwaps(result.swaps);
   result.skills = readSkills(result.skills, result.xp);
   // Old saves had unlimited free weapons. Retain earned loot and release their attachments.
   if (!Object.hasOwn(result.kit, "sidearm")) {
@@ -461,15 +466,17 @@ export function readProfile(storage) {
   // The safe case came with the generator. What no longer fits goes to the stash.
   const inside = (Array.isArray(kit.vault) ? kit.vault : []).filter(vaultFits);
   kit.vault = inside.splice(0, vaultCells(result));
+  const stored = readCases(result.cases);
+  result.cases = stored.cases;
   sizeStash(result);
-  for (const id of inside) if (!addStack(result.stash, id)) result.stash.push(id);
+  for (const id of [...inside, ...stored.lost]) if (!store(result, id)) result.stash.push(id);
   return result;
 }
 // Without rent the case is closed and its things wait in the stash.
 export function closeVault(profile, now = Date.now()) {
   const { kit, stash } = profile;
   if (profile.inRaid || !kit.vault?.length || vaultCells(profile, now)) return false;
-  for (const id of kit.vault.splice(0)) if (!addStack(stash, id)) stash.push(id);
+  for (const id of kit.vault.splice(0)) if (!store(profile, id)) stash.push(id);
   return true;
 }
 export function deploy(profile) {

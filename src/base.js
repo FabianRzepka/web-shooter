@@ -1,7 +1,8 @@
 // The base: rooms and base levels bought at its computer, modules bought in the
 // shop, and which module stands in which room, with the Credit rig. No DOM here. The other modules work
 // in production.js.
-import { area, items, limitedCargo, addStack, cargoLimit, pack, setColumns, STASH_COLUMNS, used } from "./rules.js";
+import { area, items, limitedCargo, pack, STASH_COLUMNS, used } from "./rules.js";
+import { caseCells, sizeCases, store, trialOf } from "./cases.js";
 import { progress } from "./ranks.js";
 import { newDrone, readDrone } from "./drone.js";
 import { readDecor } from "./decor.js";
@@ -164,22 +165,26 @@ export function readBase(saved, stash) {
   return base;
 }
 
-export const stashCells = ({ base, skills }) =>
-  Math.max(stashLevels[base.stash - 1].cells, base.kept) +
-  (base.rooms - 1) * roomCells +
-  (skills?.includes("Extra shelf") ? shelfCells : 0);
+// Cases stand in the stash and take some of its cells, see cases.js.
+export const stashCells = (account) =>
+  Math.max(stashLevels[account.base.stash - 1].cells, account.base.kept) +
+  (account.base.rooms - 1) * roomCells +
+  (account.skills?.includes("Extra shelf") ? shelfCells : 0) -
+  caseCells(account);
 // The stash list carries its own limit, which drags and transfers respect.
-export const sizeStash = (account) =>
-  limitedCargo(account.stash, stashCells(account));
-export function stashFits(account, ...ids) {
-  const trial = setColumns([...account.stash], STASH_COLUMNS);
-  return ids.every((id) => addStack(trial, id, cargoLimit(account.stash)));
+export function sizeStash(account) {
+  if (account.cases) sizeCases(account.cases);
+  return limitedCargo(account.stash, stashCells(account));
 }
-// Move items into the stash, the largest first. Returns what found no place.
+export function stashFits(account, ...ids) {
+  const trial = trialOf(account);
+  return ids.every((id) => store(trial, id));
+}
+// Move items into the cases and the stash, the largest first. Returns what found no place.
 export function storeAll(account, list) {
   return [...list]
     .sort((a, b) => area(b) - area(a))
-    .filter((id) => !addStack(account.stash, id));
+    .filter((id) => !store(account, id));
 }
 
 // What the computer sells next: "open", "credits", "level" or "done".
@@ -280,7 +285,7 @@ export function buyModule(account, id) {
 
 export const moduleLevel = ({ base }, id) => base.levels[id] ?? 1;
 // Credits per hour with 0 to 3 graphics cards. The rig stops when it is full.
-export const rigRates = [0, 1000, 1750, 2500];
+export const rigRates = [0, 1500, 2500, 3500];
 export const rigHours = 8;
 export function rigState({ base }, now) {
   const rate = base.modules.includes("rig") ? rigRates[base.cards] : 0,

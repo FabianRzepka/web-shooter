@@ -2,12 +2,10 @@ import { fullDamageRange } from "./flight.js";
 import { credits } from "./money.js";
 import { progress } from "./ranks.js";
 import { itemLevel } from "./unlocks.js";
+import { caseLimit, caseOffer, cases, held, store } from "./cases.js";
 import { moduleOffer, modules, stashFits } from "./base.js";
 import {
-  addStack,
   arms,
-  baseId,
-  count,
   itemInfo,
   items,
   allMagazines,
@@ -46,7 +44,8 @@ export const categories = {
   ],
   // Grenades lie only in raids.
   Supplies: [...quickItems.filter((id) => id !== "frag"), "repair", ...allMagazines],
-  Valuables: ["goldKey", "coin", "gear", "core"],
+  // Microchips lie in every raid, so the shop sells none.
+  Valuables: ["goldKey", "coin", "core"],
 };
 // Modules of the base are not items, so they have their own shelf.
 export const shelves = [...Object.keys(categories), "Base"];
@@ -76,7 +75,7 @@ export function trade(account, id, quantity = 1) {
     !stashFits(account, ...Array(quantity).fill(id))
   )
     return false;
-  for (let i = 0; i < quantity; i++) addStack(account.stash, id);
+  for (let i = 0; i < quantity; i++) store(account, id);
   account.credits -= deal.price * quantity;
   return true;
 }
@@ -118,18 +117,41 @@ function moduleCards(account) {
     .join("");
 }
 
+function caseCards(account) {
+  return Object.keys(cases)
+    .map((kind) => {
+      const { name, text, sign, cells, takes } = cases[kind],
+        { owned, level, price, from, state } = caseOffer(account, kind);
+      const parts = Object.entries(from)
+        .map(([id, n]) => `${items[id].name} ${Math.min(n, held(account, id))}/${n}`)
+        .join(", ");
+      const label = {
+        owned: "You have both",
+        level: "Unlocks at level " + level,
+        items: "Not enough parts",
+        credits: "Buy · " + money(price),
+        full: "Stash full. Free " + takes + " cells",
+        open: "Buy · " + money(price),
+      }[state];
+      return `<article class="stockCard moduleCard${state === "level" ? " locked" : ""}" data-product="${sign}">
+      <div class="stockMeta"><span>Stash case</span>Yours · ${owned} of ${caseLimit}</div>
+      <i></i>
+      <strong>${name}</strong><small>${text}.<br>Holds ${cells} cells, takes ${takes} in the stash</small>
+      <div class="unitPrice">${state === "owned" ? "Bought" : `Needs <b>${parts}</b>`}</div>
+      <button data-trade="Buy" data-case="${kind}" ${state === "open" ? "" : "disabled"}>${label}</button>
+    </article>`;
+    })
+    .join("");
+}
 export function shopView(account, category, icon, message) {
-  const cards = category === "Base" ? moduleCards(account) : categories[category]
+  const cards = category === "Base" ? caseCards(account) + moduleCards(account) : categories[category]
     .map((id) => {
       const data = items[id];
       const fits = Object.fromEntries(
         batches(id).map((n) => [n, stashFits(account, ...Array(n).fill(id))]),
       );
       const { price, level, open } = offer(account, id);
-      const stored = account.stash.reduce(
-        (n, item) => n + (baseId(item) === id ? count(item) : 0),
-        0,
-      );
+      const stored = held(account, id);
       const detail = itemFacts(id).join("<br>");
       return `<article class="stockCard ${data.grade}${open ? "" : " locked"}" data-product="${id}">
       <div class="stockMeta"><span>${open ? "" : icon("lock") + " Level " + level}</span>In stash · ${stored}</div>

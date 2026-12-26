@@ -45,7 +45,8 @@ import { boosted, buyFuel, fuelled, fuelOffer, fuelPrice, fuelSpeed, fuelTime, r
 import { chargeTime, droneLevel, droneLevels, droneState, droneStash, hasDrone, sendDrone, takeLoad } from "./drone.js";
 import { buyDecor } from "./decor.js";
 import { rentVault, upgradeVault } from "./vault.js";
-import { baseId, count, items, used } from "./rules.js";
+import { held as heldIn } from "./cases.js";
+import { items, used } from "./rules.js";
 import { credits } from "./money.js";
 import { icon } from "./hud.js";
 
@@ -450,8 +451,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
   // A gun with attachments shows its plain picture.
   const tile = (id) =>
     '<span class="bsTile ' + items[id].grade + '" data-product="' + (items[id].gun == null ? id : (items[id].base ?? id)) + '"><i></i></span>';
-  const held = (id) =>
-    account.stash.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
+  const held = (id) => heldIn(account, id);
   const needs = (from) =>
     Object.entries(from)
       .map(([id, need]) => {

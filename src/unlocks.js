@@ -24,7 +24,6 @@ const main = [
     "armor",
     "bandage",
     "coin",
-    "gear",
     "core",
   ].map((id) => item(1, id)),
   item(2, "knife"),

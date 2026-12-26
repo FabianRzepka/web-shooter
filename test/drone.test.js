@@ -71,7 +71,7 @@ test("Levels give time, flights and place but the same finds", () => {
   const account = owner();
   sendDrone(account, T0);
   assert.equal(nextUpgrade(account, "drone").state, "items");
-  account.stash.push(..."wire wire wire cpu cpu cpu powerCell powerCell".split(" "));
+  account.stash.push(..."wire wire wire cpu cpu cpu cpu cpu cpu gear gear gear gear gear gear powerCell powerCell".split(" "));
   assert.ok(upgradeModule(account, "drone", T0));
   assert.deepEqual(finishBuilding(account, T0 + 5 * minute), ["drone"]);
   assert.equal(droneState(account, T0 + 60 * minute).flights, 3, "one of four is used");

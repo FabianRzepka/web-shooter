@@ -196,6 +196,7 @@ try {
     const { xp, credits, missions, skills, stash } = account;
     const copy = structuredClone({ xp, credits, missions, skills });
     account.missions.done = ["radioCheck", "clearSignal", "wayOut"];
+    account.missions.taken = [];
     stash.push("coin", "coin", "coin");
     return copy;
   });
@@ -204,6 +205,9 @@ try {
   assert.equal(await page.locator(".msNode").count(), 36);
   await page.click(".msFace[data-open=broker]");
   assert.equal(await page.textContent(".msDetail h2"), "Opening offer");
+  // Items wait until the mission is taken.
+  assert.equal(await page.locator(".msDetail [data-hand]").count(), 0);
+  await page.click("[data-take]");
   await page.click("[data-hand]");
   await page.click("[data-collect]");
   await page.click("#levelUp").catch(() => {});
@@ -222,6 +226,51 @@ try {
   );
   await page.keyboard.press("Escape");
   assert.equal(await page.locator(".msNode").count(), 36);
+  // Two places for story missions: take one and see it in the strip.
+  assert.equal(await page.locator(".msNow .empty").count(), 2);
+  await page.click(".msNode[data-mission=firstAid]");
+  await page.click("[data-take]");
+  await page.click(".msBack");
+  assert.equal(await page.locator(".msNow .empty").count(), 1);
+  assert.equal(await page.textContent(".msNow li b"), "First aid");
+  // A swap takes spare parts and gives something rarer, once.
+  await run(() => {
+    const { account } = debugGame.state;
+    account.swaps.offers = ["spareParts", "silver", "surgery"];
+    account.stash.push("gear", "gear", "gear");
+  });
+  await page.click("[data-page=swaps]");
+  assert.equal(await page.locator(".msSwaps article").count(), 3);
+  await page.click("[data-swap=spareParts]");
+  assert.equal(await page.locator(".msSwaps article.done").count(), 1);
+  assert.ok(
+    await run(() => {
+      const { stash, swaps } = JSON.parse(localStorage["outpost.profile.v1"]);
+      debugGame.state.account.stash.splice(0, Infinity, ...debugGame.state.account.stash.filter((id) => id !== "weaponParts"));
+      return !stash.includes("gear") && stash.filter((id) => id === "weaponParts").length === 5 && swaps.done.length === 1;
+    }),
+  );
+  await run(() => {
+    window.caseBefore = JSON.stringify([debugGame.state.account.xp, debugGame.state.account.credits, debugGame.state.account.stash]);
+    Object.assign(debugGame.state.account, { xp: 70000, credits: 3e6 });
+    debugGame.state.account.stash.push("gear", "gear", "gear", "gear", "gear", "coin");
+  });
+  // A case from the shop takes the coin in and stands beside the stash.
+  await page.click("[data-tab=stash]");
+  await page.click("[data-act=toShelves]");
+  await page.click("[data-case=parts]");
+  await page.click("[data-tab=stash]");
+  await page.click("[data-shelf=parts]");
+  assert.equal(await page.locator('.lootList [data-item="coin"]').count(), 1);
+  assert.ok(await run(() => JSON.parse(localStorage["outpost.profile.v1"]).cases.parts.items.includes("coin")));
+  await run(() => {
+    const { account } = debugGame.state,
+      [xp, credits, stash] = JSON.parse(caseBefore);
+    Object.assign(account, { xp, credits });
+    account.stash.splice(0, Infinity, ...stash);
+    account.cases.parts.owned = account.cases.parts.items.length = 0;
+  });
+  await page.click("[data-tab=missions]");
   await page.click("[data-page=weekly]");
   assert.equal(await page.locator(".msWeekly article").count(), 3);
   await page.keyboard.press("Escape");
@@ -320,7 +369,7 @@ try {
   const purse = await funds();
   await run(() => (debugGame.state.account.base.rigSince -= 9 * 36e5));
   await page.click("[data-cash]");
-  assert.equal((await funds()) - purse, 8000);
+  assert.equal((await funds()) - purse, 12000);
   assert.ok(
     await run(() => {
       const { stash, base } = JSON.parse(localStorage["outpost.profile.v1"]);
@@ -332,7 +381,7 @@ try {
     const { account } = debugGame.state;
     account.base.stash = 3;
     account.credits += 40000;
-    account.stash.push("wire", "wire", "wire", "cpu");
+    account.stash.push("wire", "wire", "wire", "cpu", "cpu", "gear", "gear");
   });
   await page.click("[data-tab=play]");
   await page.click("[data-tab=base]");
@@ -390,7 +439,7 @@ try {
     window.kept = { xp: account.xp, credits: account.credits, items: [...account.market.items] };
     account.xp = 79380;
     account.credits = 3e5;
-    account.stash.push("powerCell", "powerCell", "powerCell", "wire", "wire", "wire", "wire");
+    account.stash.push("powerCell", "powerCell", "powerCell", "wire", "wire", "wire", "wire", ...Array(5).fill("gear"));
   });
   await page.click(".dkTabs [data-app=decor]");
   await page.click("[data-decor=neon]");

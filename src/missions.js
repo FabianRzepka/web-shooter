@@ -1,7 +1,8 @@
 // Story, daily and weekly missions: what they ask for, how raids move them on
 // and what they pay. No DOM here, and callers pass the time, so tests set the
 // clock. The perks of finished contacts live in skills.js.
-import { addStack, baseId, count, items, removeUnit } from "./rules.js";
+import { items } from "./rules.js";
+import { held, listsOf, store, takeUnit } from "./cases.js";
 import { locations } from "./locations.js";
 import { decorBonus } from "./decor.js";
 
@@ -74,13 +75,13 @@ export const story = [
   mission("wayOut", "relay", "Way out", "I found a gap in their radio traffic. Use it and come back alive.", ["clearSignal"], [extract(1)], 400, 20000),
   mission("signal", "relay", "Signal", "There is a second network under ours. I need parts to listen in, and some peace.", [], [hand("wire", 2), kill(3, { raider: true })], 700, 40000, { contacts: 1, hub: "Finish 1 contact" }),
   mission("blackBox", "relay", "Black box", "Someone recorded everything that happened here. Find me those records.", [], [hand("drive", 2), hand("documents", 1)], 1000, 80000, { contacts: 2, hub: "Finish 2 contacts" }),
-  mission("lastBroadcast", "relay", "Last broadcast", "One more night and everybody will hear us. Keep them away from the mast.", [], [kill(20), extract(3)], 1800, 200000, { contacts: 4, hub: "Finish 4 contacts" }),
+  mission("lastBroadcast", "relay", "Last broadcast", "One more night and everybody will hear us. Keep them away from the mast.", [], [kill(20), extract(3)], 1800, 200000, { contacts: 4, hub: "Finish 4 contacts", gives: ["rareCrate", "techCrate"] }),
 
   mission("firstAid", "stitch", "First aid", "Show me that you can take care of yourself before I trust you with others.", ["wayOut"], [heal(3)], 300, 10000),
   mission("cleanSupplies", "stitch", "Clean supplies", "My shelves are empty. Anything sealed will do.", ["firstAid"], [hand("bandage", 3), hand("med", 2)], 400, 20000),
   mission("fieldHospital", "stitch", "Field hospital", "The wounded keep coming. Bring me what you can carry.", ["cleanSupplies"], [hand("antibiotics", 3), hand("surgicalKit", 1)], 600, 40000, { path: "A" }),
   mission("noManDown", "stitch", "No man down", "The best patient is the one I never meet. Come back in one piece.", ["cleanSupplies"], [extract(3)], 600, 30000, { path: "B" }),
-  mission("longNight", "stitch", "The long night", "Something is spreading in the sector. I need samples and every crate you can open.", ["fieldHospital", "noManDown"], [hand("blood", 3), search(6, "medical")], 800, 60000, { finale: true }),
+  mission("longNight", "stitch", "The long night", "Something is spreading in the sector. I need samples and every crate you can open.", ["fieldHospital", "noManDown"], [hand("blood", 3), search(6, "medical")], 800, 60000, { finale: true, gives: ["militaryCrate"] }),
 
   mission("wardRound", "stitch", "Ward round", "The hospital still has patients, just not mine. Check every room.", ["cleanSupplies"], [search(6, null, "hospital"), kill(5, { at: "hospital" })], 500, 30000, { side: true }),
 
@@ -88,14 +89,14 @@ export const story = [
   mission("goodHaul", "broker", "Good haul", "Show me that you know what is worth carrying.", ["openingOffer"], [extract(1, 30000)], 400, 20000),
   mission("collection", "broker", "Private collection", "I have a buyer who likes old things. No questions, please.", ["goodHaul"], [hand("watch", 2), hand("silverCase", 1)], 600, 60000, { path: "A" }),
   mission("bulkOrder", "broker", "Bulk order", "I pay for volume. Fill the warehouse.", ["goodHaul"], [haul(200000)], 600, 40000, { path: "B" }),
-  mission("exclusiveDeal", "broker", "Exclusive deal", "One big run, and you become a partner.", ["collection", "bulkOrder"], [hand("silverCase", 1), extract(1, 80000)], 800, 90000, { finale: true }),
+  mission("exclusiveDeal", "broker", "Exclusive deal", "One big run, and you become a partner.", ["collection", "bulkOrder"], [hand("silverCase", 1), extract(1, 80000)], 800, 90000, { finale: true, gives: ["rareCrate"] }),
   mission("stocktaking", "broker", "Stocktaking", "The depot owes me. Count what is left there, and I will give you the card I got from its last manager.", ["goodHaul"], [search(8, null, "depot"), kill(6, { at: "depot" })], 500, 20000, { side: true, gives: ["keycard"] }),
 
   mission("deadCircuits", "volt", "Dead circuits", "Half of this bunker has no power. Bring me copper.", ["signal"], [hand("wire", 4)], 400, 20000),
   mission("spareParts", "volt", "Spare parts", "They keep tools in the maintenance crates. Open them for me.", ["deadCircuits"], [search(8, "tools")], 500, 25000),
   mission("powerGrid", "volt", "Power grid", "Cells and processors. With those I can run the whole floor.", ["spareParts"], [hand("powerCell", 2), hand("cpu", 3)], 600, 60000, { path: "A" }),
   mission("lightsOut", "volt", "Lights out", "Raiders cut my cables. Return the favour.", ["spareParts"], [kill(8, { raider: true })], 600, 40000, { path: "B" }),
-  mission("fullPower", "volt", "Full power", "Last pieces. Then we switch it on together.", ["powerGrid", "lightsOut"], [hand("drive", 2), hand("gear", 4)], 900, 90000, { finale: true }),
+  mission("fullPower", "volt", "Full power", "Last pieces. Then we switch it on together.", ["powerGrid", "lightsOut"], [hand("drive", 2), hand("gear", 4)], 900, 90000, { finale: true, gives: ["techCrate"] }),
   mission("hashPower", "volt", "Hash power", "Somebody left good graphics cards in the maintenance crates. Carry one out. It is yours to keep.", ["spareParts"], [extract(1, 0, "gpu")], 600, 40000, { side: true }),
   mission("nightShift", "volt", "Night shift", "The works run on my old generators. Look into their maintenance crates.", ["spareParts"], [search(5, "tools", "works"), kill(5, { at: "works" })], 600, 40000, { side: true }),
 
@@ -103,13 +104,13 @@ export const story = [
   mission("testFire", "barrel", "Test fire", "Shoot something other than a cardboard target.", ["cleanWork"], [kill(12)], 500, 25000),
   mission("workshop", "barrel", "Workshop", "I can build almost anything if I have the parts.", ["testFire"], [hand("weaponParts", 4), hand("lens", 1)], 600, 50000, { path: "A" }),
   mission("proofMark", "barrel", "Proof mark", "A good barrel shows itself in one place. Aim for the head.", ["testFire"], [kill(10, { head: true })], 600, 40000, { path: "B" }),
-  mission("masterpiece", "barrel", "Masterpiece", "My best work needs a long test. Fifty should do.", ["workshop", "proofMark"], [kill(50)], 900, 90000, { finale: true }),
+  mission("masterpiece", "barrel", "Masterpiece", "My best work needs a long test. Fifty should do.", ["workshop", "proofMark"], [kill(50)], 900, 90000, { finale: true, gives: ["gunCrate"] }),
   mission("inspection", "barrel", "Inspection", "I built half of the guns in those barracks. See what they did to them.", ["testFire"], [search(4, "arms", "barracks"), kill(8, { at: "barracks" })], 600, 40000, { side: true }),
 
   mission("freshTracks", "hound", "Fresh tracks", "They think they hunt us. Teach them the difference.", ["blackBox"], [kill(6, { raider: true })], 600, 40000),
   mission("nameTags", "hound", "Name tags", "Every raider carries a tag. I keep a list.", ["freshTracks"], [hand("tag", 3)], 700, 60000, { path: "A" }),
   mission("oneShot", "hound", "One shot", "Clean and quick. Give them no time to call for help.", ["freshTracks"], [kill(5, { raider: true, head: true })], 700, 50000, { path: "B" }),
-  mission("theHunt", "hound", "The hunt", "Tonight we finish the list.", ["nameTags", "oneShot"], [kill(12, { raider: true }), extract(2)], 1000, 120000, { finale: true }),
+  mission("theHunt", "hound", "The hunt", "Tonight we finish the list.", ["nameTags", "oneShot"], [kill(12, { raider: true }), extract(2)], 1000, 120000, { finale: true, gives: ["militaryCrate"] }),
   mission("goingUnder", "hound", "Going under", "The rest of them sleep in the bunker. Wake them up.", ["freshTracks"], [kill(10, { at: "bunker" })], 700, 60000, { side: true }),
 ];
 export const storyById = new Map(story.map((m) => [m.id, m]));
@@ -169,6 +170,15 @@ export const pools = {
     ],
   ],
 };
+// A weekly mission also pays with a crate of its contact.
+export const weeklyCrates = {
+  relay: "techCrate",
+  volt: "techCrate",
+  barrel: "gunCrate",
+  broker: "rareCrate",
+  stitch: "militaryCrate",
+  hound: "militaryCrate",
+};
 export const taskPay = {
   daily: { xp: 250, credits: 10000 },
   weekly: { xp: 1000, credits: 50000 },
@@ -196,7 +206,9 @@ export function turnEnds(kind, now) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days) - now;
 }
 const newTasks = (turn) => ({ turn, n: pools.daily.map(() => []), done: [] });
-export const newMissions = () => ({ n: {}, done: [], daily: null, weekly: null });
+// `taken` lists the story missions in progress. The first one needs no choice.
+export const takenLimit = 2;
+export const newMissions = () => ({ n: {}, done: [], taken: [story[0].id], daily: null, weekly: null });
 
 const whole = (n) => (Number.isInteger(n) && n > 0 ? n : 0);
 const counters = (saved, goals) =>
@@ -213,6 +225,20 @@ export function readMissions(saved) {
     result.done = [...new Set(saved.done)].filter((id) => storyById.has(id));
   for (const { id, goals } of story)
     if (Array.isArray(saved.n?.[id])) result.n[id] = counters(saved.n[id], goals);
+  // Before the limit every open mission moved on. The two that are the furthest
+  // stay in progress, and the others keep what they have.
+  const account = { missions: result },
+    free = () => story.filter(({ id }) => missionAt(account, "story:" + id).state === "free").map(({ id }) => id),
+    part = (id) => {
+      const m = missionAt(account, "story:" + id);
+      return m.goals.reduce((sum, goal, i) => sum + m.n[i] / goal.n, 0) / m.goals.length;
+    };
+  result.taken = [];
+  const open = free();
+  result.taken = (Array.isArray(saved.taken) ? [...new Set(saved.taken)] : open.sort((a, b) => part(b) - part(a)))
+    .filter((id) => open.includes(id))
+    .slice(0, takenLimit);
+  takeOnly(account);
   for (const kind of ["daily", "weekly"]) {
     const tasks = saved[kind];
     if (!Number.isInteger(tasks?.turn) || tasks.turn < 0) continue;
@@ -250,7 +276,8 @@ function unlocked(account, { after, contacts: need = 0, id }) {
 }
 
 // Everything a screen or a raid needs to know about one mission. Keys are
-// "story:id", "daily:0" and "weekly:2".
+// "story:id", "daily:0" and "weekly:2". States are "locked", "free" (waits to be
+// taken), "open" (in progress), "ready" and "done".
 export function missionAt(account, key) {
   const [kind, id] = key.split(":");
   const { missions } = account;
@@ -268,7 +295,9 @@ export function missionAt(account, key) {
           ? "locked"
           : m.goals.every((goal, i) => n[i] >= goal.n)
             ? "ready"
-            : "open",
+            : missions.taken.includes(id)
+              ? "open"
+              : "free",
     };
   }
   const tasks = missions[kind],
@@ -280,6 +309,7 @@ export function missionAt(account, key) {
     // The golden operator in the base raises the credits.
     credits: Math.round(taskPay[kind].credits * (1 + decorBonus(account, "taskPay"))),
     title: taskTitle(m),
+    ...(kind === "weekly" && { gives: [weeklyCrates[m.contact]] }),
     key,
     kind,
     n,
@@ -299,7 +329,32 @@ export const allMissions = (account) => [
   ...tasksOf(account, "daily"),
   ...tasksOf(account, "weekly"),
 ];
-const store = (account, { key, kind, id }, n) => {
+// Story missions in progress. A finished one no longer takes a place.
+export const takenNow = (account) =>
+  account.missions.taken.filter((id) => missionAt(account, "story:" + id).state === "open");
+export function takeMission(account, id) {
+  if (
+    account.inRaid ||
+    !storyById.has(id) ||
+    missionAt(account, "story:" + id).state !== "free" ||
+    takenNow(account).length >= takenLimit
+  )
+    return false;
+  account.missions.taken = [...takenNow(account), id];
+  return true;
+}
+// Put a mission aside. What was done and handed in stays.
+export function leaveMission(account, id) {
+  if (account.inRaid || !takenNow(account).includes(id)) return false;
+  account.missions.taken = takenNow(account).filter((x) => x !== id);
+  return true;
+}
+// Without a choice there is nothing to ask the player about.
+function takeOnly(account) {
+  const free = story.filter(({ id }) => missionAt(account, "story:" + id).state === "free");
+  if (free.length === 1 && !takenNow(account).length) takeMission(account, free[0].id);
+}
+const keep = (account, { key, kind, id }, n) => {
   if (kind === "story") account.missions.n[id] = n;
   else account.missions[kind].n[+key.split(":")[1]] = n;
 };
@@ -347,19 +402,17 @@ export function record(account, event) {
       Math.min(goal.n, m.n[i] + gain(goal, event)),
     );
     if (n.every((x, i) => x === m.n[i])) continue;
-    store(account, m, n);
+    keep(account, m, n);
     changed.push(missionAt(account, m.key));
   }
   return changed;
 }
 
-const held = (list, id) =>
-  list.reduce((sum, x) => sum + (baseId(x) === id ? count(x) : 0), 0);
 // What of a mission the stash could hand over now, per goal.
 export const offerOf = (account, m) =>
   m.goals.map((goal, i) =>
     goal.on === "hand" && m.state === "open"
-      ? Math.min(goal.n - m.n[i], held(account.stash, goal.id))
+      ? Math.min(goal.n - m.n[i], held(account, goal.id))
       : 0,
   );
 // Give away everything that fits. Returns the number of items.
@@ -367,14 +420,10 @@ export function handIn(account, key) {
   const m = missionAt(account, key),
     offer = offerOf(account, m);
   offer.forEach((n, i) => {
-    for (let left = n; left > 0; left--)
-      removeUnit(
-        account.stash,
-        account.stash.findIndex((x) => baseId(x) === m.goals[i].id),
-      );
+    for (let left = n; left > 0; left--) takeUnit(account, m.goals[i].id);
   });
   const total = offer.reduce((a, b) => a + b, 0);
-  if (total) store(account, m, m.n.map((n, i) => n + offer[i]));
+  if (total) keep(account, m, m.n.map((n, i) => n + offer[i]));
   return total;
 }
 // Take the reward of a finished mission.
@@ -382,12 +431,16 @@ export function collect(account, key) {
   const m = missionAt(account, key);
   if (m.state !== "ready") return null;
   const before = finished(account);
-  if (m.kind === "story") account.missions.done.push(m.id);
+  if (m.kind === "story") {
+    account.missions.done.push(m.id);
+    account.missions.taken = takenNow(account);
+    takeOnly(account);
+  }
   else account.missions[m.kind].done.push(+key.split(":")[1]);
   account.xp = (account.xp ?? 0) + m.xp;
   account.credits += m.credits;
   // A full stash never costs a reward.
-  for (const id of m.gives ?? []) if (!addStack(account.stash, id)) account.stash.push(id);
+  for (const id of m.gives ?? []) if (!store(account, id)) account.stash.push(id);
   return {
     mission: m,
     xp: m.xp,
@@ -396,11 +449,12 @@ export function collect(account, key) {
   };
 }
 
-// Items that open missions still ask for: { id: missing amount }.
-export function needs(account) {
+// Items that missions in progress still ask for: { id: missing amount }. With
+// `later` also those that wait to be taken.
+export function needs(account, later = false) {
   const list = {};
   for (const m of allMissions(account))
-    if (m.state === "open")
+    if (m.state === "open" || (later && m.state === "free"))
       m.goals.forEach((goal, i) => {
         if (goal.on === "hand" && goal.n > m.n[i])
           list[goal.id] = (list[goal.id] ?? 0) + goal.n - m.n[i];
@@ -411,10 +465,10 @@ export function needs(account) {
 // what the base or a locked door can use. Callers pass the needs of the base as
 // `base` (see baseNeeds).
 export function spares(account, base = {}) {
-  const keep = needs(account);
+  const keep = needs(account, true);
   for (const [id, n] of Object.entries(base)) keep[id] = Math.max(keep[id] ?? 0, n);
-  return account.stash
-    .map((id, i) => ({ id, i }))
+  return listsOf(account)
+    .flatMap((list) => list.map((id, i) => ({ id, i, list })))
     .filter(({ id }) => {
       if (!items[id].value || items[id].forBase || items[id].kept) return false;
       if (!(keep[id] > 0)) return true;
@@ -423,9 +477,17 @@ export function spares(account, base = {}) {
     });
 }
 // Missions a player can act on in the menu: a reward or something to hand in.
-export const waiting = (account) =>
+export const callsOf = (account) =>
   allMissions(account).filter(
     (m) =>
       m.state === "ready" ||
       (m.state === "open" && offerOf(account, m).some((n) => n > 0)),
-  ).length;
+  );
+// The same as a number, with the places for story missions nobody has taken yet.
+export const waiting = (account) =>
+  callsOf(account).length + freePlaces(account);
+export const freePlaces = (account) =>
+  Math.min(
+    takenLimit - takenNow(account).length,
+    allMissions(account).filter((m) => m.state === "free").length,
+  );
