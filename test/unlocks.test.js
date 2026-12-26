@@ -92,7 +92,7 @@ test("A level opens one thing, sometimes with a patch or goggles, and the only g
       "12 stash:3",
       "18 room:5",
       "20 stash:4",
-      "25 decor:gym",
+      "20 decor:gym",
       "26 room:6",
       "30 stash:5",
       "35 decor:neon",

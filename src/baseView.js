@@ -44,7 +44,7 @@ import { floorOf, lots, roomCentre, spots } from "./baseScene.js";
 import { boosted, buyFuel, fuelled, fuelOffer, fuelPrice, fuelSpeed, fuelTime, refuel, spareFuel, speedOf, tankSize, tankState } from "./generator.js";
 import { chargeTime, droneLevel, droneLevels, droneState, droneStash, hasDrone, sendDrone, takeLoad } from "./drone.js";
 import { buyDecor, decor, decorState } from "./decor.js";
-import { boostOf, boostRaids, boostText, conditionOf, conditions, finishSet, restDays } from "./training.js";
+import { boostOf, boostRaids, boostText, conditionOf, conditions, finishSet, nextGym, restDays, upgradeGym } from "./training.js";
 import { training } from "./gymView.js";
 import { rentVault, upgradeVault } from "./vault.js";
 import { held as heldIn } from "./cases.js";
@@ -152,6 +152,8 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         const half = label.offsetWidth / 2 + 8;
         const covered =
           next && v + label.offsetHeight / 2 > next.top - box.top && u + half > next.left - box.left && u < next.right - box.left;
+        // The name of a decoration would end up on another place, so it hides.
+        label.style.visibility = covered && label.dataset.lot ? "hidden" : "";
         label.style.left = (covered ? next.left - box.left - half : u) + "px";
         label.style.top = v + "px";
       }
@@ -257,16 +259,18 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
   function gymLabel() {
     const { raids } = account.base.gym;
     return label("gym", "-0.6 2.75 8.3", "Gym", raids ? "Boost · " + raidsText(raids) : "Train", raids ? "work" : "", {
-      bars: pips(conditionOf(account), conditions.length),
+      raise: nextGym(account)?.state === "open",
+      bars: pips(conditionOf(account), account.base.gym.level),
     });
   }
   function gym() {
     const step = conditionOf(account),
       boost = boostOf(account),
       next = conditions[step - 1],
+      { level } = account.base.gym,
       { kg, stamina } = decor.gym.bonus;
     return (
-      '<h3>Gym</h3><div class="bsLevel"><b>Condition ' + step + "</b><span>of " + conditions.length + "</span>" + pips(step, conditions.length) + "</div>" +
+      '<h3>Gym</h3><div class="bsLevel"><b>Condition ' + step + "</b><span>of " + level + "</span>" + pips(step, level) + "</div>" +
       "<p>Always " + boostText({ kg, stamina }) + ". A set of " + next.reps + " adds " + boostText(next.boost) + " for " + boostRaids + " raids.</p>" +
       (boost ? '<p class="bsNote">Boost now: ' + boostText(boost) + " · " + raidsText(account.base.gym.raids) + "</p>" : "") +
       '<button class="primary" data-train>Train</button>' +
@@ -596,6 +600,32 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
   }
   const buildBar = (id) =>
     '<div class="msGoal"><span>Ready in<em data-build="text" data-for="' + id + '">' + clock(buildLeft(account, id, Date.now())) + '</em></span><span class="xpBar"><i data-build="bar" style="transform:scaleX(' + buildShare(account, id, Date.now()) + ')"></i></span></div>';
+  const costOf = (from) =>
+    '<small class="bsHint">Parts from raids, taken from the stash</small><div class="bsCost">' +
+    Object.entries(from)
+      .map(([item, need]) => {
+        const have = held(item);
+        return (
+          '<span class="' + (have < need ? "short" : "") + '">' + tile(item) + "<b>" + Math.min(have, need) + " / " + need + "</b>" + nameOf(item) + "</span>"
+        );
+      })
+      .join("") +
+    "</div>";
+  // A higher level of the gym lets the condition grow further.
+  function gymUpgrade() {
+    const next = nextGym(account);
+    if (!next) return "";
+    return (
+      '<aside class="bsNext"><h4>Gym level ' + next.number + "</h4><p>Condition up to " + next.number + ", sets up to " +
+      boostText(conditions[next.number - 1].boost) + ". Adds " + next.look + ".</p>" +
+      costOf(next.from) +
+      (next.state === "level"
+        ? "<button disabled>" + icon("lock") + "Level " + next.level + " · " + credits(next.price) + "</button>"
+        : '<button class="primary" data-gymup' + (next.state === "open" ? "" : " disabled") + ">Upgrade · " + credits(next.price) + "</button>") +
+      (next.state === "credits" ? '<p class="bsMissing">' + credits(next.price - account.credits) + " missing</p>" : "") +
+      "</aside>"
+    );
+  }
   // The next level of a module, in its own box beside the list.
   function upgrade(id) {
     const next = nextUpgrade(account, id);
@@ -621,16 +651,8 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       next.level +
       "</h4><p>" +
       gains.join(" · ") + ". Takes " + minutes + " min." +
-      '</p><small class="bsHint">Parts from raids, taken from the stash</small><div class="bsCost">' +
-      Object.entries(next.from)
-        .map(([item, need]) => {
-          const have = held(item);
-          return (
-            '<span class="' + (have < need ? "short" : "") + '">' + tile(item) + "<b>" + Math.min(have, need) + " / " + need + "</b>" + nameOf(item) + "</span>"
-          );
-        })
-        .join("") +
-      '</div><button class="primary" data-upgrade="' +
+      "</p>" + costOf(next.from) +
+      '<button class="primary" data-upgrade="' +
       id +
       '"' +
       (next.state === "open" ? "" : " disabled") +
@@ -829,7 +851,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       '<aside class="bsPanel">' +
       (picked === "computer" ? computer() : picked === "stash" ? stash() : picked === "generator" ? generator() : picked === "drone" ? drone() : picked === "gym" ? gym() : moduleRoom(picked)) +
       "</aside>" +
-      (id || picked === "drone" ? upgrade(id || "drone") : "") +
+      (id || picked === "drone" ? upgrade(id || "drone") : picked === "gym" ? gymUpgrade() : "") +
       (app === null ? "" : desktop(account, app, Date.now(), { held, status: statusOf, roomDeal, baseDeal, pips })) +
       "</div>";
     fresh = null;
@@ -901,7 +923,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       root.querySelector('[data-module="' + id + '"]')?.focus({ preventScroll: true });
     },
     act(button) {
-      const { pick, buy, module, shop, stash: open, start, take, upgrade: raise, cash, card, app: program, power, offer, wanted, refuel: pour, vaultUp, decor: piece, rent, fill, fly, load, train } = button.dataset,
+      const { pick, buy, module, shop, stash: open, start, take, upgrade: raise, cash, card, app: program, power, offer, wanted, refuel: pour, vaultUp, decor: piece, rent, fill, fly, load, train, gymup } = button.dataset,
         now = Date.now(),
         id = moduleIn(picked);
       if (set) return;
@@ -934,6 +956,9 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
         // The neon sign and the motorcycle bring new offers, saved with the purchase.
         marketAt(account, now);
         changed("case");
+      } else if (gymup !== undefined) {
+        if (!upgradeGym(account)) return;
+        changed("buy");
       } else if (fly !== undefined) {
         if (!sendDrone(account, now)) return;
         changed("start");

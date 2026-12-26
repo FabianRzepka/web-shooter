@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { boostOf, boostRaids, conditionOf, conditions, finishSet, maxDrops, newSet, push, readGym, sink, sinking } from "../src/training.js";
+import { boostOf, boostRaids, conditionOf, conditions, finishSet, maxDrops, gymLevels, newSet, nextGym, push, readGym, sink, sinking, upgradeGym } from "../src/training.js";
 import { perksOf } from "../src/skills.js";
 import { perk, weightLimit } from "../src/rules.js";
 import { deploy, operator, settle, starter } from "../src/profile.js";
 import { newBase, readBase } from "../src/base.js";
 import { levelStart } from "../src/ranks.js";
+import { baseNeeds } from "../src/production.js";
+import { decor } from "../src/decor.js";
 
 const noon = new Date(2026, 11, 1, 12).getTime(),
   day = 864e5;
@@ -69,8 +71,9 @@ test("Pushes faster than a hand do not count and a dropped bar costs one try", (
   assert.equal(push(set), null);
 });
 
-test("Only one set a day counts and the player level holds the condition back", () => {
-  const account = owner();
+test("Only one set a day counts and the level of the gym holds the condition back", () => {
+  const account = owner(1);
+  account.base.gym.level = 4;
   for (let i = 0; i < 14; i++) {
     assert.ok(finishSet(account, noon + i * day));
     assert.ok(finishSet(account, noon + i * day + 60000));
@@ -78,15 +81,15 @@ test("Only one set a day counts and the player level holds the condition back", 
   }
   const now = noon + 13 * day;
   assert.equal(conditionOf(account, now), 4);
-  for (const [level, step] of [[25, 1], [30, 2], [35, 3], [39, 3], [40, 4]]) {
-    account.xp = levelStart(level);
-    assert.equal(conditionOf(account, now), step);
+  for (const level of [1, 2, 3, 4]) {
+    account.base.gym.level = level;
+    assert.equal(conditionOf(account, now), level);
   }
 });
 
 test("Condition fades after three days and then every two, never below the first step", () => {
   const account = owner();
-  account.base.gym = { days: 14, last: noon, raids: 0, step: 4 };
+  account.base.gym = { level: 4, days: 14, last: noon, raids: 0, step: 4 };
   const after = (days) => conditionOf(account, noon + days * day);
   assert.deepEqual([0, 2.9, 3, 4.9, 5, 7, 60].map(after), [4, 4, 3, 3, 2, 1, 1]);
   // A clock moved back takes nothing.
@@ -111,15 +114,42 @@ test("A set boosts the next two raids, however they end", () => {
   assert.equal(boostOf(account), null);
   assert.deepEqual(values(account), [19, 103]);
   // The best the gym can do.
-  account.base.gym = { days: 14, last: noon, raids: 2, step: 4 };
+  account.base.gym = { level: 4, days: 14, last: noon, raids: 2, step: 4 };
   assert.deepEqual(values(account), [22, 112]);
+});
+
+test("Every level of the gym needs a player level, parts and credits", () => {
+  const account = owner(24);
+  account.stash.length = 0;
+  account.credits = 0;
+  assert.equal(nextGym(account).state, "level");
+  gymLevels.forEach(({ level, price, from }, i) => {
+    account.xp = levelStart(level);
+    assert.equal(nextGym(account).state, "items");
+    for (const [id, n] of Object.entries(from)) {
+      assert.ok(baseNeeds(account)[id] >= n, "the bulk sale keeps " + id);
+      account.stash.push(...Array(n).fill(id));
+    }
+    assert.equal(nextGym(account).state, "credits");
+    assert.equal(upgradeGym(account), false);
+    account.credits = price;
+    assert.ok(upgradeGym(account));
+    assert.deepEqual([account.credits, account.stash.length, account.base.gym.level], [0, 0, i + 2]);
+  });
+  assert.equal(nextGym(account), null);
+  assert.equal(upgradeGym(account), false);
+  // The strongest decoration that helps in raids also costs more than the motorcycle.
+  assert.ok(decor.gym.price + gymLevels.reduce((sum, { price }) => sum + price, 0) > decor.bike.price);
 });
 
 test("Older saves and broken values start fresh", () => {
   const { gym, ...old } = newBase();
-  assert.deepEqual(readBase({ ...old, decor: ["gym"] }, []).gym, gym);
-  assert.deepEqual(readGym({ days: 99, last: "x", raids: 9, step: 0 }), gym);
-  const kept = { days: 5, last: noon, raids: 1, step: 2 };
+  // A gym that cost 400,000 cr before the levels keeps its worth.
+  assert.deepEqual(readBase({ ...old, decor: ["gym"] }, []).gym, { ...gym, level: 3 });
+  assert.deepEqual(readBase({ ...old, decor: ["neon"] }, []).gym, gym);
+  assert.equal(readBase({ ...newBase(), decor: ["gym"] }, []).gym.level, 1);
+  assert.deepEqual(readGym({ level: 5, days: 99, last: "x", raids: 9, step: 0 }), gym);
+  const kept = { level: 2, days: 5, last: noon, raids: 1, step: 2 };
   assert.deepEqual(readGym(kept), kept);
   const account = starter();
   assert.equal(finishSet(account, noon), false, "no gym, no set");

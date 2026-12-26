@@ -140,7 +140,7 @@ export function readBase(saved, stash) {
   if (between(saved.vault, 1, 3)) base.vault = saved.vault;
   if (Number.isFinite(saved.rent)) base.rent = saved.rent;
   base.decor = readDecor(saved.decor);
-  base.gym = readGym(saved.gym);
+  base.gym = readGym(saved.gym, base.decor.includes("gym"));
   base.drone = readDrone(saved.drone);
   if (between(saved.levels?.drone, 2, moduleLimit)) base.levels.drone = saved.levels.drone;
   for (const id of ["stash", "drone", ...Object.keys(modules).filter((x) => !modules[x].cards)])

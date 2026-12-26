@@ -18,9 +18,9 @@ export const decor = {
   gym: {
     name: "Gym corner",
     text: "+1 kg without slowdown and +3 stamina, more after a set",
-    level: 25,
-    price: 400000,
-    from: { weaponParts: 6 },
+    level: 20,
+    price: 150000,
+    from: { weaponParts: 3 },
     bonus: { kg: 1, stamina: 3 },
   },
   bike: {

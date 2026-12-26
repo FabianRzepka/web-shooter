@@ -10,13 +10,13 @@ import { levelStart } from "../src/ranks.js";
 import { story } from "../src/missions.js";
 
 test("A decoration needs its level, its parts and credits", () => {
-  const account = Object.assign(starter(399999), { xp: levelStart(24) });
+  const account = Object.assign(starter(149999), { xp: levelStart(19) });
   account.stash.splice(0, account.stash.length, ...account.stash.filter((id) => id !== "weaponParts"));
   assert.equal(decorState(account, "gym"), "level");
-  account.xp = levelStart(25);
+  account.xp = levelStart(20);
   assert.equal(decorState(account, "gym"), "items");
-  assert.equal(baseNeeds(account).weaponParts, 6);
-  account.stash.push(...Array(7).fill("weaponParts"));
+  assert.equal(baseNeeds(account).weaponParts, 3);
+  account.stash.push(...Array(4).fill("weaponParts"));
   assert.equal(decorState(account, "gym"), "credits");
   assert.equal(buyDecor(account, "gym"), false);
   account.credits++;

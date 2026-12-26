@@ -82,12 +82,12 @@ Level 1: Kite P9, K-1 helmet, Basic vest, Scout pack, Mag pouch, Red dot, medkit
 | 17 | Concrete outfit | 42 | Wolf patch |
 | 18 | Echo suppressor, room 5 | 43 | Skull balaclava print |
 | 19 | Stitched Smile balaclava print | 44 | Night Raid outfit |
-| 20 | SRR-200, base level 4 | 45 | Gold Prestige skin (with kills) |
+| 20 | SRR-200, base level 4, Gym corner | 45 | Gold Prestige skin (with kills) |
 | 21 | Heavy vest | 46 | Skull patch |
 | 22 | Rust Belt outfit | 47 | Ace patch |
 | 23 | Vertical grip, Zoom optic ×6 | 48 | Deep Woods outfit |
 | 24 | Dead Smile patch | 49 | Reaper patch |
-| 25 | Visitor patch, Gym corner | 50 | Golden operator for the base |
+| 25 | Visitor patch | 50 | Golden operator for the base |
 | 26 | K-3 helmet, room 6 | | |
 
 Points still come every 5 levels. Magazines follow their gun and are not listed as a separate unlock.

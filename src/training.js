@@ -2,27 +2,39 @@
 // next raids and the condition that grows with training days and fades without
 // them. No DOM here, gymView.js runs the set on the screen.
 import { progress } from "./ranks.js";
+import { missing, spend } from "./cases.js";
 
 const day = 864e5;
-// `level` is the player level that opens the step, `days` the training days it
-// takes. A stronger step asks for more repetitions and pays with a better boost.
+// `days` are the training days a step takes. A stronger step asks for more
+// repetitions and pays with a better boost.
 export const conditions = [
-  { level: 25, days: 0, reps: 5, boost: { kg: 1, stamina: 3 } },
-  { level: 30, days: 3, reps: 6, boost: { kg: 1.5, stamina: 5 } },
-  { level: 35, days: 7, reps: 7, boost: { kg: 2, stamina: 7 } },
-  { level: 40, days: 14, reps: 8, boost: { kg: 3, stamina: 9 } },
+  { days: 0, reps: 5, boost: { kg: 1, stamina: 3 } },
+  { days: 3, reps: 6, boost: { kg: 1.5, stamina: 5 } },
+  { days: 7, reps: 7, boost: { kg: 2, stamina: 7 } },
+  { days: 14, reps: 8, boost: { kg: 3, stamina: 9 } },
 ];
+// What level 2, 3 and 4 of the gym cost. Level 1 is the decoration itself, see
+// decor.js. The level is the highest step the condition can reach.
+export const gymLevels = [
+  { level: 25, price: 150000, from: { weaponParts: 4 }, look: "a rack of dumbbells" },
+  { level: 30, price: 200000, from: { weaponParts: 6, oil: 3 }, look: "kettlebells and a new mat" },
+  { level: 35, price: 300000, from: { weaponParts: 8, cpu: 2 }, look: "light and gold trim" },
+];
+// A gym from before the levels cost 400,000 cr, more than the first two together.
+const oldLevel = 3;
 export const boostRaids = 2;
 // The first step is lost after `restDays` without a set, the next ones every `fadeDays`.
 export const restDays = 3;
 export const fadeDays = 2;
 
-// `days` counts training days, `last` is the time of the last set, `raids` how many
+// `level` is the bought level of the gym, `days` counts training days, `last` is the time of the last set, `raids` how many
 // raids the boost still lasts and `step` which boost it is.
-export const newGym = () => ({ days: 0, last: 0, raids: 0, step: 1 });
-export function readGym(saved) {
+export const newGym = () => ({ level: 1, days: 0, last: 0, raids: 0, step: 1 });
+export function readGym(saved, owned = false) {
   const gym = newGym(),
     between = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
+  if (between(saved?.level, 1, conditions.length)) gym.level = saved.level;
+  else if (owned) gym.level = oldLevel;
   if (between(saved?.days, 0, conditions.at(-1).days)) gym.days = saved.days;
   if (Number.isFinite(saved?.last) && saved.last > 0) gym.last = saved.last;
   if (between(saved?.raids, 0, boostRaids)) gym.raids = saved.raids;
@@ -37,11 +49,34 @@ export function daysOf({ days, last }, now) {
   if (idle < 0) return days;
   return conditions[Math.max(0, stepAt(days) - 1 - Math.floor(idle / fadeDays))].days;
 }
-// The step of today, 1 to 4. The player level can hold it back.
-export function conditionOf({ base, xp }, now = Date.now()) {
-  const { level } = progress(xp),
-    open = conditions.findLastIndex((c) => level >= c.level);
-  return Math.max(0, Math.min(open, stepAt(daysOf(base.gym, now)))) + 1;
+// The step of today, 1 to 4. The level of the gym holds it back.
+export const conditionOf = ({ base }, now = Date.now()) =>
+  Math.min(base.gym.level, stepAt(daysOf(base.gym, now)) + 1);
+// The next level of the gym: "level", "items", "credits" or "open", null without one.
+export function nextGym(account) {
+  const { base, xp, credits } = account,
+    next = gymLevels[base.gym.level - 1];
+  if (!next || !base.decor.includes("gym")) return null;
+  return {
+    ...next,
+    number: base.gym.level + 1,
+    state:
+      progress(xp).level < next.level
+        ? "level"
+        : missing(account, next.from)
+          ? "items"
+          : credits < next.price
+            ? "credits"
+            : "open",
+  };
+}
+export function upgradeGym(account) {
+  const next = nextGym(account);
+  if (account.inRaid || next?.state !== "open") return false;
+  account.credits -= next.price;
+  spend(account, next.from);
+  account.base.gym.level++;
+  return true;
 }
 // A finished set. Only the first one of a day counts for the condition.
 export function finishSet(account, now = Date.now()) {

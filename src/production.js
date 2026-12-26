@@ -5,6 +5,7 @@ import { cashRig, startBuilding, moduleLevel, moduleLimit, modules, stashFits, s
 import { itemInfo, items, perk } from "./rules.js";
 import { allItems, held, missing, spend } from "./cases.js";
 import { perksOf } from "./skills.js";
+import { nextGym } from "./training.js";
 import { nextVault } from "./vault.js";
 import { droneState, hasDrone } from "./drone.js";
 import { decor, decorState } from "./decor.js";
@@ -281,6 +282,9 @@ export function baseNeeds(account) {
   for (const [id, { from }] of Object.entries(decor))
     if (!["owned", "level"].includes(decorState(account, id)))
       for (const [item, n] of Object.entries(from)) keep[item] = Math.max(keep[item] ?? 0, n);
+  const gym = nextGym(account);
+  if (gym && gym.state !== "level")
+    for (const [item, n] of Object.entries(gym.from)) keep[item] = Math.max(keep[item] ?? 0, n);
   for (const id of [...account.base.owned, ...(hasDrone(account) ? ["drone"] : [])])
     for (const { from, mission } of [...(recipes[id] ?? []), account.base.building[id] ? { from: {} } : (nextUpgrade(account, id) ?? { from: {} })])
       if (!mission || account.missions.done.includes(mission))

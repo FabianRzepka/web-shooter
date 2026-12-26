@@ -643,8 +643,37 @@ const pieces = {
     turn: 0,
     tall: 1.1,
     lamp: [0xffd9a8, 7],
-    build(root, solid, { condition = 1 }) {
-      slab(solid, 0x20302f, 0, 0, 0.015, 0, 3.6, 0.03, 1.7);
+    build(root, solid, { condition = 1, gym: { level } }) {
+      slab(solid, level > 2 ? 0x2b2f3a : 0x20302f, 0, 0, 0.015, 0, 3.6, 0.03, 1.7);
+      // Level 2: a stand with three more dumbbells.
+      if (level > 1) {
+        for (const x of [-1.6, -0.75]) slab(solid, 0x59666a, 0, x, 0.24, 0.42, 0.06, 0.48, 0.34);
+        slab(solid, 0x30393b, 0, -1.175, 0.47, 0.42, 0.95, 0.04, 0.36);
+        for (const x of [-1.45, -1.175, -0.9]) {
+          rod(solid, 0xb6c1c4, [x, 0.57, 0.3], [x, 0.57, 0.54], 0.022);
+          for (const z of [0.29, 0.55]) slab(solid, 0x9b3424, 0, x, 0.57, z, 0.15, 0.15, 0.09);
+        }
+      }
+      // Level 3: a mat with a painted edge and two kettlebells.
+      if (level > 2) {
+        for (const z of [-0.82, 0.82]) slab(solid, 0xb98f2e, 0, 0, 0.032, z, 3.6, 0.012, 0.06);
+        for (const x of [-1.77, 1.77]) slab(solid, 0xb98f2e, 0, x, 0.032, 0, 0.06, 0.012, 1.7);
+        for (const [x, z, r] of [[1.42, 0.28, 0.13], [1.44, 0.6, 0.1]]) {
+          cyl(solid, r > 0.12 ? 0x15191a : 0x9b3424, x, 0.03 + r, z, r * 0.8, r, r * 2, 14);
+          for (const dx of [-0.06, 0.06]) rod(solid, 0x8a979b, [x + dx, r * 2, z], [x + dx, r * 2 + 0.12, z], 0.016);
+          rod(solid, 0x8a979b, [x - 0.07, r * 2 + 0.12, z], [x + 0.07, r * 2 + 0.12, z], 0.018);
+        }
+      }
+      // Level 4: gold on the frame, the bench and the bag, and light along the mat.
+      if (level > 3) {
+        slab(solid, 0xd6a02e, 0, -1, 2.16, -0.35, 1.3, 0.05, 0.12);
+        for (const x of [-1.55, -0.45]) slab(solid, 0xd6a02e, 0, x, 0.08, -0.35, 0.16, 0.12, 0.16);
+        for (const x of [0.5, 1.4]) slab(solid, 0xd6a02e, 0, x, 0.08, -0.4, 0.14, 0.12, 0.14);
+        slab(solid, 0xd6a02e, 0, 0.95, 0.42, 0.1, 0.38, 0.03, 1.27);
+        cyl(solid, 0xd6a02e, -1, 1.28, -0.35, 0.206, 0.206, 0.05, 16);
+        bright(root, 0xffc24a, 1.1, 0, 0.03, 0.88, 3.6, 0.035, 0.03);
+        bright(root, 0xffc24a, 1.1, 1.83, 0.03, 0, 0.03, 0.035, 1.75);
+      }
       // A frame with the bag.
       for (const x of [-1.55, -0.45]) slab(solid, 0x59666a, 0, x, 1.05, -0.35, 0.08, 2.1, 0.08);
       slab(solid, 0x59666a, 0, -1, 2.1, -0.35, 1.2, 0.08, 0.08);
@@ -1143,7 +1172,7 @@ export function baseScene(renderer) {
     look = base.stash - 1;
     style = styles[look];
     show.uniforms.edge.value = style.edge ?? 0.3;
-    const key = JSON.stringify([base.pad, base.levels, base.rooms, base.stash, base.modules, base.cards, Math.ceil(base.fuel / fuelTime), base.decor, base.condition]);
+    const key = JSON.stringify([base.pad, base.levels, base.rooms, base.stash, base.modules, base.cards, Math.ceil(base.fuel / fuelTime), base.decor, base.condition, base.gym.level]);
     if (key !== built) furnish(base);
     built = key;
   };
