@@ -44,7 +44,7 @@ import { floorOf, lots, roomCentre, spots } from "./baseScene.js";
 import { boosted, buyFuel, fuelled, fuelOffer, fuelPrice, fuelSpeed, fuelTime, refuel, spareFuel, speedOf, tankSize, tankState } from "./generator.js";
 import { chargeTime, droneLevel, droneLevels, droneState, droneStash, hasDrone, sendDrone, takeLoad } from "./drone.js";
 import { buyDecor, decor, decorState } from "./decor.js";
-import { boostOf, boostRaids, boostText, conditionOf, conditions, finishSet, nextGym, restDays, setGain, setsOf, setWait, upgradeGym } from "./training.js";
+import { boostOf, boostRaids, boostText, conditionOf, conditions, finishSet, fuelGap, nextGym, restDays, setGain, setGap, setsOf, setWait, upgradeGym } from "./training.js";
 import { training } from "./gymView.js";
 import { rentVault, upgradeVault } from "./vault.js";
 import { held as heldIn } from "./cases.js";
@@ -270,7 +270,9 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
   }
   const waitNote = () => {
     const left = setWait(account);
-    return setsOf(account.base.gym, Date.now()) < conditions.at(-1).sets && left ? "Next set counts in " + clock(left) : "";
+    return setsOf(account.base.gym, Date.now()) < conditions.at(-1).sets && left
+      ? "Next set counts in " + clock(left) + " · " + (account.base.fuel ? "fuel saves " : "fuel would save ") + (setGap - fuelGap) / 36e5 + " h"
+      : "";
   };
   // The button says what a set brings, and steps back when it brings nothing.
   function trainButton() {
@@ -487,7 +489,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
       state = tankState(account),
       spare = spareFuel(account);
     return (
-      "<h3>Generator</h3><p>Fuel speeds up three modules. The tank only empties while you are in the game and one of them works.</p>" +
+      "<h3>Generator</h3><p>Fuel speeds up three modules and shortens the rest in the gym. The tank only empties while you are in the game and one of the modules works.</p>" +
       '<div class="msGoal"><span>Fuel<em data-fuel="text">' +
       fuelText() +
       '</em></span><span class="xpBar"><i data-fuel="bar" style="transform:scaleX(' +
@@ -510,6 +512,7 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
           );
         })
         .join("") +
+      "<li" + (hasGym() ? ' class="mine"' : "") + "><b>Gym</b><span>Next set after " + fuelGap / 36e5 + " h, not " + setGap / 36e5 + " h</span></li>" +
       '</ul><p class="bsNote">A higher module level gets more out of the same fuel, up to ×' +
       fuelSpeed.at(-1) +
       ".</p>" +

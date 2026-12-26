@@ -394,7 +394,7 @@ All six add 200 cells for 2,000,000 cr. A click opens the window of a case, whic
 
 ### Generator
 
-The generator stands beside the computer and needs no room. One Fuel canister fills 60 minutes, the tank holds three. Fuel burns only while the game is open and one of the three fuelled modules works, raids included. Without the game the usual time counts.
+The generator stands beside the computer and needs no room. One Fuel canister fills 60 minutes, the tank holds three. Fuel burns only while the game is open and one of the three fuelled modules works, raids included. Without the game the usual time counts. Fuel in the tank also shortens the rest between two counted sets in the gym from five to four hours. The gym burns no fuel, because it rests nearly all the time and would empty the tank before the modules get any.
 
 | Module level | Work time without fuel | Fuel | Work time with fuel |
 |---:|---:|---:|---:|
@@ -442,7 +442,7 @@ A set at the bar of the gym adds a boost to the bonus of the decoration ([traini
 | 3 | 3 | 7 | 7 | +2 kg, +7 stamina |
 | 4 | 4 | 14 | 8 | +3 kg, +9 stamina |
 
-A set counts for the condition once every five hours (`setGap`), so somebody who plays two or three times a day has the last step in five to seven days. Sets in between only renew the boost, and the button says what the next set brings (`setGain`). After three days without a set the condition loses a step, and another one every two days, down to the first. The level of the gym only holds a step back, the sets stay.
+A set counts for the condition once every five hours (`setGap`), or every four with fuel in the generator (`fuelGap`), so somebody who plays two or three times a day has the last step in five to seven days. Sets in between only renew the boost, and the button says what the next set brings (`setGain`). After three days without a set the condition loses a step, and another one every two days, down to the first. The level of the gym only holds a step back, the sets stay.
 
 | Gym level | Player level | Price | Parts | Look |
 |---:|---:|---:|---|---|
@@ -634,6 +634,6 @@ Valuables of a location by the zone, without opponents and the sealed room:
 - **2026-12-26** — The stash was too small for Fabian at level 45. Stash cases arrived, as in Tarkov. Packs still hold nothing in the stash. The levels and prices of the cases are first proposals.
 - **2026-12-26** — The first cases were tabs beside the stash that filled themselves. Fabian found that weak: a case is now an item in the stash with a window of its own, and nothing is sorted for the player, also after a raid. Supply drops got better chances for a gold crate, a key and a card, and the nearest guard waits at the crate.
 - **2026-12-26** — Fabian asked for a safe case that takes anything, turned items, quick slots that look empty when they are, and icons for the kinds of things in the stash. Size is now the only limit of the safe case.
-- **2026-12-26** — Fabian asked for a minigame in the gym. Its bonus is now mostly earned by a set, and the condition grows with sets and fades without them. One set a day was too slow for Fabian, who wants to reward active players, so a set counts every five hours. The gym opens at level 20 instead of 38, because 38 was nearly the end of the game. It is cheap at first, and three paid levels that also change its look open the better steps of the condition. The levels and prices are a first proposal. Outlines show the places of decorations that are not owned.
+- **2026-12-26** — Fabian asked for a minigame in the gym. Its bonus is now mostly earned by a set, and the condition grows with sets and fades without them. One set a day was too slow for Fabian, who wants to reward active players, so a set counts every five hours. Fuel in the generator takes an hour off, also at the request of Fabian. The gym opens at level 20 instead of 38, because 38 was nearly the end of the game. It is cheap at first, and three paid levels that also change its look open the better steps of the condition. The levels and prices are a first proposal. Outlines show the places of decorations that are not owned.
 
 After changing this system, run `node --test test/cases.test.js test/turning.test.js test/swaps.test.js test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

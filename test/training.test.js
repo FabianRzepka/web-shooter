@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { boostOf, boostRaids, conditionOf, conditions, finishSet, maxDrops, gymLevels, newSet, nextGym, push, readGym, setGain, setGap, setWait, sink, sinking, upgradeGym } from "../src/training.js";
+import { boostOf, boostRaids, conditionOf, conditions, finishSet, fuelGap, maxDrops, gymLevels, newSet, nextGym, push, readGym, setGain, setGap, setWait, sink, sinking, upgradeGym } from "../src/training.js";
 import { perksOf } from "../src/skills.js";
 import { perk, weightLimit } from "../src/rules.js";
 import { deploy, operator, settle, starter } from "../src/profile.js";
@@ -178,4 +178,20 @@ test("The gym tells what a set brings: progress, only the boost or nothing", () 
   gym.sets = 14;
   gym.level = 4;
   assert.deepEqual(setGain(account, noon + setGap), { counts: false, boost: true });
+});
+
+test("Fuel in the generator shortens the wait for the next set and is not used up", () => {
+  const account = owner(),
+    { base } = account;
+  finishSet(account, noon);
+  assert.equal(setWait(account, noon), setGap);
+  base.fuel = 36e5;
+  assert.equal(setWait(account, noon), fuelGap);
+  assert.equal(setGain(account, noon + fuelGap - 1).counts, false);
+  finishSet(account, noon + fuelGap);
+  assert.equal(base.gym.sets, 2);
+  assert.equal(base.fuel, 36e5);
+  // An empty tank brings the usual wait back.
+  base.fuel = 0;
+  assert.equal(setWait(account, noon + fuelGap), setGap);
 });

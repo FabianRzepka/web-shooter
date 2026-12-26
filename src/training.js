@@ -28,6 +28,8 @@ export const restDays = 3;
 export const fadeDays = 2;
 // After a set that counts, the next one counts this many milliseconds later.
 export const setGap = 5 * 36e5;
+// The same with fuel in the generator. The gym itself burns none.
+export const fuelGap = 4 * 36e5;
 
 // `level` is the bought level of the gym, `sets` how many sets count for the
 // condition, `counted` the time of the last one of them and `last` of any set.
@@ -56,8 +58,10 @@ export function setsOf({ sets, last }, now) {
   return conditions[Math.max(0, stepAt(sets) - 1 - Math.floor(idle / fadeDays))].sets;
 }
 // Milliseconds until a set counts again. A clock moved back never makes it longer.
-export const setWait = ({ base: { gym } }, now = Date.now()) =>
-  gym.counted ? Math.max(0, Math.min(setGap, gym.counted + setGap - now)) : 0;
+export function setWait({ base: { gym, fuel } }, now = Date.now()) {
+  const gap = fuel > 0 ? fuelGap : setGap;
+  return gym.counted ? Math.max(0, Math.min(gap, gym.counted + gap - now)) : 0;
+}
 // The step of now, 1 to 4. The level of the gym holds it back.
 export const conditionOf = ({ base }, now = Date.now()) =>
   Math.min(base.gym.level, stepAt(setsOf(base.gym, now)) + 1);
