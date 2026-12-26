@@ -1,7 +1,7 @@
 // One set at the bar of the base: the camera goes to the bench, clicks and the
 // space bar lift the bar and a strip below shows how high it is. The rules are in
 // training.js, baseScene.js moves the bar and the man under it.
-import { boostOf, boostText, boostRaids, maxDrops, newSet, push, sink } from "./training.js";
+import { boostOf, boostText, conditionOf, boostRaids, maxDrops, newSet, push, sink } from "./training.js";
 
 const travel = 0.7;
 const ease = (t) => t * t * (3 - 2 * t);
@@ -50,7 +50,8 @@ export function training(root, { account, scene, step, calm, sound, finish, leav
     if (got === "rep") return sound.pass();
     finish();
     const boost = boostOf(account);
-    say("Boost for " + boostRaids + " raids · " + boostText(boost));
+    const better = conditionOf(account);
+    say((better > step ? "Condition " + better + " · " : "") + "Boost for " + boostRaids + " raids · " + boostText(boost));
     layer.classList.add("won");
     wait = 1.8;
   }

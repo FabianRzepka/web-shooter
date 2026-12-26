@@ -1,17 +1,17 @@
 // The gym of the base: the rules of one set at the bar, the boost it gives for the
-// next raids and the condition that grows with training days and fades without
+// next raids and the condition that grows with finished sets and fades without
 // them. No DOM here, gymView.js runs the set on the screen.
 import { progress } from "./ranks.js";
 import { missing, spend } from "./cases.js";
 
 const day = 864e5;
-// `days` are the training days a step takes. A stronger step asks for more
+// `sets` are the counted sets a step takes. A stronger step asks for more
 // repetitions and pays with a better boost.
 export const conditions = [
-  { days: 0, reps: 5, boost: { kg: 1, stamina: 3 } },
-  { days: 3, reps: 6, boost: { kg: 1.5, stamina: 5 } },
-  { days: 7, reps: 7, boost: { kg: 2, stamina: 7 } },
-  { days: 14, reps: 8, boost: { kg: 3, stamina: 9 } },
+  { sets: 0, reps: 5, boost: { kg: 1, stamina: 3 } },
+  { sets: 3, reps: 6, boost: { kg: 1.5, stamina: 5 } },
+  { sets: 7, reps: 7, boost: { kg: 2, stamina: 7 } },
+  { sets: 14, reps: 8, boost: { kg: 3, stamina: 9 } },
 ];
 // What level 2, 3 and 4 of the gym cost. Level 1 is the decoration itself, see
 // decor.js. The level is the highest step the condition can reach.
@@ -26,32 +26,41 @@ export const boostRaids = 2;
 // The first step is lost after `restDays` without a set, the next ones every `fadeDays`.
 export const restDays = 3;
 export const fadeDays = 2;
+// After a set that counts, the next one counts this many milliseconds later.
+export const setGap = 5 * 36e5;
 
-// `level` is the bought level of the gym, `days` counts training days, `last` is the time of the last set, `raids` how many
-// raids the boost still lasts and `step` which boost it is.
-export const newGym = () => ({ level: 1, days: 0, last: 0, raids: 0, step: 1 });
+// `level` is the bought level of the gym, `sets` how many sets count for the
+// condition, `counted` the time of the last one of them and `last` of any set.
+// `raids` is how many raids the boost still lasts and `step` which boost it is.
+export const newGym = () => ({ level: 1, sets: 0, counted: 0, last: 0, raids: 0, step: 1 });
 export function readGym(saved, owned = false) {
   const gym = newGym(),
     between = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
   if (between(saved?.level, 1, conditions.length)) gym.level = saved.level;
   else if (owned) gym.level = oldLevel;
-  if (between(saved?.days, 0, conditions.at(-1).days)) gym.days = saved.days;
-  if (Number.isFinite(saved?.last) && saved.last > 0) gym.last = saved.last;
+  // The first version counted one set a day.
+  const sets = saved?.sets ?? saved?.days;
+  if (between(sets, 0, conditions.at(-1).sets)) gym.sets = sets;
+  for (const key of ["counted", "last"])
+    if (Number.isFinite(saved?.[key]) && saved[key] > 0) gym[key] = saved[key];
   if (between(saved?.raids, 0, boostRaids)) gym.raids = saved.raids;
   if (between(saved?.step, 1, conditions.length)) gym.step = saved.step;
   return gym;
 }
 
-const stepAt = (days) => conditions.findLastIndex((c) => days >= c.days);
-// Training days that still count after a break.
-export function daysOf({ days, last }, now) {
+const stepAt = (sets) => conditions.findLastIndex((c) => sets >= c.sets);
+// Sets that still count after a break.
+export function setsOf({ sets, last }, now) {
   const idle = (now - last) / day - restDays;
-  if (idle < 0) return days;
-  return conditions[Math.max(0, stepAt(days) - 1 - Math.floor(idle / fadeDays))].days;
+  if (idle < 0) return sets;
+  return conditions[Math.max(0, stepAt(sets) - 1 - Math.floor(idle / fadeDays))].sets;
 }
-// The step of today, 1 to 4. The level of the gym holds it back.
+// Milliseconds until a set counts again. A clock moved back never makes it longer.
+export const setWait = ({ base: { gym } }, now = Date.now()) =>
+  gym.counted ? Math.max(0, Math.min(setGap, gym.counted + setGap - now)) : 0;
+// The step of now, 1 to 4. The level of the gym holds it back.
 export const conditionOf = ({ base }, now = Date.now()) =>
-  Math.min(base.gym.level, stepAt(daysOf(base.gym, now)) + 1);
+  Math.min(base.gym.level, stepAt(setsOf(base.gym, now)) + 1);
 // The next level of the gym: "level", "items", "credits" or "open", null without one.
 export function nextGym(account) {
   const { base, xp, credits } = account,
@@ -78,13 +87,15 @@ export function upgradeGym(account) {
   account.base.gym.level++;
   return true;
 }
-// A finished set. Only the first one of a day counts for the condition.
+// A finished set. It always renews the boost, but counts for the condition only
+// after the wait.
 export function finishSet(account, now = Date.now()) {
   const { base } = account;
   if (account.inRaid || !base.decor.includes("gym")) return false;
   const { gym } = base,
-    again = new Date(gym.last).toDateString() === new Date(now).toDateString();
-  gym.days = Math.min(conditions.at(-1).days, daysOf(gym, now) + (again ? 0 : 1));
+    counts = !setWait(account, now);
+  gym.sets = Math.min(conditions.at(-1).sets, setsOf(gym, now) + (counts ? 1 : 0));
+  if (counts) gym.counted = now;
   gym.last = now;
   gym.step = conditionOf(account, now);
   gym.raids = boostRaids;

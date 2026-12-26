@@ -435,14 +435,14 @@ The other three bonuses never reach a raid (`decorBonus`). The motorcycle turns 
 
 A set at the bar of the gym adds a boost to the bonus of the decoration ([training.js](../src/training.js), shown by [gymView.js](../src/gymView.js)). Every push lifts the bar, and it sinks all the time, faster with each repetition and each step. Pushes less than 80 ms apart do not count. A bar that falls back costs one of three tries, and a lost set can be repeated at once. The boost lasts for the next two raids, however they end, and a new set renews it. It does not add up.
 
-| Condition | Gym level | Training days | Repetitions | Boost for two raids |
+| Condition | Gym level | Sets | Repetitions | Boost for two raids |
 |---:|---:|---:|---:|---|
 | 1 | 1 | — | 5 | +1 kg, +3 stamina |
 | 2 | 2 | 3 | 6 | +1.5 kg, +5 stamina |
 | 3 | 3 | 7 | 7 | +2 kg, +7 stamina |
 | 4 | 4 | 14 | 8 | +3 kg, +9 stamina |
 
-One set per calendar day counts as a training day. After three days without a set the condition loses a step, and another one every two days, down to the first. The level of the gym only holds a step back, the training days stay.
+A set counts for the condition once every five hours (`setGap`), so somebody who plays two or three times a day has the last step in five to seven days. Sets in between only renew the boost. After three days without a set the condition loses a step, and another one every two days, down to the first. The level of the gym only holds a step back, the sets stay.
 
 | Gym level | Player level | Price | Parts | Look |
 |---:|---:|---:|---|---|
@@ -634,6 +634,6 @@ Valuables of a location by the zone, without opponents and the sealed room:
 - **2026-12-26** — The stash was too small for Fabian at level 45. Stash cases arrived, as in Tarkov. Packs still hold nothing in the stash. The levels and prices of the cases are first proposals.
 - **2026-12-26** — The first cases were tabs beside the stash that filled themselves. Fabian found that weak: a case is now an item in the stash with a window of its own, and nothing is sorted for the player, also after a raid. Supply drops got better chances for a gold crate, a key and a card, and the nearest guard waits at the crate.
 - **2026-12-26** — Fabian asked for a safe case that takes anything, turned items, quick slots that look empty when they are, and icons for the kinds of things in the stash. Size is now the only limit of the safe case.
-- **2026-12-26** — Fabian asked for a minigame in the gym. Its bonus is now mostly earned by a set, and the condition grows with training days and fades without them. The gym opens at level 20 instead of 38, because 38 was nearly the end of the game. It is cheap at first, and three paid levels that also change its look open the better steps of the condition. The levels and prices are a first proposal. Outlines show the places of decorations that are not owned.
+- **2026-12-26** — Fabian asked for a minigame in the gym. Its bonus is now mostly earned by a set, and the condition grows with sets and fades without them. One set a day was too slow for Fabian, who wants to reward active players, so a set counts every five hours. The gym opens at level 20 instead of 38, because 38 was nearly the end of the game. It is cheap at first, and three paid levels that also change its look open the better steps of the condition. The levels and prices are a first proposal. Outlines show the places of decorations that are not owned.
 
 After changing this system, run `node --test test/cases.test.js test/turning.test.js test/swaps.test.js test/base.test.js test/production.test.js test/market.test.js test/missions.test.js test/skills.test.js test/ranks.test.js test/shop.test.js test/cards.test.js test/loadout.test.js test/cargo.test.js` and follow the [browser verification steps](AGENT_GUIDE.md#verification).

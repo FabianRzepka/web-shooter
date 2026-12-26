@@ -44,7 +44,7 @@ import { floorOf, lots, roomCentre, spots } from "./baseScene.js";
 import { boosted, buyFuel, fuelled, fuelOffer, fuelPrice, fuelSpeed, fuelTime, refuel, spareFuel, speedOf, tankSize, tankState } from "./generator.js";
 import { chargeTime, droneLevel, droneLevels, droneState, droneStash, hasDrone, sendDrone, takeLoad } from "./drone.js";
 import { buyDecor, decor, decorState } from "./decor.js";
-import { boostOf, boostRaids, boostText, conditionOf, conditions, finishSet, nextGym, restDays, upgradeGym } from "./training.js";
+import { boostOf, boostRaids, boostText, conditionOf, conditions, finishSet, nextGym, restDays, setsOf, setWait, upgradeGym } from "./training.js";
 import { training } from "./gymView.js";
 import { rentVault, upgradeVault } from "./vault.js";
 import { held as heldIn } from "./cases.js";
@@ -260,21 +260,33 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
     const { raids } = account.base.gym;
     return label("gym", "-0.6 2.75 8.3", "Gym", raids ? "Boost · " + raidsText(raids) : "Train", raids ? "work" : "", {
       raise: nextGym(account)?.state === "open",
-      bars: pips(conditionOf(account), account.base.gym.level),
+      bars: pips(conditionOf(account), conditions.length),
     });
   }
+  const waitNote = () => {
+    const left = setWait(account);
+    return conditionOf(account) === conditions.length ? "" : left ? "The next set counts in " + clock(left) + "." : "The next set counts now.";
+  };
   function gym() {
     const step = conditionOf(account),
       boost = boostOf(account),
-      next = conditions[step - 1],
       { level } = account.base.gym,
-      { kg, stamina } = decor.gym.bonus;
+      sets = setsOf(account.base.gym, Date.now()),
+      goal = conditions[step];
+    // Every step with its boost. A closed one tells what it still takes.
+    const row = ({ sets: need, boost: gain }, i) =>
+      "<li" + (i < step ? ' class="mine"' : "") + "><b>" + (i + 1) + "</b><span>" + boostText(gain) + "</span><em>" +
+      (i < step ? icon("check") : icon("lock") + [sets < need && need + " sets", level <= i && "Gym " + (i + 1)].filter(Boolean).join(" · ")) + "</em></li>";
     return (
-      '<h3>Gym</h3><div class="bsLevel"><b>Condition ' + step + "</b><span>of " + level + "</span>" + pips(step, level) + "</div>" +
-      "<p>Always " + boostText({ kg, stamina }) + ". A set of " + next.reps + " adds " + boostText(next.boost) + " for " + boostRaids + " raids.</p>" +
+      '<h3>Gym</h3><div class="bsLevel"><b>Condition ' + step + "</b><span>of " + conditions.length + "</span>" + pips(step, conditions.length) + "</div>" +
+      "<p>Always " + boostText(decor.gym.bonus) + ". A set adds more for " + boostRaids + " raids:</p>" +
+      '<ol class="bsRooms bsSteps">' + conditions.map(row).join("") + "</ol>" +
+      (goal
+        ? '<div class="msGoal"><span>Sets<em>' + Math.min(sets, goal.sets) + " / " + goal.sets + '</em></span><span class="xpBar"><i style="transform:scaleX(' + Math.min(1, sets / goal.sets) + ')"></i></span></div>'
+        : "") +
       (boost ? '<p class="bsNote">Boost now: ' + boostText(boost) + " · " + raidsText(account.base.gym.raids) + "</p>" : "") +
       '<button class="primary" data-train>Train</button>' +
-      '<p class="bsNote">One set a day builds condition. It fades after ' + restDays + " days without training.</p>"
+      '<p class="bsNote"><span data-gymwait>' + waitNote() + "</span> Condition fades after " + restDays + " days without training.</p>"
     );
   }
   function moduleLabel(number, id) {
@@ -809,6 +821,8 @@ export function showBase(root, account, { scene, changed, openStash, openShop, p
     }
     const fuelLabel = root.querySelector('.bsLabel[data-pick="generator"] small');
     if (fuelLabel) fuelLabel.textContent = fuelNote();
+    const gymWait = root.querySelector("[data-gymwait]");
+    if (gymWait) gymWait.textContent = waitNote();
     if (picked === "generator") {
       root.querySelector('[data-fuel="text"]').textContent = fuelText();
       root.querySelector('[data-fuel="bar"]').style.transform = "scaleX(" + account.base.fuel / (tankSize * fuelTime) + ")";

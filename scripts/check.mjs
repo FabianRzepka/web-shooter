@@ -454,7 +454,7 @@ try {
   assert.deepEqual(await run(() => {
     const { base } = JSON.parse(localStorage["outpost.profile.v1"]),
       { p } = debugGame.state;
-    return [base.gym.days, base.gym.raids, p.perks.kg, p.stamina];
+    return [base.gym.sets, base.gym.raids, p.perks.kg, p.stamina];
   }), [1, 2, 20, 106]);
   await page.click(".bsLabel[data-pick=computer]");
   await page.evaluate(({ xp, credits }) => {

@@ -9557,6 +9557,29 @@ input:focus-visible {
 .bsRooms .mine {
   color: #eef1f1;
 }
+.bsSteps li {
+  align-items: center;
+  white-space: nowrap;
+}
+.bsSteps b {
+  width: 8px;
+}
+.bsSteps em {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  font-style: normal;
+}
+.bsSteps svg {
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.bsSteps .mine svg {
+  margin: 0;
+  color: #7fe3cf;
+}
 .bsModules {
   display: grid;
   gap: 7px;
