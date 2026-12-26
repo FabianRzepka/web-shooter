@@ -61,8 +61,11 @@ import {
 } from "./matchHud.js";
 import { aimError, aimHeight, burstPause, burstSize, gauss } from "./botAim.js";
 import {
-  drawCamp, drawRole, easeAt, easyError, easyPause, focused, focusError, hearing, leadOf, roles,
+  camperChance, drawCamp, drawRole, easyError, easyPause, focused, focusError, hearing, leadOf, roles,
 } from "./roles.js";
+import {
+  botCount, difficulties, difficultyChoice, difficultyPicker, drawGuards, strength, thin,
+} from "./difficulty.js";
 import { campNest } from "./campNest.js";
 import {
   rollSupply,
@@ -666,10 +669,19 @@ const glints = Array.from({ length: 4 }, () => {
 // What the camper leaves around his nest: casings, a can and a mat.
 const nest = campNest(scene);
 let campDraw = Math.random,
-  // Tests may send him to a new player too.
+  // Tests may send him to an easy raid too.
   campForced = false;
-// How much weaker the bots of this raid are for a new player, see roles.js.
-let ease = 0;
+// The difficulty of this raid and the one that tests ask for.
+const difficultyKey = "outpost-raid-difficulty";
+let tier = difficulties[1],
+  tierForced = null;
+function chosenTier() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(difficultyKey);
+  } catch {}
+  return tierForced ?? difficultyChoice(saved, progress(account.xp).level);
+}
 const flashLight = new T.PointLight(0xffa646, 0, 3.8, 1.7);
 scene.add(flashLight);
 let flashPending = false;
@@ -1069,11 +1081,12 @@ function reset() {
   way = drawExit(exitDraw);
   airdrop = planDrop(dropDraw);
   dropView.hide();
+  tier = chosenTier();
+  const onDuty = drawGuards(tier, posts);
   raid.arrange(start, way, undefined, zoneDraw);
   ai.nav.refresh();
   ai.calm();
-  ease = easeAt(progress(account.xp).level);
-  const camp = drawCamp(ai.nav, clearSight, way, start, campDraw, campForced ? 0 : ease);
+  const camp = drawCamp(ai.nav, clearSight, way, start, campDraw, campForced ? camperChance : tier.camper);
   nest.visible = !!camp;
   if (camp) {
     nest.position.set(camp.x, elevation(camp.x, camp.z), camp.z);
@@ -1124,10 +1137,21 @@ function reset() {
       b.camp = camp;
       if (camp) ({ x: b.x, z: b.z } = camp);
     }
-    b.role = drawRole(b, Math.random, ease);
-    b.ease = ease;
-    b.frags = Number(!ease && Math.random() < roles[b.role].frag);
-    const waiting = b.route || b.start || (b.camper && !camp);
+    b.role = drawRole(b, Math.random, tier.ease);
+    b.ease = tier.ease;
+    b.frags = Number(Math.random() < roles[b.role].frag * tier.frags);
+    // Easy raids leave some guards, raiders and reinforcements out.
+    b.absent =
+      b.i < posts.length
+        ? !onDuty.has(b.i)
+        : b.i < patrolCount
+          ? b.i - posts.length >= tier.rivals
+          : b.i < alarmCount
+            ? b.i - patrolCount >= strength(alarmRoutes.length, tier.guards)
+            : b.i < backupCount
+              ? b.i - alarmCount >= strength(backupPosts.length, tier.guards)
+              : !camp;
+    const waiting = b.route || b.start || b.absent;
     b.root.visible = b.shadow.visible = !waiting;
     b.routeIndex = 1;
     b.root.position.set(b.x, world === raid ? elevation(b.x, b.z) : 0, b.z);
@@ -1179,7 +1203,7 @@ function reset() {
   for (const c of world.containers) {
     c.fx.visible = true;
     resetSearch(c);
-    c.loot = stockPlace(c.place, raid.golden);
+    c.loot = stockPlace(c.place, raid.golden, Math.random, tier);
   }
   near = loot = null;
   for (const s of sparks) {
@@ -2240,7 +2264,7 @@ function stepAirdrop(dt) {
       golden: true,
       sparkles: [],
       fx,
-      loot: rollSupply("airdrop"),
+      loot: thin(rollSupply("airdrop"), tier),
     };
     resetSearch(crate);
     airdrop.crate = crate;
@@ -2351,7 +2375,7 @@ function attack() {
     const away = b.root.position.distanceTo(pos);
     if (away < alertRadius(gun)) notice(b, playerTarget);
     // Further away they only know the direction and come to look.
-    else if (!match && !practice && away < alertRadius(gun) * hearing(ease)) ai.hear(b, pos);
+    else if (!match && !practice && away < alertRadius(gun) * hearing(tier.ease)) ai.hear(b, pos);
   }
 
   // Converge on the reticle plane. Close cover still intercepts the real projectile.
@@ -2831,7 +2855,7 @@ function botStep(b, dt) {
       // Fire in bursts at the weapon's rate, then pause.
       if (!b.round) {
         b.burstLength = skill.burst(b.raider, gun, Math.random, b.role);
-        b.sharp = !b.ease && focused(b);
+        b.sharp = !b.ease && focused(b, Math.random, match ? 0 : tier.focus);
       }
       const round = b.round ?? 0;
       b.round = round + 1;
@@ -3219,7 +3243,7 @@ function step(dt) {
       beep(740, 0.6, 0.05, "sawtooth", 420);
     if (open) {
       for (const c of raid.openRoom()) {
-        c.loot = stockPlace(c.place, raid.golden);
+        c.loot = stockPlace(c.place, raid.golden, Math.random, tier);
         resetSearch(c);
       }
       message("Door " + raid.bunker.sealed + " open", 3);
@@ -3227,7 +3251,7 @@ function step(dt) {
     }
   }
   if (tickSafe(safe, dt)) {
-    safe.loot = rollSupply("safe");
+    safe.loot = thin(rollSupply("safe"), tier);
     resetSearch(safe);
     raid.vault.lamp.material.color.setHex(0x5effc8);
     message("Safe open • Search upstairs", 3);
@@ -3538,6 +3562,7 @@ function bunkerAlarm() {
   const { reader } = raid.bunker;
   for (const b of bots) {
     if (b.start) {
+      if (b.absent) continue;
       const path = ai.nav.route(b.root.position, {
         x: reader.x + (b.i % 3) - 1,
         z: reader.z - 1.4 - (b.i % 2) * 1.1,
@@ -3630,13 +3655,15 @@ function adjustKey(action) {
     keepVault();
     for (const b of bots)
       if (b.route && !b.start) {
+        if (b.absent) continue;
         b.root.visible = b.shadow.visible = b.alert = true;
         b.hp = 100;
       } else if (b.root.position.distanceTo(pos) < alarmNoise) ai.hear(b, safe);
     raid.vault.lamp.material.color.setHex(0xff5533);
     play();
     beep(830, 0.64, 0.09, "sawtooth", 390);
-    message("Alarm • " + alarmRoutes.length + " reinforcements inbound", 3);
+    const coming = strength(alarmRoutes.length, tier.guards);
+    message("Alarm • " + coming + (coming > 1 ? " reinforcements" : " reinforcement") + " inbound", 3);
     return;
   }
   if (action === "left" || action === "right")
@@ -4891,14 +4918,43 @@ $("points").onclick = () => {
   openSkills();
 };
 $("leaveMap").onclick = () => state("menu");
+// What the chosen difficulty means, beside the map.
+function showDifficulty() {
+  const level = progress(account.xp).level,
+    chosen = chosenTier(),
+    { patrol, rivals: raiders, all } = botCount(chosen);
+  $("difficulty").innerHTML = difficultyPicker(chosen, level);
+  $("difficultyNote").textContent = chosen.note;
+  $("raidIntro").textContent =
+    patrol + " guards at five locations and " + raiders +
+    (raiders > 1 ? " rival raiders" : " rival raider") +
+    ". You enter at a random edge, and only one of two tunnels is open.";
+  [["danger", chosen.danger], ["lootLevel", chosen.loot]].forEach(([id, text], i) => {
+    $(id).querySelector("b").textContent = text;
+    $(id).style.setProperty("--n", chosen.bars[i]);
+  });
+  $("raidBots").textContent = all + " bots";
+}
+$("difficulty").onclick = (e) => {
+  const id = e.target.closest("button")?.dataset.difficulty;
+  if (!id) return;
+  try {
+    localStorage.setItem(difficultyKey, id);
+  } catch {}
+  tierForced = null;
+  showDifficulty();
+  $("difficulty").querySelector('[aria-pressed="true"]')?.focus();
+};
 $("outpost").onclick = () => {
+  showDifficulty();
   $("outpost").setAttribute("aria-pressed", "true");
   $("missionInfo").hidden = false;
   $("pickLocation").hidden = true;
 };
 $("deploy").onclick = async () => {
   if (boot.open || mode !== "map" || $("missionInfo").hidden) return;
-  briefing("Extraction / 8 min / 12 bots", "Outpost");
+  const next = chosenTier();
+  briefing("Extraction / " + next.name + " / " + botCount(next).all + " bots", "Outpost");
   boot.querySelector(".track i").style.transform = "scaleX(0)";
   boot.showModal();
   try {
@@ -5414,6 +5470,10 @@ if (__DEV__)
         first = !on || !first;
         return roll;
       };
+    },
+    // Fix the difficulty of the next raids whatever the level, for tests.
+    difficulty(id) {
+      tierForced = difficulties.find((d) => d.id === id) ?? null;
     },
     // Fix the insertion of the next raids, for tests. `zone` is the id of the
     // gold zone or null for none, and undefined draws it as usual.

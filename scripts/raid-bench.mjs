@@ -18,6 +18,7 @@ try {
   await page.evaluate(() => {
     debugGame.enter?.(0);
     debugGame.camp?.(false);
+    debugGame.difficulty?.("normal");
   });
   for (const id of ["start", "outpost", "deploy"])
     await page.locator("#" + id).evaluate((el) => el.click());

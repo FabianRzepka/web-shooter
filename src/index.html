@@ -158,16 +158,16 @@
         </div>
         <div id="missionInfo" hidden>
           <h2>Outpost</h2>
-          <p>
-            16 mercenaries guard five locations. 3 rival AI operators hunt for loot. You enter at a random point on the edge, and only one of the two tunnels, drawn at random, is open.
-          </p>
+          <p id="raidIntro"></p>
+          <div id="difficulty" role="group" aria-label="Difficulty"></div>
+          <p id="difficultyNote" aria-live="polite"></p>
           <div class="ratings">
-            <div>Difficulty <b>Moderate</b><i></i></div>
-            <div>Loot level <b>High</b><i></i></div>
+            <div id="danger">Difficulty <b></b><i></i></div>
+            <div id="lootLevel">Loot level <b></b><i></i></div>
           </div>
           <div class="raidInfo">
-            <i data-icon="clock"></i> 12 min <b></b><i data-icon="bot"></i> 16
-            bots <b></b> 1 exit
+            <i data-icon="clock"></i> 12 min <b></b><i data-icon="bot"></i>
+            <span id="raidBots"></span> <b></b> 1 exit
           </div>
           <div class="risk">
             Only stored items are safe. If you fail, leave or reload during a

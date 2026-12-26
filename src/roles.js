@@ -18,12 +18,8 @@ const raiderFocus = 0.08;
 // What is left of the aim error in a good burst.
 export const focusError = 0.6;
 
-// New players meet weaker bots: 1 at level 1, nothing left from level 6 on. It
-// follows the level and not the kit, so a cheap kit never makes raids easier.
-export const easyLevels = 5;
-export const easeAt = (level) => Math.min(1, Math.max(0, (easyLevels + 1 - level) / easyLevels));
-// While any of it is left, there is no raider at the exit, no grenade, no good
-// burst and nobody who suppresses for an ally. The rest fades with each level.
+// An easy raid has weaker bots, see `ease` in difficulty.js: 0 for full
+// strength, 1 for the weakest. With any of it they also never fire a good burst or suppress for an ally.
 export const easyError = (ease) => 1 + 0.7 * ease;
 export const easyPause = (ease) => 1 + 0.4 * ease;
 // How far beyond the alert radius shots draw somebody who comes to look.
@@ -38,8 +34,8 @@ export function drawRole(b, rng = Math.random, ease = 0) {
   if (b.weaponIndex === 0 && roll < 0.2 && !ease) return "marksman";
   return roll < 0.6 ? "assault" : "careful";
 }
-export const focused = (b, rng = Math.random) =>
-  !!b.role && rng() < roles[b.role].focus + (b.raider ? raiderFocus : 0);
+export const focused = (b, rng = Math.random, more = 0) =>
+  !!b.role && rng() < roles[b.role].focus + (b.raider ? raiderFocus : 0) + more;
 
 // A scope flashes in the light for this long before the first shot at the
 // player, so nobody is hit out of nowhere.
@@ -47,7 +43,8 @@ export const glintLead = { camper: 1.4, marksman: 0.9 };
 export const leadOf = (b) =>
   b.role === "marksman" ? glintLead[b.camper ? "camper" : "marksman"] : 0;
 
-// A raider who waits near the open exit. He comes in one raid out of four.
+// A raider who waits near the open exit. He comes in one raid out of four, and
+// more often or never on another difficulty.
 export const camperChance = 0.25;
 export const campRange = [24, 46];
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -72,8 +69,8 @@ export function nests(nav, clear, exit, start) {
   });
 }
 // The nest of this raid or null. A nest without a way to the exit is no use.
-export function drawCamp(nav, clear, exit, start, rng = Math.random, ease = 0) {
-  if (rng() >= camperChance || ease) return null;
+export function drawCamp(nav, clear, exit, start, rng = Math.random, chance = camperChance) {
+  if (rng() >= chance) return null;
   const free = nests(nav, clear, exit, start);
   while (free.length) {
     const [p] = free.splice(Math.floor(rng() * free.length), 1);

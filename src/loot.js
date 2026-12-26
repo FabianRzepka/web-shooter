@@ -1,3 +1,4 @@
+import { normal, thin } from "./difficulty.js";
 import {
   perk,
   arms,
@@ -291,7 +292,7 @@ export const goldZone = {
   missing: 0.1,
 };
 // What one place holds in a raid. `golden` is null without a gold zone.
-export function stockPlace({ type, at }, golden, rng = Math.random) {
+export function stockPlace({ type, at }, golden, rng = Math.random, tier = normal) {
   const list = rollSupply(type, rng);
   // Remove in place, because a trunk keeps its size with the list.
   const drop = (unwanted) => {
@@ -301,13 +302,15 @@ export function stockPlace({ type, at }, golden, rng = Math.random) {
   // The key to the safe does not lie beside it.
   if (at === "barracks") drop((id) => id === "goldKey");
   // The entry crate, the weapon cases and the sealed room stay as they are.
-  if (!finds[type]) return list;
+  if (type === "starter") return list;
+  if (!finds[type]) return thin(list, tier, rng);
+  if (tier.extra && rng() < tier.extra) list.push(extraFind(type, rng));
   if (at === golden) {
     if (rng() < goldZone.extra) list.push(extraFind(type, rng));
     if (rng() < goldZone.prize) list.push(pick(rng, goldZone.prizes));
   } else
     drop((id) => items[id].value && !items[id].forBase && rng() < goldZone.missing);
-  return list;
+  return thin(list, tier, rng);
 }
 export function patrolKit(index, raider, rng = Math.random, role) {
   const mods = {};

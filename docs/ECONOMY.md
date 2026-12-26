@@ -192,6 +192,18 @@ A vehicle trunk is 6×2. Other containers add rows until their loot fits. Magazi
 
 Frag grenades decide fights, so they are a rare find of violet grade. No shop sells them, the base has no recipe and its crates never hold one. Their quick slot holds two (`fragLimit`). Without a slot G takes them from the backpack or the pockets. An extra roll (`fragChance`) puts one into 3% of armory crates, 25% of the barracks safes and 20% of the sealed rooms in the bunker. A supply drop always holds one, and 3% of the raiders carry one (`raiderFrag`). The price of 9,000 cr in the rules only sets what a found one sells for. Older profiles keep their grenades and finished work on the Production bench. An Extended mag lies in 12% of armory crates.
 
+## Difficulty
+
+The player picks the difficulty of a raid on the mission map (`difficulties` in [difficulty.js](../src/difficulty.js)). The choice stays in the browser and not in the profile. Without one, players up to level 5 start on Easy and the others on Normal.
+
+| Difficulty | Opens at level | Bots | Loot | Valuables of a full clear |
+|---|---:|---:|---|---:|
+| Easy | 1 | 6 guards, 1 raider | Every valuable and every violet or gold item is missing with a chance of 50% | 81,000 cr |
+| Normal | 3 | 16 guards, 3 raiders | As in the tables | 154,000 cr |
+| Hard | 12 | 16 guards, 3 raiders | 30% of the containers hold one more find | 203,000 cr |
+
+The valuables are averages over 6,000 simulated raids with `stockPlace`, with gold zones and without the safe, the sealed room and the bots. Easy also thins the barracks safe, the sealed room and the supply drop. Keys, the entry crate and what bots drop stay the same. XP per kill, search and extraction does not change, but there are fewer kills and less to carry out. [Combat balance](BALANCE.md) describes the bots.
+
 ## Supply drop
 
 One raid in five has a supply drop (`dropChance` in [airdrop.js](../src/airdrop.js)). A plane leaves a crate with 44 to 56% of the raid time left. It falls for 24 seconds onto one of ten open spots, 35 to 150 m from the player, and violet smoke and a marker on the map show it. It holds a Military crate, one of Old watch, Hard drive, Silver case, Surgical kit or Secret documents, a Frag grenade, an Energy drink, one good piece of gear and in 15% a handguard module. That sells for about 42,000 cr, averaged over 40,000 rolls without the module, or 8,500 cr per raid once the chance is counted in.
@@ -528,7 +540,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-24** — Weapon skins and clothes, free until now, became rewards for levels and for kills with one gun. Gold Prestige asks for the last level and the most kills, separately for each gun.
 
 - **2026-12-25** — Fabian asked for Frag grenades, an Energy drink, a rare supply drop, more reinforcements after the safe and the keycard door (five instead of three) and 45-round magazines for the Spark and the Ember. Handguard modules got stronger effects on both sides and a rare drop behind the two locked doors and in the supply drop. The Workshop still makes them. The numbers are first proposals.
-- **2026-12-26** — Fabian found the start with only a pistol too hard. The entry crate holds two Pistol mags instead of one, and bots are weaker up to level 5, see [Combat balance](BALANCE.md).
+- **2026-12-26** — Fabian found the start with only a pistol too hard and asked for a choice of difficulty with fewer bots and poorer loot. The entry crate holds two Pistol mags instead of one, and raids have three [difficulties](#difficulty). The levels that open them and the numbers of Hard are a first proposal.
 - **2026-12-26** — Fabian asked for a raider who waits at the exit, roles and better movement for the bots, and a rare interesting item from them, for example for missions. Only items that already existed drop. The chances are first proposals.
 - **2026-12-25** — The Frag grenade left the shop (level 4), the Production bench, the crates of the base and the field containers, because it changes fights a lot. It is violet now and lies only in raids, at the chances given under the containers.
 - **2026-12-25** — The neon sign, the motorcycle and the golden operator got a bonus: a fifth offer on the black market, rounds of 2 h 30 min instead of 3 h, and 11,000 / 55,000 cr instead of 10,000 / 50,000 cr for daily and weekly missions. Gold Prestige moved from level 50 to 45 with the same kills, because the last level left too little time to enjoy it. Level 50 keeps the golden operator. Level 4 of the base got a light floor and walls, since it looked almost like level 3.

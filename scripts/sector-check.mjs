@@ -58,6 +58,7 @@ try {
   await run(() => {
     debugGame.enter(0, 0, null);
     debugGame.camp(false);
+    debugGame.difficulty("normal");
   });
   for (const id of ["start", "outpost", "deploy"]) await click("#" + id);
   await page.waitForFunction(() => debugGame.state.mode === "play");

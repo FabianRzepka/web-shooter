@@ -2718,10 +2718,12 @@ body:not(.hub) #topbar {
   font-weight: 600;
 }
 .ratings i {
+  width: 100%;
   grid-column: 1/-1;
   height: 7px;
   border-radius: 0;
-  background: linear-gradient(to right, #ffc752 60%, #2b363c 60%);
+  --tone: #ffc752;
+  background: linear-gradient(to right, var(--tone) calc(var(--n, 3) * 20%), #2b363c 0);
   mask: repeating-linear-gradient(
     to right,
     #000 0 calc(20% - 4px),
@@ -2735,7 +2737,50 @@ body:not(.hub) #topbar {
   color: #5ce1ba;
 }
 .ratings div + div i {
-  background: linear-gradient(to right, #5ce1ba 80%, #2b363c 80%);
+  --tone: #5ce1ba;
+}
+#difficulty {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+#difficulty button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 8px;
+  color: #eef2f4;
+  background: #1c2529;
+  border: 1px solid #c2ced43d;
+}
+#difficulty strong {
+  font: 700 20px/1 barlow-condensed;
+  text-transform: uppercase;
+}
+#difficulty small {
+  font-size: 13px;
+  color: #c3cacd;
+}
+#difficulty button:hover:not(:disabled) {
+  background: #29353b;
+}
+#difficulty button:disabled {
+  background: none;
+  border-style: dashed;
+}
+#difficulty button:disabled strong {
+  color: #8f999e;
+}
+#difficulty button[aria-pressed="true"] {
+  color: var(--gold);
+  background: #ffcc321f;
+  border-color: var(--gold);
+}
+#difficultyNote {
+  min-height: 3em;
+  margin: 12px 0 0;
 }
 .risk {
   font-size: 14px;

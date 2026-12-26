@@ -1049,8 +1049,28 @@ try {
   await run(() => {
     debugGame.enter(0);
     debugGame.camp(false);
+    debugGame.difficulty("normal");
   });
   for (const id of ["start", "outpost"]) await click("#" + id);
+  // The map offers the difficulties that the level has opened.
+  const offer = () => run(() => {
+    const own = debugGame.state.account.xp;
+    const seen = [0, 700, 60000].map((xp) => {
+      debugGame.state.account.xp = xp;
+      document.querySelector("#outpost").click();
+      return document.querySelectorAll("#difficulty button:not(:disabled)").length;
+    });
+    document.querySelector('[data-difficulty="easy"]').click();
+    const easy = document.querySelector("#raidBots").textContent;
+    document.querySelector('[data-difficulty="hard"]').click();
+    const picked = document.querySelector('#difficulty [aria-pressed="true"]').dataset.difficulty;
+    debugGame.state.account.xp = own;
+    localStorage.removeItem("outpost-raid-difficulty");
+    debugGame.difficulty("normal");
+    document.querySelector("#outpost").click();
+    return [...seen, easy, picked, document.querySelector("#raidBots").textContent];
+  });
+  assert.deepEqual(await offer(), [1, 2, 3, "7 bots", "hard", "19 bots"]);
   assert.equal(await run(() => {
     const deploy = document.querySelector("#deploy");
     deploy.click();
