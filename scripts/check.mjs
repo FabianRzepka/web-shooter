@@ -1071,22 +1071,32 @@ try {
     return [...seen, easy, picked, document.querySelector("#raidBots").textContent];
   });
   assert.deepEqual(await offer(), [1, 2, 3, "12 bots", "hard", "19 bots"]);
+  // The briefing opens with the own kit and tells what it lacks.
+  await click("#toPrep");
+  const bar = () => run(() => [...document.querySelectorAll("#prepChecks button")].map((b) => b.className).join());
+  assert.equal(await page.textContent("#deployNote"), "My gear");
+  assert.ok(await page.isVisible(".lootList"));
+  assert.match(await bar(), /none|low/);
+  await click('[data-check="med"]');
+  assert.ok((await page.locator("#prepPick .choice").count()) >= 1);
+  assert.equal(await page.locator("#prepPick .choice i > *").count(), await page.locator("#prepPick .choice").count());
+  // Escape closes the panel first and then leads back to the map.
+  await page.keyboard.press("Escape");
+  assert.ok(await page.isHidden("#prepPick"));
+  await page.keyboard.press("Escape");
+  assert.equal(await run(() => debugGame.state.mode), "map");
   // A card is lent for the raid, one that is missing tells where it comes from.
-  assert.deepEqual(await run(() => {
-    const pick = (id) => document.querySelector(`[data-issue="${id}"]`).click();
-    const seen = [];
-    for (const id of ["blue", "gold", ""]) {
-      pick(id);
-      seen.push(document.querySelector('#kits [aria-pressed="true"]').dataset.issue,
-        /Honey Badger/.test(document.querySelector("#risk").textContent));
-    }
-    return seen;
-  }), ["blue", true, "blue", false, "", false]);
-  // The cards of the main menu lead to the map with the card in hand.
   await click("#leaveMap");
   await click('[data-lend="blue"]');
+  assert.match(await page.textContent("#toPrepNote"), /Blue/);
+  await click("#toPrep");
+  assert.equal(await page.textContent("#deployNote"), "Blue kit card");
   assert.equal(await page.locator('#kits [data-issue="blue"][aria-pressed="true"] [data-product] i > *').count(), 9);
-  await click('[data-issue=""]');
+  assert.equal(await bar(), Array(6).fill("ok").join());
+  await click('[data-issue="gold"]');
+  assert.match(await page.textContent("#risk"), /weekly missions/);
+  assert.equal(await page.textContent("#deployNote"), "Blue kit card");
+  await click('[data-kit="own"]');
   assert.equal(await run(() => {
     const deploy = document.querySelector("#deploy");
     deploy.click();

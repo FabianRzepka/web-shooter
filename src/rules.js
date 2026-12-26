@@ -924,7 +924,15 @@ for (const [i, base] of gunIds.entries()) {
     items[packedGun(i, mods)] = { ...items[base], base, mods, effect };
   }
 }
+// The gun of a kit card goes back as it is, so its attachments are locked. It is
+// known by its parts: `p.lent` is the packed gun. `at` is a gun in a list, or
+// { act: "gun", item } for one in the hands.
+export const isLent = (p, id) => !!id && p.lent === id;
+export const lentAt = (p, { act, item }) =>
+  isLent(p, act === "gun" ? packedGun(items[item].gun, p.mods[items[item].gun]) : item);
+export const lentInHand = (p, i = p.index) => !!p.lent && !!arms[i] && isLent(p, packedGun(i, p.mods[i]));
 export function swapMod(p, from, to, slot) {
+  if (lentInHand(p, from) || lentInHand(p, to)) return false;
   if (
     !mounts.includes(slot) ||
     from === to ||
@@ -1396,6 +1404,7 @@ export function equip(p, i, source = p.bag) {
   const id = source[i],
     slot = items[id]?.slot;
   if (!slot || !compatible(p.index, id)) return false;
+  if (mounts.includes(slot) && lentInHand(p)) return false;
   const set = loadout(p, slot),
     previous = set[slot];
   // The source must still fit once the old piece takes the new one's place.
@@ -1424,7 +1433,7 @@ export function equip(p, i, source = p.bag) {
 }
 export function takeOff(p, slot, destination = p.bag) {
   const set = loadout(p, slot);
-  if (!set[slot]) return false;
+  if (!set[slot] || (mounts.includes(slot) && lentInHand(p))) return false;
   const limit = slot === "pack" ? 6 : capacity(p);
   const item = set[slot];
   if (!room(p.bag, destination === p.bag ? [item] : [], limit)) return false;

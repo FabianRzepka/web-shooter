@@ -33,7 +33,7 @@ try {
     };
     reseed();
   });
-  for (const id of ["start", "outpost", "deploy"])
+  for (const id of ["start", "toPrep", "deploy"])
     await page.locator("#" + id).evaluate((el) => {
       reseed();
       el.click();

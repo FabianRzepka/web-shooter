@@ -66,7 +66,9 @@ import {
 import {
   askText, botCount, difficulties, difficultyChoice, difficultyPerks, difficultyPicker, drawGuards, plain, strength, thin,
 } from "./difficulty.js";
-import { cardsLeft, issuePicker, issueText, menuCards, sourceText } from "./issue.js";
+import { cardsLeft, issues, menuCards } from "./issue.js";
+import { checksOf, fetch as fetchItem, fill, fillPlan } from "./ready.js";
+import { cardsPage, checkBar, choicePanel, fillLabel } from "./prepView.js";
 import { campNest } from "./campNest.js";
 import {
   rollSupply,
@@ -299,13 +301,16 @@ import {
   killXP,
   extractionXP,
   xpRewards,
+  mounts,
+  lentAt,
+  lentInHand,
 } from "./rules.js";
 import { lensState, stepLens, showLens, turnZoom } from "./lens.js";
 import { boom, hipFov, lookState, stepLook, turnLook, viewFov } from "./view.js";
 import { breathState, stepBreath } from "./breath.js";
 import { $, gear, resizeHud, mapDraw, icon, useSlotArt, useSlotPaint } from "./hud.js";
 
-import { inventory, bindInventory, magLists } from "./inventory.js";
+import { inventory, bindInventory, lentText, magLists } from "./inventory.js";
 import { studio } from "./inspect.js";
 import { prepareAtlas } from "./thumbnails.js";
 import { loadWeapons } from "./assets/weapons.js";
@@ -577,6 +582,8 @@ let jump = jumpState(),
   running = 0;
 let p,
   mode = "menu",
+  // The briefing before a raid: { tab, asked, pick }, or null.
+  prep = null,
   yaw = 0,
   gaze = lookState(),
   pitch = -0.115,
@@ -3309,6 +3316,7 @@ function state(next) {
     clearSuppression(pin);
     paintPin();
   }
+  if (next !== "bag") prep = null;
   mode = next;
   edgeX = edgeY = turnX = turnY = jump.pending = 0;
   fallback = false;
@@ -3327,8 +3335,11 @@ function state(next) {
   document.body.classList.toggle("lobby", inLobby);
   document.body.classList.toggle(
     "hub",
-    inLobby && next !== "map" && next !== "classes",
+    inLobby && next !== "map" && next !== "classes" && !prep,
   );
+  document.body.classList.toggle("prepping", !!prep);
+  $("prepTop").hidden = $("prepFoot").hidden = !prep;
+  modal.classList.toggle("cardsOn", prep?.tab === "cards");
   markTab();
   $("hud").hidden = inLobby || next === "dead";
   document.body.classList.toggle("fallen", next === "dead");
@@ -3389,7 +3400,7 @@ const menuScreen = () =>
   mode === "menu"
     ? (wardrobe?.view ?? "play")
     : mode === "bag"
-      ? loot?.global && "stash"
+      ? loot?.global && (prep ? "map" : "stash")
       : mode === "options" || mode === "guide"
         ? menuOrigin === "menu" && "options"
         : mode === "classes"
@@ -3425,6 +3436,7 @@ function closeWindow(escape = false) {
   if ($("crateOpen")) return $("crateOpen").click();
   if (mode === "guide" || mode === "options") return back();
   if (mode === "lock" || mode === "tactical") return play();
+  if (prep) return $("prepPick").hidden ? leavePrep() : closePick();
   if (mode === "classes" && editing !== null) return chooseClass();
   if (menuScreen()) return screen !== "play" && stepBack();
   if (mode === "classes") return match.winner ? leaveMatch() : pause();
@@ -3441,6 +3453,7 @@ function placeClose() {
   // The raid inventory and map carry a button of their own.
   button.hidden =
     !shown ||
+    !!prep ||
     ["end", "dead", "pause", "tactical"].includes(mode) ||
     (mode === "bag" && !loot?.global);
   document.body.classList.toggle("closable", !button.hidden && !dialog);
@@ -3873,7 +3886,7 @@ function shelvesOf() {
       .filter((kind) => account.cases[kind].owned)
       .map((kind) => ({ kind, name: cases[kind].name, used: used(account.cases[kind].items), cells: account.cases[kind].owned * cases[kind].cells })),
     main: used(account.stash),
-    more: kinds.some((kind) => caseOffer(account, kind).owned < caseLimit && progress(account.xp).level >= cases[kind].level),
+    more: !prep && kinds.some((kind) => caseOffer(account, kind).owned < caseLimit && progress(account.xp).level >= cases[kind].level),
   };
 }
 function renderBag() {
@@ -3881,9 +3894,14 @@ function renderBag() {
   const offset = modal.querySelector(".lootList")?.scrollTop || 0;
   const raiding = !practice && !match;
   refreshCase();
+  if (prep) showPrep();
+  if (prep?.tab === "cards") {
+    modal.innerHTML = cardsPage(account, kitCard, prep.asked);
+    return paintItems(modal);
+  }
   modal.innerHTML = inventory(p, loot, account.credits, {
     raid: account.inRaid && raiding,
-    rent: { left: rentLeft(account), state: account.inRaid ? "raid" : raiding ? "menu" : "off" },
+    rent: { left: rentLeft(account), state: account.inRaid ? "raid" : raiding && !prep ? "menu" : "off" },
     needs: raiding ? needs(account) : {},
     shelves: loot?.global ? shelvesOf() : null,
     spare: loot?.global
@@ -3937,6 +3955,17 @@ function inventoryAction(a, i, slot, owner) {
   // Where the supplies of a slot go when another type takes it over.
   const quickOuts = () =>
     loot?.global ? [account.stash, p.bag] : loot ? [p.bag, loot.loot] : [p.bag];
+  // The gun of a kit card goes back as it is.
+  const part = mounts.includes(items[source?.[i]]?.slot) || mounts.includes(items[i?.item]?.slot) || mounts.includes(slot);
+  if (
+    ((a === "take" || a === "bagItem" || a === "remove") && part && lentInHand(p, view.index)) ||
+    (a === "drag" && i.act === "remove" && part && lentInHand(p, view.index)) ||
+    (a === "detach" && lentAt(p, i)) ||
+    (a === "install" && (lentAt(p, slot) || (i.owner != null && lentInHand(p, +i.owner)))) ||
+    (a === "swapMod" && (lentInHand(p, i) || lentInHand(p, owner))) ||
+    (a === "fast" && i.act === "remove" && part && lentInHand(p, +(i.owner ?? p.index)))
+  )
+    return notify(lentText);
   // The stash and its cases share the panel.
   if (a === "shelf") {
     const own = account.cases[i];
@@ -4201,7 +4230,8 @@ function inventoryAction(a, i, slot, owner) {
               : items[list[j]].durability >
                 items[loadout(p, slot)[slot]].durability))
         )
-          equip(p, j, list);
+          equip(p, j, list) ||
+            j++;
         else j++;
       }
       for (let j = 0; j < list.length;) if (!transfer(p, list, j)) j++;
@@ -4475,11 +4505,7 @@ function deathStep(dt) {
 function missionMap() {
   state("map");
   kitCard = null;
-  $("outpost").setAttribute("aria-pressed", "false");
-  $("missionInfo").hidden = true;
-  $("pickLocation").hidden = false;
-  showKits();
-  showMapMissions();
+  showDifficulty();
 }
 // The missions beside the map, marked for the chosen difficulty.
 function showMapMissions() {
@@ -4950,48 +4976,124 @@ $("points").onclick = () => {
 $("leaveMap").onclick = () => state("menu");
 // The kit for the next raid: a card or null for the own one.
 let kitCard = null;
+const nameOfCard = (id) => issues.find((x) => x.id === id).name + " kit card";
 // The cards of the main menu lead to the map with the card in hand.
 let menuKits = "";
 function showMenuKits() {
   $("startNote").textContent = "Extraction · 12 min · " + botCount(chosenTier()).all + " bots";
   const html = menuCards(account);
-  if (html === menuKits) return;
-  const list = $("menuKits").lastElementChild;
-  list.innerHTML = menuKits = html;
-  paintItems(list);
+  if (html !== menuKits) $("menuKits").lastElementChild.innerHTML = menuKits = html;
 }
 $("menuKits").onclick = (e) => {
   const id = e.target.closest("[data-lend]")?.dataset.lend;
   if (!id) return;
   missionMap();
-  $("outpost").click();
-  $("kits").querySelector(`[data-issue="${id}"]`).click();
+  wantedCard = id;
+  if (cardsLeft(account, id)) kitCard = id;
+  showDifficulty();
 };
-// `asked` is a card that is not there. The panel then tells how to get it.
-function showKits(asked) {
-  if (kitCard && !cardsLeft(account, kitCard)) kitCard = null;
-  $("kits").innerHTML = issuePicker(account, kitCard, p);
-  paintItems($("kits"));
-  $("risk").textContent = asked
-    ? sourceText(asked)
-    : kitCard
-    ? issueText(kitCard) +
-      ". Lent: gun and gear go back after the raid, loot and supplies are yours."
-    : "Only stored items are safe. If you fail, leave or reload during a raid, you lose the gear you carry.";
+// The briefing between the map and the raid: the stash with the own kit, or the
+// kit cards. The open tab is what the player goes with.
+let wantedCard = null;
+function openPrep() {
+  prep = { tab: "own", asked: null, pick: null };
+  if (wantedCard) pickTab("cards", wantedCard);
+  wantedCard = null;
+  bag({ global: true, loot: account.stash });
 }
-$("kits").onclick = (e) => {
+function leavePrep() {
+  cancelInvTask();
+  loot = null;
+  wantedCard = prep.tab === "cards" ? (kitCard ?? prep.asked) : null;
+  displayKit();
+  state("map");
+  showDifficulty();
+}
+function pickTab(tab, id = null) {
+  prep.tab = tab;
+  prep.pick = null;
+  const ready = (x) => cardsLeft(account, x);
+  prep.asked = id && !ready(id) ? id : null;
+  kitCard = tab === "cards" ? (id && ready(id) ? id : (issues.find((x) => ready(x.id))?.id ?? null)) : null;
+}
+function showPrep() {
+  const tier = chosenTier(),
+    own = prep.tab === "own",
+    ready = issues.filter(({ id }) => cardsLeft(account, id)).length,
+    kit = kitCard ? operator(account, kitCard) : p;
+  modal.classList.toggle("cardsOn", !own);
+  for (const b of $("prepTabs").children) b.setAttribute("aria-pressed", b.dataset.kit === prep.tab);
+  $("prepCards").textContent = ready ? ready + " ready" : "None ready";
+  $("prepRaid").textContent = "Outpost · " + tier.name + " · " + botCount(tier).all + " bots";
+  $("prepFunds").textContent = credits(account.credits);
+  $("prepChecks").innerHTML = checkBar(kit, icon, prep.pick, !!kitCard);
+  const label = kitCard ? "" : fillLabel(fillPlan(account, p));
+  $("prepFill").hidden = !label;
+  $("prepFill").innerHTML = label;
+  $("deployNote").textContent = kitCard ? nameOfCard(kitCard) : "My gear";
+  const pick = $("prepPick");
+  pick.hidden = !prep.pick;
+  if (!prep.pick) return pick.replaceChildren();
+  const scroll = pick.querySelector("div")?.scrollTop ?? 0;
+  pick.innerHTML = choicePanel(account, p, prep.pick);
+  paintItems(pick);
+  if (pick.querySelector("div")) pick.querySelector("div").scrollTop = scroll;
+  const at = $("prepChecks").querySelector(`[data-check="${prep.pick}"]`).getBoundingClientRect();
+  pick.style.left = Math.max(12, Math.min(at.left, innerWidth - pick.offsetWidth - 12)) + "px";
+}
+function closePick() {
+  const last = prep.pick;
+  prep.pick = null;
+  showPrep();
+  $("prepChecks").querySelector(`[data-check="${last}"]`)?.focus();
+}
+$("toPrep").onclick = openPrep;
+$("leavePrep").onclick = leavePrep;
+$("prepTabs").onclick = (e) => {
+  const tab = e.target.closest("button")?.dataset.kit;
+  if (!prep || !tab || tab === prep.tab) return;
+  cancelInvTask();
+  pickTab(tab);
+  renderBag();
+};
+$("prepChecks").onclick = (e) => {
+  const id = e.target.closest("button")?.dataset.check;
+  if (!id) return;
+  prep.pick = prep.pick === id ? null : id;
+  showPrep();
+};
+$("prepPick").onclick = (e) => {
   const button = e.target.closest("button");
   if (!button) return;
-  // A kit is for the only location there is.
-  if ($("missionInfo").hidden) $("outpost").click();
-  const id = button.dataset.issue || null;
-  if (id && !cardsLeft(account, id)) showKits(id);
-  else {
-    kitCard = id;
-    showKits();
-  }
-  $("kits").querySelector(`[data-issue="${id ?? ""}"]`).focus();
+  if ("shut" in button.dataset) return closePick();
+  if (invTask) return notify("Finish the current action first");
+  const { take, from } = button.dataset;
+  if (!fetchItem(account, p, { item: take, from })) return notify("No room on you or in the stash for this");
+  // One gap at a time: the panel closes once this one is filled.
+  const id = prep.pick;
+  if ($("prepChecks").querySelector(`[data-check="${id}"]`).className !== "ok" && checksOf(p).find((c) => c.id === id).state === "ok")
+    prep.pick = null;
+  supplied();
 };
+$("prepFill").onclick = () => {
+  if (invTask) return notify("Finish the current action first");
+  const { taken, bought, cost } = fill(account, p);
+  prep.pick = null;
+  supplied();
+  notify([taken && taken + " from the stash", bought && bought + " bought for " + credits(cost)].filter(Boolean).join(" • "));
+};
+function supplied() {
+  beep(724, 0.061, 0.04, "triangle", 355);
+  weaponChanged();
+  renderBag();
+  displayKit();
+}
+document.addEventListener("pointerdown", (e) => {
+  if (prep?.pick && !e.target.closest("#prepPick, #prepChecks")) {
+    prep.pick = null;
+    showPrep();
+  }
+});
 // What the chosen difficulty means, beside the map.
 function showDifficulty() {
   const level = progress(account.xp).level,
@@ -5018,6 +5120,7 @@ function showDifficulty() {
     $(id).style.setProperty("--n", chosen.bars[i]);
   });
   $("raidBots").textContent = all + " bots";
+  $("toPrepNote").textContent = kitCard ? nameOfCard(kitCard) : "Gear and supplies";
 }
 $("difficulty").onclick = (e) => {
   const id = e.target.closest("button")?.dataset.difficulty;
@@ -5029,17 +5132,19 @@ $("difficulty").onclick = (e) => {
   showDifficulty();
   $("difficulty").querySelector('[aria-pressed="true"]')?.focus();
 };
-$("outpost").onclick = () => {
-  showDifficulty();
-  showKits();
-  $("outpost").setAttribute("aria-pressed", "true");
-  $("missionInfo").hidden = false;
-  $("pickLocation").hidden = true;
-};
+$("outpost").onclick = () => showDifficulty();
 $("deploy").onclick = async () => {
-  if (boot.open || mode !== "map" || $("missionInfo").hidden) return;
-  // Midnight may have passed, or a card may be used in another tab.
-  const card = kitCard && cardsLeft(account, kitCard) ? kitCard : null;
+  if (boot.open || !prep) return;
+  const card = kitCard;
+  // A card may be used in another tab. Never risk the own kit instead of it.
+  if (card && !cardsLeft(account, card)) {
+    kitCard = null;
+    notify("This card is not there any more");
+    return renderBag();
+  }
+  cancelInvTask();
+  loot = null;
+  state("map");
   kitCard = null;
   const next = chosenTier();
   briefing("Extraction / " + next.name + " / " + botCount(next).all + " bots", "Outpost");
@@ -5150,6 +5255,11 @@ modal.onclick = (e) => {
       );
     }
     return;
+  }
+  if (prep && b.dataset.issue) {
+    pickTab("cards", b.dataset.issue);
+    renderBag();
+    return modal.querySelector(`[data-issue="${b.dataset.issue}"]`).focus();
   }
   if (mode === "bag" && a === "sort") return inventoryAction(a, b.dataset.dest);
   if (mode === "bag" && a === "shelf") return inventoryAction(a, b.dataset.shelf);

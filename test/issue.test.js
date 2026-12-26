@@ -4,8 +4,8 @@ import {
   cardsLeft, earnCard, gearOf, issueKit, issuePicker, issues, issueText, menuCards, keptOf, newPasses, readPasses, useCard,
 } from "../src/issue.js";
 import { collect, renew, tasksOf } from "../src/missions.js";
-import { deploy, kitOf, operator, profileKey, readProfile, saveText, settle, starter } from "../src/profile.js";
-import { compatible, items, magFits, magSlots, packedGun } from "../src/rules.js";
+import { cargoAction, deploy, detachMods, kitOf, operator, profileKey, readProfile, saveText, settle, starter } from "../src/profile.js";
+import { compatible, equip, equipGun, items, magFits, magSlots, packedGun, takeOff } from "../src/rules.js";
 
 const noon = new Date(2026, 11, 26, 12).getTime(),
   half = 432e5;
@@ -28,8 +28,7 @@ test("a blue card comes back every midnight and the others are counted", () => {
   assert.deepEqual(left(noon), [0, 3, 0]);
   assert.ok(useCard(account, "violet", noon));
   assert.equal(account.passes.violet, 2);
-  const own = operator(account);
-  assert.equal(issuePicker(account, null, own, noon).match(/data-none/g).length, 2);
+  assert.equal(issuePicker(account, null, noon).match(/data-none/g).length, 2);
   assert.equal(menuCards(account, noon).match(/data-none/g).length, 2);
 });
 test("all missions of a day earn a violet card and all of a week a gold one", () => {
@@ -68,21 +67,14 @@ test("every card holds a kit that fits together", () => {
   }
 });
 test("a card shows the gun with its parts, the gear and the ammunition", () => {
-  const html = menuCards(withCards(), noon);
+  const html = issuePicker(withCards(), "gold", noon);
   for (const { id, gun, mods, worn, mags } of issues) {
-    const card = html.split("<button").find((part) => part.includes(`data-lend="${id}"`));
+    const card = html.split("<button").find((part) => part.includes(`data-issue="${id}"`));
     for (const item of [packedGun(items[gun].gun, mods), ...Object.values(worn), mags[0], "med", "bandage", "armor"])
       assert.ok(card.includes(`data-product="${item}"`), id + " " + item);
-    assert.ok(card.includes(`<em>${mags.length}</em>`));
+    assert.ok(card.includes(`<em>×${mags.length}</em>`));
   }
-  // The own kit may be worn out, nearly empty or without a gun.
-  const p = operator(withCards());
-  p.worn.helmet = "helmetHP5";
-  p.mags = ["energy@17"];
-  const own = () => issuePicker(withCards(), null, p, noon).split("</button>")[0];
-  assert.ok(own().includes('data-product="helmet"') && own().includes('data-product="energy"'));
-  p.primary = p.sidearm = null;
-  assert.match(own(), /No gun/);
+  assert.match(html, /data-issue="gold" aria-pressed="true"/);
 });
 test("a lost card costs nothing of the own kit", () => {
   const account = withCards();
@@ -117,24 +109,52 @@ test("the borrowed gear goes back, supplies and loot stay", () => {
   for (const id of got) assert.ok(items[id].gun == null && !["vest", "pack", "lightPouch", "grip"].includes(id), id);
 });
 test("borrowed pieces are found wherever they went", () => {
-  const p = operator(withCards(), "violet");
-  // The own sight on a found gun, a found brake on the borrowed one, armour
-  // that took hits, and the borrowed gun in the backpack.
-  p.bag = [packedGun(0, { grip: "grip", muzzle: "comp" })];
+  const p = operator(withCards(), "violet"),
+    own = p.lent;
+  assert.equal(own, packedGun(0, { optic: "reflex", grip: "grip" }));
+  // A found gun in the hands, the borrowed one in the backpack, and armour that
+  // took hits. Another gun of the same kind stays, and so do its parts.
   p.primary = 3;
   p.mods[3] = { optic: "reflex", stock: "heavyStock" };
   p.mods[0] = {};
+  p.bag = [packedGun(0, { muzzle: "comp" }), own];
   p.worn.helmet = "helmetHP5";
   p.worn.pack = "militaryPack";
   const kept = keptOf(p);
-  assert.ok(kept.includes(packedGun(3, { stock: "heavyStock" })));
-  assert.ok(kept.includes("comp") && kept.includes("militaryPack"));
-  for (const id of kept) assert.ok(!/reflex|helmet|^grip|spark/.test(id), id);
+  assert.ok(kept.includes(packedGun(3, { optic: "reflex", stock: "heavyStock" })));
+  assert.ok(kept.includes(packedGun(0, { muzzle: "comp" })) && kept.includes("militaryPack"));
+  for (const id of kept) assert.ok(id !== own && !/helmet/.test(id), id);
   // A gun left behind takes nothing else with it.
   const q = operator(withCards(), "blue");
   q.primary = null;
-  q.bag = ["ak"];
-  assert.ok(keptOf(q).includes("ak"));
+  q.bag = ["ak", "badger"];
+  assert.ok(keptOf(q).includes("ak") && keptOf(q).includes("badger"));
+});
+test("the attachments of a borrowed gun are locked", () => {
+  const p = operator(withCards(), "violet"),
+    parts = () => structuredClone(p.mods[0]),
+    before = parts();
+  p.bag = ["silencer", "greenDot", packedGun(3, { muzzle: "comp" })];
+  const gun = { act: "gun", item: "spark", slot: "primary" };
+  // Neither on, nor off, nor over to another gun, from any place.
+  assert.equal(equip(p, 0), false);
+  assert.equal(takeOff(p, "optic"), false);
+  assert.equal(detachMods(p, null, gun, "all"), false);
+  assert.equal(cargoAction(p, null, "install", { act: "bagItem", i: 0, item: "silencer" }, gun), false);
+  assert.equal(cargoAction(p, null, "fast", { act: "remove", slot: "optic", owner: "0", item: "reflex" }), false);
+  const other = { act: "bagItem", i: 2, item: p.bag[2] };
+  assert.equal(cargoAction(p, null, "install", { act: "remove", owner: "0", item: "reflex" }, other), false);
+  assert.deepEqual(parts(), before);
+  // In the backpack it stays locked, the found gun does not.
+  assert.ok(equipGun(p, p.bag, 2));
+  const at = p.bag.indexOf(p.lent);
+  assert.ok(at >= 0);
+  assert.equal(detachMods(p, null, { act: "bagItem", i: at, item: p.lent }, "all"), false);
+  assert.ok(equip(p, p.bag.indexOf("greenDot")));
+  assert.equal(p.mods[3].optic, "greenDot");
+  assert.ok(detachMods(p, null, { act: "gun", item: "ak", slot: "primary" }, "muzzle"));
+  // The own kit has no locks.
+  assert.equal(operator(withCards()).lent, null);
 });
 test("nothing of the loot is lost to a full stash", () => {
   const account = withCards(),

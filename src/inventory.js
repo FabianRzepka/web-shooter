@@ -3,6 +3,9 @@ import { raiseTime, spreadRadius } from "./movement.js";
 import { supplyTypes, searching, searchTime } from "./loot.js";
 import {
   alertRadius,
+  isLent,
+  lentAt,
+  lentInHand,
   packedGun,
   plateHP,
   spare,
@@ -73,7 +76,7 @@ import {
   weapon,
   loadout,
 } from "./rules.js";
-import { $, icon, plateMeter, weaponArt } from "./hud.js";
+import { $, icon, lentMark, plateMeter, weaponArt } from "./hud.js";
 
 function conditionMeters(data) {
   return (data.plates ? plateMeter(data) : "") + meter(data.durability);
@@ -104,13 +107,15 @@ function partsMenu(b, source, mods, loot, action, preview, list, p) {
   const menu = document.createElement("div");
   menu.id = "partsMenu";
   menu.setAttribute("role", "group");
-  const entries = mounts.filter((k) => mods[k]);
+  const lent = p && lentAt(p, source);
+  const entries = lent ? [] : mounts.filter((k) => mods[k]);
   // An empty quick slot only offers the choice of its type.
   const empty = source.quick && !(+source.amount);
   menu.innerHTML =
     "<header>" +
     items[source.item].name +
     "<small>ACTIONS</small></header>" +
+    (lent ? "<small>FROM A KIT CARD · PARTS ARE LOCKED</small>" : "") +
     ([...looseSupplies, ...treatments].includes(baseId(source.item)) &&
     !loot?.global && !empty
       ? '<button data-cmd="useOne">Use</button>'
@@ -255,6 +260,7 @@ function item(id, i, source, cell) {
     icon(data.icon) +
     "</i>" +
     dots(data.mods) +
+    (isLent(searcher, id) ? lentMark() : "") +
     (data.stackBase ? '<b class="qty">×' + count(id) + "</b>" : "") +
     (data.magBase
       ? '<b class="qty rounds">' + data.name.split(" • ")[1] + "</b>"
@@ -383,16 +389,17 @@ export function stats(index, gun, from = stockGuns[index]) {
 }
 function attachmentRow(p, index) {
   if (index == null) return "";
-  const slots = mountsFor(index);
+  const slots = mountsFor(index),
+    lent = lentInHand(p, index);
   return (
-    '<div class="mounts">' +
+    '<div class="mounts' + (lent ? " held" : "") + '">' +
     slots
       .map((k) => {
         const id = p.mods[index][k];
         const label =
           slotNames[k] +
-          (id ? " · " + items[id].name + " · Remove" : builtIn(index, k) ? " · " + builtIn(index, k) + " · Drop attachment" : " · Drop attachment");
-        return `<button class="socket mount ${id ? items[id].grade : "vacant"}" data-owner="${index}" data-slot="${k}" data-act="remove" aria-label="${label}"  ${id ? 'draggable="true" data-item="' + id + '"' : ""}><i>${icon(items[id]?.icon ?? ({ muzzle: "silencer", bolt: "boltPart", module: "chip" }[k] ?? k))}</i></button>`;
+          (lent ? (id ? " · " + items[id].name : "") + " · Locked, the gun is from a kit card" : id ? " · " + items[id].name + " · Remove" : builtIn(index, k) ? " · " + builtIn(index, k) + " · Drop attachment" : " · Drop attachment");
+        return `<button class="socket mount ${id ? items[id].grade : "vacant"}" data-owner="${index}" data-slot="${k}" data-act="remove" aria-label="${label}" ${lent ? 'title="' + label + '"' : ""} ${id ? (lent ? "" : 'draggable="true" ') + 'data-item="' + id + '"' : ""}><i>${icon(items[id]?.icon ?? ({ muzzle: "silencer", bolt: "boltPart", module: "chip" }[k] ?? k))}</i></button>`;
       })
       .join("") +
     "</div>"
@@ -493,6 +500,7 @@ function equippedSlot(p, name) {
  <button data-slot="${name}" class="socket carry ${items[id]?.grade ?? ""}" data-act="gun" data-i="${current}" ${id ? 'draggable="true" data-item="' + id + '"' : ""}>
  <kbd>${primary ? 1 : 2}</kbd><i class="${id ? "" : "weaponArt"}">${id ? icon(items[id].icon) : weaponArt(primary ? 0 : 1, null, true)}</i><span><small>${label}</small>${id ? items[id].name : primary ? "Empty" : "Fists"}</span>
  ${dots(p.mods[i])}
+ ${lentInHand(p, i) ? lentMark() : ""}
  ${id ? "<b>" + p.ammo[i] + " / " + spare(p, i) + "</b>" : ""}</button>
  ${attachmentRow(p, i)}
  ${id && p.ammo[i] > 0 && Number.isFinite(p.ammo[i]) ? '<button class="unload" data-act="unloadGun" data-gun="' + id + '" title="Take the magazine out. It goes to a free magazine slot, else to the backpack">Unload</button>' : ""}
@@ -757,6 +765,7 @@ function dropTarget(event, drag) {
   );
 }
 
+export const lentText = "Gun from a kit card • Its attachments are locked";
 export function bindInventory(root, getState, action, notify, preview) {
   let drag = null,
     over = null;
@@ -802,6 +811,10 @@ export function bindInventory(root, getState, action, notify, preview) {
     ))
       el.classList.toggle("match", fitsMod(p, id, el.dataset));
     showStats(p, drag || $("partsMenu") ? null : element);
+    if (!drag && data?.gun != null && element && lentAt(p, element.dataset)) {
+      $("advice").textContent = data.name + " · From a kit card · Goes back after the raid, so swap it for a gun you find";
+      return;
+    }
     const mods = element?.classList.contains("carry")
       ? p.mods[data?.gun]
       : data?.mods;
@@ -959,6 +972,7 @@ export function bindInventory(root, getState, action, notify, preview) {
       return action("useOne", source);
     const gun = items[el.dataset.item]?.gun;
     if (gun != null && mounts.includes(items[source.item].slot)) {
+      if (lentAt(getState().p, el.dataset)) return notify(lentText);
       if (!compatible(gun, source.item))
         return notify("Incompatible attachment");
       if (!fitsMod(getState().p, source.item, el.dataset))

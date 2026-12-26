@@ -23,7 +23,7 @@ try {
     Math.random = () =>
       (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   });
-  for (const id of ["start", "outpost", "deploy"])
+  for (const id of ["start", "toPrep", "deploy"])
     await page.locator("#" + id).evaluate((el) => el.click());
   await page.waitForFunction(() => debugGame.state.mode === "play");
 

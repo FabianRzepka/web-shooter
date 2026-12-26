@@ -48,6 +48,8 @@ import {
   magazines,
   magCap,
   partialId,
+  lentAt,
+  lentInHand,
 } from "./rules.js";
 import { newCards, newFeats, readCards, readCounts, readFeats } from "./cards.js";
 import { newStats, readStats } from "./stats.js";
@@ -61,7 +63,7 @@ import { perksOf, readSkills } from "./skills.js";
 import { vaultCells } from "./vault.js";
 import { newBase, readBase, refundDecoder, sizeStash, storeAll } from "./base.js";
 import { readOutfits } from "./dyes.js";
-import { issueKit, keptOf, newPasses, readPasses, useCard } from "./issue.js";
+import { issueKit, keptOf, lentGun, newPasses, readPasses, useCard } from "./issue.js";
 
 export const profileKey = "outpost.profile.v1";
 function startingKit() {
@@ -177,6 +179,7 @@ export function operator(profile, card = null) {
     : kitOf(profile.kit);
   const p = Object.assign(fresh(), kit, { perks: perksOf(profile) });
   p.card = card;
+  p.lent = card && lentGun(card);
   p.stamina = perk(p, "stamina");
   p.vaultCells = vaultCells(profile);
   return p;
@@ -643,7 +646,7 @@ export function detachMods(p, list, from, slot) {
   const i = Number(from.i);
   const id = equipped ? gunIds[p[from.slot]] : bag?.[i];
   const gun = items[id]?.gun;
-  if (gun == null || id !== from.item) return false;
+  if (gun == null || id !== from.item || lentAt(p, from)) return false;
   const mods = { ...(equipped ? p.mods[gun] : items[id].mods) };
   const parts = [];
   for (const [key, value] of Object.entries(mods))
@@ -884,7 +887,7 @@ export function minCells(loot) {
 export function fitsMod(p, id, target) {
   const index = items[target.item]?.gun,
     slot = items[id]?.slot;
-  if (index == null || !mounts.includes(slot) || !compatible(index, id))
+  if (index == null || !mounts.includes(slot) || !compatible(index, id) || lentAt(p, target))
     return false;
   return modsOf(p, target)?.[slot] !== id;
 }
@@ -917,7 +920,7 @@ export function cargoAction(p, loot, cmd, from, to, ground) {
   if (!items[id] || (src && src[i] !== id)) return false;
   const view = from.owner == null ? p : { ...p, index: +from.owner };
   if (cmd === "install") {
-    if (!fitsMod(p, id, to)) return false;
+    if (!fitsMod(p, id, to) || (from.owner != null && lentInHand(p, +from.owner))) return false;
     const slot = items[id].slot,
       gun = items[to.item].gun;
     const bag = to.act === "take" ? list : p.bag;

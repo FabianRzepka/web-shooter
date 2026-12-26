@@ -60,7 +60,7 @@ try {
     debugGame.camp(false);
     debugGame.difficulty("normal");
   });
-  for (const id of ["start", "outpost", "deploy"]) await click("#" + id);
+  for (const id of ["start", "toPrep", "deploy"]) await click("#" + id);
   await page.waitForFunction(() => debugGame.state.mode === "play");
   const info = await run(() => {
     const { p, account, pos, world, bots } = debugGame.state;
@@ -413,7 +413,7 @@ try {
   );
   await key("Tab");
   await run(() => debugGame.enter(5, 1));
-  for (const id of ["start", "outpost", "deploy"]) await click("#" + id);
+  for (const id of ["start", "toPrep", "deploy"]) await click("#" + id);
   await page.waitForFunction(
     () =>
       debugGame.state.mode === "play" &&

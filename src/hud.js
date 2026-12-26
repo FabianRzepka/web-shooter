@@ -1,4 +1,4 @@
-import {
+import { lentInHand,
   FISTS,
   spare,
   magRounds,
@@ -51,6 +51,8 @@ const shapes = {
   download:
     '<path d="M16 3V20M9 13L16 20L23 13M4 20V27H28V20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
   check: '<path d="M5 17 9 13 14 18 24 7 28 11 14 26Z"/>',
+  // An arrow that turns back: goes back after the raid.
+  lent: '<path d="M12 3L2 12 12 21V15H20A4.5 4.5 0 0 1 20 24H8V30H20A10.5 10.5 0 0 0 20 9H12Z"/>',
   lock: '<path d="M8 13V9A8 8 0 0 1 24 9V13H27V29H5V13ZM12 13H20V9A4 4 0 0 0 12 9ZM14 18V24H18V18Z" fill-rule="evenodd"/>',
 
   point:
@@ -152,6 +154,11 @@ export function resizeHud() {
   document.documentElement.style.setProperty(
     "--hub-scale",
     Math.min(1, innerWidth / 1240, (innerHeight - 72) / 800),
+  );
+  // In the briefing also with the bar at the bottom.
+  document.documentElement.style.setProperty(
+    "--prep-scale",
+    Math.min(1, innerWidth / 1240, (innerHeight - (innerHeight > 820 ? 168 : 132)) / 745),
   );
   const s = Math.min(1.25, innerWidth / 1230, innerHeight / 710);
   document.documentElement.style.setProperty("--s", s);
@@ -266,6 +273,7 @@ export function gear(p, supply, fragOut = false) {
     ...quickItems,
     ...quickItems.map((id) => p[id]),
     looseFrags,
+    p.lent,
     !!slotArt,
     !!fragOut,
   ].join();
@@ -274,8 +282,8 @@ export function gear(p, supply, fragOut = false) {
   const active = fragOut ? -1 : p.index === FISTS ? 2 : p.index === 1 ? 1 : 0;
   const knife = items[p.worn.melee];
   $("slots").innerHTML = [
-    weaponSlot(0, p.primary, active === 0, p.mods?.[p.primary]),
-    weaponSlot(1, p.sidearm, active === 1, p.mods?.[p.sidearm]),
+    weaponSlot(0, p.primary, active === 0, p.mods?.[p.primary], lentInHand(p, p.primary)),
+    weaponSlot(1, p.sidearm, active === 1, p.mods?.[p.sidearm], lentInHand(p, p.sidearm)),
     '<div class="slot melee' +
       (active === 2 ? " active" : "") +
       '" title="' +
@@ -327,7 +335,7 @@ export function useSlotArt(images) {
   const slots = document.getElementById("slots");
   if (slots) slots.dataset.key = "";
 }
-function weaponSlot(i, gun, active, mods) {
+function weaponSlot(i, gun, active, mods, lent) {
   const empty = gun == null,
     shown = gun ?? (i === 0 ? 0 : 1);
   const classes =
@@ -336,8 +344,11 @@ function weaponSlot(i, gun, active, mods) {
     (empty ? " emptyWeapon" : "") +
     (active ? " active" : "");
   const grade = empty ? "" : items[gunItem(shown)].grade;
-  return `<div class="${classes} ${grade}"><span>${i + 1}</span>${weaponArt(shown, mods, empty)}</div>`;
+  return `<div class="${classes} ${grade}"><span>${i + 1}</span>${weaponArt(shown, mods, empty)}${lent ? lentMark() : ""}</div>`;
 }
+// The mark of a gun from a kit card.
+export const lentMark = () =>
+  '<s class="lentMark" title="From a kit card · Goes back after the raid">' + icon("lent") + "</s>";
 export function weaponArt(shown, mods, empty = false) {
   const look = slotArt?.[shown];
   if (!look) return icon("gun" + shown);

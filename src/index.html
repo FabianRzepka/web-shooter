@@ -90,7 +90,6 @@
         >
         <section id="menuKits" aria-label="Kit cards">
           <h2>Kit cards</h2>
-          <p>A full kit for one raid, at no risk to yours</p>
           <div></div>
         </section>
         <button id="training">Firing range</button>
@@ -143,7 +142,7 @@
       <div class="chart">
         <canvas id="region"></canvas>
         <div class="north">▲<br />N</div>
-        <button id="outpost" aria-pressed="false">
+        <button id="outpost" aria-pressed="true">
           <i data-icon="badge"></i><strong>OUTPOST</strong>
         </button>
         <aside id="mapMissions" class="mapMissions" aria-label="Missions">
@@ -151,17 +150,9 @@
           <div></div>
         </aside>
       </div>
-      <div id="kits" role="group" aria-label="Kit for this raid"></div>
       <div class="brief">
         <div class="eyebrow">EXTRACTION &nbsp; / &nbsp; SOLO</div>
-        <div id="pickLocation">
-          <h2>Select a location</h2>
-          <p>
-            Select Outpost on the map to check the difficulty and loot level
-            before deploying.
-          </p>
-        </div>
-        <div id="missionInfo" hidden>
+        <div id="missionInfo">
           <h2>Outpost</h2>
           <p id="raidIntro"></p>
           <div id="difficulty" role="group" aria-label="Difficulty"></div>
@@ -176,8 +167,7 @@
             <i data-icon="clock"></i> 12 min <b></b><i data-icon="bot"></i>
             <span id="raidBots"></span> <b></b> 1 exit
           </div>
-          <div class="risk" id="risk" aria-live="polite"></div>
-          <button id="deploy" disabled><i data-icon="play"></i> Deploy</button>
+          <button id="toPrep">Next<small id="toPrepNote"></small></button>
         </div>
       </div>
     </section>
@@ -307,6 +297,22 @@
       <div id="fps"></div>
     </div>
     <div id="veil" hidden><div id="modal"></div></div>
+    <header id="prepTop" hidden>
+      <button id="leavePrep">‹ &nbsp; Map</button>
+      <h2>Briefing</h2>
+      <div id="prepTabs" role="group" aria-label="Gear for this raid">
+        <button data-kit="own">My gear<small>Lost if you die</small></button>
+        <button data-kit="cards">Kit cards<small id="prepCards"></small></button>
+      </div>
+      <span id="prepRaid"></span>
+      <strong id="prepFunds" title="Credits"></strong>
+    </header>
+    <footer id="prepFoot" hidden>
+      <div id="prepPick" hidden></div>
+      <div id="prepChecks" role="group" aria-label="What your kit holds"></div>
+      <button id="prepFill" hidden></button>
+      <button id="deploy" disabled><i data-icon="play"></i><span>Start<small id="deployNote"></small></span></button>
+    </footer>
     <button id="closeWindow" title="Back · Esc" aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg></button>
     <div id="notice"></div>
     <noscript>Enable JavaScript to play.</noscript>

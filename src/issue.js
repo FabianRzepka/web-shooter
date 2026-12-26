@@ -82,29 +82,15 @@ export function gearOf(p) {
     ...(p.pockets ?? []),
   ];
 }
+// The gun of a card with its parts, as an item. The parts are locked in the raid.
+export const lentGun = (id) => packedGun(items[cardOf(id).gun].gun, cardOf(id).mods);
 // What stays with the player after a raid with a card. Every borrowed piece goes
-// back wherever it is now, also a sight on another gun. One that was left behind
-// in the raid is gone, and nobody asks for it.
+// back wherever it is now. One that was left behind in the raid is gone, and
+// nobody asks for it.
 export function keptOf(p) {
-  const { gun, mods, worn } = cardOf(p.card),
-    list = gearOf(p),
-    type = items[gun].gun;
-  const at = list.findIndex((id) => items[id].gun === type);
-  // Its parts come off first, because found ones are kept.
-  if (at >= 0) list.push(...Object.values(items[list.splice(at, 1)[0]].mods ?? {}));
-  for (const part of Object.values(mods)) {
-    const loose = list.indexOf(part);
-    if (loose >= 0) {
-      list.splice(loose, 1);
-      continue;
-    }
-    const on = list.findIndex((id) => Object.values(items[id].mods ?? {}).includes(part));
-    if (on < 0) continue;
-    const { gun: other, mods: fitted } = items[list[on]];
-    list[on] = packedGun(other, Object.fromEntries(Object.entries(fitted).filter(([, id]) => id !== part)));
-  }
-  for (const id of Object.values(worn)) {
-    const i = list.findIndex((x) => (items[x].base ?? x) === id);
+  const list = gearOf(p);
+  for (const id of [lentGun(p.card), ...Object.values(cardOf(p.card).worn)]) {
+    const i = list.findIndex((x) => (items[x].gun == null ? (items[x].base ?? x) : x) === id);
     if (i >= 0) list.splice(i, 1);
   }
   return list;
@@ -152,33 +138,42 @@ function face(p) {
 const tiles = (p) =>
   '<span class="kitItems">' +
   shown(p)
-    .map((tile) =>
-      tile
-        ? `<span class="${items[tile[0]].grade}" data-product="${tile[0]}" title="${nameOf(tile[0])}"><i></i>` +
-          (tile[1] > 1 ? `<em>${tile[1]}</em>` : "") + "</span>"
-        : "<span></span>",
+    .filter(Boolean)
+    .map(
+      ([id, n]) =>
+        `<span class="${items[id].grade}" data-product="${id}"><i></i>` +
+        `<small>${nameOf(id)}</small>${n > 1 ? `<em>×${n}</em>` : ""}</span>`,
     )
     .join("") +
   "</span>";
-// One card of the menu or the map. A card that is not there can still be
-// pressed and tells where it comes from.
-function kitCard(account, { id, name, earn }, attributes, now) {
-  const left = cardsLeft(account, id, now),
-    note = earn ? (left ? "× " + left : `3 ${earn} missions`) : left ? "Free today" : "Tomorrow",
-    p = issueKit(id);
-  return (
-    `<button class="kitCard ${id}" ${attributes}${left ? "" : " data-none"} aria-label="${name} kit card, ${note}: ${issueText(id)}">` +
-    `<span class="kitTop"><strong>${name}</strong><small>${note}</small></span>${face(p)}${tiles(p)}</button>`
-  );
-}
-// The cards of the main menu.
-export const menuCards = (account, now = Date.now()) =>
-  issues.map((card) => kitCard(account, card, `data-lend="${card.id}"`, now)).join("");
-// The choice below the mission map. `own` is the operator with the own kit and
-// `chosen` a card, or null for the own kit.
-export const issuePicker = (account, chosen, own, now = Date.now()) =>
-  `<button class="kitCard" data-issue="" aria-pressed="${!chosen}">` +
-  `<span class="kitTop"><strong>My kit</strong><small>Lost if you die</small></span>${face(own)}${tiles(own)}</button>` +
+const noteOf = ({ earn }, left) =>
+  earn ? (left ? "× " + left : `3 ${earn} missions`) : left ? "Free today" : "Tomorrow";
+// The cards of the briefing. One that is not there can still be pressed and
+// tells where it comes from.
+export const issuePicker = (account, chosen, now = Date.now()) =>
   issues
-    .map((card) => kitCard(account, card, `data-issue="${card.id}" aria-pressed="${card.id === chosen}"`, now))
+    .map((card) => {
+      const { id, name } = card,
+        left = cardsLeft(account, id, now),
+        note = noteOf(card, left),
+        p = issueKit(id);
+      return (
+        `<button class="kitCard ${id}" data-issue="${id}" aria-pressed="${id === chosen}"${left ? "" : " data-none"} ` +
+        `aria-label="${name} kit card, ${note}: ${issueText(id)}">` +
+        `<span class="kitTop"><strong>${name}</strong><small>${note}</small></span>${face(p)}${tiles(p)}</button>`
+      );
+    })
+    .join("");
+// Small cards of the main menu: which ones are ready.
+export const menuCards = (account, now = Date.now()) =>
+  issues
+    .map((card) => {
+      const { id, name } = card,
+        left = cardsLeft(account, id, now),
+        note = noteOf(card, left);
+      return (
+        `<button class="passCard ${id}" data-lend="${id}"${left ? "" : " data-none"} title="${name} kit card · ${note}">` +
+        `<i aria-hidden="true">${left > 1 ? left : ""}</i><span>${name}<small>${left ? "Ready" : card.earn ? "Missions" : "Tomorrow"}</small></span></button>`
+      );
+    })
     .join("");

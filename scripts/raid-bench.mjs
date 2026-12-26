@@ -20,7 +20,7 @@ try {
     debugGame.camp?.(false);
     debugGame.difficulty?.("normal");
   });
-  for (const id of ["start", "outpost", "deploy"])
+  for (const id of ["start", "toPrep", "deploy"])
     await page.locator("#" + id).evaluate((el) => el.click());
   await page.waitForFunction(() => debugGame.state.mode === "play");
   console.log(

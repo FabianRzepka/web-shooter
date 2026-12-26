@@ -216,7 +216,7 @@ The XP of the story missions before them is always enough to open the difficulty
 
 ## Kit cards
 
-A kit card lends a whole kit for one raid (`issues` in [issue.js](../src/issue.js)). The own kit stays in the base. The main menu and the mission map show every card with its gun, gear and ammunition (`menuCards`, `issuePicker`). The player picks one on the map, on any difficulty.
+A kit card lends a whole kit for one raid (`issues` in [issue.js](../src/issue.js)). The own kit stays in the base. The main menu shows which cards are ready (`menuCards`). The briefing before a raid shows every card with its gun, gear and ammunition (`issuePicker`), and the player picks one there, on any difficulty.
 
 | Card | Where it comes from | Kit | Price in the shop | Supplies the player keeps |
 |---|---|---|---:|---:|
@@ -224,9 +224,13 @@ A kit card lends a whole kit for one raid (`issues` in [issue.js](../src/issue.j
 | Violet | All three daily missions collected, up to 3 wait | Spark AR with a Red dot and a Vertical grip, K-2, Heavy vest, Mag pouch, Field pack | 256,600 cr | 38,600 cr |
 | Gold | All three weekly missions collected, up to 2 wait | Ember K7 with a Green dot, a Vertical grip and an Echo suppressor, K-3, Heavy vest, Chest rig, Field pack | 405,100 cr | 50,100 cr |
 
-The gun, its parts and everything worn go back after the raid (`keptOf`), wherever the player has put them. Supplies, magazines and everything found stay and go to the stash, even past its size. If the player kept the gear, every extraction with a blue card would add 111,000 cr of equipment, and the shop would lose much of its purpose. The way it is, a card takes the risk away but nobody owns a better gun because of it. That is also why the cards need no level.
+The gun, its parts and everything worn go back after the raid (`keptOf`), wherever the player has put them. The attachments of the borrowed gun are locked (`lentInHand`, `lentAt` in [rules.js](../src/rules.js)), so nothing goes on or off it. An arrow marks it in the inventory and on the weapon slot of the HUD. Supplies, magazines and everything found stay and go to the stash, even past its size. If the player kept the gear, every extraction with a blue card would add 111,000 cr of equipment, and the shop would lose much of its purpose. The way it is, a card takes the risk away but nobody owns a better gun because of it. That is also why the cards need no level.
 
 A card is used when the raid starts, however it ends. A loss or a closed tab costs nothing else. The safe case comes along, and it takes only valuables and keys. The cards are saved in `account.passes`.
+
+## Briefing
+
+The briefing stands between the mission map and the raid. A bar shows whether the kit has a rifle, a helmet, a vest, two spare magazines for the main gun, a medkit and a bandage (`checksOf` in [ready.js](../src/ready.js)). Gaps are only marked, the raid starts with any kit. A click on one offers what the stash and the cases hold and what the shop sells at the player's level, at the normal shop prices. The button Fill gaps takes everything it can from the stash and buys the missing magazines, medkits and bandages. It never buys a gun, a helmet or a vest, because those cost most of a new player's credits.
 
 ## Supply drop
 
@@ -568,6 +572,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-26** — Fabian found the start with only a pistol too hard and asked for a choice of difficulty with fewer bots and poorer loot. The entry crate holds two Pistol mags instead of one, and raids have three [difficulties](#difficulty). The levels that open them and the numbers of Hard are a first proposal.
 - **2026-12-26** — Fabian asked for an Easy without rare finds, the safe and the sealed room, and for later story missions that need a harder raid. Which mission needs which difficulty is a first proposal.
 - **2026-12-26** — With a kit card for everybody, Easy felt empty to Fabian. It has 12 bots instead of 7, and each of them is a little weaker (`ease` 0.6 instead of 0.5). The loot stays as it was.
+- **2026-12-26** — Fabian asked for a briefing after Play with the own inventory or the kit cards, quiet hints about what is missing and a quick way to buy it. He also asked to lock the attachments of a borrowed gun. The limits of the hints and what Fill gaps may buy are a first proposal.
 - **2026-12-26** — Fabian asked for a raider who waits at the exit, roles and better movement for the bots, and a rare interesting item from them, for example for missions. Only items that already existed drop. The chances are first proposals.
 - **2026-12-25** — The Frag grenade left the shop (level 4), the Production bench, the crates of the base and the field containers, because it changes fights a lot. It is violet now and lies only in raids, at the chances given under the containers.
 - **2026-12-25** — The neon sign, the motorcycle and the golden operator got a bonus: a fifth offer on the black market, rounds of 2 h 30 min instead of 3 h, and 11,000 / 55,000 cr instead of 10,000 / 50,000 cr for daily and weekly missions. Gold Prestige moved from level 50 to 45 with the same kills, because the last level left too little time to enjoy it. Level 50 keeps the golden operator. Level 4 of the base got a light floor and walls, since it looked almost like level 3.
