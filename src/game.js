@@ -64,7 +64,7 @@ import {
   camperChance, drawCamp, drawRole, easyError, easyPause, focused, focusError, hearing, leadOf, roles,
 } from "./roles.js";
 import {
-  botCount, difficulties, difficultyChoice, difficultyPicker, drawGuards, strength, thin,
+  askText, botCount, difficulties, difficultyChoice, difficultyPerks, difficultyPicker, drawGuards, plain, strength, thin,
 } from "./difficulty.js";
 import { cardsLeft, issuePicker, issueText, sourceText } from "./issue.js";
 import { campNest } from "./campNest.js";
@@ -221,7 +221,7 @@ import {
 } from "./career.js";
 import { baseNeeds } from "./production.js";
 import { countEvent, countMatch, countRaid } from "./stats.js";
-import { needs, record, renew, spares, waiting } from "./missions.js";
+import { askedBy, blockedGoals, missionAt, needs, record, renew, spares, takenNow, waiting } from "./missions.js";
 import { allItems, buyCase, caseLimit, caseOffer, cases, fillCases, sortOut, store } from "./cases.js";
 import { swapsAt } from "./swaps.js";
 import { missionList, missionReport, showDaily, showMissions } from "./missionView.js";
@@ -870,6 +870,7 @@ const siteAt = ({ x, z }) => locationAt(x, z)?.id;
 // Tell open missions what happened. Practice and team deathmatch do not count.
 function missionEvent(event) {
   if (practice || match) return;
+  event.tier = tier.id;
   countEvent(account, event);
   const won = deedsWon(account, event);
   let ready = won.length > 0;
@@ -1082,11 +1083,11 @@ function reset(card = null) {
   const { start, rivals: insertions } = deployment(entry);
   insertion = start;
   way = drawExit(exitDraw);
-  airdrop = planDrop(dropDraw);
-  dropView.hide();
   tier = chosenTier();
+  airdrop = tier.basic ? null : planDrop(dropDraw);
+  dropView.hide();
   const onDuty = drawGuards(tier, posts);
-  raid.arrange(start, way, undefined, zoneDraw);
+  raid.arrange(start, way, undefined, tier.basic ? null : zoneDraw);
   ai.nav.refresh();
   ai.calm();
   const camp = drawCamp(ai.nav, clearSight, way, start, campDraw, campForced ? camperChance : tier.camper);
@@ -1107,7 +1108,8 @@ function reset(card = null) {
   cardLock = newCardLock();
   raid.vault.door.rotation.y = 0;
   raid.vault.bars.visible = false;
-  raid.vault.lamp.material.color.setHex(0xffcb49);
+  // No power in an easy raid.
+  raid.vault.lamp.material.color.setHex(tier.basic ? 0x3a4145 : 0xffcb49);
   displayKit();
   jump = jumpState();
   stance = newStance();
@@ -1544,14 +1546,19 @@ function radius(gun) {
 function safeMarked() {
   return (
     !practice &&
+    !tier.basic &&
     (safe.phase === "locked"
       ? carried(p).includes("goldKey")
       : safe.phase === "opening" || stocked(safe))
   );
 }
+// Neither opens in an easy raid, and nothing is taken for trying.
+const closedHere = (place) =>
+  (place.reader ? "Sealed room" : "Barracks safe") + " · Closed on " + tier.name + " · " + askText("normal") + " opens it";
 const doorMarked = () =>
   !practice &&
   !match &&
+  !tier.basic &&
   cardLock.phase === "locked" &&
   carried(p).includes("keycard");
 function markerLeft(angle) {
@@ -1692,6 +1699,7 @@ function hud() {
       : "<b>" + (grip.near ? "NEAR" : "FAR") + " THROW</b> · <kbd>LMB</kbd> " +
         (grip.phase === "pull" && grip.pressed ? "Let go" : "Hold, let go") +
         " · <kbd>RMB</kbd> " + (grip.near ? "Far" : "Near") + " · <kbd>G</kbd> Put away";
+  else if (tier.basic && (near === safe || near?.reader)) prompt = closedHere(near);
   else if (near === safe && safe.phase !== "open")
     prompt =
       safe.phase === "opening"
@@ -2729,6 +2737,7 @@ function damageBot(
     if (prize) bot.carried.push(prize);
     if (bot.i < posts.length && dropsCard(locationAt(bot.x, bot.z)?.id, raid.golden))
       bot.carried.push("keycard");
+    plain(bot.carried, tier);
     world.containers.push({
       x,
       z,
@@ -3549,7 +3558,7 @@ function tacticalMap() {
     '<header><h2>OUTPOST 07</h2><button data-act="play"><kbd>M</kbd> Close</button></header>' +
     '<div class="mapBody"><canvas id="chart" width="1600" height="1360" aria-label="Raid map"></canvas>' +
     '<aside class="mapMissions" aria-label="Missions"><h3>Missions</h3><div>' +
-    missionList(account, carried(p)) +
+    missionList(account, carried(p), tier.id) +
     "</div></aside></div>" +
     '<div class="mapLegend"><span>▲ You</span><span>◇ Open exit · 4 s</span>' +
     (raid.golden ? "<span>■ Gold zone · Richer loot</span>" : "") +
@@ -3595,6 +3604,10 @@ function keepVault() {
   save();
 }
 function interact() {
+  if (tier.basic && (near.reader || near === safe)) {
+    beep(180, 0.16, 0.05, "square");
+    return message(closedHere(near));
+  }
   if (near.reader) {
     if ([p.bag, p.pockets, p.vault].some((list) => swipeCard(cardLock, list, perk(p, "keep")))) {
       keepVault();
@@ -3807,7 +3820,7 @@ function bag(c) {
     p.xp += xpRewards.search;
     credit(stats.earned, "search", xpRewards.search);
     missionEvent({ on: "search", box: c.drop ? null : c.type, at: siteAt(c) });
-    beginSearch(c, p);
+    beginSearch(c, p, Math.random, tier);
   }
   loot = c;
   state("bag");
@@ -4463,7 +4476,11 @@ function missionMap() {
   $("outpost").setAttribute("aria-pressed", "false");
   $("missionInfo").hidden = true;
   $("pickLocation").hidden = false;
-  $("mapMissions").lastElementChild.innerHTML = missionList(account);
+  showMapMissions();
+}
+// The missions beside the map, marked for the chosen difficulty.
+function showMapMissions() {
+  $("mapMissions").lastElementChild.innerHTML = missionList(account, [], chosenTier().id);
   paintItems($("mapMissions"));
 }
 function leaveBag(escape = false) {
@@ -4959,6 +4976,16 @@ function showDifficulty() {
     { patrol, rivals: raiders, all } = botCount(chosen);
   $("difficulty").innerHTML = difficultyPicker(chosen, level);
   $("difficultyNote").textContent = chosen.note;
+  $("difficultyPerks").innerHTML = difficultyPerks(chosen, icon);
+  const stuck = takenNow(account)
+    .map((id) => missionAt(account, "story:" + id))
+    .filter((m) => blockedGoals(m, chosen.id).length);
+  $("difficultyMissions").hidden = !stuck.length;
+  $("difficultyMissions").innerHTML = [...new Set(stuck.map(askedBy))]
+    .map((asked) =>
+      "<b>" + askText(asked) + "</b> for " + stuck.filter((m) => askedBy(m) === asked).map((m) => m.title).join(", "))
+    .join("<br>");
+  showMapMissions();
   $("raidIntro").textContent =
     patrol + " guards at five locations and " + raiders +
     (raiders > 1 ? " rival raiders" : " rival raider") +

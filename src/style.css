@@ -2811,6 +2811,76 @@ body:not(.hub) #topbar {
   min-height: 3em;
   margin: 12px 0 0;
 }
+#difficultyPerks {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 7px 12px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+#difficultyPerks li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #e6ecee;
+}
+#difficultyPerks svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: #5ce1ba;
+}
+#difficultyPerks .off,
+#difficultyPerks .off svg {
+  color: #97a2a7;
+}
+.brief #difficultyMissions {
+  margin: 12px 0 0;
+  padding: 8px 11px;
+  color: #e6ecee;
+  font-size: 14px;
+  line-height: 1.35;
+  border-left: 3px solid #ffa552;
+  background: #ffa5521a;
+}
+/* The difficulty that a mission or an item needs. */
+.msTier {
+  --ask: #ffcb32;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ask);
+  font: 700 13px/1.2 barlow, sans-serif;
+  text-transform: none;
+  white-space: nowrap;
+}
+.msTier.hard {
+  --ask: #ff9c86;
+}
+.msTier svg {
+  flex: none;
+  width: 11px;
+  height: 11px;
+}
+h4 > .msTier {
+  float: right;
+}
+.msItems .msTier {
+  color: var(--ask);
+  font-size: 12px;
+}
+.msCard small .msTier {
+  font-size: inherit;
+}
+.mapMissions .msTier {
+  margin-top: 7px;
+}
+.mapMissions li.off {
+  opacity: 0.55;
+}
 .risk {
   font-size: 14px;
   color: #c8cfd3;
@@ -2836,8 +2906,24 @@ body:not(.hub) #topbar {
   #difficulty {
     margin-top: 12px;
   }
+  .ratings {
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin: 16px 0;
+  }
+  .brief #difficultyNote {
+    min-height: 0;
+  }
 }
 @media (max-height: 710px) {
+  .brief #difficultyNote {
+    margin-bottom: 0;
+  }
+  .brief #difficultyMissions {
+    margin-top: 9px;
+    padding: 5px 9px;
+    font-size: 13px;
+  }
   .brief {
     padding: 17px;
   }

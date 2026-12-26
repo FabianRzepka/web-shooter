@@ -1,4 +1,4 @@
-import { normal, thin } from "./difficulty.js";
+import { normal, plain, thin } from "./difficulty.js";
 import {
   perk,
   arms,
@@ -373,10 +373,10 @@ function extraFind(type, rng) {
 }
 // Hide the contents the first time the player opens the container. Returns
 // true when there is something to uncover.
-export function beginSearch(c, p, rng = Math.random) {
+export function beginSearch(c, p, rng = Math.random, tier = normal) {
   if (c.searched) return false;
   c.searched = true;
-  if (finds[c.type] && rng() < perk(p, "extra")) c.loot.push(extraFind(c.type, rng));
+  if (finds[c.type] && rng() < perk(p, "extra")) c.loot.push(...plain([extraFind(c.type, rng)], tier));
   c.hidden = c.loot.splice(0);
   c.searchClock = 0;
   return c.hidden.length > 0;

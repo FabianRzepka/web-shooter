@@ -6,6 +6,7 @@ import { held, listsOf, store, takeUnit } from "./cases.js";
 import { locations } from "./locations.js";
 import { decorBonus } from "./decor.js";
 import { earnCard } from "./issue.js";
+import { isRare, reaches } from "./difficulty.js";
 
 export const contacts = {
   relay: { name: "Relay", job: "Radio operator", color: "#7fe3cf" },
@@ -58,7 +59,8 @@ export function goalText(goal) {
 // `after` lists the missions that open this one: any of them is enough.
 // `contacts` is the number of contacts whose missions have to be finished.
 // `path` marks the two sides of a fork, `side` a mission that opens nothing,
-// `gives` items on top of the credits.
+// `gives` items on top of the credits. `tier` is the lowest difficulty whose
+// raids move the mission on. The first missions have none and fit an easy raid.
 const mission = (id, contact, title, quote, after, goals, xp, credits, more) => ({
   id,
   contact,
@@ -74,47 +76,57 @@ export const story = [
   mission("radioCheck", "relay", "Radio check", "Is anyone out there? Look around the outpost and tell me what is left.", [], [search(5)], 200, 10000),
   mission("clearSignal", "relay", "Clear signal", "Patrols keep walking past my antennas. Thin them out.", ["radioCheck"], [kill(5)], 300, 15000),
   mission("wayOut", "relay", "Way out", "I found a gap in their radio traffic. Use it and come back alive.", ["clearSignal"], [extract(1)], 400, 20000),
-  mission("signal", "relay", "Signal", "There is a second network under ours. I need parts to listen in, and some peace.", [], [hand("wire", 2), kill(3, { raider: true })], 700, 40000, { contacts: 1, hub: "Finish 1 contact" }),
+  mission("signal", "relay", "Signal", "There is a second network under ours. I need parts to listen in, and some peace.", [], [hand("wire", 2), kill(3, { raider: true })], 700, 40000, { contacts: 1, hub: "Finish 1 contact", tier: "normal" }),
   mission("blackBox", "relay", "Black box", "Someone recorded everything that happened here. Find me those records.", [], [hand("drive", 2), hand("documents", 1)], 1000, 80000, { contacts: 2, hub: "Finish 2 contacts" }),
-  mission("lastBroadcast", "relay", "Last broadcast", "One more night and everybody will hear us. Keep them away from the mast.", [], [kill(20), extract(3)], 1800, 200000, { contacts: 4, hub: "Finish 4 contacts", gives: ["rareCrate", "techCrate"] }),
+  mission("lastBroadcast", "relay", "Last broadcast", "One more night and everybody will hear us. Keep them away from the mast.", [], [kill(20), extract(3)], 1800, 200000, { contacts: 4, hub: "Finish 4 contacts", gives: ["rareCrate", "techCrate"], tier: "hard" }),
 
   mission("firstAid", "stitch", "First aid", "Show me that you can take care of yourself before I trust you with others.", ["wayOut"], [heal(3)], 300, 10000),
   mission("cleanSupplies", "stitch", "Clean supplies", "My shelves are empty. Anything sealed will do.", ["firstAid"], [hand("bandage", 3), hand("med", 2)], 400, 20000),
   mission("fieldHospital", "stitch", "Field hospital", "The wounded keep coming. Bring me what you can carry.", ["cleanSupplies"], [hand("antibiotics", 3), hand("surgicalKit", 1)], 600, 40000, { path: "A" }),
-  mission("noManDown", "stitch", "No man down", "The best patient is the one I never meet. Come back in one piece.", ["cleanSupplies"], [extract(3)], 600, 30000, { path: "B" }),
-  mission("longNight", "stitch", "The long night", "Something is spreading in the sector. I need samples and every crate you can open.", ["fieldHospital", "noManDown"], [hand("blood", 3), search(6, "medical")], 800, 60000, { finale: true, gives: ["militaryCrate"] }),
+  mission("noManDown", "stitch", "No man down", "The best patient is the one I never meet. Come back in one piece.", ["cleanSupplies"], [extract(3)], 600, 30000, { path: "B", tier: "normal" }),
+  mission("longNight", "stitch", "The long night", "Something is spreading in the sector. I need samples and every crate you can open.", ["fieldHospital", "noManDown"], [hand("blood", 3), search(6, "medical")], 800, 60000, { finale: true, gives: ["militaryCrate"], tier: "normal" }),
 
-  mission("wardRound", "stitch", "Ward round", "The hospital still has patients, just not mine. Check every room.", ["cleanSupplies"], [search(6, null, "hospital"), kill(5, { at: "hospital" })], 500, 30000, { side: true }),
+  mission("wardRound", "stitch", "Ward round", "The hospital still has patients, just not mine. Check every room.", ["cleanSupplies"], [search(6, null, "hospital"), kill(5, { at: "hospital" })], 500, 30000, { side: true, tier: "normal" }),
 
   mission("openingOffer", "broker", "Opening offer", "Gold first. Then we talk.", ["wayOut"], [hand("coin", 3)], 300, 20000),
   mission("goodHaul", "broker", "Good haul", "Show me that you know what is worth carrying.", ["openingOffer"], [extract(1, 30000)], 400, 20000),
   mission("collection", "broker", "Private collection", "I have a buyer who likes old things. No questions, please.", ["goodHaul"], [hand("watch", 2), hand("silverCase", 1)], 600, 60000, { path: "A" }),
-  mission("bulkOrder", "broker", "Bulk order", "I pay for volume. Fill the warehouse.", ["goodHaul"], [haul(200000)], 600, 40000, { path: "B" }),
-  mission("exclusiveDeal", "broker", "Exclusive deal", "One big run, and you become a partner.", ["collection", "bulkOrder"], [hand("silverCase", 1), extract(1, 80000)], 800, 90000, { finale: true, gives: ["rareCrate"] }),
-  mission("stocktaking", "broker", "Stocktaking", "The depot owes me. Count what is left there, and I will give you the card I got from its last manager.", ["goodHaul"], [search(8, null, "depot"), kill(6, { at: "depot" })], 500, 20000, { side: true, gives: ["keycard"] }),
+  mission("bulkOrder", "broker", "Bulk order", "I pay for volume. Fill the warehouse.", ["goodHaul"], [haul(200000)], 600, 40000, { path: "B", tier: "normal" }),
+  mission("exclusiveDeal", "broker", "Exclusive deal", "One big run, and you become a partner.", ["collection", "bulkOrder"], [hand("silverCase", 1), extract(1, 80000)], 800, 90000, { finale: true, gives: ["rareCrate"], tier: "normal" }),
+  mission("stocktaking", "broker", "Stocktaking", "The depot owes me. Count what is left there, and I will give you the card I got from its last manager.", ["goodHaul"], [search(8, null, "depot"), kill(6, { at: "depot" })], 500, 20000, { side: true, gives: ["keycard"], tier: "normal" }),
 
   mission("deadCircuits", "volt", "Dead circuits", "Half of this bunker has no power. Bring me copper.", ["signal"], [hand("wire", 4)], 400, 20000),
-  mission("spareParts", "volt", "Spare parts", "They keep tools in the maintenance crates. Open them for me.", ["deadCircuits"], [search(8, "tools")], 500, 25000),
+  mission("spareParts", "volt", "Spare parts", "They keep tools in the maintenance crates. Open them for me.", ["deadCircuits"], [search(8, "tools")], 500, 25000, { tier: "normal" }),
   mission("powerGrid", "volt", "Power grid", "Cells and processors. With those I can run the whole floor.", ["spareParts"], [hand("powerCell", 2), hand("cpu", 3)], 600, 60000, { path: "A" }),
-  mission("lightsOut", "volt", "Lights out", "Raiders cut my cables. Return the favour.", ["spareParts"], [kill(8, { raider: true })], 600, 40000, { path: "B" }),
+  mission("lightsOut", "volt", "Lights out", "Raiders cut my cables. Return the favour.", ["spareParts"], [kill(8, { raider: true })], 600, 40000, { path: "B", tier: "normal" }),
   mission("fullPower", "volt", "Full power", "Last pieces. Then we switch it on together.", ["powerGrid", "lightsOut"], [hand("drive", 2), hand("gear", 4)], 900, 90000, { finale: true, gives: ["techCrate"] }),
-  mission("hashPower", "volt", "Hash power", "Somebody left good graphics cards in the maintenance crates. Carry one out. It is yours to keep.", ["spareParts"], [extract(1, 0, "gpu")], 600, 40000, { side: true }),
-  mission("nightShift", "volt", "Night shift", "The works run on my old generators. Look into their maintenance crates.", ["spareParts"], [search(5, "tools", "works"), kill(5, { at: "works" })], 600, 40000, { side: true }),
+  mission("hashPower", "volt", "Hash power", "Somebody left good graphics cards in the maintenance crates. Carry one out. It is yours to keep.", ["spareParts"], [extract(1, 0, "gpu")], 600, 40000, { side: true, tier: "normal" }),
+  mission("nightShift", "volt", "Night shift", "The works run on my old generators. Look into their maintenance crates.", ["spareParts"], [search(5, "tools", "works"), kill(5, { at: "works" })], 600, 40000, { side: true, tier: "normal" }),
 
   mission("cleanWork", "barrel", "Clean work", "A dry gun is a dead gun. Bring me oil.", ["signal"], [hand("oil", 3)], 400, 20000),
-  mission("testFire", "barrel", "Test fire", "Shoot something other than a cardboard target.", ["cleanWork"], [kill(12)], 500, 25000),
+  mission("testFire", "barrel", "Test fire", "Shoot something other than a cardboard target.", ["cleanWork"], [kill(12)], 500, 25000, { tier: "normal" }),
   mission("workshop", "barrel", "Workshop", "I can build almost anything if I have the parts.", ["testFire"], [hand("weaponParts", 4), hand("lens", 1)], 600, 50000, { path: "A" }),
-  mission("proofMark", "barrel", "Proof mark", "A good barrel shows itself in one place. Aim for the head.", ["testFire"], [kill(10, { head: true })], 600, 40000, { path: "B" }),
-  mission("masterpiece", "barrel", "Masterpiece", "My best work needs a long test. Fifty should do.", ["workshop", "proofMark"], [kill(50)], 900, 90000, { finale: true, gives: ["gunCrate"] }),
-  mission("inspection", "barrel", "Inspection", "I built half of the guns in those barracks. See what they did to them.", ["testFire"], [search(4, "arms", "barracks"), kill(8, { at: "barracks" })], 600, 40000, { side: true }),
+  mission("proofMark", "barrel", "Proof mark", "A good barrel shows itself in one place. Aim for the head.", ["testFire"], [kill(10, { head: true })], 600, 40000, { path: "B", tier: "normal" }),
+  mission("masterpiece", "barrel", "Masterpiece", "My best work needs a long test. Fifty should do.", ["workshop", "proofMark"], [kill(50)], 900, 90000, { finale: true, gives: ["gunCrate"], tier: "normal" }),
+  mission("inspection", "barrel", "Inspection", "I built half of the guns in those barracks. See what they did to them.", ["testFire"], [search(4, "arms", "barracks"), kill(8, { at: "barracks" })], 600, 40000, { side: true, tier: "normal" }),
 
-  mission("freshTracks", "hound", "Fresh tracks", "They think they hunt us. Teach them the difference.", ["blackBox"], [kill(6, { raider: true })], 600, 40000),
+  mission("freshTracks", "hound", "Fresh tracks", "They think they hunt us. Teach them the difference.", ["blackBox"], [kill(6, { raider: true })], 600, 40000, { tier: "hard" }),
   mission("nameTags", "hound", "Name tags", "Every raider carries a tag. I keep a list.", ["freshTracks"], [hand("tag", 3)], 700, 60000, { path: "A" }),
-  mission("oneShot", "hound", "One shot", "Clean and quick. Give them no time to call for help.", ["freshTracks"], [kill(5, { raider: true, head: true })], 700, 50000, { path: "B" }),
-  mission("theHunt", "hound", "The hunt", "Tonight we finish the list.", ["nameTags", "oneShot"], [kill(12, { raider: true }), extract(2)], 1000, 120000, { finale: true, gives: ["militaryCrate"] }),
-  mission("goingUnder", "hound", "Going under", "The rest of them sleep in the bunker. Wake them up.", ["freshTracks"], [kill(10, { at: "bunker" })], 700, 60000, { side: true }),
+  mission("oneShot", "hound", "One shot", "Clean and quick. Give them no time to call for help.", ["freshTracks"], [kill(5, { raider: true, head: true })], 700, 50000, { path: "B", tier: "hard" }),
+  mission("theHunt", "hound", "The hunt", "Tonight we finish the list.", ["nameTags", "oneShot"], [kill(12, { raider: true }), extract(2)], 1000, 120000, { finale: true, gives: ["militaryCrate"], tier: "hard" }),
+  mission("goingUnder", "hound", "Going under", "The rest of them sleep in the bunker. Wake them up.", ["freshTracks"], [kill(10, { at: "bunker" })], 700, 60000, { side: true, tier: "hard" }),
 ];
 export const storyById = new Map(story.map((m) => [m.id, m]));
+
+// The difficulty that a goal needs, or null. Rare items never lie in an easy raid.
+export const goalTier = (m, goal) =>
+  goal.on === "hand" ? (isRare(goal.id) ? "normal" : null) : (m.tier ?? null);
+// The highest one of a whole mission.
+export const askedBy = (m) =>
+  m.goals.map((goal) => goalTier(m, goal)).reduce((a, b) => (b && (!a || reaches(b, a)) ? b : a), null);
+// The unfinished goals of a mission that a raid on `difficulty` cannot help.
+export const blockedGoals = (m, difficulty) =>
+  m.goals.filter((goal, i) => m.n[i] < goal.n && !reaches(difficulty, goalTier(m, goal)));
 
 // One hand-in, one combat and one simple mission at a time. Every pool turns by
 // one place a day or week, so nothing repeats before the whole pool was used.
@@ -310,7 +322,7 @@ export function missionAt(account, key) {
     // The golden operator in the base raises the credits.
     credits: Math.round(taskPay[kind].credits * (1 + decorBonus(account, "taskPay"))),
     title: taskTitle(m),
-    ...(kind === "weekly" && { gives: [weeklyCrates[m.contact]] }),
+    ...(kind === "weekly" && { gives: [weeklyCrates[m.contact]], tier: "normal" }),
     key,
     kind,
     n,
@@ -394,11 +406,12 @@ function gain(goal, event) {
     );
   return 1;
 }
-// Move every open mission on. Returns the ones that changed.
+// Move every open mission on. Returns the ones that changed. `event.tier` is the
+// difficulty of the raid.
 export function record(account, event) {
   const changed = [];
   for (const m of allMissions(account)) {
-    if (m.state !== "open") continue;
+    if (m.state !== "open" || !reaches(event.tier ?? "hard", m.tier)) continue;
     const n = m.goals.map((goal, i) =>
       Math.min(goal.n, m.n[i] + gain(goal, event)),
     );

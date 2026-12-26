@@ -1,22 +1,23 @@
 // The difficulty of a raid, chosen on the mission map. Higher ones open with the
 // account level. No DOM here, so the rules can run in tests.
 import { locationAt, locations } from "./locations.js";
-import { items } from "./rules.js";
+import { items, packedGun } from "./rules.js";
 
 // `level` opens the difficulty. `guards` is the share of guards, reinforcements
 // included, and `rivals` the number of raiders. `ease` weakens the bots against
 // the player, see roles.js. `camper` is the chance of a raider at the exit,
 // `frags` scales the bots with a grenade and `focus` adds to the chance of a
-// good burst. `missing` is the chance that a valuable or good piece of gear is
-// not there, `extra` that a container holds one more find. `bars` fills the two
-// ratings of the map.
+// good burst. `missing` is the chance that a valuable is
+// not there, `extra` that a container holds one more find. A `basic` raid has no
+// violet or gold finds and nothing that leads to them: the safe, the sealed room,
+// the supply drop and the gold zone. `bars` fills the two ratings of the map.
 export const difficulties = [
   {
     id: "easy", name: "Easy", level: 1,
     guards: 0.4, rivals: 1, ease: 0.5, camper: 0, frags: 0, focus: 0,
-    missing: 0.5, extra: 0,
+    missing: 0.25, extra: 0, basic: true,
     danger: "Low", loot: "Poor", bars: [1, 2],
-    note: "Fewer bots who aim worse and never throw grenades. About half of the good loot is missing.",
+    note: "Fewer and weaker bots without grenades. Everyday loot for the first missions.",
   },
   {
     id: "normal", name: "Normal", level: 3,
@@ -61,19 +62,53 @@ export const botCount = ({ guards, rivals }) => {
   return { patrol, rivals, all: patrol + rivals };
 };
 
-// Valuables, and gear of the two highest grades. Keys always stay.
-const good = (id) =>
-  !["goldKey", "keycard"].includes(id) &&
-  (!!items[id].value || ["violet", "gold"].includes(items[id].grade));
+const rank = (id) => difficulties.findIndex((d) => d.id === id);
+// Does a raid on `id` count for something that asks for `asked`?
+export const reaches = (id, asked) => !asked || rank(id) >= rank(asked);
+// "Normal or Hard", "Hard only".
+export function askText(asked) {
+  const names = difficulties.slice(rank(asked)).map((d) => d.name);
+  return names.length > 1 ? names.join(" or ") : names[0] + " only";
+}
+// Violet and gold items. Gold tokens are small change, and the first missions
+// ask for them.
+export const isRare = (id) =>
+  (items[id].base ?? items[id].stackBase ?? id) !== "coin" &&
+  ["violet", "gold"].includes(items[id].grade);
+// Takes the rare finds away in place, rare parts on a gun as well.
+export function plain(list, { basic }) {
+  if (basic)
+    for (let i = list.length; i--; ) {
+      if (isRare(list[i])) {
+        list.splice(i, 1);
+        continue;
+      }
+      const { gun, mods } = items[list[i]];
+      if (mods && Object.values(mods).some(isRare))
+        list[i] = packedGun(gun, Object.fromEntries(Object.entries(mods).filter(([, id]) => !isRare(id))));
+    }
+  return list;
+}
 // Takes the share away in place, because a trunk keeps its size with the list.
 // A container is never empty.
-export function thin(list, { missing }, rng = Math.random) {
+export function thin(list, tier, rng = Math.random) {
+  const { missing } = tier;
+  if (!plain(list, tier).length) list.push("wire");
   if (missing)
     for (let i = list.length; i-- && list.length > 1; )
-      if (good(list[i]) && rng() < missing) list.splice(i, 1);
+      if (items[list[i]].value && rng() < missing) list.splice(i, 1);
   return list;
 }
 
+// What a raid offers besides its bots, shown below the choice.
+export const difficultyPerks = ({ basic }, icon) =>
+  ["Violet, gold items", "Barracks safe", "Supply drop", "Sealed room"]
+    .map((name) =>
+      basic
+        ? `<li class="off">${icon("lock")}<span>${name}</span></li>`
+        : `<li>${icon("check")}<span>${name}</span></li>`,
+    )
+    .join("");
 // The choice on the mission map.
 export const difficultyPicker = (chosen, level) =>
   difficulties

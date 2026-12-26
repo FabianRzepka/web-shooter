@@ -198,11 +198,21 @@ The player picks the difficulty of a raid on the mission map (`difficulties` in 
 
 | Difficulty | Opens at level | Bots | Loot | Valuables of a full clear |
 |---|---:|---:|---|---:|
-| Easy | 1 | 6 guards, 1 raider | Every valuable and every violet or gold item is missing with a chance of 50% | 81,000 cr |
+| Easy | 1 | 6 guards, 1 raider | No violet or gold items except Gold tokens, and every other valuable is missing with a chance of 25% | 84,000 cr |
 | Normal | 3 | 16 guards, 3 raiders | As in the tables | 154,000 cr |
 | Hard | 12 | 16 guards, 3 raiders | 30% of the containers hold one more find | 203,000 cr |
 
-The valuables are averages over 6,000 simulated raids with `stockPlace`, with gold zones and without the safe, the sealed room and the bots. Easy also thins the barracks safe, the sealed room and the supply drop. Keys, the entry crate and what bots drop stay the same. XP per kill, search and extraction does not change, but there are fewer kills and less to carry out. [Combat balance](BALANCE.md) describes the bots.
+The valuables are averages over 6,000 simulated raids with `stockPlace`, with gold zones and without the safe, the sealed room and the bots. Easy raids are `basic`: `plain` takes violet and gold items out of containers, off guns and from what bots drop, keys and keycards included. The barracks safe and the sealed room stay closed and take no key, and there is no supply drop and no gold zone. The entry crate stays the same. XP per kill, search and extraction does not change, but there are fewer kills and less to carry out. [Combat balance](BALANCE.md) describes the bots.
+
+Missions follow the difficulty (`tier` in [missions.js](../src/missions.js)). A raid below it does not move the raid goals of a mission. Items for a hand-in count wherever they come from, but violet and gold ones are not found on Easy.
+
+| Missions | Raids that count |
+|---|---|
+| The first three of Relay, First aid, Clean supplies, Opening offer, Good haul and all daily missions | Any |
+| The rest of Stitch and Broker, Signal, Volt, Barrel and all weekly missions | Normal or Hard |
+| Hound and Last broadcast | Hard |
+
+The XP of the story missions before them is always enough to open the difficulty that a mission needs, and a test keeps it so.
 
 ## Kit cards
 
@@ -556,6 +566,7 @@ A full clear without the safe was estimated at 98,000 cr from valuables, typical
 - **2026-12-25** — Fabian asked for Frag grenades, an Energy drink, a rare supply drop, more reinforcements after the safe and the keycard door (five instead of three) and 45-round magazines for the Spark and the Ember. Handguard modules got stronger effects on both sides and a rare drop behind the two locked doors and in the supply drop. The Workshop still makes them. The numbers are first proposals.
 - **2026-12-26** — Fabian proposed kit cards like in other extraction shooters, in blue, violet and gold, and left the balance open. The borrowed gear goes back after the raid, so that the cards do not replace the shop. The kits and what earns a card are a first proposal.
 - **2026-12-26** — Fabian found the start with only a pistol too hard and asked for a choice of difficulty with fewer bots and poorer loot. The entry crate holds two Pistol mags instead of one, and raids have three [difficulties](#difficulty). The levels that open them and the numbers of Hard are a first proposal.
+- **2026-12-26** — Fabian asked for an Easy without rare finds, the safe and the sealed room, and for later story missions that need a harder raid. Which mission needs which difficulty is a first proposal.
 - **2026-12-26** — Fabian asked for a raider who waits at the exit, roles and better movement for the bots, and a rare interesting item from them, for example for missions. Only items that already existed drop. The chances are first proposals.
 - **2026-12-25** — The Frag grenade left the shop (level 4), the Production bench, the crates of the base and the field containers, because it changes fights a lot. It is violet now and lies only in raids, at the chances given under the containers.
 - **2026-12-25** — The neon sign, the motorcycle and the golden operator got a bonus: a fifth offer on the black market, rounds of 2 h 30 min instead of 3 h, and 11,000 / 55,000 cr instead of 10,000 / 50,000 cr for daily and weekly missions. Gold Prestige moved from level 50 to 45 with the same kills, because the last level left too little time to enjoy it. Level 50 keeps the golden operator. Level 4 of the base got a light floor and walls, since it looked almost like level 3.

@@ -2,12 +2,15 @@
 // weekly missions. The rules live in missions.js, pictures come from `paint`.
 import { passText } from "./issue.js";
 import {
+  askedBy,
+  blockedGoals,
   callsOf,
   collect,
   contacts,
   finished,
   freePlaces,
   goalText,
+  goalTier,
   handIn,
   leaveMission,
   missionAt,
@@ -27,6 +30,8 @@ import { waitText } from "./cards.js";
 import { credits } from "./money.js";
 import { baseId, count, items } from "./rules.js";
 import { icon } from "./hud.js";
+import { askText, difficulties, isOpen } from "./difficulty.js";
+import { progress } from "./ranks.js";
 
 const pictures = import.meta.glob("./assets/contacts/*.webp", {
   eager: true,
@@ -232,9 +237,9 @@ function person(account, id) {
 }
 function tree(account) {
   const acts = [
-    ["Act 1", "First contact", 0, 46.5],
-    ["Act 2", "The bunker network", 47.2, 74],
-    ["Act 3", "Last broadcast", 74.7, 100],
+    ["Act 1", "First contact · Starts on Easy", 0, 46.5],
+    ["Act 2", "The bunker network · " + askText("normal"), 47.2, 74],
+    ["Act 3", "Last broadcast · " + askText("hard"), 74.7, 100],
   ];
   return (
     '<div class="msTree"><div class="msField"><header>' +
@@ -269,6 +274,16 @@ function tree(account) {
 
 const pay = (m) =>
   "+" + n(m.xp) + " XP · " + credits(m.credits) + (m.gives ?? []).map((id) => " · " + items[id].name).join("");
+// The difficulty that a goal needs, with the level while it is still closed.
+function tierChip(account, asked) {
+  if (!asked) return "";
+  const { level } = difficulties.find((d) => d.id === asked),
+    open = isOpen({ level }, progress(account.xp).level);
+  return (
+    '<span class="msTier ' + asked + '">' + (open ? "" : icon("lock")) + askText(asked) +
+    (open ? "" : " · Level " + level) + "</span>"
+  );
+}
 // Goals of a mission. Items get a tile, the rest a line with a bar.
 function goals(account, m) {
   const offer = offerOf(account, m),
@@ -292,13 +307,14 @@ function goals(account, m) {
               " / " +
               goal.n +
               (offer[i] ? "<em>" + offer[i] + " in stash</em>" : "") +
+              (m.n[i] < goal.n && goalTier(m, goal) ? tierChip(account, goalTier(m, goal)) : "") +
               "</span></div>",
           )
           .join("") +
         "</div>"
       : "") +
     (others.length
-      ? "<h4>In raids</h4>" +
+      ? "<h4>In raids" + (m.state === "done" ? "" : tierChip(account, m.tier)) + "</h4>" +
         others.map(([goal, i]) => progressLine(goalText(goal), m.n[i], goal)).join("")
       : "")
   );
@@ -317,7 +333,8 @@ const progressLine = (label, value, goal) =>
   ')"></i></span></div>';
 // The open missions beside the raid map. Items count from the backpack, the
 // stash and what was handed in already.
-export function missionList(account, bag = []) {
+// `difficulty` marks what a raid on it does not move on.
+export function missionList(account, bag = [], difficulty = "hard") {
   const groups = [
     ["Story", story.map(({ id }) => missionAt(account, "story:" + id))],
     ["Daily", tasksOf(account, "daily")],
@@ -335,12 +352,13 @@ export function missionList(account, bag = []) {
         "</h4>" +
         list
           .map((m) => {
+            const stuck = blockedGoals(m, difficulty);
             const lines = m.goals.map((goal, i) => {
               const hand = goal.on === "hand",
                 value = Math.min(goal.n, m.n[i] + (hand ? have(goal) : 0));
               return (
                 '<li class="' +
-                (value >= goal.n ? "full" : "") +
+                (value >= goal.n ? "full" : stuck.includes(goal) ? "off" : "") +
                 '"' +
                 (hand ? ' data-product="' + goal.id + '"' : "") +
                 ">" +
@@ -362,7 +380,9 @@ export function missionList(account, bag = []) {
               (m.kind === "story" ? "<small>" + contacts[m.contact].name + "</small>" : "") +
               "</b><ul>" +
               lines.join("") +
-              "</ul></article>"
+              "</ul>" +
+              (stuck.length ? tierChip(account, goalTier(m, stuck[0])) : "") +
+              "</article>"
             );
           })
           .join(""),
@@ -435,7 +455,9 @@ function detail(account, m) {
           : m.state === "locked"
             ? icon("lock") + lockText(m)
             : asks
-              ? "Nothing to hand in yet. Look for these items in raids."
+              ? m.goals.some((goal) => goal.on !== "hand")
+                ? "Hand in the items and finish the goals in raids."
+                : "Nothing to hand in yet. Look for these items in raids."
               : "Progress counts in raids and stays after death.") +
         "</p>" + action) +
     "</section>"
@@ -498,11 +520,14 @@ function board(account, id, picked) {
           "%;top:" +
           y +
           '%">' +
-          (m.path
-            ? "<small>Path " + m.path + " · " + (m.path === "A" ? "Hand in" : "Raid") + "</small>"
-            : m.side
-              ? "<small>Side mission</small>"
-              : "") +
+          "<small>" +
+          [
+            m.path ? "Path " + m.path + " · " + (m.path === "A" ? "Hand in" : "Raid") : m.side && "Side mission",
+            now.state !== "done" && askedBy(m) && '<span class="msTier ' + askedBy(m) + '">' + askText(askedBy(m)) + "</span>",
+          ]
+            .filter(Boolean)
+            .join("<br>") +
+          "</small>" +
           '<button data-mission="' +
           m.id +
           '" aria-pressed="' +

@@ -23,10 +23,14 @@ import {
   takeMission,
   takenNow,
   weeklyCrates,
+  blockedGoals,
+  goalTier,
   tasksOf,
   turnEnds,
 } from "../src/missions.js";
 import { addStack, items } from "../src/rules.js";
+import { difficulties } from "../src/difficulty.js";
+import { levelStart } from "../src/ranks.js";
 import { operator, readProfile, profileKey, starter } from "../src/profile.js";
 
 const noon = new Date(2026, 11, 24, 12).getTime(),
@@ -303,4 +307,69 @@ test("Weekly missions pay with a crate of their contact", () => {
   account.missions.weekly.n[0] = m.goals.map((goal) => goal.n);
   collect(account, m.key);
   assert.equal(account.stash.filter((id) => id === weeklyCrates[m.contact]).length, 1);
+});
+
+test("Later missions need a harder raid, and the first ones do not", () => {
+  const easy = story.filter((m) => m.goals.every((goal) => !goalTier(m, goal)));
+  for (const id of ["radioCheck", "clearSignal", "wayOut", "firstAid", "cleanSupplies", "openingOffer", "goodHaul"])
+    assert.ok(easy.some((m) => m.id === id), id);
+  // Every raid goal of the later acts names its difficulty.
+  for (const m of story)
+    if (["volt", "barrel", "hound"].includes(m.contact) && m.goals.some((goal) => goal.on !== "hand"))
+      assert.equal(m.tier, m.contact === "hound" ? "hard" : "normal", m.id);
+  for (const m of story) if (m.tier) assert.ok(m.goals.some((goal) => goal.on !== "hand"), m.id);
+  assert.equal(storyById.get("lastBroadcast").tier, "hard");
+});
+test("Raids below the difficulty of a mission do not move it", () => {
+  const account = starter(1000);
+  renew(account, noon);
+  account.missions.done = ["radioCheck", "clearSignal", "wayOut", "firstAid", "cleanSupplies"];
+  account.missions.taken = [];
+  assert.ok(takeMission(account, "noManDown") && takeMission(account, "fieldHospital"));
+  const out = (tier) => record(account, { on: "extract", value: 0, tier }).map((m) => m.key),
+    at = (key) => missionAt(account, "story:" + key);
+  assert.ok(!out("easy").some((key) => key.startsWith("story") || key.startsWith("weekly")));
+  assert.deepEqual(at("noManDown").n, [0]);
+  assert.equal(blockedGoals(at("noManDown"), "easy").length, 1);
+  assert.ok(out("normal").includes("story:noManDown"));
+  assert.ok(out("hard").includes("story:noManDown"));
+  assert.deepEqual(at("noManDown").n, [2]);
+  assert.equal(blockedGoals(at("noManDown"), "normal").length, 0);
+  // Antibiotics lie in every raid, a surgical kit does not.
+  assert.deepEqual(blockedGoals(at("fieldHospital"), "easy").map(({ id }) => id), ["surgicalKit"]);
+  // Items count wherever they come from.
+  account.stash.push("surgicalKit");
+  assert.equal(handIn(account, "story:fieldHospital"), 1);
+  assert.equal(blockedGoals(at("fieldHospital"), "easy").length, 0);
+});
+test("Daily missions fit every difficulty", () => {
+  const account = starter(1000);
+  for (let i = 0; i < 40; i++) {
+    renew(account, noon + i * day);
+    for (const m of tasksOf(account, "daily")) assert.deepEqual(blockedGoals(m, "easy"), [], m.title);
+    for (const m of tasksOf(account, "weekly")) assert.equal(m.tier, "normal");
+  }
+});
+test("Nobody waits for the level that opens the difficulty of a story mission", () => {
+  // The least experience at which a mission can open, from missions alone.
+  const need = (id) => {
+    const m = storyById.get(id);
+    if (m.contacts) {
+      const ends = story.filter((x) => x.finale && (id === "signal" ? ["stitch", "broker"] : ["stitch", "broker", "volt", "barrel"]).includes(x.contact)).map((x) => x.id);
+      const paths = ends.map((x) => through(x)).sort((a, b) => size(a) - size(b));
+      const before = { blackBox: ["signal"], lastBroadcast: ["blackBox"] }[id] ?? [];
+      return new Set([...paths.slice(0, m.contacts), ...before.map(through)].flatMap((x) => [...x]));
+    }
+    return m.after.map(through).sort((a, b) => size(a) - size(b))[0] ?? new Set();
+  };
+  const memo = new Map();
+  const through = (id) => {
+    if (!memo.has(id)) memo.set(id, new Set([...need(id), id]));
+    return memo.get(id);
+  };
+  const size = (set) => [...set].reduce((sum, id) => sum + storyById.get(id).xp, 0);
+  for (const m of story) {
+    const asked = difficulties.find(({ id }) => id === m.tier);
+    if (asked) assert.ok(size(need(m.id)) >= levelStart(asked.level), m.id + " " + size(need(m.id)));
+  }
 });
